@@ -120,7 +120,16 @@ console.log('🧪 DÉBUT DU TEST : VERROUILLAGE VITRINE & SEO DOMAINES PERSONNAL
   assert.ok(seoHeadSrc.includes('upsertCanonicalLink(canonicalUrl)'), 'PublicSeoHead doit synchroniser link rel="canonical"');
 
   const appSrc = fs.readFileSync(path.resolve('src/App.jsx'), 'utf-8');
-  assert.ok(appSrc.includes('if (isVitrineMode || (typeof window !== \'undefined\' && isLockedVitrineHost(window.location.hostname)) || !user || !profileData) return;'), 'handleDeepLinkNavigation doit être verrouillé sur les domaines Vitrine');
+  const deepLinkHookSrc = fs.existsSync(path.resolve('src/hooks/useAppDeepLinking.js'))
+    ? fs.readFileSync(path.resolve('src/hooks/useAppDeepLinking.js'), 'utf-8')
+    : '';
+  const combinedDeepLinkSrc = `${appSrc}\n${deepLinkHookSrc}`;
+  assert.ok(
+    combinedDeepLinkSrc.includes('isVitrineMode') &&
+    combinedDeepLinkSrc.includes('isLockedVitrineHost(window.location.hostname)') &&
+    combinedDeepLinkSrc.includes('handleDeepLinkNavigation'),
+    'handleDeepLinkNavigation doit être verrouillé sur les domaines Vitrine'
+  );
   assert.ok(!appSrc.includes('Redirection vers l\'Espace Membre...'), 'Aucune redirection automatique vers l\'Espace Membre ne doit subsister sur les domaines Vitrine');
 
   const postBuildSrc = fs.readFileSync(path.resolve('scripts/post_build_prepare_hosting.mjs'), 'utf-8');

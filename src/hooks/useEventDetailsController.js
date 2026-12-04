@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { executeEventOrPollDeletion } from '../utils/eventDeletionUtils';
@@ -6,6 +6,7 @@ import { executeEventOrPollDeletion } from '../utils/eventDeletionUtils';
 /**
  * Hook personnalisé pour contrôler l'état, la synchronisation Firestore
  * et la modale Cordel de suppression (silencieuse ou notifiée) d'un événement ou sondage.
+ * Utilise une ref stable pour onClose afin de ne jamais réabonner onSnapshot lors d'un re-render parent.
  */
 export function useEventDetailsController(event, onClose, _t, currentUserId = null) {
   const [liveEventData, setLiveEventData] = useState(null);
@@ -15,6 +16,10 @@ export function useEventDetailsController(event, onClose, _t, currentUserId = nu
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deletingEvent, setDeletingEvent] = useState(false);
   const toastTimerRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     return () => {
@@ -24,10 +29,12 @@ export function useEventDetailsController(event, onClose, _t, currentUserId = nu
     };
   }, []);
 
-  // Synchronisation en temps réel du document d'événement spécifique
+  // Synchronisation en temps réel du document d'événement spécifique (dépendance scalaire unique : event.id)
+  const eventId = event?.id || null;
   useEffect(() => {
-    if (!event?.id) return;
-    const eventRef = doc(db, 'events', event.id);
+    if (!eventId) return undefined;
+
+    const eventRef = doc(db, 'events', eventId);
     const unsubscribe = onSnapshot(
       eventRef,
       (docSnap) => {
@@ -36,9 +43,9 @@ export function useEventDetailsController(event, onClose, _t, currentUserId = nu
         } else {
           if (typeof window !== 'undefined') {
             const urlEventId = new URLSearchParams(window.location.search).get('eventId');
-            if (urlEventId && urlEventId !== event.id) return;
+            if (urlEventId && urlEventId !== eventId) return;
           }
-          if (onClose) onClose();
+          if (onCloseRef.current) onCloseRef.current();
         }
       },
       (err) => {
@@ -46,9 +53,14 @@ export function useEventDetailsController(event, onClose, _t, currentUserId = nu
       }
     );
     return () => unsubscribe();
-  }, [event?.id, onClose]);
+  }, [eventId]);
 
-  const activeEvent = liveEventData ? { ...event, ...liveEventData } : event;
+  const activeEvent = useMemo(() => {
+    if (liveEventData && liveEventData.id === event?.id) {
+      return { ...event, ...liveEventData };
+    }
+    return event;
+  }, [event, liveEventData]);
 
   const showToast = useCallback((message) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -75,7 +87,7 @@ export function useEventDetailsController(event, onClose, _t, currentUserId = nu
           sendPush: Boolean(sendPush)
         });
         setIsDeleteModalOpen(false);
-        if (onClose) onClose();
+        if (onCloseRef.current) onCloseRef.current();
       } catch (err) {
         console.error('useEventDetailsController - Erreur lors de la suppression :', err);
         alert("Erreur lors de la suppression de l'événement.");
@@ -83,7 +95,7 @@ export function useEventDetailsController(event, onClose, _t, currentUserId = nu
         setDeletingEvent(false);
       }
     },
-    [activeEvent, currentUserId, deletingEvent, onClose]
+    [activeEvent, currentUserId, deletingEvent]
   );
 
   const toggleEditing = useCallback(() => setIsEditingEvent((prev) => !prev), []);

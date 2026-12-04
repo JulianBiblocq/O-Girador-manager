@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
 import CommissionBarometer from './CommissionBarometer';
 import CommissionCard from './CommissionCard';
 import CommissionEditModal from './CommissionEditModal';
@@ -12,7 +12,7 @@ import { consolidateVolunteerShifts, computeVolunteerCoverage } from '../../../u
 /**
  * Tour de Contrôle des Commissions d'un Événement
  * Hub centralisé : baromètre de santé, passerelle Grand Tableau Bénévoles,
- * grille des commissions et modale d'édition.
+ * grille des commissions et modale d'édition pilotée par identifiant scalaire stable.
  */
 export default function EventCommissionsHub({
   event, allUsers = [], usersMap = {}, currentUserId = null,
@@ -26,10 +26,15 @@ export default function EventCommissionsHub({
     getOrCreateCommissionThread, openOrCreateCommissionThread
   } = useEventCommissions(eventId, event);
 
+  // Stockage strict par identifiant scalaire + booléen création (zéro objet volatil onSnapshot)
   const [editingCommissionId, setEditingCommissionId] = useState(null);
-  const [editingCommissionData, setEditingCommissionData] = useState(null);
   const [isCreatingCommission, setIsCreatingCommission] = useState(false);
   const backdropMouseDownRef = useRef(false);
+
+  const editingCommission = useMemo(
+    () => (editingCommissionId ? commissions.find((c) => c.id === editingCommissionId) || null : null),
+    [editingCommissionId, commissions]
+  );
 
   const canCreate = isAdmin || isMestre;
   const canDepositVaral = canCreate || commissions.some((c) => (c.referentsIds || []).includes(currentUserId));
@@ -58,11 +63,16 @@ export default function EventCommissionsHub({
     return diffDays > 0 ? `J-${diffDays}` : (diffDays === 0 ? "C'est aujourd'hui !" : `J+${Math.abs(diffDays)}`);
   }, [event]);
 
-  const handleOpenCreate = () => { setEditingCommissionId(null); setEditingCommissionData(null); setIsCreatingCommission(true); };
-  const handleOpenEdit = (comm) => { setEditingCommissionId(comm?.id || null); setEditingCommissionData(comm || null); setIsCreatingCommission(false); };
-  const handleCloseModal = () => { console.trace('⚠️ FERMETURE MODALE : handleCloseModal'); setEditingCommissionId(null); setEditingCommissionData(null); setIsCreatingCommission(false); };
+  const handleOpenCreate = useCallback(() => { setEditingCommissionId(null); setIsCreatingCommission(true); }, []);
+  const handleOpenEdit = useCallback((comm) => { setEditingCommissionId(comm?.id || null); setIsCreatingCommission(false); }, []);
+  const handleCloseModal = useCallback(() => { console.trace('⚠️ FERMETURE MODALE : handleCloseModal'); setEditingCommissionId(null); setIsCreatingCommission(false); }, []);
   const isModalOpen = isCreatingCommission || Boolean(editingCommissionId);
-  const handleSaveCommission = async (formData) => (editingCommissionId ? updateCommission(eventId, editingCommissionId, formData) : addCommission(eventId, formData));
+  const activeModalKey = editingCommissionId || 'new';
+  const handleSaveCommission = useCallback(
+    async (formData) => (editingCommissionId ? updateCommission(eventId, editingCommissionId, formData) : addCommission(eventId, formData)),
+    [editingCommissionId, eventId, updateCommission, addCommission]
+  );
+  const handleDeleteCommission = useCallback(async (commId) => { await deleteCommission(eventId, commId); handleCloseModal(); }, [deleteCommission, eventId, handleCloseModal]);
 
   return (
     <div
@@ -118,10 +128,10 @@ export default function EventCommissionsHub({
 
       {isModalOpen && (
         <CommissionEditModal
-          commission={editingCommissionData} event={event} groupId={event?.groupId}
-          allUsers={allUsers} usersMap={usersMap} canArbitrate={isAdmin} isOpen={isModalOpen}
-          onClose={handleCloseModal} onSave={handleSaveCommission}
-          onDelete={async (commId) => { await deleteCommission(eventId, commId); handleCloseModal(); }}
+          key={activeModalKey} commissionKey={activeModalKey} commission={editingCommission}
+          event={event} groupId={event?.groupId} allUsers={allUsers} usersMap={usersMap}
+          canArbitrate={isAdmin} isOpen={isModalOpen} onClose={handleCloseModal}
+          onSave={handleSaveCommission} onDelete={handleDeleteCommission}
         />
       )}
     </div>

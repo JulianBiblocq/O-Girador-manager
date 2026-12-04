@@ -171,8 +171,7 @@ export default function LayoutShell({
     (currentGroupId ? canonicalizeGroupId(currentGroupId) : (isDemoMode() ? 'Maracatu Na Chuva' : 'O Girador'));
 
   const afficherEnLigne = currentProfile?.afficherEnLigne !== false;
-  const { onlineMembers, onlineCount } = usePresence(currentUserId, currentGroupId, isPresenceEnabled, afficherEnLigne, isSystemOrSuperAdminOrMestre);
-  const onlineUserIds = React.useMemo(() => new Set(onlineMembers.map(m => m.id || m.uid)), [onlineMembers]);
+  const { onlineMembers, onlineCount, presenceContextValue } = usePresence(currentUserId, currentGroupId, isPresenceEnabled, afficherEnLigne, isSystemOrSuperAdminOrMestre);
   const isMasterKeyActive = isSuperAdmin && effectiveBreakGlassActive;
 
 
@@ -1049,7 +1048,7 @@ export default function LayoutShell({
             )}
 
             <div className="w-full max-w-full flex-1 min-w-0">
-              <PresenceProvider value={{ onlineMembers, onlineCount, onlineUserIds, isPresenceEnabled, afficherEnLigne }}>
+              <PresenceProvider value={presenceContextValue}>
                 <InfoPoleBanner 
                   key={`help_banner_${activePoleObj?.id || currentPole}_${currentTab || 'default'}`}
                   currentPole={activePoleObj?.id || currentPole} 

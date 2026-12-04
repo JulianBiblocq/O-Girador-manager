@@ -56,11 +56,19 @@ assert.ok(barContent.includes('Livret Varal'), 'Bouton Livret Varal présent');
 assert.ok(barContent.includes('DocumentViewerModal'), 'DocumentViewerModal intégré pour lecture in-situ');
 assert.ok(barContent.includes('(non publié)'), 'Indication pour les livrets non publiés');
 
-// 6. Support de openHub dans EventDetails.jsx
+// 6. Support de openHub dans EventDetails.jsx (et son hook extrait useEventDetailsUrlState.js)
 console.log('▶️ Test 6 : Réception de openHub dans EventDetails.jsx...');
 const eventDetailsPath = path.join(rootDir, 'src/components/EventDetails.jsx');
+const eventDetailsUrlHookPath = path.join(rootDir, 'src/hooks/useEventDetailsUrlState.js');
 const eventDetailsContent = fs.readFileSync(eventDetailsPath, 'utf8');
-assert.ok(eventDetailsContent.includes('openHub') && eventDetailsContent.includes('showCommissionsHub'), 'EventDetails doit réagir au paramètre openHub');
+const eventDetailsUrlHookContent = fs.existsSync(eventDetailsUrlHookPath)
+  ? fs.readFileSync(eventDetailsUrlHookPath, 'utf8')
+  : '';
+const combinedEventDetails = `${eventDetailsContent}\n${eventDetailsUrlHookContent}`;
+assert.ok(
+  combinedEventDetails.includes('openHub') && combinedEventDetails.includes('showCommissionsHub'),
+  'EventDetails doit réagir au paramètre openHub'
+);
 console.log('  ✅ [PASS] EventDetails.jsx réagit au paramètre openHub pour ouvrir la Tour de Contrôle.\n');
 
 console.log('===============================================================');

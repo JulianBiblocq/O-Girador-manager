@@ -32,6 +32,7 @@ export default function ReunionViewModal({ event, user, profileData, onClose }) 
         {/* Étage 2 : Corps scrollable sécurisé */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain varal-scrollbar p-2 md:p-4 pb-safe">
           <EventReportSection 
+            key={event.id}
             event={event} 
             user={user} 
             profileData={profileData} 

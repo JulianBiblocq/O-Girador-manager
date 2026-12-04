@@ -48,35 +48,15 @@ import { resolveEventTargetPupitres } from '../utils/workshopSanctuaryUtils';
 import { normalizePublicVolunteerConfig } from '../utils/volunteerApplicationUtils';
 import { syncEventPublicCommissionShifts } from '../services/publicCommissionShiftsSync';
 import ReunionPrivacyBadge from './agenda/ReunionPrivacyBadge';
-
-const ALLOWED_EVENT_TABS = ['rsvp', 'logistics', 'volunteers', 'program', 'admin', 'discussion'];
-const readUrlEventTab = () => (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null);
+import { useEventDetailsUrlState } from '../hooks/useEventDetailsUrlState';
 
 export default function EventDetails({ event, user, profileData, groupId: propGroupId, onNavigateToView, onClose, onPrev, onNext, viewMode: _viewMode, setViewMode: _setViewMode, onGoToStageLayoutEditor }) {
   const { t } = useTranslation();
   const [volunteersSubView, setVolunteersSubView] = useState(null);
-  const [activeTab, setActiveTab] = useState(() => {
-    const initialTab = readUrlEventTab();
-    return initialTab && ALLOWED_EVENT_TABS.includes(initialTab) ? initialTab : 'rsvp';
-  });
-
-  useEffect(() => {
-    const handleUrlTabChange = () => {
-      const nextTab = readUrlEventTab();
-      if (nextTab && ALLOWED_EVENT_TABS.includes(nextTab)) setActiveTab(nextTab);
-    };
-    window.addEventListener('popstate', handleUrlTabChange);
-    return () => window.removeEventListener('popstate', handleUrlTabChange);
-  }, []);
-
-  const handleSelectTab = useCallback((newTab) => {
-    setActiveTab(newTab);
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location);
-      url.searchParams.set('tab', newTab);
-      window.history.replaceState({ ...window.history.state, tab: newTab }, '', url.toString());
-    }
-  }, []);
+  const {
+    activeTab, setActiveTab, handleSelectTab,
+    showCommissionsHub, setShowCommissionsHub, clearCommissionsHubUrlParams
+  } = useEventDetailsUrlState();
 
   const { confirm } = useConfirm();
 
@@ -87,7 +67,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
 
   const {
     activeEvent, isEditingEvent, setIsEditingEvent, toggleEditing,
-    toastMessage, setToastMessage, savingEvent, setSavingEvent,
+    toastMessage, setToastMessage, showToast, savingEvent, setSavingEvent,
     handleDeleteEvent, isDeleteModalOpen, setIsDeleteModalOpen,
     deletingEvent, handleConfirmDeleteEvent
   } = useEventDetailsController(event, onClose, t, user?.uid);
@@ -216,15 +196,12 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   const [instrumentsDisponibles, setInstrumentsDisponibles] = useState(["Alfaias", "Caixas", "Tarol", "Gonguê", "Agbê", "Mineiro", "Timbal", "Chant", "Danse"]);
   const [linkedInstruments, setLinkedInstruments] = useState([]);
 
+  const quilomboPupitresList = useMemo(() => computePupitresList(instrumentsDisponibles, linkedInstruments), [instrumentsDisponibles, linkedInstruments]);
   // Calcul dynamique des vrais pupitres configurés pour l'association
   const pupitresList = useMemo(() => {
-    const base = (Array.isArray(instrumentsDisponibles) && instrumentsDisponibles.length > 0)
-      ? instrumentsDisponibles
-      : ["Alfaias", "Caixas", "Tarol", "Gonguê", "Agbê", "Mineiro", "Timbal", "Chant"];
+    const base = (Array.isArray(instrumentsDisponibles) && instrumentsDisponibles.length > 0) ? instrumentsDisponibles : ["Alfaias", "Caixas", "Tarol", "Gonguê", "Agbê", "Mineiro", "Timbal", "Chant"];
     const list = computePupitresList(base, linkedInstruments);
-    if (!list.some(p => p.toLowerCase() === 'danse')) {
-      list.push('Danse');
-    }
+    if (!list.some(p => p.toLowerCase() === 'danse')) list.push('Danse');
     return list;
   }, [instrumentsDisponibles, linkedInstruments]);
   const [enableCarpoolReimbursement, setEnableCarpoolReimbursement] = useState(true);
@@ -233,30 +210,9 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   const [showQrCodeModal, setShowQrCodeModal] = useState(false);
   const [showMediaQrCodeModal, setShowMediaQrCodeModal] = useState(false);
   const [showRoadbookModal, setShowRoadbookModal] = useState(false);
-  const [showCommissionsHub, setShowCommissionsHub] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const searchParams = new URLSearchParams(window.location.search);
-      return searchParams.get('openHub') === 'true' || searchParams.get('openCommissions') === 'true';
-    }
-    return false;
-  });
   const [isSendContractModalOpen, setIsSendContractModalOpen] = useState(false);
   const [isHeaderCalendarMenuOpen, setIsHeaderCalendarMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
-
-  // Synchronisation dynamique de l'ouverture de la Tour de Contrôle via URL (ex: depuis un fil Porte-Voix)
-  useEffect(() => {
-    const handleUrlHubChange = () => {
-      if (typeof window === 'undefined') return;
-      const searchParams = new URLSearchParams(window.location.search);
-      if (searchParams.get('openHub') === 'true' || searchParams.get('openCommissions') === 'true') {
-        setShowCommissionsHub(true);
-      }
-    };
-
-    window.addEventListener('popstate', handleUrlHubChange);
-    return () => window.removeEventListener('popstate', handleUrlHubChange);
-  }, []);
 
   useHardwareBack(() => { if (typeof toggleEditing === 'function') toggleEditing(); else setIsEditingEvent(false); }, Boolean(isEditingEvent));
   useHardwareBack(() => setShowQrCodeModal(false), Boolean(showQrCodeModal));
@@ -1507,6 +1463,18 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
     setIsMoreMenuOpen(false);
   };
 
+  const handleOpenVolunteersSynopticFromHub = useCallback(() => {
+    setShowCommissionsHub(false);
+    setVolunteersSubView(isVolunteerCoordinator ? 'synoptic' : 'cards');
+    handleSelectTab('volunteers');
+  }, [setShowCommissionsHub, isVolunteerCoordinator, handleSelectTab]);
+
+  const handleCloseCommissionsHub = useCallback(() => {
+    console.trace('⚠️ FERMETURE MODALE DÉCLENCHÉE PAR : EventCommissionsHub onClose prop');
+    clearCommissionsHubUrlParams();
+    setShowCommissionsHub(false);
+  }, [clearCommissionsHubUrlParams, setShowCommissionsHub]);
+
   const hasMoreOptions = Boolean(
     rawIsAuthorized ||
     hasQrCode ||
@@ -1867,7 +1835,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
             </div>
           </div>
 
-          {canSeeReunionDetails && <EventMediaCaptureSection event={activeEvent || event} defaultDropUrl={defaultDropUrl} />}
+          {canSeeReunionDetails && <EventMediaCaptureSection event={activeEvent || event} defaultDropUrl={defaultDropUrl} groupId={resolvedGroupId} user={user} profileData={profileData} pupitresList={quilomboPupitresList.length > 0 ? quilomboPupitresList : pupitresList} linkedInstruments={linkedInstruments} onToastMessage={showToast} />}
 
           {canSeeReunionDetails && (
             <EventTabsNav
@@ -2090,22 +2058,8 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
           currentUserId={user?.uid} userProfile={profileData || user} onNavigateToView={onNavigateToView}
           isAdmin={Boolean(profileData?.role === 'admin' || isAuthorized)}
           isMestre={Boolean(profileData?.role === 'mestre' || profileData?.isMestre || isAuthorized)}
-          onOpenVolunteersSynoptic={() => {
-            setShowCommissionsHub(false);
-            setVolunteersSubView(isVolunteerCoordinator ? 'synoptic' : 'cards');
-            handleSelectTab('volunteers');
-          }}
-          onClose={() => {
-            console.trace('⚠️ FERMETURE MODALE DÉCLENCHÉE PAR : EventCommissionsHub onClose prop');
-            if (typeof window !== 'undefined') {
-              const url = new URL(window.location);
-              if (url.searchParams.has('openHub') || url.searchParams.has('openCommissions')) {
-                url.searchParams.delete('openHub'); url.searchParams.delete('openCommissions');
-                window.history.replaceState({ ...window.history.state, openHub: null, openCommissions: null }, '', url.toString());
-              }
-            }
-            setShowCommissionsHub(false);
-          }}
+          onOpenVolunteersSynoptic={handleOpenVolunteersSynopticFromHub}
+          onClose={handleCloseCommissionsHub}
         />
       )}
     </div>

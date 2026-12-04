@@ -93,3 +93,21 @@ export function setCachedDashboardLayout(groupId, layout) {
   if (!Array.isArray(layout)) return;
   setCachedDashboardItem(groupId, 'layout', layout);
 }
+
+const FULL_WIDTH_WIDGET_IDS = new Set([
+  'motMestre',
+  'annonces',
+  'videoALaUne',
+  'documents',
+  'agenda',
+  'forum',
+  'anniversaires',
+  'commandes'
+]);
+
+/** Retourne la classe de largeur de grille correspondant à un identifiant de widget du tableau de bord. */
+export function getDashboardWidgetSpan(widgetId) {
+  return FULL_WIDTH_WIDGET_IDS.has(widgetId)
+    ? 'col-span-1 md:col-span-2 lg:col-span-3 w-full max-w-full'
+    : 'col-span-1 w-full max-w-full';
+}

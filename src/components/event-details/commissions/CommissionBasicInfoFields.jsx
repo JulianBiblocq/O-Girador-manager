@@ -3,7 +3,8 @@ import React from 'react';
 const ICON_SUGGESTIONS = ['📋', '👗', '🎸', '🍽️', '🎪', '🎺', '🛠️', '🚗', '🎨', '📸'];
 
 /**
- * Sous-composant pour les informations de base d'une commission (Titre, Icône, Référents, Description)
+ * Sous-composant pour les informations de base d'une commission (Titre, Icône, Référents, Description).
+ * Toutes les mutations sont fonctionnelles afin de ne jamais écraser une frappe en cours.
  */
 export default function CommissionBasicInfoFields({
   formData,
@@ -11,12 +12,16 @@ export default function CommissionBasicInfoFields({
   allUsers = []
 }) {
   const handleToggleReferent = (userId) => {
-    const current = [...(formData.referentsIds || [])];
-    if (current.includes(userId)) {
-      setFormData((prev) => ({ ...prev, referentsIds: current.filter((id) => id !== userId) }));
-    } else if (current.length < 2) {
-      setFormData((prev) => ({ ...prev, referentsIds: [...current, userId] }));
-    }
+    setFormData((prev) => {
+      const current = Array.isArray(prev.referentsIds) ? prev.referentsIds : [];
+      if (current.includes(userId)) {
+        return { ...prev, referentsIds: current.filter((id) => id !== userId) };
+      }
+      if (current.length < 2) {
+        return { ...prev, referentsIds: [...current, userId] };
+      }
+      return prev;
+    });
   };
 
   return (
@@ -28,10 +33,10 @@ export default function CommissionBasicInfoFields({
           <input
             type="text"
             maxLength={2}
-            value={formData.icone}
-            onChange={(e) => setFormData({ ...formData, icone: e.target.value })}
+            value={formData.icone ?? ''}
+            onChange={(e) => setFormData((prev) => ({ ...prev, icone: e.target.value }))}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }}
-            className="w-10 h-8 text-center text-base rounded border border-encre-noire/30 bg-white"
+            className="w-10 h-8 text-center text-base rounded border border-encre-noire/30 bg-white select-text"
           />
         </div>
         <div className="flex-1 flex flex-col gap-1">
@@ -40,10 +45,10 @@ export default function CommissionBasicInfoFields({
             type="text"
             required
             placeholder="Ex : Costumes & Tenues, Restauration..."
-            value={formData.titre}
-            onChange={(e) => setFormData({ ...formData, titre: e.target.value })}
+            value={formData.titre ?? ''}
+            onChange={(e) => setFormData((prev) => ({ ...prev, titre: e.target.value }))}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }}
-            className="h-8 px-2.5 rounded border border-encre-noire/30 bg-white font-bold"
+            className="h-8 px-2.5 rounded border border-encre-noire/30 bg-white font-bold select-text"
           />
         </div>
       </div>
@@ -55,7 +60,7 @@ export default function CommissionBasicInfoFields({
           <button
             key={ico}
             type="button"
-            onClick={() => setFormData({ ...formData, icone: ico })}
+            onClick={() => setFormData((prev) => ({ ...prev, icone: ico }))}
             className={`w-6 h-6 rounded flex items-center justify-center border text-xs ${
               formData.icone === ico ? 'bg-amber-200 border-encre-noire' : 'bg-white border-stone-200'
             }`}
@@ -91,16 +96,16 @@ export default function CommissionBasicInfoFields({
         </div>
       </div>
 
-      {/* Description */}
+      {/* Description générale 100 % contrôlée par l'état verrouillé */}
       <div className="flex flex-col gap-1">
         <label className="font-bold text-stone-700">Résumé de la mission</label>
         <textarea
           rows={2}
-          value={formData.description}
-          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+          value={formData.description ?? ''}
+          onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
           onKeyDown={(e) => e.stopPropagation()}
           placeholder="Objectifs et responsabilités..."
-          className="p-2 rounded border border-encre-noire/30 bg-white text-xs"
+          className="p-2 rounded border border-encre-noire/30 bg-white text-xs select-text"
         />
       </div>
 

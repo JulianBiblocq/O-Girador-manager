@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useAgendaUrlSync } from '../hooks/useAgendaUrlSync';
 import { collection, query, where, onSnapshot, addDoc, doc } from 'firebase/firestore';
 import { db } from '../firebase';
 import CordelButton from './CordelButton';
@@ -484,54 +485,35 @@ export default function WidgetAgenda({
     return () => unsubscribe();
   }, [groupId]);
 
-  // Synchronisation de l'URL et de l'historique pour le routage des événements
-  useEffect(() => {
-    const handlePopState = () => {
-      const searchParams = new URLSearchParams(window.location.search);
-      let targetEventId = searchParams.get('eventId');
-      if (!targetEventId && window.location.pathname) {
-        const match = window.location.pathname.match(/\/events\/([^/?#]+)/);
-        if (match) {
-          targetEventId = match[1];
-        }
-      }
-      
-      if (targetEventId) {
-        if (privacyFilteredEvents.length > 0) {
-          const matchedEvent = privacyFilteredEvents.find(e => e.id === targetEventId);
-          if (matchedEvent) {
-            setSelectedEvent(matchedEvent);
-            if (onFocusModeChange) {
-              onFocusModeChange(true);
-            }
-          } else {
-            setSelectedEvent(null);
-            if (onFocusModeChange) {
-              onFocusModeChange(false);
-            }
-          }
-        } else if (!loading) {
-          setSelectedEvent(null);
-          if (onFocusModeChange) {
-            onFocusModeChange(false);
-          }
-        }
-      } else {
-        setSelectedEvent(null);
-        if (onFocusModeChange) {
-          onFocusModeChange(false);
-        }
-      }
-    };
+  // Synchronisation stabilisée de l'URL et de l'historique pour le routage des événements
+  useAgendaUrlSync({
+    privacyFilteredEvents,
+    loading,
+    selectedEventId: selectedEvent?.id || null,
+    setSelectedEvent,
+    onFocusModeChange
+  });
 
-    // Écouter les retours navigateur/téléphone
-    window.addEventListener('popstate', handlePopState);
-    
-    // Gérer le deep linking initial
-    handlePopState();
+  const onFocusModeChangeRef = useRef(onFocusModeChange);
+  onFocusModeChangeRef.current = onFocusModeChange;
+  const setSelectedEventRef = useRef(setSelectedEvent);
+  setSelectedEventRef.current = setSelectedEvent;
 
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [privacyFilteredEvents, loading, setSelectedEvent, onFocusModeChange]);
+  const handleSetViewModeFromDetails = useCallback((mode) => {
+    setViewMode(mode);
+    setSelectedEventRef.current(null);
+    if (onFocusModeChangeRef.current) onFocusModeChangeRef.current(false);
+  }, []);
+
+  const handleCloseEventDetails = useCallback(() => {
+    const newUrl = new URL(window.location);
+    newUrl.searchParams.delete('eventId');
+    newUrl.searchParams.delete('tab');
+    if (newUrl.pathname.includes('/events/')) newUrl.pathname = '/app';
+    window.history.replaceState({ ...window.history.state, eventId: null, tab: null }, '', newUrl.toString());
+    setSelectedEventRef.current(null);
+    if (onFocusModeChangeRef.current) onFocusModeChangeRef.current(false);
+  }, []);
 
   const handleChange = async (e) => {
     const { name, value } = e.target;
@@ -827,34 +809,17 @@ export default function WidgetAgenda({
           </span>
         </div>
       }>
-        <ErrorBoundary compact title="Détails de l'événement">
+        <ErrorBoundary compact resetKey={activeEvent.id} title="Détails de l'événement">
           <EventDetails 
+            key={activeEvent.id}
             event={activeEvent}
             user={user}
             profileData={profileData}
             groupId={groupId || profileData?.groupId || ''}
             onNavigateToView={onNavigateToView}
             viewMode={viewMode}
-            setViewMode={(mode) => {
-              setViewMode(mode);
-              setSelectedEvent(null);
-              if (onFocusModeChange) {
-                onFocusModeChange(false);
-              }
-            }}
-            onClose={() => {
-              const newUrl = new URL(window.location);
-              newUrl.searchParams.delete('eventId');
-              newUrl.searchParams.delete('tab');
-              if (newUrl.pathname.includes('/events/')) {
-                newUrl.pathname = '/app';
-              }
-              window.history.replaceState({ ...window.history.state, eventId: null, tab: null }, '', newUrl.toString());
-              setSelectedEvent(null);
-              if (onFocusModeChange) {
-                onFocusModeChange(false);
-              }
-            }}
+            setViewMode={handleSetViewModeFromDetails}
+            onClose={handleCloseEventDetails}
             onPrev={hasPrev ? handlePrevEvent : null}
             onNext={hasNext ? handleNextEvent : null}
           />

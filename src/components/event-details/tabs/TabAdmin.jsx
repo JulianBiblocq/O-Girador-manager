@@ -429,11 +429,7 @@ export default function TabAdmin({
             profileData={profileData}
           />
           <div className="mt-4 pt-4 border-t border-dashed border-cordel-master-dark/20">
-            <EventReportSection 
-              event={event}
-              user={user}
-              profileData={profileData}
-            />
+            <EventReportSection key={event.id} event={event} user={user} profileData={profileData} />
           </div>
         </CordelCard>
       )}

@@ -183,6 +183,8 @@ for (const relPath of clickAwayFiles) {
   } else if (relPath === 'src/components/PrivateChatView.jsx') {
     content += '\n' + fs.readFileSync(path.join(rootDir, 'src/components/forum/ChatComposerPlusMenu.jsx'), 'utf8')
       + '\n' + fs.readFileSync(path.join(rootDir, 'src/hooks/useDismissOnOutsideOrEscape.js'), 'utf8');
+  } else if (relPath === 'src/components/forum/thread/ThreadReplyBar.jsx') {
+    content += '\n' + fs.readFileSync(path.join(rootDir, 'src/components/forum/thread/ReplyMobileToolsMenu.jsx'), 'utf8');
   }
   assert.ok(
     content.includes('isConnected'),

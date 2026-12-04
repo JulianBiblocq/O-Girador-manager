@@ -17,7 +17,7 @@ const LOCAL_TICK_INTERVAL_MS = 30 * 1000;
  */
 export function usePresence(userId, groupId, isPresenceEnabled = true, afficherEnLigne = true, isAdmin = false) {
   const [rawOnlineDocs, setRawOnlineDocs] = useState([]);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const cleanedIdsRef = useRef(new Set());
   const hideTimerRef = useRef(null);
 
@@ -141,29 +141,45 @@ export function usePresence(userId, groupId, isPresenceEnabled = true, afficherE
     return () => unsubscribes.forEach(unsub => unsub());
   }, [groupId, isPresenceEnabled]);
 
-  // 4. Filtrage dynamique et auto-nettoyage des statuts périmés (TTL 5 minutes)
-  const onlineMembers = useMemo(() => {
-    if (!isPresenceEnabled || !groupId) return [];
+  // 4. Filtrage dynamique et nettoyage asynchrone hors rendu
+  const [onlineMembers, setOnlineMembers] = useState([]);
 
-    return rawOnlineDocs
-      .filter((member) => {
-        if (member.afficherEnLigne === false || member.isOnline !== true || !member.lastActive) return false;
-        const lastActiveTime = new Date(member.lastActive).getTime();
-        if (isNaN(lastActiveTime)) return false;
+  useEffect(() => {
+    const nextList = (!isPresenceEnabled || !groupId)
+      ? []
+      : rawOnlineDocs
+          .filter((member) => {
+            if (member.afficherEnLigne === false || member.isOnline !== true || !member.lastActive) return false;
+            const lastActiveTime = new Date(member.lastActive).getTime();
+            if (isNaN(lastActiveTime)) return false;
 
-        const isFresh = (now - lastActiveTime) <= ONLINE_TIMEOUT_MS;
+            const isFresh = (now - lastActiveTime) <= ONLINE_TIMEOUT_MS;
 
-        // Auto-nettoyage opportuniste dans Firestore si l'utilisateur est admin et le statut périmé (> 15 min)
-        if (!isFresh && isAdmin && (now - lastActiveTime > 15 * 60 * 1000)) {
-          if (!cleanedIdsRef.current.has(member.id)) {
-            cleanedIdsRef.current.add(member.id);
-            updateDoc(doc(db, 'users', member.id), { isOnline: false }).catch(() => {});
-          }
-        }
-        return isFresh;
-      })
-      .sort((a, b) => (a.prenom || '').localeCompare(b.prenom || ''));
+            // Auto-nettoyage opportuniste dans Firestore si l'utilisateur est admin et le statut périmé (> 15 min)
+            if (!isFresh && isAdmin && (now - lastActiveTime > 15 * 60 * 1000)) {
+              if (!cleanedIdsRef.current.has(member.id)) {
+                cleanedIdsRef.current.add(member.id);
+                updateDoc(doc(db, 'users', member.id), { isOnline: false }).catch(() => {});
+              }
+            }
+            return isFresh;
+          })
+          .sort((a, b) => (a.prenom || '').localeCompare(b.prenom || ''));
+
+    // Préserver la référence mémoire tant que la liste effective des membres en ligne n'a pas changé
+    setOnlineMembers((prev) => {
+      const isSame = prev.length === nextList.length && prev.every(
+        (m, idx) => m.id === nextList[idx].id && m.prenom === nextList[idx].prenom && m.nom === nextList[idx].nom
+      );
+      return isSame ? prev : nextList;
+    });
   }, [rawOnlineDocs, now, isPresenceEnabled, groupId, isAdmin]);
 
-  return { onlineMembers, onlineCount: onlineMembers.length };
+  const onlineUserIds = useMemo(() => new Set(onlineMembers.map((m) => m.id || m.uid)), [onlineMembers]);
+  const presenceContextValue = useMemo(
+    () => ({ onlineMembers, onlineCount: onlineMembers.length, onlineUserIds, isPresenceEnabled, afficherEnLigne }),
+    [onlineMembers, onlineUserIds, isPresenceEnabled, afficherEnLigne]
+  );
+
+  return { onlineMembers, onlineCount: onlineMembers.length, onlineUserIds, presenceContextValue };
 }

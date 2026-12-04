@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { doc, onSnapshot, collection, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { lazyWithRetry } from '../utils/pwaUtils';
@@ -28,7 +28,8 @@ import {
   getCachedDashboardItem, 
   setCachedDashboardItem, 
   getCachedDashboardLayout, 
-  setCachedDashboardLayout 
+  setCachedDashboardLayout,
+  getDashboardWidgetSpan
 } from '../utils/dashboardCacheUtils';
 import { isAnnouncementVisibleForUser } from '../utils/announcementUtils';
 
@@ -78,26 +79,15 @@ export default function Dashboard({
   const [agendaFocusMode, setAgendaFocusMode] = useState(false);
   const [selectedEventForAgenda, setSelectedEventForAgenda] = useState(null);
 
-  const handleOpenEvent = (event) => {
+  const handleAgendaFocusModeChange = useCallback((isFocused) => {
+    setAgendaFocusMode(isFocused);
+    if (!isFocused) setSelectedEventForAgenda(null);
+  }, []);
+
+  const handleOpenEvent = useCallback((event) => {
     setAgendaFocusMode(true);
     setSelectedEventForAgenda(event);
-  };
-
-  const getWidgetSpan = (id) => {
-    switch (id) {
-      case 'motMestre':
-      case 'annonces':
-      case 'videoALaUne':
-      case 'documents':
-      case 'agenda':
-      case 'forum':
-      case 'anniversaires':
-      case 'commandes':
-        return 'col-span-1 md:col-span-2 lg:col-span-3 w-full max-w-full';
-      default:
-        return 'col-span-1 w-full max-w-full';
-    }
-  };
+  }, []);
 
   // Synchronisation en temps réel de l'ordre d'affichage des widgets élèves, de motDuMestre et de la vidéo à la une
   const [motDuMestre, setMotDuMestre] = useState(() => getCachedDashboardItem(profileData?.groupId, 'mot_du_mestre', ''));
@@ -240,10 +230,7 @@ export default function Dashboard({
             user={user} 
             profileData={profileData} 
             isDashboard={true}
-            onFocusModeChange={(isFocused) => {
-              setAgendaFocusMode(isFocused);
-              if (!isFocused) setSelectedEventForAgenda(null);
-            }}
+            onFocusModeChange={handleAgendaFocusModeChange}
             onNavigateToView={onNavigateToView}
             selectedEvent={selectedEventForAgenda}
             setSelectedEvent={setSelectedEventForAgenda}
@@ -306,7 +293,7 @@ export default function Dashboard({
       {/* Widgets Grid (Dynamically Ordered) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 w-full max-w-full p-1 overflow-visible">
         {layout.map((widgetId) => {
-          const spanClass = getWidgetSpan(widgetId);
+          const spanClass = getDashboardWidgetSpan(widgetId);
           
           let widgetContent = null;
           switch (widgetId) {
@@ -364,7 +351,7 @@ export default function Dashboard({
                     user={user} 
                     profileData={currentProfile} 
                     isDashboard={true}
-                    onFocusModeChange={(isFocused) => setAgendaFocusMode(isFocused)}
+                    onFocusModeChange={handleAgendaFocusModeChange}
                     onNavigateToView={onNavigateToView}
                     selectedEvent={selectedEventForAgenda}
                     setSelectedEvent={setSelectedEventForAgenda}

@@ -159,7 +159,7 @@ export default function TabRsvp({
 
       {isReunion && canSeeReunionReport && (
         <CordelCard variant="default" useExtremeBorder={true} className="py-4 px-5">
-          <EventReportSection event={event} user={user} profileData={profileData} />
+          <EventReportSection key={event.id} event={event} user={user} profileData={profileData} />
         </CordelCard>
       )}
 

@@ -14,6 +14,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import VitrineRouteShell from './components/public/VitrineRouteShell';
 import { tracker } from './utils/O-Girador-Tracker';
 import { useAppUpdate } from './hooks/useAppUpdate';
+import { useAppDeepLinking } from './hooks/useAppDeepLinking';
 import { useConversations } from './hooks/useConversations';
 import { useShareTarget } from './hooks/useShareTarget';
 import useDynamicFavicon from './hooks/useDynamicFavicon';
@@ -770,89 +771,28 @@ export default function App() {
     }
   }, [isVitrineMode, user, profileData]);
 
-  // Gestion du Deep Linking automatique pour les notifications Push FCM (désactivé sur tout domaine Vitrine)
-  useEffect(() => {
-    if (isVitrineMode || (typeof window !== 'undefined' && isLockedVitrineHost(window.location.hostname)) || !user || !profileData) return;
-    const canUserAccessTresorerie = Boolean(
-      isSystemOrSuperAdminOrMestre || isMasterKeyActive ||
-      canAccessPole('tresorerie', profileData, permissionsMatrice, resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles)) ||
-      canAccessTabPermission('dashboard-finance', 'tresorerie', profileData, permissionsMatrice, resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles))
-    );
-    const handleDeepLinkNavigation = (overridePath) => {
-      if (typeof window !== 'undefined' && isLockedVitrineHost(window.location.hostname)) return;
-      const currentBrowserUrl = typeof window !== 'undefined' ? (window.location.pathname + window.location.search) : '';
-      const rawPath = overridePath || initialDeepLinkRef.current || currentBrowserUrl;
-      if (!rawPath) return;
+  const canUserAccessTresorerieForDeepLink = Boolean(
+    isSystemOrSuperAdminOrMestre || isMasterKeyActive ||
+    canAccessPole('tresorerie', profileData, permissionsMatrice, resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles)) ||
+    canAccessTabPermission('dashboard-finance', 'tresorerie', profileData, permissionsMatrice, resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles))
+  );
 
-      if (!overridePath && initialDeepLinkRef.current) {
-        initialDeepLinkRef.current = '';
-      }
+  // Gestion stabilisée du Deep Linking (ne re-déclenche jamais sur les rafraîchissements de profileData)
+  useAppDeepLinking({
+    isVitrineMode,
+    userUid: user?.uid || null,
+    hasProfile: Boolean(profileData),
+    canUserAccessTresorerie: canUserAccessTresorerieForDeepLink,
+    initialDeepLinkRef,
+    setCurrentPole,
+    setCurrentTab,
+    setCurrentRoute,
+    setForumInitialTab,
+    setActiveConversationId,
+    setActivePrivateChatUserId
+  });
 
-      const { searchParams, targetFromQuery } = extractDeepLinkTarget(rawPath);
-      if (targetFromQuery) {
-        searchParams.delete('target');
-        searchParams.delete('redirect');
-        searchParams.delete('url');
-        searchParams.delete('destination');
-      }
-
-      const resolved = resolveInternalDestination(rawPath, { hasAccessTresorerie: canUserAccessTresorerie });
-      const eventId = resolved?.eventId || null;
-      const threadId = resolved?.threadId || null;
-
-      if (resolved) {
-        setCurrentPole(resolved.poleId);
-        setCurrentTab(resolved.tabId);
-
-        if (resolved.tabId === 'agenda') {
-          if (eventId) searchParams.set('eventId', eventId);
-          if (resolved.eventTab) searchParams.set('tab', resolved.eventTab);
-        } else if (resolved.tabId === 'forum') {
-          if (resolved.forumInitialTab) setForumInitialTab(resolved.forumInitialTab);
-          if (resolved.conversationId) setActiveConversationId(resolved.conversationId);
-          if (resolved.chatUserId) setActivePrivateChatUserId(resolved.chatUserId);
-          if (threadId) searchParams.set('threadId', threadId);
-        } else if (resolved.scrollToId) {
-          setTimeout(() => {
-            document.getElementById(resolved.scrollToId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }, 150);
-        }
-      }
-
-      setCurrentRoute('/app');
-      const finalQuery = searchParams.toString();
-      const finalUrl = '/app' + (finalQuery ? `?${finalQuery}` : '');
-      if (typeof window !== 'undefined') {
-        const nextHistoryState = {
-          ...(window.history.state || {}),
-          ...(resolved ? { currentPole: resolved.poleId, currentTab: resolved.tabId } : {}),
-          eventId,
-          threadId
-        };
-        window.history.replaceState(nextHistoryState, '', finalUrl);
-        if (eventId) {
-          window.dispatchEvent(new PopStateEvent('popstate', { state: nextHistoryState }));
-        }
-      }
-    };
-
-    handleDeepLinkNavigation();
-
-    const handlePopState = () => handleDeepLinkNavigation();
-    window.addEventListener('popstate', handlePopState);
-
-    const handleSWMessage = (event) => {
-      if (event.data && event.data.type === 'NOTIFICATION_CLICK' && event.data.url) {
-        handleDeepLinkNavigation(event.data.url);
-      }
-    };
-    navigator.serviceWorker?.addEventListener('message', handleSWMessage);
-
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-      navigator.serviceWorker?.removeEventListener('message', handleSWMessage);
-    };
-  }, [isVitrineMode, user, profileData, isSystemOrSuperAdminOrMestre, isMasterKeyActive, permissionsMatrice, tagsDisponibles]);
+  const handleCloseMestreEventDetails = useCallback(() => setActiveMestreEventDetails(null), []);
 
   // Synchroniser le compteur de messages non lus (hors Vitrine publique)
   useEffect(() => {
@@ -2259,11 +2199,12 @@ export default function App() {
                 <ErrorBoundary key={`${currentPole || 'accueil'}-${currentTab || 'principale'}`} resetKey={`${currentPole || 'accueil'}-${currentTab || 'principale'}`} title={`Pôle ${currentPole || 'Accueil'} - ${currentTab || 'Principale'}`}>
                 {activeMestreEventDetails ? (
                   <EventDetails 
+                    key={activeMestreEventDetails.id}
                     event={activeMestreEventDetails}
                     user={user}
                     profileData={profileData}
                     onNavigateToView={handleNavigateToView}
-                    onClose={() => setActiveMestreEventDetails(null)}
+                    onClose={handleCloseMestreEventDetails}
                     onGoToStageLayoutEditor={handleGoToStageLayoutEditor}
                   />
                 ) : currentTab === 'profil' ? (

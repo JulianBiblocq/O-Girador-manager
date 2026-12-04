@@ -22,11 +22,17 @@ import {
   getDefaultPrivacyForTargetGroup
 } from '../../utils/reunionPrivacyUtils';
 import ReunionPrivacyBadge from '../agenda/ReunionPrivacyBadge';
+import { useEventReportDraft } from '../../hooks/useEventReportDraft';
+import { useReportMembersAndTags } from '../../hooks/useReportMembersAndTags';
 
 export default function EventReportSection({ event, user, profileData, associationSettings }) {
   const { t } = useTranslation();
   const { confirm } = useConfirm();
-  const [localPoints, setLocalPoints] = useState([]);
+  const {
+    localPoints, latestPointsRef, isDirty, isDraftRestored, draftContainerRef,
+    handleNotesChange, appendSpeechToPoint, mutateLocalPoints,
+    markSavedIfCurrent, getCurrentEditVersion, discardRestoredDraft
+  } = useEventReportDraft(event);
   const [newPointTitle, setNewPointTitle] = useState('');
   const [activeMicPointId, setActiveMicPointId] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -42,8 +48,8 @@ export default function EventReportSection({ event, user, profileData, associati
   const autoValidatedRef = useRef(false);
 
   // Données membres et étiquettes pour la sélection SaaS du collège de validation
-  const [members, setMembers] = useState([]);
-  const [availableTags, setAvailableTags] = useState([]);
+  const targetGroupId = event?.groupId || profileData?.groupId || user?.groupId || '';
+  const { members, availableTags } = useReportMembersAndTags(targetGroupId);
 
   // Mode de validation et sélection des relecteurs ('all_presents' | 'present_by_tags' | 'custom_users')
   const [validationMode, setValidationMode] = useState(
@@ -128,6 +134,7 @@ export default function EventReportSection({ event, user, profileData, associati
       });
       setApprovals(approvalsToPublish);
       setReportStatus('publie');
+      markSavedIfCurrent(getCurrentEditVersion());
 
       if (!isAutomatic) {
         alert("Le compte-rendu a été définitivement validé, publié au Varal et le PDF officiel a été généré !");
@@ -162,15 +169,6 @@ export default function EventReportSection({ event, user, profileData, associati
     }
   }, [reportStatus, event?.autoValidateAfter7Days, event?.compteRenduAutoValidateAt, approvals, isSaving]);
 
-  // Synchronize local points with Firestore pointsOrdreDuJour
-  useEffect(() => {
-    if (event.pointsOrdreDuJour) {
-      setLocalPoints(event.pointsOrdreDuJour);
-    } else {
-      setLocalPoints([]);
-    }
-  }, [event.pointsOrdreDuJour]);
-
   // Clean up speech recognition on unmount
   useEffect(() => {
     return () => {
@@ -194,77 +192,6 @@ export default function EventReportSection({ event, user, profileData, associati
       setSelectedValidationTags(event.compteRenduValidationTags);
     }
   }, [event?.compteRenduValidationTags]);
-
-  // Chargement des membres et des étiquettes disponibles de l'association
-  useEffect(() => {
-    const targetGroupId = event?.groupId || profileData?.groupId || user?.groupId;
-    if (!targetGroupId) return;
-
-    let isMounted = true;
-    const usersRef = collection(db, 'users');
-    const qUsers = query(usersRef, where('groupId', '==', targetGroupId));
-
-    getDocs(qUsers).then((snap) => {
-      if (!isMounted) return;
-      const fetchedMembers = [];
-      const tagsMap = new Map();
-
-      snap.forEach((docSnap) => {
-        const uData = { id: docSnap.id, uid: docSnap.id, ...docSnap.data() };
-        fetchedMembers.push(uData);
-
-        const effTags = getEffectiveMemberTags(uData);
-        effTags.forEach((t) => {
-          const raw = typeof t === 'object' ? (t.nomM || t.nom || t.label || t.id || '') : String(t);
-          const canonical = getCanonicalTagKey(t);
-          if (canonical && !tagsMap.has(canonical)) {
-            tagsMap.set(canonical, raw || canonical);
-          }
-        });
-      });
-
-      setMembers(fetchedMembers);
-
-      // Charger les étiquettes personnalisées de l'association
-      const assocRef = query(collection(db, 'associations'), where('__name__', '==', targetGroupId));
-      getDocs(assocRef).then((assocSnap) => {
-        if (!isMounted) return;
-        if (!assocSnap.empty) {
-          const assocData = assocSnap.docs[0].data();
-          if (Array.isArray(assocData.tagsDisponibles)) {
-            assocData.tagsDisponibles.forEach((t) => {
-              const raw = typeof t === 'object' ? (t.nomM || t.nom || t.label || t.id || '') : String(t);
-              const canonical = getCanonicalTagKey(t);
-              if (canonical && !tagsMap.has(canonical)) {
-                tagsMap.set(canonical, raw || canonical);
-              }
-            });
-          }
-        }
-
-        // Assurer la présence des badges institutionnels clés
-        if (!tagsMap.has('ca')) tagsMap.set('ca', 'CA');
-        if (!tagsMap.has('bureau')) tagsMap.set('bureau', 'Bureau');
-
-        const tagsList = Array.from(tagsMap.entries()).map(([key, label]) => ({
-          id: key,
-          label
-        }));
-        setAvailableTags(tagsList);
-      }).catch((assocErr) => {
-        console.warn("EventReportSection - Erreur lecture association tags :", assocErr);
-        if (!tagsMap.has('ca')) tagsMap.set('ca', 'CA');
-        if (!tagsMap.has('bureau')) tagsMap.set('bureau', 'Bureau');
-        setAvailableTags(Array.from(tagsMap.entries()).map(([k, l]) => ({ id: k, label: l })));
-      });
-    }).catch((err) => {
-      console.error("EventReportSection - Erreur chargement membres :", err);
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [event?.groupId, profileData?.groupId, user?.groupId]);
 
   // Résolution en temps réel des relecteurs désignés avant soumission
   const resolvedValidators = useMemo(() => {
@@ -386,17 +313,18 @@ export default function EventReportSection({ event, user, profileData, associati
       notesCR: ''
     };
 
-    const updatedPoints = [...localPoints, newPoint];
-    setLocalPoints(updatedPoints);
+    const { updatedPoints, version } = mutateLocalPoints((prev) => [...prev, newPoint]);
     setNewPointTitle('');
 
     try {
       const eventRef = doc(db, 'events', event.id);
       await updateDoc(eventRef, {
         pointsOrdreDuJour: updatedPoints,
+        compteRenduUpdatedAt: new Date().toISOString(),
         // Auto définir to brouillon if first point is added and status is empty
         ...(reportStatus === '' ? { compteRenduStatus: 'brouillon' } : {})
       });
+      markSavedIfCurrent(version);
     } catch (err) {
       console.error("Error adding point:", err);
       alert("Erreur lors de l'ajout du point à l'ordre du jour.");
@@ -443,15 +371,16 @@ export default function EventReportSection({ event, user, profileData, associati
       notesCR: ""
     };
 
-    const updatedPoints = [...localPoints, freePoint];
-    setLocalPoints(updatedPoints);
+    const { updatedPoints, version } = mutateLocalPoints((prev) => [...prev, freePoint]);
 
     try {
       const eventRef = doc(db, 'events', event.id);
       await updateDoc(eventRef, {
         pointsOrdreDuJour: updatedPoints,
+        compteRenduUpdatedAt: new Date().toISOString(),
         ...(reportStatus === '' ? { compteRenduStatus: 'brouillon' } : {})
       });
+      markSavedIfCurrent(version);
     } catch (err) {
       console.error("EventReportSection - Erreur initialisation CR libre :", err);
       alert("Erreur lors de l'initialisation du compte-rendu.");
@@ -466,13 +395,15 @@ export default function EventReportSection({ event, user, profileData, associati
 
   const handleSavePointTitle = async (pointId) => {
     if (!editingPointTitle.trim()) return;
-    const updated = localPoints.map(p => p.id === pointId ? { ...p, titre: editingPointTitle.trim() } : p);
-    setLocalPoints(updated);
+    const { updatedPoints: updated, version } = mutateLocalPoints((prev) =>
+      prev.map(p => p.id === pointId ? { ...p, titre: editingPointTitle.trim() } : p)
+    );
     setEditingPointId(null);
 
     try {
       const eventRef = doc(db, 'events', event.id);
-      await updateDoc(eventRef, { pointsOrdreDuJour: updated });
+      await updateDoc(eventRef, { pointsOrdreDuJour: updated, compteRenduUpdatedAt: new Date().toISOString() });
+      markSavedIfCurrent(version);
     } catch (err) {
       console.error("Error updating point title:", err);
     }
@@ -489,12 +420,12 @@ export default function EventReportSection({ event, user, profileData, associati
     });
     if (!confirmDelete) return;
 
-    const updated = localPoints.filter(p => p.id !== pointId);
-    setLocalPoints(updated);
+    const { updatedPoints: updated, version } = mutateLocalPoints((prev) => prev.filter(p => p.id !== pointId));
 
     try {
       const eventRef = doc(db, 'events', event.id);
-      await updateDoc(eventRef, { pointsOrdreDuJour: updated });
+      await updateDoc(eventRef, { pointsOrdreDuJour: updated, compteRenduUpdatedAt: new Date().toISOString() });
+      markSavedIfCurrent(version);
     } catch (err) {
       console.error("Error deleting point:", err);
     }
@@ -506,16 +437,18 @@ export default function EventReportSection({ event, user, profileData, associati
     if (direction === 'down' && index === localPoints.length - 1) return;
 
     const targetIndex = direction === 'up' ? index - 1 : index + 1;
-    const updated = [...localPoints];
-    const temp = updated[index];
-    updated[index] = updated[targetIndex];
-    updated[targetIndex] = temp;
-
-    setLocalPoints(updated);
+    const { updatedPoints: updated, version } = mutateLocalPoints((prev) => {
+      const copy = [...prev];
+      const temp = copy[index];
+      copy[index] = copy[targetIndex];
+      copy[targetIndex] = temp;
+      return copy;
+    });
 
     try {
       const eventRef = doc(db, 'events', event.id);
-      await updateDoc(eventRef, { pointsOrdreDuJour: updated });
+      await updateDoc(eventRef, { pointsOrdreDuJour: updated, compteRenduUpdatedAt: new Date().toISOString() });
+      markSavedIfCurrent(version);
     } catch (err) {
       console.error("Error reordering points:", err);
     }
@@ -567,22 +500,17 @@ export default function EventReportSection({ event, user, profileData, associati
         }
 
         if (finalTranscript) {
-          setLocalPoints(prev => {
-            const updated = prev.map(p => {
-              if (p.id === pointId) {
-                const currentNotes = p.notesCR || '';
-                const separator = currentNotes ? ' ' : '';
-                return { ...p, notesCR: currentNotes + separator + finalTranscript.trim() };
-              }
-              return p;
-            });
-            // Auto-enregistrer mettre à jour to firestore when speech adds text
+          const result = appendSpeechToPoint(pointId, finalTranscript);
+          if (result) {
+            // Auto-sauvegarde réseau hors updater : sa résolution ne réécrit jamais dans le textarea
             const eventRef = doc(db, 'events', event.id);
-            updateDoc(eventRef, { pointsOrdreDuJour: updated }).catch(err => {
-              console.error("Speech autosave error:", err);
-            });
-            return updated;
-          });
+            updateDoc(eventRef, {
+              pointsOrdreDuJour: result.updatedPoints,
+              compteRenduUpdatedAt: new Date().toISOString()
+            })
+              .then(() => { markSavedIfCurrent(result.version); })
+              .catch(err => { console.error("Speech autosave error:", err); });
+          }
         }
       };
 
@@ -591,20 +519,19 @@ export default function EventReportSection({ event, user, profileData, associati
     }
   };
 
-  // Gérer local text change in textarea
-  const handleNotesChange = (pointId, value) => {
-    setLocalPoints(prev => prev.map(p => p.id === pointId ? { ...p, notesCR: value } : p));
-  };
-
-  // Explicit draft enregistrer
+  // Explicit draft enregistrer (ne réinitialise isDirty qu'une fois updateDoc confirmé)
   const handleSaveDraft = async () => {
     setIsSaving(true);
+    const saveVersion = getCurrentEditVersion();
+    const pointsToSave = latestPointsRef.current;
     try {
       const eventRef = doc(db, 'events', event.id);
       await updateDoc(eventRef, {
-        pointsOrdreDuJour: localPoints,
-        compteRenduStatus: 'brouillon'
+        pointsOrdreDuJour: pointsToSave,
+        compteRenduStatus: 'brouillon',
+        compteRenduUpdatedAt: new Date().toISOString()
       });
+      markSavedIfCurrent(saveVersion);
       setReportStatus('brouillon');
       alert(t('agenda.reportSaved') || "Compte-rendu enregistré avec succès !");
     } catch (err) {
@@ -632,6 +559,8 @@ export default function EventReportSection({ event, user, profileData, associati
     if (!confirmSubmit) return;
 
     setIsSaving(true);
+    const saveVersion = getCurrentEditVersion();
+    const pointsToSave = latestPointsRef.current;
     try {
       const eventRef = doc(db, 'events', event.id);
       const nowIso = new Date().toISOString();
@@ -640,16 +569,18 @@ export default function EventReportSection({ event, user, profileData, associati
         : null;
 
       await updateDoc(eventRef, {
-        pointsOrdreDuJour: localPoints,
+        pointsOrdreDuJour: pointsToSave,
         compteRenduStatus: 'attente_relecture',
         compteRenduApprovals: {}, // Réinitialiser approvals for new review cycle
         autoValidateAfter7Days: Boolean(autoValidateAfter7Days),
         compteRenduSubmittedAt: nowIso,
+        compteRenduUpdatedAt: nowIso,
         compteRenduAutoValidateAt: autoValidateAtIso,
         compteRenduValidationMode: validationMode,
         compteRenduValidationTags: validationMode === 'present_by_tags' ? selectedValidationTags : [],
         compteRenduValidators: resolvedValidators
       });
+      markSavedIfCurrent(saveVersion);
       setApprovals({});
       setReportStatus('attente_relecture');
       
@@ -868,7 +799,8 @@ export default function EventReportSection({ event, user, profileData, associati
   // Moderate suggestion from member (Secretary/Admin action)
   const handleModerateSuggestion = async (suggestionId, action, reponseText) => {
     const suggestions = event.suggestionsOrdreDuJour || [];
-    let points = event.pointsOrdreDuJour || [];
+    let points = latestPointsRef.current;
+    let saveVersion = getCurrentEditVersion();
 
     const updatedSuggestions = suggestions.map(s => {
       if (s.id === suggestionId) {
@@ -889,7 +821,9 @@ export default function EventReportSection({ event, user, profileData, associati
           titre: target.titre,
           notesCR: ''
         };
-        points = [...points, newPoint];
+        const res = mutateLocalPoints((prev) => [...prev, newPoint]);
+        points = res.updatedPoints;
+        saveVersion = res.version;
       }
     }
 
@@ -898,8 +832,10 @@ export default function EventReportSection({ event, user, profileData, associati
       await updateDoc(eventRef, {
         suggestionsOrdreDuJour: updatedSuggestions,
         pointsOrdreDuJour: points,
+        compteRenduUpdatedAt: new Date().toISOString(),
         ...(reportStatus === '' && action === 'valide' ? { compteRenduStatus: 'brouillon' } : {})
       });
+      markSavedIfCurrent(saveVersion);
       alert(action === 'valide' ? "Suggestion validée et ajoutée à l'ordre du jour !" : "Suggestion refusée.");
     } catch (err) {
       console.error("Error moderating suggestion:", err);
@@ -1093,7 +1029,15 @@ export default function EventReportSection({ event, user, profileData, associati
       {/* 2. Affichage des points (DRAFT/EDIT MODE - ADMIN ONLY) */}
       {(reportStatus === '' || reportStatus === 'brouillon') ? (
         isAdmin ? (
-          <div className="flex flex-col gap-4">
+          <div ref={draftContainerRef} className="flex flex-col gap-4">
+            {isDraftRestored && (
+              <div className="px-3 py-1.5 rounded bg-amber-50 border border-[var(--color-cordel-ocre)] text-amber-950 text-[11px] font-bold flex items-center justify-between gap-2">
+                <span>💾 Brouillon local non enregistré restauré</span>
+                <button type="button" onClick={discardRestoredDraft} className="underline text-[10px] font-black uppercase cursor-pointer">
+                  Ignorer
+                </button>
+              </div>
+            )}
             {localPoints.length === 0 ? (
               /* Encart d'accueil Tolérance Zéro-ODJ */
               <div className="p-5 bg-white/75 border-2 border-dashed border-cordel-master-dark/25 rounded-[6px_10px_5px_8px] text-center flex flex-col items-center gap-3">
@@ -1220,10 +1164,11 @@ export default function EventReportSection({ event, user, profileData, associati
                     </div>
 
                     <textarea
+                      data-report-notes-field="true"
                       value={point.notesCR || ''}
                       onChange={(e) => handleNotesChange(point.id, e.target.value)}
                       placeholder={t('agenda.reportPlaceholder') || "Saisissez des notes ou parlez après avoir démarré la dictée vocale..."}
-                      className="theme-input text-xs w-full min-h-[70px] font-medium leading-relaxed resize-y bg-white/70"
+                      className="theme-input text-xs w-full min-h-[70px] font-medium leading-relaxed resize-y bg-white/70 select-text"
                     />
 
                     {/* Affichage des propositions pour le rédacteur en mode édition */}
@@ -1297,7 +1242,7 @@ export default function EventReportSection({ event, user, profileData, associati
                       disabled={isSaving}
                       className="text-xs py-2 px-4 font-bold"
                     >
-                      {isSaving ? "⏳ Enregistrement..." : (t('agenda.btnSaveReport') ? `💾 ${t('agenda.btnSaveReport')}` : "💾 Enregistrer le compte-rendu")}
+                      {isSaving ? "⏳ Enregistrement..." : (t('agenda.btnSaveReport') ? `💾 ${t('agenda.btnSaveReport')}` : "💾 Enregistrer le compte-rendu")}{isDirty && !isSaving ? ' •' : ''}
                     </CordelButton>
                     <CordelButton 
                       variant="ocre" 
@@ -1655,12 +1600,14 @@ export default function EventReportSection({ event, user, profileData, associati
               return { id: Date.now().toString() + Math.random().toString(36).substring(2, 5), titre: String(p), notesCR: '' };
             });
 
+            const { version } = mutateLocalPoints(formattedPoints);
             const eventRef = doc(db, 'events', event.id);
             await updateDoc(eventRef, {
               pointsOrdreDuJour: formattedPoints,
+              compteRenduUpdatedAt: new Date().toISOString(),
               ...(reportStatus === '' ? { compteRenduStatus: 'brouillon' } : {})
             });
-            setLocalPoints(formattedPoints);
+            markSavedIfCurrent(version);
 
             // Synchronisation si événement faisant partie d'un sondage
             if (event.pollGroupId) {

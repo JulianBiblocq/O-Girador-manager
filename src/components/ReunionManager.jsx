@@ -113,7 +113,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
           const foundLieu = lieux.find(l => l.id === defaultLieuId);
           if (foundLieu) {
             const fullLocationText = foundLieu.nom && foundLieu.adresse ? `${foundLieu.nom} - ${foundLieu.adresse}` : (foundLieu.adresse || foundLieu.nom);
-            setLieu(fullLocationText);
+            setLieu((prev) => (prev === 'Salle de réunion / En ligne' || !prev ? fullLocationText : prev));
           }
         }
       }
@@ -429,11 +429,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
             <ReunionPrivacyBadge event={selectedEvent} tagsDisponibles={tagsDisponibles} showPublic={true} />
           </CordelCard>
           
-          <EventReportSection 
-            event={selectedEvent} 
-            user={user} 
-            profileData={profileData} 
-          />
+          <EventReportSection key={selectedEvent.id} event={selectedEvent} user={user} profileData={profileData} />
         </div>
       ) : (
         /* Vue Liste + Formulaire de Création (40% gauche / 60% droite sur Desktop) */
