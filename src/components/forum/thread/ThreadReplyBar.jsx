@@ -5,15 +5,13 @@ import EmojiPickerPopover, { EmojiQuickRow } from '../EmojiPickerPopover';
 import { MentionDropdown, getMentionQueryAtCursor, filterUsersByMentionQuery } from '../MentionAutocomplete';
 import { getTagId } from '../../../utils/tagUtils';
 import VoiceDictationButton from '../../common/VoiceDictationButton';
+import ReplyMobileToolsMenu from './ReplyMobileToolsMenu';
+import EcoVideoCaptureModal from '../video/EcoVideoCaptureModal';
+import PendingVideoAttachmentBar from '../video/PendingVideoAttachmentBar';
 
-/**
- * Composant de barre de réponse dockée en bas d'écran.
- * Propose deux modes ergonomiques :
- * - Mode compact : saisie ultra-rapide façon messagerie instantanée avec émojis directs et autocomplétion @
- * - Mode étendu : éditeur enrichi TipTap, sélection de groupe ciblé, tags de mention et ajout de sondage
- */
 // Vérifie si le message contient du contenu effectif (texte non-vide ou élément multimédia)
-const hasValidContent = (text) => {
+const hasValidContent = (text, videoAttachment = null) => {
+  if (videoAttachment?.url) return true;
   if (!text) return false;
   const stripped = text.replace(/<[^>]*>/g, '').trim();
   return stripped.length > 0 || text.includes('<img') || text.includes('<a ');
@@ -23,6 +21,8 @@ export default function ThreadReplyBar({
   isReadOnly = false,
   replyText = '',
   setReplyText,
+  videoAttachment = null,
+  setVideoAttachment,
   sending = false,
   onSubmit,
   selectedTarget = '',
@@ -44,27 +44,10 @@ export default function ThreadReplyBar({
   const [isTargetingExpanded, setIsTargetingExpanded] = useState(false);
   const [isCompactEmojiOpen, setIsCompactEmojiOpen] = useState(false);
   const [isMobileToolsOpen, setIsMobileToolsOpen] = useState(false);
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [compactMentionQuery, setCompactMentionQuery] = useState(null);
   const compactInputRef = useRef(null);
-  const mobileToolsRef = useRef(null);
-
-  // Fermeture du tiroir popover mobile des outils lors d'un clic en dehors
-  React.useEffect(() => {
-    function handleClickOutside(event) {
-      if (!event || !event.target || !event.target.isConnected) return;
-      if (mobileToolsRef.current && !mobileToolsRef.current.contains(event.target)) {
-        setIsMobileToolsOpen(false);
-      }
-    }
-    if (isMobileToolsOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      document.addEventListener('touchstart', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('touchstart', handleClickOutside);
-    };
-  }, [isMobileToolsOpen]);
+  const effectiveGroupId = thread?.groupId || profileData?.groupId || user?.groupId || groupId || '';
 
   // Défilement automatique vers le bas lors du dépliage du champ de saisie
   React.useEffect(() => {
@@ -130,6 +113,12 @@ export default function ThreadReplyBar({
         </div>
       )}
 
+      <PendingVideoAttachmentBar
+        videoAttachment={videoAttachment}
+        onClear={() => setVideoAttachment && setVideoAttachment(null)}
+        disabled={sending}
+      />
+
       {!isReplyExpanded ? (
         /* Barre compacte fixée avec ligne d'émoticônes */
         <div className="flex flex-col gap-1">
@@ -174,114 +163,41 @@ export default function ThreadReplyBar({
             )}
 
             {/* 1. Mode mobile (< md) : Bouton d'action unique carré « + » rétractable */}
-            <div className="relative md:hidden shrink-0 mb-0.5" ref={mobileToolsRef}>
-              <button
-                type="button"
-                onClick={() => setIsMobileToolsOpen(prev => !prev)}
-                className={`w-7 h-7 flex items-center justify-center font-black text-sm rounded border transition-all cursor-pointer select-none ${
-                  isMobileToolsOpen
-                    ? 'bg-cordel-wood text-white border-encre-noire shadow-none scale-95'
-                    : 'bg-cordel-wood text-cordel-bg-light border-encre-noire hover:opacity-90 shadow-[1px_1px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px]'
-                }`}
-                title="Outils de réponse"
-                aria-expanded={isMobileToolsOpen}
-              >
-                <span className={`transition-transform duration-200 inline-block leading-none ${isMobileToolsOpen ? 'rotate-45' : ''}`}>＋</span>
-              </button>
-
-              {/* Popover flottant des 4 outils sur mobile */}
-              {isMobileToolsOpen && (
-                <div className="absolute bottom-10 left-0 z-40 bg-cordel-bg-light border-2 border-encre-noire p-2 rounded-[6px_8px_6px_8px] shadow-[3px_3px_0px_0px_#181716] flex flex-col gap-1.5 min-w-[200px] animate-fade-in text-left">
-                  <div className="text-[8px] font-black uppercase tracking-wider text-cordel-wood border-b border-dashed border-encre-noire/20 pb-1 mb-0.5 select-none">
-                    Outils de réponse
-                  </div>
-
-                  {/* 1. Émojis */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMobileToolsOpen(false);
-                      setIsCompactEmojiOpen(prev => !prev);
-                    }}
-                    className="flex items-center gap-2.5 p-1.5 rounded hover:bg-neutral-200/60 dark:hover:bg-neutral-800/60 transition-colors text-left w-full cursor-pointer text-xs font-bold text-encre-noire"
-                  >
-                    <span className="text-sm shrink-0">😀</span>
-                    <span className="truncate">Émojis</span>
-                  </button>
-
-                  {/* 2. Pièce jointe / Photo */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMobileToolsOpen(false);
-                      setIsReplyExpanded(true);
-                    }}
-                    className="flex items-center gap-2.5 p-1.5 rounded hover:bg-neutral-200/60 dark:hover:bg-neutral-800/60 transition-colors text-left w-full cursor-pointer text-xs font-bold text-encre-noire"
-                  >
-                    <span className="text-sm shrink-0">📎</span>
-                    <span className="truncate">Pièce jointe / Photo</span>
-                  </button>
-
-                  {/* 3. Options avancées / Formatage */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMobileToolsOpen(false);
-                      setIsReplyExpanded(true);
-                    }}
-                    className="flex items-center gap-2.5 p-1.5 rounded hover:bg-neutral-200/60 dark:hover:bg-neutral-800/60 transition-colors text-left w-full cursor-pointer text-xs font-bold text-encre-noire"
-                  >
-                    <span className="text-sm shrink-0">📝</span>
-                    <span className="truncate">Formatage enrichi</span>
-                  </button>
-
-                  {/* 4. Sondage */}
-                  {onOpenAddPoll && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMobileToolsOpen(false);
-                        onOpenAddPoll();
-                      }}
-                      className="flex items-center gap-2.5 p-1.5 rounded hover:bg-neutral-200/60 dark:hover:bg-neutral-800/60 transition-colors text-left w-full cursor-pointer text-xs font-bold text-encre-noire"
-                    >
-                      <span className="text-sm shrink-0">📊</span>
-                      <span className="truncate">Sondage</span>
-                    </button>
-                  )}
-
-                  {/* 5. Micro / Dictée vocale */}
-                  <div className="flex items-center justify-between p-1.5 rounded hover:bg-neutral-200/60 dark:hover:bg-neutral-800/60 transition-colors">
-                    <span className="text-xs font-bold text-encre-noire flex items-center gap-2.5">
-                      <span className="text-sm shrink-0">🎙️</span>
-                      <span>Dictée vocale</span>
-                    </span>
-                    <VoiceDictationButton
-                      size="sm"
-                      onTranscript={(spokenText) => {
-                        setReplyText(prev => {
-                          const trimmed = (prev || '').trim();
-                          return trimmed ? `${trimmed} ${spokenText}` : spokenText;
-                        });
-                        setIsMobileToolsOpen(false);
-                      }}
-                      disabled={sending}
-                      title="Dicter votre message"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
+            <ReplyMobileToolsMenu
+              isOpen={isMobileToolsOpen}
+              setIsOpen={setIsMobileToolsOpen}
+              onToggleEmoji={() => setIsCompactEmojiOpen((prev) => !prev)}
+              onOpenVideoCapture={() => setIsVideoModalOpen(true)}
+              onExpandEditor={() => setIsReplyExpanded(true)}
+              onOpenAddPoll={onOpenAddPoll}
+              onAppendTranscript={(spokenText) => {
+                setReplyText((prev) => {
+                  const trimmed = (prev || '').trim();
+                  return trimmed ? `${trimmed} ${spokenText}` : spokenText;
+                });
+              }}
+              sending={sending}
+            />
 
             {/* 2. Mode grand écran (>= md) : Affichage en ligne */}
             <div className="hidden md:flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsReplyExpanded(true)}
-                className="w-7 h-7 flex items-center justify-center font-black text-xs text-cordel-wood hover:text-encre-noire bg-cordel-bg hover:bg-white rounded border border-cordel-master-dark/30 cursor-pointer shrink-0 transition-all mb-0.5"
+                className="w-7 h-7 flex items-center justify-center font-black text-xs text-cordel-wood hover:text-encre-noire bg-cordel-bg hover:bg-cordel-hover rounded border border-cordel-master-dark/30 cursor-pointer shrink-0 transition-all mb-0.5"
                 title="Options de réponse (Groupe cible, mentions, mise en forme)"
               >
                 ➕
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsVideoModalOpen(true)}
+                className="h-7 px-1.5 flex items-center gap-1 font-black text-xs text-cordel-wood hover:text-encre-noire bg-cordel-bg hover:bg-cordel-hover rounded border border-cordel-master-dark/30 cursor-pointer shrink-0 transition-all mb-0.5 shadow-xs"
+                title={t && t('ecoVideo.filmBtnTooltip')}
+              >
+                <span>🎥</span>
+                <span className="text-[9.5px] uppercase tracking-wider hidden lg:inline">{(t && t('ecoVideo.filmShortLabel')) || 'Filmer'}</span>
               </button>
 
               <button
@@ -357,7 +273,7 @@ export default function ThreadReplyBar({
                 // Touche Entrée simple (sans Shift) : envoi du message si aucune suggestion de mention ouverte
                 if (e.key === 'Enter' && !e.shiftKey && !compactMentionQuery) {
                   e.preventDefault();
-                  if (!sending && hasValidContent(replyText)) {
+                  if (!sending && hasValidContent(replyText, videoAttachment)) {
                     onSubmit(e);
                   }
                 }
@@ -369,7 +285,7 @@ export default function ThreadReplyBar({
             <CordelButton
               type="submit"
               variant="ocre"
-              disabled={sending || !hasValidContent(replyText)}
+              disabled={sending || !hasValidContent(replyText, videoAttachment)}
               className="text-xs px-3 py-1 uppercase font-bold tracking-wider shrink-0 mb-0.5"
             >
               {sending ? "..." : "➤"}
@@ -470,11 +386,19 @@ export default function ThreadReplyBar({
               >
                 Mode compact
               </button>
+              <button
+                type="button"
+                onClick={() => setIsVideoModalOpen(true)}
+                className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-cordel-wood hover:text-encre-noire bg-cordel-bg hover:bg-cordel-hover rounded border border-cordel-master-dark/30 cursor-pointer transition-all flex items-center gap-1 shadow-xs"
+                title={t && t('ecoVideo.filmBtnTooltip')}
+              >
+                <span>{(t && t('ecoVideo.filmBtn')) || '🎥 Filmer'}</span>
+              </button>
               {onOpenAddPoll && (
                 <button
                   type="button"
                   onClick={onOpenAddPoll}
-                  className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-cordel-wood hover:text-encre-noire bg-cordel-bg hover:bg-white rounded border border-cordel-master-dark/30 cursor-pointer transition-all flex items-center gap-1 shadow-xs"
+                  className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-cordel-wood hover:text-encre-noire bg-cordel-bg hover:bg-cordel-hover rounded border border-cordel-master-dark/30 cursor-pointer transition-all flex items-center gap-1 shadow-xs"
                 >
                   <span>📊</span>
                   <span>Sondage</span>
@@ -484,7 +408,7 @@ export default function ThreadReplyBar({
             <CordelButton
               variant="ocre"
               useExtremeBorder={true}
-              disabled={sending || !hasValidContent(replyText)}
+              disabled={sending || !hasValidContent(replyText, videoAttachment)}
               className="text-xs px-5 py-2 uppercase font-bold tracking-widest"
             >
               {sending ? (t && t('forum.sendingMsg')) : ((t && t('common.send')) || "Envoyer")}
@@ -492,6 +416,15 @@ export default function ThreadReplyBar({
           </div>
         </div>
       )}
+
+      <EcoVideoCaptureModal
+        isOpen={isVideoModalOpen}
+        onClose={() => setIsVideoModalOpen(false)}
+        groupId={effectiveGroupId}
+        defaultTitle={thread?.titre || ''}
+        defaultPupitreId={selectedTarget || null}
+        onVideoReady={(att) => setVideoAttachment && setVideoAttachment(att)}
+      />
     </form>
   );
 }

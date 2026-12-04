@@ -41,11 +41,7 @@ export function isPushCooldownActive(threadOrTimestamp, cooldownMs = PUSH_COOLDO
 export function sanitizeFirestoreObject(input) {
   if (input === undefined) return null;
   if (input === null || typeof input !== 'object') return input;
-  if (Array.isArray(input)) {
-    return input
-      .filter((item) => item !== undefined)
-      .map((item) => sanitizeFirestoreObject(item));
-  }
+  if (Array.isArray(input)) return input.filter((item) => item !== undefined).map((item) => sanitizeFirestoreObject(item));
   const cleaned = {};
   Object.entries(input).forEach(([key, val]) => {
     if (val !== undefined) {
@@ -116,7 +112,7 @@ export function resolveEffectiveMessageLectures(thread, reply) {
 export async function dispatchThreadReplyNotifications({
   thread, threadId, threadChannel, user, profileData,
   allUsers = [], activeTagsDisponibles = [], replyText = '',
-  selectedTarget = '', detectedMentionIds = [], allowChannelPush = true
+  selectedTarget = '', detectedMentionIds = [], allowChannelPush = true, videoAttachment = null
 }) {
   const effectiveGroupId = canonicalizeGroupId(profileData?.groupId || thread?.groupId);
   const fetchedMembers = await getActiveGroupMembers(effectiveGroupId, user?.uid);
@@ -151,7 +147,8 @@ export async function dispatchThreadReplyNotifications({
 
   const senderName = `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || 'Un membre';
   const cleanMsg = (replyText || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  const snippet = cleanMsg.length > 80 ? `${cleanMsg.slice(0, 80)}...` : cleanMsg;
+  const effectiveMsg = cleanMsg || (videoAttachment?.title ? `🎬 ${videoAttachment.title}` : '');
+  const snippet = effectiveMsg.length > 80 ? `${effectiveMsg.slice(0, 80)}...` : effectiveMsg;
 
   const notifPromises = Array.from(notifRecipientIds).map((recipientId) => {
     const isMentioned = detectedMentionIds.includes(recipientId);

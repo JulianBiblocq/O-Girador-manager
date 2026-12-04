@@ -3,7 +3,7 @@
  * Prend en charge le Mode Strict (Navigation Normale quotidienne selon les étiquettes effectives)
  * et le Mode Intervention (Break-Glass / Passe-partout technique complet pour Super-Admin).
  */
-import { getTagId, findTagObject } from './tagUtils.js';
+import { getTagId, findTagObject, resolvePupitreForInstrument } from './tagUtils.js';
 import { getEffectiveMemberTags, getCanonicalTagKey, isMemberCaOrBureau } from './memberUtils.js';
 
 /**
@@ -712,19 +712,25 @@ export function isUserModeratorOrAdmin(profileData, breakGlassActive = false) {
  * @returns {boolean} true si le membre est autorisé
  */
 export function checkUserAccessToList(allowedList = ['all'], userRole = 'membre', userTags = [], tagsAvailable = [], breakGlassActive = false) {
+  const profileObj = userRole && typeof userRole === 'object' ? userRole : null;
+  const cleanRole = String(profileObj ? (profileObj.role || 'membre') : (userRole || '')).toLowerCase().trim();
+
   // Mode intervention (Break-Glass) : déverrouillage pour super-admin
-  if (breakGlassActive && (userRole === 'super-admin' || userRole === 'admin')) {
+  if (breakGlassActive && (cleanRole === 'super-admin' || cleanRole === 'admin' || profileObj?.isSystemAdmin)) {
     return true;
   }
 
   if (!Array.isArray(allowedList) || allowedList.length === 0) return true;
   if (allowedList.includes('all')) return true;
 
-  const cleanRole = (userRole || '').toLowerCase().trim();
+  const extraProfileInstruments = profileObj
+    ? [profileObj.instrumentPrincipal, profileObj.instrument, ...(Array.isArray(profileObj.instrumentsJoues) ? profileObj.instrumentsJoues : [])].filter(Boolean)
+    : [];
+  const combinedTags = [...(userTags || []), ...extraProfileInstruments];
 
-  // Résolution exhaustive de toutes les variantes textuelles des étiquettes de l'utilisateur
+  // Résolution exhaustive de toutes les variantes textuelles des étiquettes et pupitres de l'utilisateur
   const allUserTagVariants = new Set();
-  (userTags || []).forEach(t => {
+  combinedTags.forEach(t => {
     if (!t) return;
     const directStr = typeof t === 'string' ? t : getTagId(t);
     if (directStr) {
@@ -732,6 +738,8 @@ export function checkUserAccessToList(allowedList = ['all'], userRole = 'membre'
       if (lower !== 'super-admin' && lower !== 'superadmin') {
         allUserTagVariants.add(lower);
         allUserTagVariants.add(lower.replace(/[.\-_]/g, '').trim());
+        const canonPupitre = resolvePupitreForInstrument(directStr).toLowerCase().trim();
+        if (canonPupitre && canonPupitre !== 'super-admin' && canonPupitre !== 'superadmin') allUserTagVariants.add(canonPupitre);
       }
     }
     if (typeof t === 'object') {
@@ -825,34 +833,25 @@ export function checkUserAccessToList(allowedList = ['all'], userRole = 'membre'
   }
 
   // Assimilation exhaustive des variantes de rôles adhérent(e) / élève au statut 'membre'
-  const MEMBER_ROLE_VARIANTS = [
-    'membre', 'membres',
-    'adherent', 'adhérent', 'adherents', 'adhérents',
-    'adherente', 'adhérente', 'adherentes', 'adhérentes',
-    'eleve', 'élève', 'eleves', 'élèves',
-    'batuqueiro', 'batuqueira', 'batuqueiros', 'batuqueiras'
-  ];
+  const MEMBER_ROLE_VARIANTS = ['membre', 'membres', 'adherent', 'adhérent', 'adherents', 'adhérents', 'adherente', 'adhérente', 'adherentes', 'adhérentes', 'eleve', 'élève', 'eleves', 'élèves', 'batuqueiro', 'batuqueira', 'batuqueiros', 'batuqueiras'];
   const isMemberRole = MEMBER_ROLE_VARIANTS.includes(cleanRole);
 
-  // 3. Correspondance directe de rôle système (en mode normal, super-admin n'accorde pas d'accès automatique)
+  // 3. Accès Mestre / Admin aux salons restreints par pupitre (hors Bureau et CA déjà filtrés ci-dessus)
+  if (cleanRole === 'mestre' || cleanRole === 'admin') return true;
   if (cleanRole !== 'super-admin' && cleanRole !== 'superadmin') {
     if (allowedList.some(r => {
       const target = String(r).toLowerCase().trim();
-      if (target === cleanRole) return true;
-      if (MEMBER_ROLE_VARIANTS.includes(target) && isMemberRole) return true;
-      return false;
-    })) {
-      return true;
-    }
+      return target === cleanRole || (MEMBER_ROLE_VARIANTS.includes(target) && isMemberRole);
+    })) return true;
   }
 
-  // 4. Vérification générique pour les autres salons (pupitres, groupes de travail...)
+  // 4. Vérification générique pour les salons pupitres et groupes de travail (avec résolution canonique)
   return allowedList.some(allowedItem => {
     const targetLower = String(allowedItem).toLowerCase().trim();
-    if (targetLower === 'admin') {
-      return tagVariantsArray.some(t => matchesAllowedKeyword(t, 'admin'));
-    }
+    if (targetLower === 'admin') return tagVariantsArray.some(t => matchesAllowedKeyword(t, 'admin'));
     if (tagVariantsArray.includes(targetLower)) return true;
+    const canonTarget = resolvePupitreForInstrument(targetLower).toLowerCase().trim();
+    if (canonTarget && tagVariantsArray.includes(canonTarget)) return true;
     return tagVariantsArray.some(t => t.includes(targetLower));
   });
 }
@@ -906,11 +905,8 @@ export function canUserWriteInForumChannel(
     : (profileData?.tags || []);
 
   // Inclusion transparente des instruments / pupitres de l'adhérent(e)
-  const userInstruments = [
-    profileData?.instrument,
-    ...(Array.isArray(profileData?.instrumentsJoues) ? profileData.instrumentsJoues : [])
-  ].filter(Boolean);
-
+  const rawInsts = [profileData?.instrumentPrincipal, profileData?.instrument, ...(Array.isArray(profileData?.instrumentsJoues) ? profileData.instrumentsJoues : [])].filter(Boolean);
+  const userInstruments = [...rawInsts, ...rawInsts.map((i) => resolvePupitreForInstrument(i)).filter(Boolean)];
   const userTags = Array.from(new Set([...baseUserTags, ...userInstruments]));
 
   const writeList = channel.writeRoles || channel.allowedRoles || ['all'];
@@ -956,11 +952,8 @@ export function canUserReadForumChannel(
     ? resolvedEffectiveUserTags
     : (profileData?.tags || []);
 
-  const userInstruments = [
-    profileData?.instrument,
-    ...(Array.isArray(profileData?.instrumentsJoues) ? profileData.instrumentsJoues : [])
-  ].filter(Boolean);
-
+  const rawInsts = [profileData?.instrumentPrincipal, profileData?.instrument, ...(Array.isArray(profileData?.instrumentsJoues) ? profileData.instrumentsJoues : [])].filter(Boolean);
+  const userInstruments = [...rawInsts, ...rawInsts.map((i) => resolvePupitreForInstrument(i)).filter(Boolean)];
   const userTags = Array.from(new Set([...baseUserTags, ...userInstruments]));
 
   // Sécurité absolue pour le salon Bureau : strictement restreint aux membres du Bureau

@@ -14,6 +14,9 @@ import {
 } from '../utils/inAppNotificationService';
 import { getEffectiveMemberTags } from '../utils/memberUtils';
 import CreateThreadPollSection from './forum/CreateThreadPollSection';
+import EcoVideoCaptureModal from './forum/video/EcoVideoCaptureModal';
+import PendingVideoAttachmentBar from './forum/video/PendingVideoAttachmentBar';
+import { sanitizeFirestoreObject } from '../utils/forumThreadSyncUtils';
 import { getTagId } from '../utils/tagUtils';
 import { stripForbiddenMegaphones } from '../utils/sanitizeIcons';
 
@@ -21,6 +24,8 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
   const { t } = useTranslation();
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
+  const [videoAttachment, setVideoAttachment] = useState(null);
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [availableTargets, setAvailableTargets] = useState([]);
   const [tagsDisponibles, setTagsDisponibles] = useState([]);
   const [selectedTarget, setSelectedTarget] = useState('');
@@ -92,11 +97,12 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
     e.preventDefault();
     const cleanTitle = stripForbiddenMegaphones(title).trim();
     const cleanMessage = stripForbiddenMegaphones(message).trim();
-    if (!groupId || !cleanTitle || !cleanMessage) return;
+    const hasVideo = Boolean(videoAttachment?.url);
+    if (!effectiveGroupId || !cleanTitle || (!cleanMessage && !hasVideo)) return;
 
     setSaving(true);
     const nowIso = new Date().toISOString();
-    const targetChannelId = channelId || `${groupId}_general`;
+    const targetChannelId = channelId || `${effectiveGroupId}_general`;
     
     try {
       const authorName = `${profileData.prenom} ${profileData.nom}`;
@@ -122,7 +128,7 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
         titre: cleanTitle,
         categorie: currentChannelName,
         channelName: currentChannelName,
-        groupId: groupId,
+        groupId: effectiveGroupId,
         channelId: targetChannelId,
         auteurId: user.uid,
         authorId: user.uid,
@@ -147,9 +153,8 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
             message: cleanMessage,
             dateCreation: nowIso,
             targetTag: selectedTarget || null,
-            lectures: {
-              [user.uid]: { luLe: nowIso, nom: authorName }
-            }
+            lectures: { [user.uid]: { luLe: nowIso, nom: authorName } },
+            ...(hasVideo ? { videoAttachment: sanitizeFirestoreObject(videoAttachment) } : {})
           }
         ]
       });
@@ -164,7 +169,7 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
       try {
         const notifRecipientIds = new Set();
         const targetChannel = (channels || []).find((c) => c.id === targetChannelId);
-        const fetchedMembers = await getActiveGroupMembers(groupId, user.uid);
+        const fetchedMembers = await getActiveGroupMembers(effectiveGroupId, user.uid);
         const membersMap = new Map();
         (allUsers || []).forEach((u) => {
           if (u?.id && u.id !== user.uid && u.statut !== 'archive') membersMap.set(u.id, u);
@@ -181,13 +186,14 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
           notifRecipientIds.add(u.id);
         });
 
-        const plainText = cleanMessage.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const rawPlain = cleanMessage.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const plainText = rawPlain || (hasVideo ? `🎬 ${videoAttachment.title || cleanTitle}` : '');
         const snippet = plainText.length > 80 ? `${plainText.slice(0, 80)}...` : plainText;
         const channelLabel = currentChannelName || 'Porte-voix';
 
         await dispatchBulkInAppAndPushNotification({
           recipientIds: Array.from(notifRecipientIds),
-          groupId: groupId,
+          groupId: effectiveGroupId,
           type: NOTIFICATION_TYPES.FORUM_NEW_THREAD,
           titre: `${authorName} dans "${channelLabel}" : "${cleanTitle}"`,
           message: `"${snippet}"`,
@@ -292,49 +298,43 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
           )}
         </div>
 
-        {/* First Message Editor */}
-        <div className="flex flex-col gap-1">
-          <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-            {t('forum.firstMessageLabel')}
-          </label>
+        {/* First Message Editor & Capture Vidéo */}
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
+              {t('forum.firstMessageLabel')}
+            </label>
+            <button
+              type="button" onClick={() => setIsVideoModalOpen(true)} disabled={saving}
+              title={t('ecoVideo.filmBtnTooltip')}
+              className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider rounded border border-encre-noire bg-cordel-bg hover:bg-cordel-hover text-cordel-wood cursor-pointer shadow-[1px_1px_0px_0px_var(--encre-noire)] disabled:opacity-50"
+            >
+              {t('ecoVideo.filmBtn')}
+            </button>
+          </div>
+
+          <PendingVideoAttachmentBar videoAttachment={videoAttachment} onClear={() => setVideoAttachment(null)} disabled={saving} />
 
           <RichTextEditor
-            value={message}
-            onChange={setMessage}
-            disabled={saving}
-            placeholder={t('forum.messagePlaceholder')}
-            groupId={effectiveGroupId}
-            lienDepotForum={lienDepotForum}
-            consignesDepotForum={consignesDepotForum}
-            allUsers={allUsers}
-            minHeight="140px"
-            onAddPoll={() => setShowPollForm(!showPollForm)}
+            value={message} onChange={setMessage} disabled={saving} placeholder={t('forum.messagePlaceholder')}
+            groupId={effectiveGroupId} lienDepotForum={lienDepotForum} consignesDepotForum={consignesDepotForum}
+            allUsers={allUsers} minHeight="140px" onAddPoll={() => setShowPollForm(!showPollForm)}
           />
         </div>
 
-        {/* Poll Form Section */}
         <CreateThreadPollSection
-          showPollForm={showPollForm}
-          pollQuestion={pollQuestion}
-          setPollQuestion={setPollQuestion}
-          pollOptions={pollOptions}
-          onAddOption={handleAddPollOption}
-          onRemoveOption={handleRemovePollOption}
-          onOptionChange={handlePollOptionChange}
-          pollAllowMultiple={pollAllowMultiple}
-          setPollAllowMultiple={setPollAllowMultiple}
-          saving={saving}
+          showPollForm={showPollForm} pollQuestion={pollQuestion} setPollQuestion={setPollQuestion}
+          pollOptions={pollOptions} onAddOption={handleAddPollOption} onRemoveOption={handleRemovePollOption}
+          onOptionChange={handlePollOptionChange} pollAllowMultiple={pollAllowMultiple}
+          setPollAllowMultiple={setPollAllowMultiple} saving={saving}
         />
 
         {/* Basculer Notification Push FCM */}
         <div className="flex items-center gap-2 pt-2 border-t border-dashed border-cordel-master-dark/15 text-left select-none">
           <label className="flex items-center gap-2 text-xs font-bold cursor-pointer text-cordel-wood">
             <input
-              type="checkbox"
-              checked={sendPushNotification}
-              onChange={(e) => setSendPushNotification(e.target.checked)}
-              disabled={saving}
-              className="w-4 h-4 border border-encre-noire rounded accent-cordel-wood cursor-pointer"
+              type="checkbox" checked={sendPushNotification} onChange={(e) => setSendPushNotification(e.target.checked)}
+              disabled={saving} className="w-4 h-4 border border-encre-noire rounded accent-cordel-wood cursor-pointer"
             />
             <span className="flex items-center gap-1.5">
               <XiloMegaphone size={14} className="text-cordel-wood" />
@@ -342,28 +342,21 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
             </span>
           </label>
         </div>
+
+        <EcoVideoCaptureModal
+          isOpen={isVideoModalOpen} onClose={() => setIsVideoModalOpen(false)} groupId={effectiveGroupId}
+          defaultTitle={title} defaultPupitreId={selectedTarget || null} onVideoReady={setVideoAttachment}
+        />
       </div>
 
       {/* 3. Footer (Fixe en bas) */}
       <div className="flex-shrink-0 p-4 border-t-2 border-dashed border-cordel-master-dark/20 flex gap-3 justify-end bg-cordel-bg">
         {onClose && (
-          <CordelButton 
-            type="button"
-            variant="default" 
-            onClick={onClose} 
-            disabled={saving}
-            className="text-xs px-4 py-2"
-          >
+          <CordelButton type="button" variant="default" onClick={onClose} disabled={saving} className="text-xs px-4 py-2">
             {t('common.cancel')}
           </CordelButton>
         )}
-        <CordelButton 
-          type="submit"
-          variant="ocre" 
-          useExtremeBorder={true}
-          disabled={saving}
-          className="text-xs px-4 py-2"
-        >
+        <CordelButton type="submit" variant="ocre" useExtremeBorder={true} disabled={saving} className="text-xs px-4 py-2">
           {saving ? t('forum.creatingMsg') : (t('common.confirm') || "Valider")}
         </CordelButton>
       </div>

@@ -9,6 +9,7 @@
 
 import React, { useRef } from 'react';
 import FormattedMessageContent from '../FormattedMessageContent';
+import ForumVideoAttachmentCard from './video/ForumVideoAttachmentCard';
 import { usePresenceContext } from '../../context/PresenceContext';
 import { useReadReceipt } from '../../hooks/useReadReceipt';
 import ReadReceiptBadge from '../common/ReadReceiptBadge';
@@ -108,15 +109,6 @@ function ThreadMessage({
     (userFullName && rawMsg.includes(`@${userFullName}`)) ||
     (userFirstName && rawMsg.includes(`@${userFirstName}`)) ||
     (reply.mentionedUserIds && Array.isArray(reply.mentionedUserIds) && reply.mentionedUserIds.includes(userId))
-  );
-
-  // Détection si le message est critique ou important (Porte-Voix critique, mention, tag ciblé, ou flag)
-  const _isCritical = Boolean(
-    reply.isImportant ||
-    reply.important ||
-    isDirectlyMentioned ||
-    isTagTargeted ||
-    reply.targetTag
   );
 
   // Accusé de lecture passif via IntersectionObserver
@@ -223,10 +215,13 @@ function ThreadMessage({
           </div>
         </div>
 
-        <FormattedMessageContent 
-          content={reply.message} 
-          className={isCurrentUser ? '!text-white [&_*]:!text-white' : '!text-encre-noire [&_*]:!text-encre-noire'}
-        />
+        {reply.message ? (
+          <FormattedMessageContent 
+            content={reply.message} 
+            className={isCurrentUser ? '!text-white [&_*]:!text-white' : '!text-encre-noire [&_*]:!text-encre-noire'}
+          />
+        ) : null}
+        {reply.videoAttachment?.url && <ForumVideoAttachmentCard videoAttachment={reply.videoAttachment} />}
 
         <ReactionBar
           reactions={reply.reactions}

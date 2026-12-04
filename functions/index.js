@@ -3930,9 +3930,6 @@ exports.testFramaspaceConnection = onCall(
 );
 
 /**
- * Parseur XML WebDAV multistatus pour extraire la liste des fichiers partagés.
- * Filtre strictement les fichiers multimédias (images et vidéos).
-/**
  * Parseur XML WebDAV multistatus pour extraire la liste des fichiers multimédias et des sous-dossiers.
  * Filtre strictement les images et vidéos et identifie les sous-dossiers (collections non-racines).
  *
@@ -4526,4 +4523,7 @@ exports.uploadForumImageToFramaspace = onCall(
     };
   }
 );
+
+exports.processAndPublishPupitreVideo = require("./pupitreVideoProcessor").processAndPublishPupitreVideo;
+
 

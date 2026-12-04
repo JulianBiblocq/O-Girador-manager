@@ -55,6 +55,7 @@ export default function EventMediaFields({
   };
 
   const isDropAllowed = Boolean(formData.enableVideoDrop);
+  const isRehearsalType = ['repetition', 'atelier', 'stage'].includes((formData.type || '').toLowerCase());
   const rawVideoUrl = (formData.videoUrl || '').trim();
   const isVideoUrlInvalid = rawVideoUrl !== '' && (!isValidHttpUrl(rawVideoUrl) || !youtubeAnalysis);
 
@@ -134,10 +135,13 @@ export default function EventMediaFields({
           />
           <span>📹 {t('agenda.allowVideoDropToggle') || "Autoriser le dépôt de vidéos pour cette date"}</span>
         </label>
+        {isRehearsalType && isDropAllowed && (
+          <span className="text-[9.5px] text-cordel-wood font-semibold pl-6 leading-tight">{t('quilombo.directQuilomboHint')}</span>
+        )}
       </div>
 
-      {/* 3. Champ dropUrl (affiché si le dépôt vidéo est autorisé ou si un lien existe) */}
-      {(isDropAllowed || isRecolteMediasActive) && (
+      {/* 3. Champ dropUrl (masqué sur les répétitions/ateliers/stages, conservé intact pour la boîte à photos / prestations) */}
+      {((!isRehearsalType && isDropAllowed) || isRecolteMediasActive) && (
         <div className="flex flex-col gap-2 pl-6 pt-1 border-l-2 border-dashed border-cordel-wood/30">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
@@ -226,12 +230,7 @@ export default function EventMediaFields({
       </div>
 
       {/* Modale de sélection vidéo contextuelle YouTube */}
-      <YouTubeVideoPickerModal
-        isOpen={isPickerOpen}
-        onClose={() => setIsPickerOpen(false)}
-        onSelectVideo={handleSelectVideo}
-        groupId={groupId || formData?.groupId}
-      />
+      <YouTubeVideoPickerModal isOpen={isPickerOpen} onClose={() => setIsPickerOpen(false)} onSelectVideo={handleSelectVideo} groupId={groupId || formData?.groupId} />
     </div>
   );
 }

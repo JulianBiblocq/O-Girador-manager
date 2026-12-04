@@ -11,7 +11,10 @@ import { useForumModeration } from '../hooks/useForumModeration';
 import { useTranslation } from './LanguageContext';
 import { XiloMegaphone } from './XiloIcons';
 import useConfirm from '../hooks/useConfirm';
-import { resolveEffectiveUserTags } from '../utils/tagUtils'; // Utilitaires pour la gestion et la résolution des étiquettes
+import { resolveEffectiveUserTags, computePupitresList } from '../utils/tagUtils';
+import { sortQuilomboChannelsForUser } from '../utils/quilomboUtils';
+import { ensureQuilomboChannels } from '../services/quilomboForumService';
+import QuilomboHeaderBanner from './forum/quilombo/QuilomboHeaderBanner';
 import { isUserModeratorOrAdmin, canUserWriteInForumChannel, canUserReadForumChannel, checkUserAccessToList } from '../utils/permissionUtils';
 import { getAllChannelsUnreadStats, getEffectiveReadThreads, saveLocalAllReadThreads, saveLocalReadThread } from '../utils/forumUnreadUtils';
 import ForumThreadCard from './forum/ForumThreadCard';
@@ -72,16 +75,10 @@ export default function Forum({
     const handleUrlPopState = () => {
       const searchParams = new URLSearchParams(window.location.search);
       const convId = searchParams.get('conversationId');
-      if (convId) {
-        setActiveConversationId(convId);
-      }
-      const targetThreadId = searchParams.get('threadId');
-      if (!targetThreadId) {
+      if (convId) setActiveConversationId(convId);
+      if (!searchParams.get('threadId')) {
         setSelectedThread((prev) => {
-          if (prev) {
-            setMobileView('channels');
-            return null;
-          }
+          if (prev) { setMobileView('channels'); return null; }
           return prev;
         });
       }
@@ -152,14 +149,8 @@ export default function Forum({
 
   // Hook de gestion des discussions privées et des groupes multi-membres
   const {
-    conversations: modernConversations,
-    createDirectConversation,
-    createGroupConversation,
-    markConversationAsRead,
-    addParticipantsToGroup,
-    removeParticipantFromGroup,
-    leaveGroup,
-    renameGroup
+    conversations: modernConversations, createDirectConversation, createGroupConversation,
+    markConversationAsRead, addParticipantsToGroup, removeParticipantFromGroup, leaveGroup, renameGroup
   } = useConversations(user, profileData?.groupId, profileData);
 
   // Synchronisation des membres de l'association pour la recherche de nom/avatar
@@ -244,23 +235,30 @@ export default function Forum({
   }, [activePrivateChatUserId, initialConversationId, createDirectConversation, initialPrivateMessage, onClearActivePrivateChat]);
 
   const [tagsDisponibles, setTagsDisponibles] = useState([]);
+  const [assocInstruments, setAssocInstruments] = useState([]);
+  const [assocLinkedInstruments, setAssocLinkedInstruments] = useState([]);
 
   useEffect(() => {
     if (!profileData?.groupId) return;
     const assocRef = doc(db, 'associations', profileData.groupId);
     const unsubscribe = onSnapshot(assocRef, (docSnap) => {
       if (docSnap.exists()) {
-        setTagsDisponibles(docSnap.data().tagsDisponibles || []);
+        const d = docSnap.data();
+        setTagsDisponibles(d.tagsDisponibles || []);
+        setAssocInstruments(d.instrumentsDisponibles || []);
+        setAssocLinkedInstruments(d.linkedInstruments || []);
       }
-    }, (err) => {
-      console.warn("Forum - Erreur écoute tags disponibles :", err);
-    });
+    }, (err) => console.warn("Forum - Erreur écoute association :", err));
     return () => unsubscribe();
   }, [profileData?.groupId]);
 
-  const effectiveUserTags = useMemo(() => {
-    return resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles);
-  }, [profileData?.tags, tagsDisponibles]);
+  const pupitresList = useMemo(() => computePupitresList(assocInstruments, assocLinkedInstruments), [assocInstruments, assocLinkedInstruments]);
+  const effectiveUserTags = useMemo(() => resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles), [profileData?.tags, tagsDisponibles]);
+
+  useEffect(() => {
+    if (loading || !profileData?.groupId || pupitresList.length === 0) return;
+    ensureQuilomboChannels({ groupId: profileData.groupId, pupitresList, existingChannels: channels, profileData });
+  }, [loading, profileData, pupitresList, channels]);
 
 
 
@@ -320,7 +318,7 @@ export default function Forum({
           return canUserReadForumChannel(ch, profileData, tagsDisponibles, effectiveUserTags, breakGlassActive);
         });
 
-        const order = ["Général", "CA", "Bureau"];
+        const order = ["Général", "🥁 Os Quilombos", "CA", "Bureau"];
         const sorted = allowedChannels.sort((a, b) => {
           if (a.order !== undefined && b.order !== undefined) return a.order - b.order;
           if (a.order !== undefined) return -1;
@@ -776,7 +774,12 @@ export default function Forum({
     (channel) => canUserWriteInForumChannel(channel, profileData, tagsDisponibles, effectiveUserTags, breakGlassActive),
     [profileData, tagsDisponibles, effectiveUserTags, breakGlassActive]
   );
-  const activeChannel = useMemo(() => channels.find((c) => c.id === activeChannelId), [channels, activeChannelId]);
+  const displayChannels = useMemo(() => {
+    const nonQuilombo = channels.filter((c) => !c.isQuilombo);
+    const quilombos = sortQuilomboChannelsForUser(channels.filter((c) => c.isQuilombo), profileData, pupitresList, assocLinkedInstruments);
+    return [...nonQuilombo, ...quilombos];
+  }, [channels, profileData, pupitresList, assocLinkedInstruments]);
+  const activeChannel = useMemo(() => displayChannels.find((c) => c.id === activeChannelId), [displayChannels, activeChannelId]);
 
   const {
     searchQuery, setSearchQuery, categoryFilter, setCategoryFilter,
@@ -862,7 +865,7 @@ export default function Forum({
   if (activeThread) {
     return (
       <ThreadView
-        threadId={activeThread.id} groupId={activeThread.groupId || profileData?.groupId || ''} user={user} profileData={profileData} channels={channels}
+        threadId={activeThread.id} groupId={activeThread.groupId || profileData?.groupId || ''} user={user} profileData={profileData} channels={displayChannels}
         allThreads={accessibleThreads} allUsers={Object.values(usersMap)}
         breakGlassActive={breakGlassActive} tagsDisponibles={tagsDisponibles} effectiveUserTags={effectiveUserTags}
         highlightReplyIndex={highlightThreadReplyIdx} onClearHighlight={() => setHighlightThreadReplyIdx(null)}
@@ -949,9 +952,9 @@ export default function Forum({
                 </div>
               </div>
               <div className="flex flex-col gap-1 min-w-0">
-                {channels.filter((c) => !c.parentId).map((ch) => (
+                {displayChannels.filter((c) => !c.parentId).map((ch) => (
                   <ChannelTreeItem
-                    key={ch.id} channel={ch} channels={channels} allThreads={accessibleThreads}
+                    key={ch.id} channel={ch} channels={displayChannels} allThreads={accessibleThreads}
                     activeChannelId={activeChannelId} onSelectChannel={handleSelectChannel} onSelectThread={handleSelectThread}
                     selectedThreadId={selectedThread?.id} hasWriteAccess={hasWriteAccess} profileData={profileData}
                     effectiveReadThreads={effectiveReadThreads} currentUserId={currentUserId} channelStatsMap={channelStatsMap} level={0}
@@ -977,7 +980,7 @@ export default function Forum({
               </div>
             ) : isAdding ? (
               <CreateThreadForm
-                groupId={profileData?.groupId || activeChannel?.groupId || user?.groupId || ''} channelId={activeChannelId} channels={channels}
+                groupId={profileData?.groupId || activeChannel?.groupId || user?.groupId || ''} channelId={activeChannelId} channels={displayChannels}
                 user={user} profileData={profileData} allUsers={Object.values(usersMap)} onClose={() => setIsAdding(false)}
               />
             ) : (
@@ -1029,6 +1032,10 @@ export default function Forum({
                     )}
                   </div>
                 </div>
+
+                {activeChannel?.isQuilombo && activeChannel?.pupitreId && (
+                  <QuilomboHeaderBanner groupId={profileData?.groupId} pupitreId={activeChannel.pupitreId} pupitresList={pupitresList} linkedInstruments={assocLinkedInstruments} profileData={profileData} />
+                )}
 
                 {activeChannelThreads.length === 0 ? (
                   <CordelCard variant="default" useExtremeBorder={false} className="p-8 text-center bg-cordel-bg select-none">
@@ -1106,21 +1113,10 @@ export default function Forum({
 
       {/* Modale d'administration et de modération des salons du Porte-voix */}
       {isChannelsManagerOpen && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-encre-noire/70 backdrop-blur-xs animate-fade-in outline-none"
-          onClick={() => setIsChannelsManagerOpen(false)}
-        >
-          <div 
-            className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-[8px] bg-cordel-bg border-2 border-encre-noire shadow-[6px_6px_0px_0px_#181716] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-encre-noire/70 backdrop-blur-xs animate-fade-in outline-none" onClick={() => setIsChannelsManagerOpen(false)}>
+          <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-[8px] bg-cordel-bg border-2 border-encre-noire shadow-[6px_6px_0px_0px_#181716] overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-              <ForumChannelsManager
-                groupId={profileData?.groupId}
-                role={profileData?.role}
-                isSystemAdmin={profileData?.isSystemAdmin || isModeratorOrAdmin}
-                onBack={() => setIsChannelsManagerOpen(false)}
-              />
+              <ForumChannelsManager groupId={profileData?.groupId} role={profileData?.role} isSystemAdmin={profileData?.isSystemAdmin || isModeratorOrAdmin} onBack={() => setIsChannelsManagerOpen(false)} />
             </div>
           </div>
         </div>

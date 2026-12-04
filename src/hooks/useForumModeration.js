@@ -7,12 +7,25 @@ export function useForumModeration(groupId) {
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  /** Déplace un sujet vers un autre salon et/ou change sa catégorie */
-  const moveThread = useCallback(async (threadId, newChannelId, newCategory = null) => {
-    if (!threadId || !newChannelId) return false;
+  /** Enveloppe commune des actions de modération (état de chargement et gestion d'erreur). */
+  const runAction = useCallback(async (task, logLabel, fallbackMessage) => {
     setActionLoading(true);
     setError(null);
     try {
+      return await task();
+    } catch (err) {
+      console.error(logLabel, err);
+      setError(err.message || fallbackMessage);
+      return false;
+    } finally {
+      setActionLoading(false);
+    }
+  }, []);
+
+  /** Déplace un sujet vers un autre salon et/ou change sa catégorie */
+  const moveThread = useCallback(async (threadId, newChannelId, newCategory = null) => {
+    if (!threadId || !newChannelId) return false;
+    return runAction(async () => {
       const threadRef = doc(db, 'forum', threadId);
       const updates = {
         channelId: newChannelId,
@@ -23,23 +36,13 @@ export function useForumModeration(groupId) {
       }
       await updateDoc(threadRef, updates);
       return true;
-    } catch (err) {
-      console.error("Error moving thread:", err);
-      setError(err.message || "Erreur lors du déplacement de la discussion.");
-      return false;
-    } finally {
-      setActionLoading(false);
-    }
-  }, []);
+    }, "Error moving thread:", "Erreur lors du déplacement de la discussion.");
+  }, [runAction]);
 
-  /**
-   * Épingle ou désépingle un sujet
-   */
+  /** Épingle ou désépingle un sujet */
   const togglePinThread = useCallback(async (threadId, currentPinnedStatus) => {
     if (!threadId) return false;
-    setActionLoading(true);
-    setError(null);
-    try {
+    return runAction(async () => {
       const threadRef = doc(db, 'forum', threadId);
       const nextStatus = !currentPinnedStatus;
       await updateDoc(threadRef, {
@@ -47,42 +50,22 @@ export function useForumModeration(groupId) {
         pinnedAt: nextStatus ? new Date().toISOString() : null
       });
       return true;
-    } catch (err) {
-      console.error("Error toggling pin status:", err);
-      setError(err.message || "Erreur lors de la modification du statut d'épinglage.");
-      return false;
-    } finally {
-      setActionLoading(false);
-    }
-  }, []);
+    }, "Error toggling pin status:", "Erreur lors de la modification du statut d'épinglage.");
+  }, [runAction]);
 
-  /**
-   * Supprime un sujet complet
-   */
+  /** Supprime un sujet complet */
   const deleteThread = useCallback(async (threadId) => {
     if (!threadId) return false;
-    setActionLoading(true);
-    setError(null);
-    try {
+    return runAction(async () => {
       await deleteDoc(doc(db, 'forum', threadId));
       return true;
-    } catch (err) {
-      console.error("Error deleting thread:", err);
-      setError(err.message || "Erreur lors de la suppression de la discussion.");
-      return false;
-    } finally {
-      setActionLoading(false);
-    }
-  }, []);
+    }, "Error deleting thread:", "Erreur lors de la suppression de la discussion.");
+  }, [runAction]);
 
-  /**
-   * Édite le titre ou la catégorie d'un sujet
-   */
+  /** Édite le titre ou la catégorie d'un sujet */
   const editThreadDetails = useCallback(async (threadId, newTitle, newCategory) => {
     if (!threadId || !newTitle) return false;
-    setActionLoading(true);
-    setError(null);
-    try {
+    return runAction(async () => {
       const threadRef = doc(db, 'forum', threadId);
       await updateDoc(threadRef, {
         titre: stripForbiddenMegaphones(newTitle).trim(),
@@ -90,59 +73,35 @@ export function useForumModeration(groupId) {
         derniereModification: new Date().toISOString()
       });
       return true;
-    } catch (err) {
-      console.error("Error updating thread details:", err);
-      setError(err.message || "Erreur lors de la mise à jour de la discussion.");
-      return false;
-    } finally {
-      setActionLoading(false);
-    }
-  }, []);
+    }, "Error updating thread details:", "Erreur lors de la mise à jour de la discussion.");
+  }, [runAction]);
 
-  /**
-   * Supprime une réponse spécifique dans un sujet par son index
-   */
+  /** Supprime une réponse spécifique dans un sujet par son index */
   const deleteReply = useCallback(async (threadId, replyIndex) => {
     if (!threadId || replyIndex === undefined || replyIndex === null) return false;
-    setActionLoading(true);
-    setError(null);
-    try {
+    return runAction(async () => {
       const threadRef = doc(db, 'forum', threadId);
       const docSnap = await getDoc(threadRef);
       if (!docSnap.exists()) throw new Error("Discussion introuvable");
 
-      const data = docSnap.data();
-      const currentReplies = data.reponses || [];
+      const currentReplies = docSnap.data().reponses || [];
       if (replyIndex < 0 || replyIndex >= currentReplies.length) return false;
 
       const updatedReplies = currentReplies.filter((_, idx) => idx !== replyIndex);
-      await updateDoc(threadRef, {
-        reponses: updatedReplies
-      });
+      await updateDoc(threadRef, { reponses: updatedReplies });
       return true;
-    } catch (err) {
-      console.error("Error deleting reply:", err);
-      setError(err.message || "Erreur lors de la suppression du message.");
-      return false;
-    } finally {
-      setActionLoading(false);
-    }
-  }, []);
+    }, "Error deleting reply:", "Erreur lors de la suppression du message.");
+  }, [runAction]);
 
-  /**
-   * Édite le contenu texte d'une réponse par son index
-   */
+  /** Édite le contenu texte d'une réponse par son index */
   const editReply = useCallback(async (threadId, replyIndex, newMessageText) => {
     if (!threadId || replyIndex === undefined || !newMessageText) return false;
-    setActionLoading(true);
-    setError(null);
-    try {
+    return runAction(async () => {
       const threadRef = doc(db, 'forum', threadId);
       const docSnap = await getDoc(threadRef);
       if (!docSnap.exists()) throw new Error("Discussion introuvable");
 
-      const data = docSnap.data();
-      const currentReplies = data.reponses || [];
+      const currentReplies = docSnap.data().reponses || [];
       if (replyIndex < 0 || replyIndex >= currentReplies.length) return false;
 
       const updatedReplies = [...currentReplies];
@@ -158,23 +117,13 @@ export function useForumModeration(groupId) {
         derniereModification: new Date().toISOString()
       });
       return true;
-    } catch (err) {
-      console.error("Error editing reply:", err);
-      setError(err.message || "Erreur lors de la modification du message.");
-      return false;
-    } finally {
-      setActionLoading(false);
-    }
-  }, []);
+    }, "Error editing reply:", "Erreur lors de la modification du message.");
+  }, [runAction]);
 
-  /**
-   * Déplace une réponse de `sourceThreadId` vers `targetThreadId`
-   */
+  /** Déplace une réponse de `sourceThreadId` vers `targetThreadId` */
   const moveReplyToThread = useCallback(async (sourceThreadId, replyIndex, targetThreadId) => {
     if (!sourceThreadId || replyIndex === undefined || !targetThreadId) return false;
-    setActionLoading(true);
-    setError(null);
-    try {
+    return runAction(async () => {
       const sourceRef = doc(db, 'forum', sourceThreadId);
       const targetRef = doc(db, 'forum', targetThreadId);
 
@@ -185,15 +134,12 @@ export function useForumModeration(groupId) {
         throw new Error("Sujet source ou sujet cible introuvable.");
       }
 
-      const sourceData = sourceSnap.data();
-      const targetData = targetSnap.data();
-
-      const sourceReplies = sourceData.reponses || [];
+      const sourceReplies = sourceSnap.data().reponses || [];
       if (replyIndex < 0 || replyIndex >= sourceReplies.length) return false;
 
       const replyToMove = sourceReplies[replyIndex];
       const newSourceReplies = sourceReplies.filter((_, idx) => idx !== replyIndex);
-      const newTargetReplies = [...(targetData.reponses || []), replyToMove];
+      const newTargetReplies = [...(targetSnap.data().reponses || []), replyToMove];
 
       const batch = writeBatch(db);
       batch.update(sourceRef, { reponses: newSourceReplies });
@@ -204,23 +150,13 @@ export function useForumModeration(groupId) {
 
       await batch.commit();
       return true;
-    } catch (err) {
-      console.error("Error moving reply to thread:", err);
-      setError(err.message || "Erreur lors du déplacement du message.");
-      return false;
-    } finally {
-      setActionLoading(false);
-    }
-  }, []);
+    }, "Error moving reply to thread:", "Erreur lors du déplacement du message.");
+  }, [runAction]);
 
-  /**
-   * Extrait une réponse pour en faire un nouveau sujet
-   */
+  /** Extrait une réponse pour en faire un nouveau sujet */
   const extractReplyToNewThread = useCallback(async (sourceThreadId, replyIndex, newThreadTitle, newChannelId, newCategory, userProfile) => {
     if (!sourceThreadId || replyIndex === undefined || !newThreadTitle || !newChannelId) return false;
-    setActionLoading(true);
-    setError(null);
-    try {
+    return runAction(async () => {
       const sourceRef = doc(db, 'forum', sourceThreadId);
       const sourceSnap = await getDoc(sourceRef);
       if (!sourceSnap.exists()) throw new Error("Sujet source introuvable.");
@@ -248,47 +184,29 @@ export function useForumModeration(groupId) {
             auteurNom: replyToExtract.auteurNom,
             message: replyToExtract.message,
             dateCreation: replyToExtract.dateCreation || nowIso,
-            targetTag: replyToExtract.targetTag || null
+            targetTag: replyToExtract.targetTag || null,
+            videoAttachment: replyToExtract.videoAttachment || null
           }
         ]
       });
 
-      await updateDoc(sourceRef, {
-        reponses: newSourceReplies
-      });
-
+      await updateDoc(sourceRef, { reponses: newSourceReplies });
       return newThreadRef.id;
-    } catch (err) {
-      console.error("Error extracting reply to new thread:", err);
-      setError(err.message || "Erreur lors de la création de la discussion à partir du message.");
-      return false;
-    } finally {
-      setActionLoading(false);
-    }
-  }, [groupId]);
+    }, "Error extracting reply to new thread:", "Erreur lors de la création de la discussion à partir du message.");
+  }, [groupId, runAction]);
 
-  /**
-   * Met à jour la position / l'ordre des salons/catégories
-   */
+  /** Met à jour la position / l'ordre des salons/catégories */
   const updateChannelOrder = useCallback(async (channelId, newPosition) => {
     if (!channelId) return false;
-    setActionLoading(true);
-    setError(null);
-    try {
+    return runAction(async () => {
       const chRef = doc(db, 'forum_channels', channelId);
       await updateDoc(chRef, {
         order: newPosition,
         updatedAt: new Date().toISOString()
       });
       return true;
-    } catch (err) {
-      console.error("Error updating channel order:", err);
-      setError(err.message || "Erreur lors du réordonnancement du salon.");
-      return false;
-    } finally {
-      setActionLoading(false);
-    }
-  }, []);
+    }, "Error updating channel order:", "Erreur lors du réordonnancement du salon.");
+  }, [runAction]);
 
   return {
     actionLoading,

@@ -236,8 +236,8 @@ export default function ThreadView({
           {/* Étage 3 — Barre de réponse (Input + Actions) : shrink-0 border-t bg-[var(--theme-bg)] pb-[max(env(safe-area-inset-bottom),0.75rem)] */}
           <ThreadReplyBar
             isReadOnly={threadData.isReadOnly}
-            replyText={threadData.replyText}
-            setReplyText={threadData.setReplyText}
+            replyText={threadData.replyText} setReplyText={threadData.setReplyText}
+            videoAttachment={threadData.videoAttachment} setVideoAttachment={threadData.setVideoAttachment}
             sending={threadData.sending}
             onSubmit={threadData.handleSend}
             selectedTarget={threadData.selectedTarget}

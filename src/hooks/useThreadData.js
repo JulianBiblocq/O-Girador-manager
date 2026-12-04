@@ -45,6 +45,7 @@ export function useThreadData({
   const [thread, setThread] = useState(null);
   const [loading, setLoading] = useState(Boolean(threadId));
   const [replyText, setReplyText] = useState('');
+  const [videoAttachment, setVideoAttachment] = useState(null);
   const [replyingTo, setReplyingTo] = useState(null);
   const [sending, setSending] = useState(false);
   const [internalTagsDisponibles, setInternalTagsDisponibles] = useState([]);
@@ -305,7 +306,8 @@ export function useThreadData({
   }, []);
 
   // Vérification de la présence effective de contenu textuel ou multimédia
-  const hasValidContent = (text) => {
+  const hasValidContent = (text, vid = null) => {
+    if (vid?.url) return true;
     if (!text) return false;
     const stripped = text.replace(/<[^>]*>/g, '').trim();
     return stripped.length > 0 || text.includes('<img') || text.includes('<a ');
@@ -314,7 +316,7 @@ export function useThreadData({
   // Envoi d'une nouvelle réponse
   const handleSend = async (e) => {
     if (e) e.preventDefault();
-    if (!hasValidContent(replyText) || sending) return;
+    if (!hasValidContent(replyText, videoAttachment) || sending) return;
 
     if (isReadOnly) {
       alert("Ce salon est en lecture seule pour votre rôle.");
@@ -328,7 +330,8 @@ export function useThreadData({
       const detectedMentionIds = extractMentionedUserIds(replyText, allUsers);
 
       const quoteHeader = replyingTo ? `<blockquote><strong>@${replyingTo.authorName}</strong> a écrit :<br /><em>"${stripForbiddenMegaphones(replyingTo.snippet)}"</em></blockquote><p></p>` : '';
-      const finalMessage = `${quoteHeader}${stripForbiddenMegaphones(replyText).trim()}`;
+      const cleanBody = stripForbiddenMegaphones(replyText || '').trim();
+      const finalMessage = cleanBody ? `${quoteHeader}${cleanBody}` : quoteHeader;
 
       const rawReply = {
         message: finalMessage,
@@ -340,14 +343,11 @@ export function useThreadData({
         dateCreation: now,
         targetTag: selectedTarget || null,
         replyTo: replyingTo
-          ? {
-              authorName: replyingTo.authorName || 'Membre',
-              snippet: replyingTo.snippet || '',
-              replyId: replyingTo.replyId || null
-            }
+          ? { authorName: replyingTo.authorName || 'Membre', snippet: replyingTo.snippet || '', replyId: replyingTo.replyId || null }
           : null,
         reactions: {},
-        mentionedUserIds: Array.isArray(detectedMentionIds) ? detectedMentionIds.filter(Boolean) : []
+        mentionedUserIds: Array.isArray(detectedMentionIds) ? detectedMentionIds.filter(Boolean) : [],
+        ...(videoAttachment?.url ? { videoAttachment } : {})
       };
 
       // Assainissement récursif strict : zéro propriété undefined dans arrayUnion
@@ -368,23 +368,16 @@ export function useThreadData({
       // Notification automatique pour tous les membres ayant accès au salon (avec cooldown Push 5 min)
       try {
         await dispatchThreadReplyNotifications({
-          thread,
-          threadId,
-          threadChannel,
-          user,
-          profileData,
-          allUsers,
-          activeTagsDisponibles,
-          replyText,
-          selectedTarget,
-          detectedMentionIds,
-          allowChannelPush
+          thread, threadId, threadChannel, user, profileData, allUsers,
+          activeTagsDisponibles, replyText, selectedTarget, detectedMentionIds,
+          allowChannelPush, videoAttachment
         });
       } catch (notifErr) {
         console.error("useThreadData - Erreur envoi notifications forum :", notifErr);
       }
 
       setReplyText('');
+      setVideoAttachment(null);
       setSelectedTarget('');
       scrollToBottom();
     } catch (err) {
@@ -546,49 +539,13 @@ export function useThreadData({
   }, [t]);
 
   return {
-    thread,
-    loading,
-    replyText,
-    setReplyText,
-    sending,
-    availableTargets,
-    selectedTarget,
-    setSelectedTarget,
-    lienDepotForum,
-    threadChannel,
-    isModeratorOrAdmin,
-    isAccessForbidden,
-    isReadOnly,
-    firstUnreadIdx,
-    showScrollBottom,
-    isAddPollOpen,
-    setIsAddPollOpen,
-    savingNewPoll,
-    actionLoading,
-
-    // Refs
-    unreadSeparatorRef,
-    messagesContainerRef,
-    messagesEndRef,
-
-    // Handlers
-    scrollToBottom,
-    handleScroll,
-    handleSend,
-    handleDeleteReply,
-    handleToggleReaction,
-    handleDeleteThread,
-    handleReplyToMessage,
-    replyingTo,
-    cancelReply,
-    handleCreatePoll,
-    getCategoryLabel,
-
-    // Modération déléguée
-    moveThread,
-    togglePinThread,
-    editReply,
-    moveReplyToThread,
-    extractReplyToNewThread
+    thread, loading, replyText, setReplyText, videoAttachment, setVideoAttachment, sending,
+    availableTargets, selectedTarget, setSelectedTarget, lienDepotForum, threadChannel,
+    isModeratorOrAdmin, isAccessForbidden, isReadOnly, firstUnreadIdx, showScrollBottom,
+    isAddPollOpen, setIsAddPollOpen, savingNewPoll, actionLoading,
+    unreadSeparatorRef, messagesContainerRef, messagesEndRef,
+    scrollToBottom, handleScroll, handleSend, handleDeleteReply, handleToggleReaction,
+    handleDeleteThread, handleReplyToMessage, replyingTo, cancelReply, handleCreatePoll, getCategoryLabel,
+    moveThread, togglePinThread, editReply, moveReplyToThread, extractReplyToNewThread
   };
 }

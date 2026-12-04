@@ -2,13 +2,15 @@
 
 ## 0. RÈGLE STRICTE DE NOMMAGE DES APPLICATIONS O GIRADOR
 Utiliser exclusivement l'orthographe brésilienne pure (zéro apostrophe, zéro accent parasite, zéro majuscule interne avant `-or`, zéro francisation `ch`, cédille obligatoire sur **Dançador**) :
-- **O Girador** | **Orquestrador** | **Organizador** | **Sequenciador** | **Cantador** | **Dançador** | **Mostrador** | **Afinador** *(en conception, réservé sous `enabled: false` — aucun lien actif dans les menus utilisateurs)*
+- **O Girador** | **Orquestrador** | **Organizador** | **Sequenciador** | **Cantador** | **Dançador** | **Mostrador** | **Afinador** *(actif en production — `SHOW_AFINADOR = true`, port `5178`, `hosting:afinador`, `https://afinador.o-girador.com`)*
 
-## 1. Règle Anti-Monolithe (`< 145 Lignes` & Mode Cliquet)
-- **Plafond strict `< 145 lignes` réelles** (`content.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length < 145`) pour tout nouveau fichier ou fichier déjà conforme dans `src/`.
-- **Mode Cliquet Strict (Ratchet)** sur les fichiers legacy `>= 145` lignes (hors purs dictionnaires `src/locales/*`) : toute modification doit respecter `newLines <= oldLines`.
-  1. **Étape A (Extraction chirurgicale)** : extraire d'abord la sous-brique concernée dans un sous-composant, custom hook ou utilitaire dédié `< 145` lignes (commenté en français).
+## 1. Loi des Lignes Utiles (`220` / `280`), Mode Cliquet & Pacte d'Excellence
+- **Loi des lignes utiles dans `src/`** (décompte lexical excluant commentaires `//`, `/* ... */`, JSDoc et lignes vides ; hors purs dictionnaires `src/locales/**` et `src/i18n/**` ; vigilance à **160** lignes utiles) :
+  * Standard `src/**` : **`<= 220` lignes utiles** ; moteurs algorithmiques (`src/audio/**`, `src/music/**`, `src/dsp/**`) : **`<= 280` lignes utiles**.
+- **Mode Cliquet Strict (Ratchet)** sur les fichiers legacy dépassant leur plafond : toute modification doit respecter `newUsefulLines <= oldUsefulLines`.
+  1. **Étape A (Extraction chirurgicale)** : extraire d'abord la sous-brique concernée à périmètre 100 % identique dans un sous-composant, custom hook ou utilitaire dédié `< 220` lignes utiles (commenté en français).
   2. **Étape B (Modification ciblée)** : appliquer l'évolution dans ce module isolé.
+- **Pacte d'Excellence (`04-excellence-and-deep-design.md`)** : analyse approfondie & options avant tout code sur choix structurants, zéro compression syntaxique, et **zéro `firebase deploy` / `git commit` / `git push` spontané** sans ordre explicite.
 
 ## 2. Architecture Multi-Thèmes & Lexique Métier
 - **Zéro style inline thématique** : reposer exclusivement sur les variables CSS sémantiques.
@@ -37,5 +39,5 @@ Utiliser exclusivement l'orthographe brésilienne pure (zéro apostrophe, zéro 
 
 ---
 ## RÈGLE STRICTE DES PORTS LOCAUX (ÉCOSYSTÈME O GIRADOR)
-- **Orquestrador** : `5170` | **Sequenciador** : `5174` | **Organizador** / **Mostrador** : `5175` | **Dançador** : `5176` | **Cantador** : `5177` | **Afinador** *(réservé, inactif)* : `5178`
+- **Orquestrador** : `5170` | **Sequenciador** : `5174` | **Organizador** / **Mostrador** : `5175` | **Dançador** : `5176` | **Cantador** : `5177` | **Afinador** *(actif en production)* : `5178`
 - Interdiction de modifier le port local sans instruction explicite (`strictPort: true` obligatoire).
