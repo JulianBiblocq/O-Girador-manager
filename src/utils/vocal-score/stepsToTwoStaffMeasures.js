@@ -48,11 +48,11 @@ function extractMeasureChords(grid, mIdx, beatsPerM) {
 
 export function buildTwoStaffMeasures(projectOrPack, options = {}) {
   const src = projectOrPack || {}, title = String(src.title || src.titre || src.metadata?.title || 'Toada').trim();
-  const bpm = Math.max(30, Number(src.bpm || src.toadaMeta?.bpmDefaut || src.metadata?.bpm || 88));
+  const bpm = Math.max(30, Number(options.officialBpm || src.officialBpm || src.metadata?.officialBpm || src.bpm || src.project?.bpm || src.metadata?.bpm || src.toadaMeta?.bpmDefaut || 88));
   const [bStr, btStr] = String(src.timeSignature || src.signature || src.metadata?.timeSignature || '4/4').split('/');
   const beatsPerMeasure = Math.max(1, parseInt(bStr, 10) || 4), beatType = parseInt(btStr, 10) || 4, spm = beatsPerMeasure * 4;
   const shiftSt = Number(src.transpositionSemitones ?? src.toadaMeta?.transpositionSemitones ?? 0);
-  const keySig = parseScoreKeySignature(src.troupeKey || src.toadaMeta?.tonaliteDefaut || src.troupeScaleRoot || src.sungScaleRoot || 'Do Majeur');
+  const keySig = parseScoreKeySignature(options.officialTonality || src.officialTonality || src.troupeKey || src.project?.troupeKey || src.metadata?.troupeKey || src.toadaMeta?.tonaliteDefaut || src.troupeScaleRoot || src.sungScaleRoot || 'Do Majeur');
   const referencePitchHz = Math.max(415, Math.min(466, Math.round(Number(src.referencePitchHz ?? src.toadaMeta?.referencePitchHz ?? 440))));
   const diapasonLabel = referencePitchHz !== 440 ? `La = ${referencePitchHz} Hz` : '';
 

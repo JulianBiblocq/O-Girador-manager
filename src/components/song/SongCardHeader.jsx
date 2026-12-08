@@ -2,10 +2,12 @@
 import React, { useState } from 'react';
 import { useTranslation } from '../LanguageContext';
 import RepertoirePasserelleButton from '../repertoire/RepertoirePasserelleButton';
+import SongOfficialMetaBadge from '../varal/SongOfficialMetaBadge';
 import { parseYouTubeMedia } from '../../utils/mediaUrlUtils';
 
 export default function SongCardHeader({
   song,
+  piece = null,
   isPrintVersion = false,
   songbookIndex = null,
   groupId = null,
@@ -55,6 +57,9 @@ export default function SongCardHeader({
           {song?.rythme ? formatSub('rythme', <span>{song.rythme}</span>) : null}
         </div>
       </div>
+
+      {/* 2b. Badge officiel Tempo • Tonalité (Varal, Modale & Impression) */}
+      <SongOfficialMetaBadge song={song} piece={piece} isPrintVersion={isPrintVersion} />
 
       {/* 3. Passerelle directe vers la fiche Répertoire */}
       {!isPrintVersion && (

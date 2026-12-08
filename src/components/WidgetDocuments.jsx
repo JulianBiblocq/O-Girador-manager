@@ -15,6 +15,7 @@ import VaralHeaderBar from './documents/varal/VaralHeaderBar';
 import { filterVaralCategoriesWithHiddenToggle } from '../utils/varalVisibilityUtils';
 import { sortProjectRopeDocuments } from '../utils/projectVaralUtils';
 import DocStatusSelector from './documents/varal/DocStatusSelector';
+import { resolveLiveVaralDocument } from '../utils/resolveLiveVaralDoc';
 import SecretariatDocumentsView from './secretariat/SecretariatDocumentsView';
 import WorkshopDocumentsTable from './documents/WorkshopDocumentsTable';
 import PedagogyDocumentsView from './pedagogy/PedagogyDocumentsView';
@@ -86,13 +87,13 @@ export default function WidgetDocuments(props) {
  * Contenu principal du Varal Cordel avec tous ses hooks et états locaux.
  */
 function VaralWidgetContent({
-  role: _role,
-  isSystemAdmin: _isSystemAdmin,
+
+
   groupId,
   user,
   profileData,
   poleId = null,
-  userTags: _userTags = null,
+
   canWrite = false,
   onNavigateToView = null,
   activeProfile,
@@ -340,7 +341,7 @@ function VaralWidgetContent({
           <DocumentUploadForm
             groupId={groupId}
             varalCategories={visibleCategories.length > 0 ? visibleCategories : varalCategories}
-            documentToEdit={documentToEdit}
+            documentToEdit={resolveLiveVaralDocument(groupedDocs, documentToEdit)}
             initialCategoryId={selectedCategoryForAdd ? selectedCategoryForAdd.id : undefined}
             lockCategory={!!selectedCategoryForAdd}
             initialSharedData={initialSharedData}
@@ -658,7 +659,7 @@ function VaralWidgetContent({
             <div className="w-full flex-1 min-h-0 overflow-y-auto rounded-lg shadow-2xl flex flex-col items-center">
               <div className="w-full max-w-full">
                 <SongCard
-                  song={selectedToada}
+                  song={resolveLiveVaralDocument(groupedDocs, selectedToada)}
                   defaultRevisionMode={false}
                   groupId={groupId}
                   onNavigateToView={onNavigateToView}

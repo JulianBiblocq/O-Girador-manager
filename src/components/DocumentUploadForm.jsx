@@ -687,9 +687,9 @@ export default function DocumentUploadForm({
                 setBpmDefaut={setBpmDefaut}
                 tonaliteDefaut={tonaliteDefaut}
                 setTonaliteDefaut={setTonaliteDefaut}
-                tonaliteChanteeOrigine={documentToEdit?.tonaliteChanteeOrigine || ''}
-                transpositionSemitones={documentToEdit?.transpositionSemitones}
-                cantadorToadaId={documentToEdit?.cantadorToadaId || ''}
+                documentToEdit={documentToEdit}
+                groupId={groupId}
+                lienSequenceurId={lienSequenceurId}
                 audioUploadType={audioUploadType}
                 setAudioUploadType={setAudioUploadType}
                 audioFile={audioFile}

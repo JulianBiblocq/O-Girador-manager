@@ -6,6 +6,7 @@ import ToadasTable from './ToadasTable';
 import CultureFichesTable from './CultureFichesTable';
 import PrintableSongbook from './print/PrintableSongbook';
 import { useTranslation } from '../LanguageContext';
+import { resolveLiveDocumentFromList } from '../../utils/resolveLiveVaralDoc';
 
 const EXCLUDED_CATS = ['Administratif', 'ComptesRendus', 'TutosFabrication', 'PhotosPrestations', 'Costumerie', 'PatronsCostumes'];
 
@@ -25,6 +26,7 @@ export default function PedagogyDocumentsView({
   const [addCategoryTarget, setAddCategoryTarget] = useState('Toadas');
   const [docUnderEdit, setDocUnderEdit] = useState(null);
   const [songbookOpen, setSongbookOpen] = useState(false);
+  const liveDocUnderEdit = useMemo(() => resolveLiveDocumentFromList(documents, docUnderEdit), [documents, docUnderEdit]);
 
   const toadasDocs = useMemo(
     () => documents.filter((d) => !EXCLUDED_CATS.includes(d.categoryId) && (d.categoryId === 'Toadas' || d.type === 'song' || d.toadaData !== undefined)),
@@ -85,7 +87,7 @@ export default function PedagogyDocumentsView({
           <div className="flex justify-start">
             <button type="button" onClick={handleCloseForm} className="text-[10px] font-black uppercase text-cordel-wood hover:underline cursor-pointer">{t('pedagogy.cards.annulerEtRevenirAuxTableaux')}</button>
           </div>
-          <DocumentUploadForm groupId={groupId} varalCategories={categories} documentToEdit={docUnderEdit} initialCategoryId={addCategoryTarget} lockCategory={true} onClose={handleCloseForm} />
+          <DocumentUploadForm groupId={groupId} varalCategories={categories} documentToEdit={liveDocUnderEdit} initialCategoryId={addCategoryTarget} lockCategory={true} onClose={handleCloseForm} />
         </div>
       ) : (
         <div className={activeFilter === 'both' ? 'grid grid-cols-1 xl:grid-cols-2 gap-6 items-start w-full' : 'flex flex-col gap-6 w-full'}>

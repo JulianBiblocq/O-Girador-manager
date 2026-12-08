@@ -5,6 +5,7 @@ import { executeSmartBatchImport, parseTagsList } from '../utils/toadaBatchUpser
 import { syncSixToadasPresetsToDocs } from '../utils/toadaSixPresetsSync';
 import { getNonFabricationTemplate } from '../utils/documentCulturePayloadHelper';
 import { submitSingleDocument, compressImageIfNeeded } from '../utils/documentSingleSubmitService';
+import { useToadaSequencerLock } from './useToadaSequencerLock';
 
 export { compressImageIfNeeded };
 
@@ -15,6 +16,17 @@ export { compressImageIfNeeded };
 export function useDocumentUploadPipeline({ groupId, varalCategories = [], documentToEdit = null, onClose }) {
   const { t } = useTranslation();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isToadaEdit = Boolean(
+    documentToEdit?.id &&
+      (documentToEdit.type === 'song' || documentToEdit.categoryId === 'Toadas' || documentToEdit.categorie === 'Toadas')
+  );
+  const sequencerLock = useToadaSequencerLock({
+    docId: documentToEdit?.id || null,
+    lienSequenceurId: documentToEdit?.lienSequenceurId || '',
+    groupId,
+    toadaDoc: documentToEdit,
+    enabled: isToadaEdit
+  });
 
   const downloadTemplate = (category) => {
     let templateObj;
@@ -130,7 +142,7 @@ export function useDocumentUploadPipeline({ groupId, varalCategories = [], docum
           }
         : formData;
       await submitSingleDocument({
-        db, storage, groupId, varalCategories, documentToEdit, formData: normalizedFormData, t, onClose
+        db, storage, groupId, varalCategories, documentToEdit, formData: normalizedFormData, sequencerLock, t, onClose
       });
     } catch (error) {
       console.error("DocumentUploadForm - Erreur d'enregistrement :", error);

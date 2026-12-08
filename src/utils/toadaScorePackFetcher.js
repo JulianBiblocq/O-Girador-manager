@@ -7,6 +7,7 @@
 import { doc, getDoc, collection, query, where, limit, getDocs } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { sanitizePitchHz } from './pitchHzContract.js';
+import { resolveOfficialToadaMeta } from './resolveOfficialToadaMeta.js';
 
 function parseRawTxtFallbackPatterns(rawTxtCode = '', bpm = 88) {
   const lines = String(rawTxtCode || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^\[sig:/i.test(l));
@@ -73,26 +74,46 @@ function parseRawTxtFallbackPatterns(rawTxtCode = '', bpm = 88) {
 
 export function buildFallbackProjectFromRawTxtCode(toadaDoc = {}, piece = {}) {
   const rawTxt = toadaDoc?.rawTxtCode || piece?.activeToada?.rawTxtCode || piece?.rawTxtCode || '';
-  const bpm = Number(toadaDoc?.bpmDefaut || toadaDoc?.bpm || piece?.activeBpm || piece?.bpm || 88);
+  const { officialBpm, officialTonality } = resolveOfficialToadaMeta({ toadaDoc, piece });
+  const bpm = officialBpm || 88;
+  const troupeKey = officialTonality || 'Do Majeur';
   const { patterns, slots } = parseRawTxtFallbackPatterns(rawTxt, bpm);
   return {
     id: toadaDoc?.id || piece?.id || 'fallback_toada', title: toadaDoc?.titre || piece?.titre || 'Toada', bpm,
-    timeSignature: toadaDoc?.signature || toadaDoc?.timeSignature || '4/4', troupeKey: toadaDoc?.tonaliteDefaut || 'Do Majeur',
-    sungKey: toadaDoc?.tonaliteChanteeOrigine || toadaDoc?.tonaliteDefaut || 'Do Majeur', transpositionSemitones: 0,
+    timeSignature: toadaDoc?.signature || toadaDoc?.timeSignature || '4/4', troupeKey,
+    sungKey: toadaDoc?.tonaliteChanteeOrigine || troupeKey, transpositionSemitones: 0,
     referencePitchHz: sanitizePitchHz(toadaDoc?.referencePitchHz ?? piece?.referencePitchHz),
     harmonyGrid: toadaDoc?.harmonyGrid || toadaDoc?.globalHarmonyGrid || null, isRhythmFallbackOnly: true, patterns, slots,
   };
 }
 
+function alignPackWithOfficialMeta(rawPack, toadaDoc, piece) {
+  if (!rawPack) return rawPack;
+  const { officialBpm, officialTonality } = resolveOfficialToadaMeta({
+    toadaDoc,
+    piece,
+    cantadorPacks: [rawPack]
+  });
+  return {
+    ...rawPack,
+    bpm: officialBpm || rawPack.bpm || 88,
+    troupeKey: officialTonality || rawPack.troupeKey || 'Do Majeur'
+  };
+}
+
 export async function fetchToadaScorePackOnDemand({ piece = null, toadaDoc = null, groupId = null } = {}) {
   const docObj = toadaDoc || piece?.activeToada || null, memPack = piece?.activeCantadorPack;
-  if (memPack && Array.isArray(memPack.patterns) && memPack.patterns.length > 0) return { pack: memPack, hasMelodicPack: true, source: 'memory' };
+  if (memPack && Array.isArray(memPack.patterns) && memPack.patterns.length > 0) {
+    return { pack: alignPackWithOfficialMeta(memPack, docObj, piece), hasMelodicPack: true, source: 'memory' };
+  }
 
   const targetToadaId = piece?.cantadorToadaId || docObj?.cantadorToadaId || '';
   if (targetToadaId) {
     try {
       const snap = await getDoc(doc(db, 'toada_packs', targetToadaId));
-      if (snap.exists()) return { pack: { id: snap.id, ...snap.data() }, hasMelodicPack: true, source: 'firestore_id' };
+      if (snap.exists()) {
+        return { pack: alignPackWithOfficialMeta({ id: snap.id, ...snap.data() }, docObj, piece), hasMelodicPack: true, source: 'firestore_id' };
+      }
     } catch {}
   }
 
@@ -101,7 +122,9 @@ export async function fetchToadaScorePackOnDemand({ piece = null, toadaDoc = nul
   if (docId && cleanGroupId) {
     try {
       const snap = await getDocs(query(collection(db, 'toada_packs'), where('groupId', '==', cleanGroupId), where('documentId', '==', docId), limit(1)));
-      if (!snap.empty) return { pack: { id: snap.docs[0].id, ...snap.docs[0].data() }, hasMelodicPack: true, source: 'firestore_query' };
+      if (!snap.empty) {
+        return { pack: alignPackWithOfficialMeta({ id: snap.docs[0].id, ...snap.docs[0].data() }, docObj, piece), hasMelodicPack: true, source: 'firestore_query' };
+      }
     } catch {}
   }
 

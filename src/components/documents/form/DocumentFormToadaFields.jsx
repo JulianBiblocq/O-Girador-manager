@@ -4,6 +4,7 @@ import ToadaHeaderMetadataForm from '../toada/ToadaHeaderMetadataForm';
 import ToadaMusicalStructureEditor from '../toada/ToadaMusicalStructureEditor';
 import ToadaChantTabFields from './ToadaChantTabFields';
 import { findSixPresetForTitle } from '../../../utils/toadaSixPresetsSync';
+import { useToadaSequencerLock } from '../../../hooks/useToadaSequencerLock';
 
 export function formatCantadorLockedTonalite(tonaliteDefaut = '', tonaliteChanteeOrigine = '', transpositionSemitones = undefined) {
   if (!tonaliteDefaut) return '';
@@ -22,6 +23,7 @@ export default function DocumentFormToadaFields({
   nacao = '', setNacao, rythme = '', setRythme, signature = '4/4', setSignature,
   bpmDefaut = '', setBpmDefaut, tonaliteDefaut = '', setTonaliteDefaut,
   tonaliteChanteeOrigine = '', transpositionSemitones = undefined, cantadorToadaId = '',
+  documentToEdit = null, groupId = null, lienSequenceurId = '',
   audioUploadType = 'file', setAudioUploadType, audioFile = null, setAudioFile,
   audioUrl = '', setAudioUrl, videoUrl = '', setVideoUrl,
   cantadorValidated = false, setCantadorValidated, parolesOriginales = '', setParolesOriginales,
@@ -31,6 +33,18 @@ export default function DocumentFormToadaFields({
   const [localActiveTab, setLocalActiveTab] = useState('chant');
   const activeTab = propActiveTab !== undefined ? propActiveTab : localActiveTab;
   const setActiveTab = propSetActiveTab || setLocalActiveTab;
+  const effOrigTonality = tonaliteChanteeOrigine || documentToEdit?.tonaliteChanteeOrigine || '';
+  const effShift = transpositionSemitones ?? documentToEdit?.transpositionSemitones;
+  const effCantadorId = cantadorToadaId || documentToEdit?.cantadorToadaId || '';
+  const { isLockedBySequenciador, officialBpm, officialTonality } = useToadaSequencerLock({
+    docId: documentToEdit?.id || null,
+    lienSequenceurId: lienSequenceurId || documentToEdit?.lienSequenceurId || '',
+    groupId,
+    toadaDoc: documentToEdit,
+    enabled: category === 'Toadas' && Boolean(documentToEdit?.id || lienSequenceurId || documentToEdit?.lienSequenceurId)
+  });
+  const effectiveBpm = isLockedBySequenciador ? (officialBpm ?? bpmDefaut) : bpmDefaut;
+  const effectiveTonalite = officialTonality || tonaliteDefaut;
 
   // Pré-remplissage silencieux des 6 Toadas de référence si rawTxtCode est encore vide
   useEffect(() => {
@@ -38,9 +52,9 @@ export default function DocumentFormToadaFields({
     const preset = findSixPresetForTitle(titre);
     if (!preset) return;
     if (setRawTxtCode) setRawTxtCode(preset.rawTxtCode);
-    if (setBpmDefaut && !bpmDefaut) setBpmDefaut(preset.bpm);
+    if (setBpmDefaut && !bpmDefaut && !isLockedBySequenciador) setBpmDefaut(preset.bpm);
     if (setSignature && (!signature || signature === '4/4')) setSignature(preset.signatureRythmique);
-  }, [category, titre, rawTxtCode, bpmDefaut, signature, setRawTxtCode, setBpmDefaut, setSignature]);
+  }, [category, titre, rawTxtCode, bpmDefaut, signature, isLockedBySequenciador, setRawTxtCode, setBpmDefaut, setSignature]);
 
   return (
     <div className="flex flex-col gap-3 mt-2 border-t-2 border-dashed border-cordel-master-dark/20 pt-4 text-left w-full">
@@ -58,13 +72,16 @@ export default function DocumentFormToadaFields({
       {category === 'Toadas' && (
         <ToadaHeaderMetadataForm
           signature={signature} onChangeSignature={setSignature}
-          bpmDefaut={bpmDefaut} onChangeBpm={setBpmDefaut}
-          tonaliteDefaut={tonaliteDefaut} onChangeTonalite={setTonaliteDefaut}
-          tonaliteChanteeOrigine={tonaliteChanteeOrigine}
-          transpositionSemitones={transpositionSemitones}
-          cantadorToadaId={cantadorToadaId}
+          bpmDefaut={effectiveBpm} onChangeBpm={setBpmDefaut}
+          tonaliteDefaut={effectiveTonalite} onChangeTonalite={setTonaliteDefaut}
+          tonaliteChanteeOrigine={effOrigTonality}
+          transpositionSemitones={effShift}
+          cantadorToadaId={effCantadorId}
           cantadorValidated={cantadorValidated}
-          lockedTonaliteDisplay={formatCantadorLockedTonalite(tonaliteDefaut, tonaliteChanteeOrigine, transpositionSemitones)}
+          isLockedBySequenciador={isLockedBySequenciador}
+          officialBpm={officialBpm}
+          officialTonality={officialTonality}
+          lockedTonaliteDisplay={formatCantadorLockedTonalite(effectiveTonalite, effOrigTonality, effShift)}
           disabled={isSubmitting}
         />
       )}
@@ -117,7 +134,7 @@ export default function DocumentFormToadaFields({
         <ToadaMusicalStructureEditor
           value={rawTxtCode} onChange={setRawTxtCode} tab1Lyrics={parolesOriginales}
           onUpdateTab1Lyrics={setParolesOriginales} signature={signature} onChangeSignature={setSignature}
-          bpmDefaut={bpmDefaut} tonaliteDefaut={tonaliteDefaut} rythme={rythme} titre={titre} disabled={isSubmitting}
+          bpmDefaut={effectiveBpm} tonaliteDefaut={effectiveTonalite} rythme={rythme} titre={titre} disabled={isSubmitting}
         />
       )}
     </div>

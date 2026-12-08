@@ -13,6 +13,7 @@ import { extractCleanSongLyrics, countNonEmptyLyricsLines } from '../utils/songC
 
 export default function SongCard({
   song,
+  piece = null,
   isPrintVersion = false,
   defaultRevisionMode = true,
   onPrintAll,
@@ -93,7 +94,7 @@ export default function SongCard({
 
         <table className="w-full table-fixed border-collapse toada-print-table">
           <thead className="table-header-group">
-            <tr><td className="p-4 md:p-6 pb-0 pt-4 print:p-0"><SongCardHeader song={song} isPrintVersion={isPrintVersion} songbookIndex={songbookIndex} groupId={effectiveGroupId} onNavigateToView={onNavigateToView} renderFlashcard={renderFlashcard} /></td></tr>
+            <tr><td className="p-4 md:p-6 pb-0 pt-4 print:p-0"><SongCardHeader song={song} piece={piece} isPrintVersion={isPrintVersion} songbookIndex={songbookIndex} groupId={effectiveGroupId} onNavigateToView={onNavigateToView} renderFlashcard={renderFlashcard} /></td></tr>
           </thead>
           <tbody>
             {(!isPrintVersion || activeLangCount > 0) && (
@@ -127,7 +128,7 @@ export default function SongCard({
         <PrintableSongbook isOpen={showSongbookModal} onClose={() => setShowSongbookModal(false)} songs={allDocsToPrint} groupId={effectiveGroupId} userProfile={profileData} />
       )}
       {localPrintJob && createPortal(
-        <div className="toada-print-portal print:block bg-white w-full"><div className="print-song-page"><SongCard song={song} defaultRevisionMode={false} isPrintVersion={true} printSections={localPrintJob.sections} lyricsColumnsMode={localPrintJob.lyricsColumnsMode} groupId={effectiveGroupId} /></div></div>,
+        <div className="toada-print-portal print:block bg-white w-full"><div className="print-song-page"><SongCard song={song} piece={piece} defaultRevisionMode={false} isPrintVersion={true} printSections={localPrintJob.sections} lyricsColumnsMode={localPrintJob.lyricsColumnsMode} groupId={effectiveGroupId} /></div></div>,
         document.body
       )}
     </>

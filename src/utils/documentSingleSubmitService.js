@@ -9,9 +9,7 @@ import { collection, addDoc, doc, updateDoc } from 'firebase/firestore';
 import { auth } from '../firebase.js';
 import { cleanFirestorePayload } from './firestoreUtils.js';
 import { applyCultureDocumentFields, processEtapesImages } from './documentCulturePayloadHelper.js';
-import { buildToadaStructure } from './toadaSixPresetsSync.js';
-import { stripToadaTechnicalMarkers } from './toadaSerializer.js';
-import { VOCAL_GRAMMAR_VERSION, normalizeToadaTextV1ToV2 } from './vocalGrammarV2.js';
+import { applyProtectedSongDocumentFields } from './toadaEditPayloadGuard.js';
 
 export async function compressImageIfNeeded(fileObj, maxWidthOrHeight = 1280) {
   if (!fileObj || !fileObj.type?.startsWith('image/') || fileObj.type === 'image/gif' || fileObj.type === 'image/svg+xml') return fileObj;
@@ -19,38 +17,7 @@ export async function compressImageIfNeeded(fileObj, maxWidthOrHeight = 1280) {
   catch { return fileObj; }
 }
 
-function applySongDocumentFields(targetObj, songData, finalVideoUrlSong, finalAudioUrl, documentToEdit, isEditMode) {
-  targetObj.nacao = songData.nacao || ''; targetObj.rythme = songData.rythme || '';
-  const sig = songData.signatureRythmique || songData.signature || '4/4';
-  targetObj.signature = sig; targetObj.signatureRythmique = sig; targetObj.grammarVersion = VOCAL_GRAMMAR_VERSION;
-  if (songData.bpmDefaut || songData.bpm) {
-    const bpmNum = Number(songData.bpmDefaut || songData.bpm);
-    targetObj.bpmDefaut = bpmNum; targetObj.bpm = bpmNum;
-  }
-  if (songData.tonaliteDefaut) targetObj.tonaliteDefaut = songData.tonaliteDefaut;
-  targetObj.parolesOriginales = stripToadaTechnicalMarkers(songData.parolesOriginales || '');
-  if (songData.rawTxtCode !== undefined) {
-    const normRaw = songData.rawTxtCode ? normalizeToadaTextV1ToV2(songData.rawTxtCode, { grammarVersion: songData.grammarVersion ?? 1 }) : '';
-    targetObj.rawTxtCode = normRaw; targetObj.toadaStructure = normRaw ? buildToadaStructure(normRaw, sig) : null;
-  }
-  targetObj.parolesPhonetiques = songData.parolesPhonetiques || '';
-  targetObj.traduction = songData.traduction || '';
-  targetObj.anecdote = songData.anecdote || '';
-  targetObj.videoUrl = finalVideoUrlSong || (isEditMode ? null : '');
-  targetObj.cantadorValidated = Boolean(songData.cantadorValidated);
-  targetObj.cantadorStatus = songData.cantadorValidated ? 'valide' : null;
-  if (finalAudioUrl) {
-    targetObj.audioUrl = finalAudioUrl;
-    if (!targetObj.fileUrl) targetObj.fileUrl = finalAudioUrl;
-  } else if (isEditMode) {
-    targetObj.audioUrl = null;
-    if (documentToEdit?.fileUrl && (documentToEdit.fileUrl === documentToEdit.audioUrl || /\.(mp3|wav|ogg|m4a|aac)$/i.test(documentToEdit.fileUrl) || /youtube(?:-nocookie)?\.com|youtu\.be/i.test(documentToEdit.fileUrl))) {
-      targetObj.fileUrl = null;
-    }
-  }
-}
-
-export async function submitSingleDocument({ db, storage, groupId, varalCategories, documentToEdit, formData, t, onClose }) {
+export async function submitSingleDocument({ db, storage, groupId, varalCategories, documentToEdit, formData, sequencerLock = null, t, onClose }) {
   const isEditMode = Boolean(documentToEdit);
   const { title, category, computedType, annee, isArchived, isHidden, excludeFromPedagogy, lienSequenceurId, file, externalUrl, songData = {}, cultureData = {}, fabricationData = {}, quizData = {}, projectData = {} } = formData;
   if (!title) return;
@@ -136,7 +103,17 @@ export async function submitSingleDocument({ db, storage, groupId, varalCategori
     if (currentUser?.displayName) payload.auteur = currentUser.displayName;
   }
 
-  if (isSongType) applySongDocumentFields(payload, songData, finalVideoUrlSong, finalAudioUrl, documentToEdit, isEditMode);
+  if (isSongType) {
+    applyProtectedSongDocumentFields(payload, {
+      songData,
+      finalVideoUrlSong,
+      finalAudioUrl,
+      documentToEdit,
+      isEditMode,
+      sequencerLock,
+      formLienSequenceurId: lienSequenceurId
+    });
+  }
   if (isFabricationType) {
     payload.thematiqueFabrication = fabricationData.thematiqueFabrication || 'lutherie';
     payload.patronUrl = finalPatronUrl; payload.contenuFabrication = fabricationData.contenuFabrication || '';

@@ -176,7 +176,8 @@ const testScripts = [
   'scripts/test_public_volunteer_page_mission3.mjs',
   'scripts/test_volunteer_dayof_and_cerfa_mission4.mjs',
   'scripts/test_volunteer_tab_synoptic_and_calendar.mjs',
-  'scripts/test_anti_erasure_typing_stability.mjs'
+  'scripts/test_anti_erasure_typing_stability.mjs',
+  'scripts/test_resolve_official_toada_meta.mjs'
 ];
 
 console.log("===============================================================");

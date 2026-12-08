@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { collection, query, where, onSnapshot, getDocs } from 'firebase/firestore';
 import { ref, listAll, getDownloadURL } from 'firebase/storage';
 import { db, storage, auth } from '../firebase';
-import LZString from 'lz-string';
-import { canonicalizeGroupId, buildGroupQueryVariants, isSameGroupCaseInsensitive } from '../utils/tenantUtils';
+import { canonicalizeGroupId, buildGroupQueryVariants } from '../utils/tenantUtils';
+import { decompressSequencerData, extractSequencerPresetMeta } from '../utils/sequencerPresetMetaHelper';
 
 /**
  * Vérifie si un morceau ou une séquence est un artefact issu de tests automatisés (E2E)
@@ -121,36 +121,7 @@ export function useSequencerFirestoreData(rawGroupId) {
       // Traitement et décompression d'un document Firestore
       const processDoc = (doc, collectionName) => {
         const data = doc.data() || {};
-        let parsedData = data;
-
-        // Décompression du champ data (Base64 prioritaire comme le Séquenceur, puis UTF-16 ou JSON natif)
-        if (data.data) {
-          try {
-            if (typeof data.data === 'object') {
-              parsedData = data.data;
-            } else if (typeof data.data === 'string') {
-              const str = data.data.trim();
-              if (str.startsWith('{') || str.startsWith('[')) {
-                parsedData = JSON.parse(str);
-              } else {
-                let decompressed = LZString.decompressFromBase64(str);
-                if (!decompressed) {
-                  decompressed = LZString.decompressFromUTF16(str);
-                }
-                if (!decompressed) {
-                  decompressed = LZString.decompress(str);
-                }
-                if (decompressed) {
-                  try {
-                    parsedData = JSON.parse(decompressed);
-                  } catch {}
-                }
-              }
-            }
-          } catch (e) {
-            console.warn("useSequencerFirestoreData - Erreur de décompression pour", doc.id, e);
-          }
-        }
+        const parsedData = (data.data ? decompressSequencerData(data.data) : null) || data;
 
         const rawTitle = data.name || parsedData?.name || data.title || parsedData?.title || 'Sans titre';
         const folder = data.folder || parsedData?.folder || null;
@@ -164,39 +135,15 @@ export function useSequencerFirestoreData(rawGroupId) {
           displayTitle = `[Preset] ${rawTitle}`;
         }
 
-        // Extraction résiliente de l'URL audio (niveau racine, dans parsedData ou dans metadata)
-        const audioUrl =
-          data.audioUrl ||
-          parsedData?.audioUrl ||
-          parsedData?.metadata?.audioUrl ||
-          null;
-
-        // Extraction résiliente des signes du Mestre
-        const sinaisDoMestre =
-          (Array.isArray(data.sinaisDoMestre) && data.sinaisDoMestre.length > 0)
-            ? data.sinaisDoMestre
-            : (Array.isArray(parsedData?.sinaisDoMestre) && parsedData.sinaisDoMestre.length > 0)
-              ? parsedData.sinaisDoMestre
-              : (Array.isArray(parsedData?.metadata?.sinaisDoMestre) && parsedData.metadata.sinaisDoMestre.length > 0)
-                ? parsedData.metadata.sinaisDoMestre
-                : [];
-
-        // Extraction résiliente du BPM
-        const bpm =
-          data.bpm ||
-          parsedData?.bpm ||
-          parsedData?.metadata?.bpm ||
-          null;
-
-        // Extraction résiliente de l'URL vidéo (formats videoUrl et youtubeUrl au niveau racine ou métadonnées)
-        const videoUrl =
-          data.videoUrl ||
-          data.youtubeUrl ||
-          parsedData?.videoUrl ||
-          parsedData?.youtubeUrl ||
-          parsedData?.metadata?.videoUrl ||
-          parsedData?.metadata?.youtubeUrl ||
-          null;
+        const {
+          audioUrl,
+          sinaisDoMestre,
+          bpm,
+          troupeKey,
+          toadaDocId,
+          toadaPackId,
+          videoUrl
+        } = extractSequencerPresetMeta(data, parsedData);
 
         return {
           ...data,
@@ -213,6 +160,9 @@ export function useSequencerFirestoreData(rawGroupId) {
           audioUrl: audioUrl,
           sinaisDoMestre: sinaisDoMestre,
           bpm: bpm,
+          troupeKey: troupeKey,
+          toadaDocId: toadaDocId,
+          toadaPackId: toadaPackId,
           videoUrl: videoUrl,
           youtubeUrl: videoUrl,
           parsedData

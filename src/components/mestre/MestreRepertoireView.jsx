@@ -98,6 +98,11 @@ export default function MestreRepertoireView({ groupId, user: _user, profileData
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 4000);
   };
+  const handleOpenPieceLyrics = (targetPiece) => {
+    const toada = targetPiece.activeToada || toadasList.find((x) => x.id === targetPiece.toadaDocId);
+    if (toada) setActiveToadaToView({ ...toada, piece: targetPiece });
+    else showToast(t('mestre.repertoire.errSongNotFoundOnVaral'));
+  };
 
   // Commutateur interactif d'ouverture du répertoire aux adhérents
   const [togglingRepertoire, setTogglingRepertoire] = useState(false);
@@ -584,11 +589,11 @@ export default function MestreRepertoireView({ groupId, user: _user, profileData
                       <button
                         type="button"
                         onClick={() => {
-                          const toadaToOpen = piece.activeToada || toadasList.find((t) => t.id === piece.toadaDocId);
-                          if (toadaToOpen) {
-                            setActiveToadaToView(toadaToOpen);
-                          } else {
-                            showToast(t('mestre.repertoire.errSongNotFoundOnVaral'));
+                          if (piece) {
+                            handleOpenPieceLyrics(piece);
+
+
+
                           }
                         }}
                         className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 transition-colors shadow-2xs cursor-pointer select-none"
@@ -930,11 +935,11 @@ export default function MestreRepertoireView({ groupId, user: _user, profileData
                         variant="default"
                         useExtremeBorder={false}
                         onClick={() => {
-                          const toadaToOpen = piece.activeToada || toadasList.find((t) => t.id === piece.toadaDocId);
-                          if (toadaToOpen) {
-                            setActiveToadaToView(toadaToOpen);
-                          } else {
-                            showToast(t('mestre.repertoire.errSongNotFoundOnVaral'));
+                          if (piece) {
+                            handleOpenPieceLyrics(piece);
+
+
+
                           }
                         }}
                         className="py-1 px-2 text-[9.5px] uppercase tracking-wider font-black bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-950 flex items-center gap-1 shrink-0"
@@ -1199,6 +1204,7 @@ export default function MestreRepertoireView({ groupId, user: _user, profileData
           isOpen={Boolean(activeToadaToView)}
           onClose={() => setActiveToadaToView(null)}
           song={activeToadaToView}
+          piece={activeToadaToView?.piece}
           groupId={groupId}
           profileData={_profileData}
           onNavigateToView={onNavigateToView}

@@ -95,11 +95,14 @@ export async function syncSixToadasPresetsToDocs({ db, documents = null, groupId
     for (const existingDoc of matches) {
       const hasRawCode = Boolean(existingDoc.rawTxtCode && String(existingDoc.rawTxtCode).trim());
       if (hasRawCode && !forceOverwrite) continue;
+      const isLockedBySeq = Boolean(existingDoc.lienSequenceurId || existingDoc.sequenceurId);
+      const hasExistingBpm = Number(existingDoc.bpmDefaut || existingDoc.bpm) >= 30;
       const payload = cleanFirestorePayload({
         rawTxtCode: preset.rawTxtCode,
         toadaStructure: buildToadaStructure(preset.rawTxtCode, preset.signatureRythmique),
-        bpm: preset.bpm,
-        bpmDefaut: preset.bpm,
+        ...(!isLockedBySeq && !hasExistingBpm
+          ? { bpm: preset.bpm, bpmDefaut: preset.bpm }
+          : {}),
         signatureRythmique: preset.signatureRythmique,
         signature: preset.signatureRythmique,
         ...(!existingDoc.parolesOriginales || !String(existingDoc.parolesOriginales).trim()

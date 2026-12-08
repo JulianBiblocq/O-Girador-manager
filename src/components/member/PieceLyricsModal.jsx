@@ -68,6 +68,7 @@ export default function PieceLyricsModal({
             <div className="w-full max-w-3xl">
               <SongCard
                 song={song}
+                piece={piece}
                 defaultRevisionMode={false}
                 groupId={effectiveGroupId}
                 profileData={profileData}

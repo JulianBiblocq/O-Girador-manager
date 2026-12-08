@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { buildGroupVariants } from '../utils/tenantUtils';
+import { normalizeCantadorToadaPack } from '../utils/sequencerPresetMetaHelper';
+
+export { normalizeCantadorToadaPack };
 
 /**
  * Hook personnalisé réactif pour écouter le catalogue des packs de Toadas
@@ -31,14 +34,7 @@ export function useCantadorToadas(groupId = null) {
     const byGroupMap = new Map();
     const byTenantMap = new Map();
 
-    const normalizePack = (d) => {
-      const data = d.data() || {};
-      const title = data.title || data.metadata?.title || data.metadata?.toada || data.project?.title || d.id;
-      const bpm = data.project?.bpm || data.metadata?.bpm || null;
-      const timeSignature = data.project?.timeSignature || data.metadata?.timeSignature || null;
-      const patternsCount = Array.isArray(data.patterns) ? data.patterns.length : 0;
-      return { id: d.id, ...data, title, bpm, timeSignature, patternsCount };
-    };
+    const normalizePack = (d) => normalizeCantadorToadaPack(d.id, d.data() || {});
 
     const syncMergedPacks = () => {
       const merged = new Map([...byTenantMap, ...byGroupMap]);
