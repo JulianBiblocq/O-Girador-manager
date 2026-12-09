@@ -8,6 +8,8 @@ import { doc, getDoc, collection, query, where, limit, getDocs } from 'firebase/
 import { db } from '../firebase.js';
 import { sanitizePitchHz } from './pitchHzContract.js';
 import { resolveOfficialToadaMeta } from './resolveOfficialToadaMeta.js';
+import { cleanReferenceLyricsText } from './vocal-score/choralSyllabicHelper.js';
+import { enrichPackWithToadaDocLyrics } from './vocal-score/toadaLyricsRefResolver.js';
 
 function parseRawTxtFallbackPatterns(rawTxtCode = '', bpm = 88) {
   const lines = String(rawTxtCode || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^\[sig:/i.test(l));
@@ -56,7 +58,8 @@ function parseRawTxtFallbackPatterns(rawTxtCode = '', bpm = 88) {
     const mkPat = (role, suffix = '') => ({
       id: `fallback_pat_${++idx}${suffix}`, name: `Phrase ${idx}`, role, bpm, measuresCount,
       hasAnacrusis, hasTailBeat: false, foldNotesView: true, rhythmOnlyMode: true,
-      stepsInTroupeKey: true, anacrusisSteps: [...anacrusisSteps], mainSteps: [...mainSteps], rawLineCode: line,
+      stepsInTroupeKey: true, anacrusisSteps: [...anacrusisSteps], mainSteps: [...mainSteps],
+      rawLineCode: line, lyrics: cleanReferenceLyricsText(line),
     });
 
     if (isTutti) {
@@ -94,11 +97,12 @@ function alignPackWithOfficialMeta(rawPack, toadaDoc, piece) {
     piece,
     cantadorPacks: [rawPack]
   });
-  return {
+  const docSource = toadaDoc || piece?.activeToada || piece || null;
+  return enrichPackWithToadaDocLyrics({
     ...rawPack,
     bpm: officialBpm || rawPack.bpm || 88,
     troupeKey: officialTonality || rawPack.troupeKey || 'Do Majeur'
-  };
+  }, docSource);
 }
 
 export async function fetchToadaScorePackOnDemand({ piece = null, toadaDoc = null, groupId = null } = {}) {

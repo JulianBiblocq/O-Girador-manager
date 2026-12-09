@@ -1,8 +1,10 @@
 /**
  * twoStaffSvgPrimitives.js
  * Primitives vectorielles SVG Noir & Blanc A4 Portrait pour la Partition 2 Portées :
- * Clé Sol / Sol 8vb, armure, figures rythmiques, ligatures, soupirs, ties, slurs, triolets et paroles (< 130 lignes).
+ * Clé Sol / Sol 8vb, armure, figures rythmiques, ligatures, soupirs, ties, slurs, triolets et paroles.
  */
+import { DEFAULT_LYRIC_FONT_SIZE, estimateLyricTextWidth } from './twoStaffLayoutHelper.js';
+
 export const escXml = (s) =>
   String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -33,12 +35,20 @@ export function renderClefKeyTimeSvg(xStart, staffTopY, ls, clef, fifths, showTi
   return { svg: out, widthUsed: x - xStart + 4 };
 }
 
-export function renderMeasureFiguresSvg(figs, x0, w, staffTopY, ls, totalDiv12) {
+export function renderMeasureFiguresDetailed(figs, x0, w, staffTopY, ls, totalDiv12, layoutOpts = {}) {
   let out = '', curDiv = 0;
-  const padL = 10, usableW = Math.max(24, w - 18), coords = [];
+  const padL = 10, usableW = Math.max(24, w - 18), coords = [], placedLyrics = [];
+  const xByDiv = layoutOpts.xByDiv || null;
+  const lyricFontSize = layoutOpts.lyricFontSize || DEFAULT_LYRIC_FONT_SIZE;
+  const measureIdx = layoutOpts.measureIdx ?? 0;
+  const lyricY = staffTopY + 4 * ls + 18;
 
   for (const fig of figs) {
-    const fx = fig.isWholeMeasureRest ? x0 + w / 2 : x0 + padL + (curDiv / Math.max(12, totalDiv12)) * usableW;
+    const fx = fig.isWholeMeasureRest
+      ? x0 + w / 2
+      : (xByDiv && xByDiv.has(curDiv)
+          ? xByDiv.get(curDiv)
+          : x0 + padL + (curDiv / Math.max(12, totalDiv12)) * usableW);
     curDiv += fig.divisions12;
 
     if (fig.isRest) {
@@ -68,7 +78,20 @@ export function renderMeasureFiguresSvg(figs, x0, w, staffTopY, ls, totalDiv12) 
     if (fig.figureType !== 'whole') out += `<line x1="${stemX}" y1="${ny}" x2="${stemX}" y2="${stemTipY}" stroke="#000" stroke-width="1.2"/>`;
     coords.push({ x: fx, y: ny, stemUp, stemX, stemTipY, fig });
 
-    if (fig.displayLyric) out += `<text x="${fx}" y="${staffTopY + 4 * ls + 18}" text-anchor="middle" font-family="Arial,sans-serif" font-size="8.6" font-weight="700" fill="#000">${escXml(fig.displayLyric)}</text>`;
+    if (fig.lyricText) {
+      const textWidth = estimateLyricTextWidth(fig.lyricText, lyricFontSize);
+      const syllabic = fig.syllabic || 'single';
+      out += `<text x="${fx.toFixed(1)}" y="${lyricY}" text-anchor="middle" font-family="Arial,sans-serif" font-size="${lyricFontSize}" font-weight="700" fill="#000" data-syllabic="${syllabic}">${escXml(fig.lyricText)}</text>`;
+      placedLyrics.push({ x: fx, textWidth, syllabic, lyricText: fig.lyricText, measureIdx, rightBarX: x0 + w });
+    } else if (fig.isMelisma) {
+      const prevLyr = placedLyrics[placedLyrics.length - 1];
+      if (!prevLyr || prevLyr.syllabic === 'end' || prevLyr.syllabic === 'single') {
+        const xStartExt = prevLyr ? prevLyr.x + prevLyr.textWidth / 2 + 2.5 : x0 + 4;
+        if (fx + 4 > xStartExt + 2) {
+          out += `<line x1="${xStartExt.toFixed(1)}" y1="${lyricY + 1}" x2="${(fx + 4).toFixed(1)}" y2="${lyricY + 1}" stroke="#000" stroke-width="0.95"/>`;
+        }
+      }
+    }
   }
 
   const byBeat = new Map();
@@ -107,7 +130,11 @@ export function renderMeasureFiguresSvg(figs, x0, w, staffTopY, ls, totalDiv12) 
       out += `<text x="${(c.x + endT.x) / 2}" y="${ty - 1.5}" text-anchor="middle" font-family="monospace" font-size="8" font-weight="900" fill="#000">3</text>`;
     }
   }
-  return out;
+  return { svg: out, placedLyrics };
+}
+
+export function renderMeasureFiguresSvg(figs, x0, w, staffTopY, ls, totalDiv12, layoutOpts = {}) {
+  return renderMeasureFiguresDetailed(figs, x0, w, staffTopY, ls, totalDiv12, layoutOpts).svg;
 }
 
 export function wrapA4PortraitScoreDocument(innerPagesHtml, title = 'Partition — O Girador') {

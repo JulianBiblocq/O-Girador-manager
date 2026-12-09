@@ -121,7 +121,7 @@ export default function EventRevisionProgram({
 
       <RepertoireVideoModal isOpen={Boolean(activeVideoToWatch)} onClose={() => setActiveVideoToWatch(null)} video={activeVideoToWatch} />
       <SignalZoomModal isOpen={Boolean(activeSignalToZoom)} onClose={() => setActiveSignalToZoom(null)} signal={activeSignalToZoom} />
-      {activeToadaToView && <PieceLyricsModal isOpen={Boolean(activeToadaToView)} onClose={() => setActiveToadaToView(null)} song={activeToadaToView} groupId={groupId} />}
+      {activeToadaToView && <PieceLyricsModal isOpen={Boolean(activeToadaToView)} onClose={() => setActiveToadaToView(null)} song={activeToadaToView} groupId={groupId} isCreatorContext={false} />}
       {activeCultureToView && <PieceCultureModal isOpen={Boolean(activeCultureToView)} onClose={() => setActiveCultureToView(null)} cultureDocs={[activeCultureToView]} initialDocId={activeCultureToView?.id} />}
     </CordelCard>
   );

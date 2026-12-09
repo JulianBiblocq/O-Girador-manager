@@ -36,6 +36,7 @@ export default function MemberMediaModals({
         piece={activeToadaToView?.piece}
         groupId={groupId}
         profileData={profileData}
+        isCreatorContext={false}
         onNavigateToView={onNavigateToView}
       />
 

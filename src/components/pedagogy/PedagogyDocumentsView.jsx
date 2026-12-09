@@ -99,7 +99,7 @@ export default function PedagogyDocumentsView({
                 </h3>
                 <span className="text-[9.5px] italic text-encre-noire/60">{t('pedagogy.cards.repertoireMusicalEtLivretsDe')}</span>
               </div>
-              <ToadasTable toadas={toadasDocs} canWrite={canWrite} onSelectDoc={onSelectDoc} onEditDoc={handleStartEdit} onDeleteDoc={onDeleteDoc} />
+              <ToadasTable toadas={toadasDocs} groupId={groupId} canWrite={canWrite} onSelectDoc={onSelectDoc} onEditDoc={handleStartEdit} onDeleteDoc={onDeleteDoc} />
             </div>
           )}
           {(activeFilter === 'both' || activeFilter === 'culture') && (

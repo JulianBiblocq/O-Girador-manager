@@ -9,6 +9,7 @@ import { useTranslation } from '../LanguageContext';
 import { launchCantador } from '../../utils/trainingLauncher';
 import { isCantadorValidated } from '../../utils/repertoireMatcher';
 import { buildRepertoireCantadorUrl, resolveRepertoireVocalFlags } from '../../utils/repertoireCantadorUrl';
+import { resolveScoreCreatorMode } from '../../utils/vocal-score/scoreCreatorAccessHelper';
 import ToadaScoreSheetModal from './ToadaScoreSheetModal';
 
 export { buildRepertoireCantadorUrl };
@@ -18,12 +19,22 @@ export default function RepertoireVocalActionsBar({
   toadaDoc = null,
   groupId = null,
   isMestreView = false,
+  isCreatorContext = undefined,
+  profileData = null,
+  canWrite = false,
+  creatorMode = undefined,
   compact = false,
 }) {
   const { t } = useTranslation();
   const [scoreOpen, setScoreOpen] = useState(false);
 
   const resolvedDoc = toadaDoc || piece?.activeToada || null;
+  const resolvedCreatorMode = resolveScoreCreatorMode({
+    isCreatorContext: isCreatorContext ?? isMestreView,
+    profileData,
+    canWrite: canWrite || (isMestreView && !profileData),
+    creatorMode,
+  });
   const { songId, toadaId, hasAnyVocalLink, hasScoreSource, mode } = resolveRepertoireVocalFlags(
     piece,
     resolvedDoc,
@@ -73,7 +84,7 @@ export default function RepertoireVocalActionsBar({
           type="button"
           onClick={handleOpenScore}
           className={`${btnSizeClass} font-black rounded border border-stone-400 bg-stone-50 hover:bg-stone-100 text-encre-noire transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs`}
-          title={t('repertoire.tooltipScoreSheet')}
+          title={t(resolvedCreatorMode ? 'repertoire.tooltipScoreSheet' : 'repertoire.tooltipScoreSheetStudent')}
         >
           <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2">
             <path d="M9 18V5l12-2v13" />
@@ -91,6 +102,7 @@ export default function RepertoireVocalActionsBar({
           piece={piece}
           toadaDoc={resolvedDoc}
           groupId={groupId}
+          creatorMode={resolvedCreatorMode}
         />
       )}
     </span>

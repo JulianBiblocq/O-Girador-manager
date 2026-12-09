@@ -108,7 +108,7 @@ export default function AisancePieceAccordionRow({
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <RepertoireVocalActionsBar piece={piece} groupId={groupId} />
+            <RepertoireVocalActionsBar piece={piece} groupId={groupId} profileData={profileData} creatorMode={false} />
             {hasDance && <button type="button" onClick={handleOpenDancador} className="px-3 py-1.5 rounded text-[10px] font-black uppercase bg-purple-800 text-white border border-encre-noire cursor-pointer">{t('pedagogy.carnet.btnSeeChoreography')}</button>}
             {onRevisePiece && <button type="button" onClick={() => onRevisePiece(piece)} className="px-3 py-1.5 rounded text-[10px] font-black uppercase bg-[var(--color-cordel-vert)] text-white border border-encre-noire cursor-pointer">{t('pedagogy.carnet.btnReviseThisPiece')}</button>}
           </div>

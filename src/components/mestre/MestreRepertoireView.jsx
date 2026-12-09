@@ -588,14 +588,7 @@ export default function MestreRepertoireView({ groupId, user: _user, profileData
                     {piece.hasToada && (
                       <button
                         type="button"
-                        onClick={() => {
-                          if (piece) {
-                            handleOpenPieceLyrics(piece);
-
-
-
-                          }
-                        }}
+                        onClick={() => piece && handleOpenPieceLyrics(piece)}
                         className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 transition-colors shadow-2xs cursor-pointer select-none"
                         title={piece.activeToada?.titre ? `Lire les paroles : ${piece.activeToada.titre}` : 'Lire les paroles de la Toada du Varal'}
                       >
@@ -608,7 +601,7 @@ export default function MestreRepertoireView({ groupId, user: _user, profileData
                     )}
 
                     {/* Actions vocales Cantador & Partition A4 */}
-                    <RepertoireVocalActionsBar piece={piece} groupId={groupId} isMestreView={true} compact={true} />
+                    <RepertoireVocalActionsBar piece={piece} groupId={groupId} isMestreView={true} isCreatorContext={true} profileData={_profileData} compact={true} />
 
                     {(piece.hasChoreography && piece.activeChoreography) || piece.dancadorChoreoId ? (
                       <button
@@ -934,14 +927,7 @@ export default function MestreRepertoireView({ groupId, user: _user, profileData
                         type="button"
                         variant="default"
                         useExtremeBorder={false}
-                        onClick={() => {
-                          if (piece) {
-                            handleOpenPieceLyrics(piece);
-
-
-
-                          }
-                        }}
+                        onClick={() => piece && handleOpenPieceLyrics(piece)}
                         className="py-1 px-2 text-[9.5px] uppercase tracking-wider font-black bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-950 flex items-center gap-1 shrink-0"
                         title={piece.activeToada?.titre ? `Lire les paroles de « ${piece.activeToada.titre} »` : "Lire les paroles du chant associé (Toada du Varal)"}
                       >
@@ -951,7 +937,7 @@ export default function MestreRepertoireView({ groupId, user: _user, profileData
                     )}
 
                     {/* Actions rapides Cantador & Partition A4 */}
-                    <RepertoireVocalActionsBar piece={piece} groupId={groupId} isMestreView={true} compact={true} />
+                    <RepertoireVocalActionsBar piece={piece} groupId={groupId} isMestreView={true} isCreatorContext={true} profileData={_profileData} compact={true} />
 
                     {/* Bouton consultation Fiche Varal Culture liée ou passerelle de création */}
                     {piece.hasCulture ? (
@@ -1194,6 +1180,7 @@ export default function MestreRepertoireView({ groupId, user: _user, profileData
           piece={activeCultureDocToView?.piece}
           groupId={groupId}
           profileData={_profileData}
+          isCreatorContext={true}
           onNavigateToView={onNavigateToView}
         />
       )}
@@ -1207,6 +1194,7 @@ export default function MestreRepertoireView({ groupId, user: _user, profileData
           piece={activeToadaToView?.piece}
           groupId={groupId}
           profileData={_profileData}
+          isCreatorContext={true}
           onNavigateToView={onNavigateToView}
         />
       )}

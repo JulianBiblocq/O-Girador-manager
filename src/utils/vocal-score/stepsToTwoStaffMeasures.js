@@ -4,11 +4,12 @@
  * Transposition troupeKey, armure, La=XXX Hz, clé auto/Sol/Sol 8vb, anacrouse M0, tuilages +1T, unisson et [PAUSE XM] (< 128 lignes).
  */
 import { parseScoreKeySignature, resolveStaffClef } from './scoreTheoryHelper.js';
+import { applySyllabicTypesToPatternSteps, resolvePatternReferenceLyrics } from './toadaLyricsRefResolver.js';
 
 const mkSilentSteps = (len) => Array.from({ length: len }, (_, i) => ({ stepIndex: i, active: false, midiNumber: 0, note: '' }));
 const isAct = (s) => Boolean(s && s.tripletSlot !== 'unused' && s.active && ((s.midiNumber ?? 0) > 0 || (s.syllable && s.syllable !== '0')));
 
-function preparePatternSteps(pat, projectShiftSt) {
+function preparePatternSteps(pat, projectShiftSt, sourceProject, patIdx = 0) {
   if (!pat) return { ana: [], main: [], rhythmOnly: false };
   const shift = pat.stepsInTroupeKey || pat.sungReferencePitch ? 0 : Math.round(projectShiftSt || 0);
   const refs = Array.isArray(pat.referenceMidiNotes) ? pat.referenceMidiNotes : [];
@@ -23,7 +24,11 @@ function preparePatternSteps(pat, projectShiftSt) {
     lastMidi = Math.max(24, Math.min(108, Math.round(baseMidi + shift)));
     return { ...raw, stepIndex: idx, active: true, isTie: false, midiNumber: lastMidi };
   });
-  return { ana: normArr(pat.anacrusisSteps || pat.pack?.alignment?.anacrusis?.steps || []), main: normArr(pat.mainSteps || pat.pack?.grid?.steps || []), rhythmOnly };
+  const refText = resolvePatternReferenceLyrics(pat, sourceProject, patIdx);
+  const rawAna = normArr(pat.anacrusisSteps || pat.pack?.alignment?.anacrusis?.steps || []);
+  const rawMain = normArr(pat.mainSteps || pat.pack?.grid?.steps || []);
+  const { ana, main } = applySyllabicTypesToPatternSteps(rawAna, rawMain, refText, pat.hasAnacrusis !== false);
+  return { ana, main, rhythmOnly };
 }
 
 function extractMeasureChords(grid, mIdx, beatsPerM) {
@@ -56,7 +61,9 @@ export function buildTwoStaffMeasures(projectOrPack, options = {}) {
   const referencePitchHz = Math.max(415, Math.min(466, Math.round(Number(src.referencePitchHz ?? src.toadaMeta?.referencePitchHz ?? 440))));
   const diapasonLabel = referencePitchHz !== 440 ? `La = ${referencePitchHz} Hz` : '';
 
-  const patterns = Array.isArray(src.patterns) ? src.patterns : [], patMap = new Map(patterns.map((p) => [p.id, p]));
+  const patterns = Array.isArray(src.patterns) ? src.patterns : [];
+  const patMap = new Map(patterns.map((p) => [p.id, p]));
+  const patIndexMap = new Map(patterns.map((p, i) => [p.id, i]));
   const rawSlots = Array.isArray(src.slots) && src.slots.length > 0 ? src.slots
     : Array.isArray(src.arrangementSlots) && src.arrangementSlots.length > 0 ? src.arrangementSlots
     : patterns.map((p, i) => ({ slotId: `auto_${i}`, puxadorPatternId: p.role === 'puxador' ? p.id : null, coroPatternId: p.role === 'coro' ? p.id : null, advanceMeasures: p.measuresCount || 1 }));
@@ -77,7 +84,8 @@ export function buildTwoStaffMeasures(projectOrPack, options = {}) {
       continue;
     }
 
-    const pPrep = preparePatternSteps(puxPat, shiftSt), cPrep = preparePatternSteps(corPat, shiftSt);
+    const pPrep = preparePatternSteps(puxPat, shiftSt, src, puxPat ? (patIndexMap.get(puxPat.id) ?? sIdx) : sIdx);
+    const cPrep = preparePatternSteps(corPat, shiftSt, src, corPat ? (patIndexMap.get(corPat.id) ?? sIdx) : sIdx);
     const hasPuxAna = Boolean(puxPat && puxPat.hasAnacrusis !== false && pPrep.ana.some(isAct));
     const hasCorAna = Boolean(corPat && corPat.hasAnacrusis !== false && cPrep.ana.some(isAct));
     if (hasPuxAna || hasCorAna) {

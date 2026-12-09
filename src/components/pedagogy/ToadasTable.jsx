@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { db } from '../../firebase';
 import CordelCard from '../CordelCard';
 import { useTranslation } from '../LanguageContext';
+import RepertoireVocalActionsBar from '../repertoire/RepertoireVocalActionsBar';
 import { syncSixToadasPresetsToDocs } from '../../utils/toadaSixPresetsSync';
 
 /**
@@ -10,6 +11,7 @@ import { syncSixToadasPresetsToDocs } from '../../utils/toadaSixPresetsSync';
  */
 export default function ToadasTable({
   toadas = [],
+  groupId = null,
   canWrite = false,
   onSelectDoc,
   onEditDoc,
@@ -66,6 +68,14 @@ export default function ToadasTable({
                       {nation}
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap space-x-1.5">
+                      <RepertoireVocalActionsBar
+                        toadaDoc={song}
+                        groupId={groupId || song.groupId}
+                        isMestreView={canWrite}
+                        isCreatorContext={canWrite}
+                        canWrite={canWrite}
+                        compact={true}
+                      />
                       <button
                         type="button"
                         onClick={() => onSelectDoc && onSelectDoc(song)}

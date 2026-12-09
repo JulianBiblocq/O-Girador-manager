@@ -4,6 +4,7 @@ import SongCard from '../SongCard';
 import ErrorBoundary from '../ErrorBoundary';
 import { useTranslation } from '../LanguageContext';
 import RepertoireVocalActionsBar from '../repertoire/RepertoireVocalActionsBar';
+import { resolveScoreCreatorMode } from '../../utils/vocal-score/scoreCreatorAccessHelper';
 import { useRepertoireVaralDocs } from '../../hooks/useRepertoireVaralDocs';
 
 export default function PieceLyricsModal({
@@ -13,6 +14,7 @@ export default function PieceLyricsModal({
   piece = null,
   groupId = null,
   profileData = null,
+  isCreatorContext = false,
   onNavigateToView = null
 }) {
   const { t } = useTranslation();
@@ -35,9 +37,7 @@ export default function PieceLyricsModal({
   }
 
   const songTitle = song.titre || piece?.titre || '';
-  const isMestreRole = Boolean(
-    profileData?.canWriteCantador || ['mestre', 'admin', 'super-admin'].includes(profileData?.role)
-  );
+  const creatorMode = resolveScoreCreatorMode({ isCreatorContext, profileData });
 
   return (
     <ErrorBoundary compact title={songTitle}>
@@ -50,7 +50,15 @@ export default function PieceLyricsModal({
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <RepertoireVocalActionsBar piece={piece} toadaDoc={song} groupId={effectiveGroupId} isMestreView={isMestreRole} />
+              <RepertoireVocalActionsBar
+                piece={piece}
+                toadaDoc={song}
+                groupId={effectiveGroupId}
+                isMestreView={creatorMode}
+                isCreatorContext={isCreatorContext}
+                profileData={profileData}
+                creatorMode={creatorMode}
+              />
               <button
                 type="button"
                 onClick={onClose}

@@ -65,7 +65,7 @@ export default function MemberPieceCard({
 
             <SequencerAccessButtons piece={piece} sequenceurUrl={sequenceurUrl} profileData={profileData} />
 
-            <RepertoireVocalActionsBar piece={piece} groupId={groupId} />
+            <RepertoireVocalActionsBar piece={piece} groupId={groupId} profileData={profileData} creatorMode={false} />
 
             <button
               type="button"
@@ -109,7 +109,7 @@ export default function MemberPieceCard({
       )}
 
       {isSignalsModalOpen && <PieceSignalsModal isOpen={isSignalsModalOpen} onClose={() => setIsSignalsModalOpen(false)} piece={piece} groupId={groupId} profileData={profileData} />}
-      {isLyricsModalOpen && <PieceLyricsModal isOpen={isLyricsModalOpen} onClose={() => setIsLyricsModalOpen(false)} song={piece.activeToada} piece={piece} groupId={groupId} profileData={profileData} onNavigateToView={onNavigateToView} />}
+      {isLyricsModalOpen && <PieceLyricsModal isOpen={isLyricsModalOpen} onClose={() => setIsLyricsModalOpen(false)} song={piece.activeToada} piece={piece} groupId={groupId} profileData={profileData} isCreatorContext={false} onNavigateToView={onNavigateToView} />}
       {isCultureModalOpen && <PieceCultureModal isOpen={isCultureModalOpen} onClose={() => setIsCultureModalOpen(false)} cultureDocs={Array.isArray(piece.activeCultureDocs) && piece.activeCultureDocs.length > 0 ? piece.activeCultureDocs : (piece.activeCultureDoc ? [piece.activeCultureDoc] : [])} initialDocId={piece.activeCultureDocs?.[0]?.id || piece.activeCultureDoc?.id} piece={piece} groupId={groupId} profileData={profileData} onNavigateToView={onNavigateToView} />}
       {isRevisionModalOpen && <PieceQuizModal isOpen={isRevisionModalOpen} onClose={() => setIsRevisionModalOpen(false)} piece={piece} groupId={groupId} profileData={profileData} sequenceurUrl={sequenceurUrl} currentComfort={comfortLevel} onComfortPromoted={onComfortPromoted} />}
     </CordelCard>
