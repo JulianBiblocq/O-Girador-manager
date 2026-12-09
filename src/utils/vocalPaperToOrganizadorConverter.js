@@ -3,8 +3,8 @@
  * Conversion d'un lot multi-photos de l'Atelier Papier du Chant (Séquence Pux/Cor + Grille universelle 8 temps libres P1..Pn)
  * directement en rawTxtCode ([1]..[4], _, *...*, ***...***, [PAUSE kM]) et parolesOriginales (<u> sur chaque syllabe) (< 130 lignes).
  */
-import { SCAN_MODELS, getScanApiKey, compressImageForScan } from './toadaManuscriptScannerService';
-import { decodeChantTab4EBlockForOrganizador } from './vocalSheetTab4ETemplate';
+import { SCAN_MODELS, getScanApiKey, compressImageForScan } from './toadaManuscriptScannerService.js';
+import { decodeChantTab4EBlockForOrganizador, isTripletBeatMarkerText, parseVocalBeatDigit } from './vocalTab4EDecoder.js';
 
 export function underlineFirstSyllableLetter(syl = '') {
   const chars = Array.from(syl), idx = chars.findIndex((c) => /[\p{L}\p{N}]/u.test(c));
@@ -18,16 +18,29 @@ function formatSylCase(raw = '', isFirst = false) {
   return isFirst ? b.charAt(0).toUpperCase() + b.slice(1) : b;
 }
 
-const isCellActive = (c) => Boolean(c && (c.isTie || (c.pitchKey && String(c.pitchKey).trim()) || (c.durationSteps && c.durationSteps > 0) || (c.syllable && String(c.syllable).trim() && String(c.syllable).trim() !== '_')));
+const isCellActive = (c) => Boolean(c && c.tripletSlot !== 'unused' && (c.isTie || (c.pitchKey && String(c.pitchKey).trim()) || (c.durationSteps && c.durationSteps > 0) || (c.syllable && String(c.syllable).trim() && !['_', '0', '𝄽'].includes(String(c.syllable).trim()))));
 
-function normalizeAndMergeBlocks(blocks = []) {
+function normalizeAndMergeBlocks(blocks = [], timeSignature = '4/4') {
   const merged = new Map();
   for (const rawIn of blocks) {
-    const raw = decodeChantTab4EBlockForOrganizador(rawIn); let b = raw;
+    const raw = decodeChantTab4EBlockForOrganizador(rawIn, timeSignature); let b = raw;
     if (Array.isArray(raw?.beatNumbers) || Array.isArray(raw?.cells)) {
-      const digits = Array.from({ length: 8 }, (_, i) => { const m = String(raw.beatNumbers?.[i] ?? '').match(/[1-4]/); return m ? Number(m[0]) : null; });
+      const digits = Array.from({ length: 8 }, (_, i) => parseVocalBeatDigit(raw.beatNumbers?.[i]));
       const anc = digits.findIndex((v) => v !== null), beats = anc < 0 ? [1, 2, 3, 4, 1, 2, 3, 4] : digits.map((ex, c) => ex ?? ((((digits[anc] - 1) + (c - anc)) % 4 + 4) % 4 + 1));
-      const map = new Map((raw.cells || raw.mainCells || []).filter((c) => c && typeof c.stepIndex === 'number').map((c) => [c.stepIndex, { ...c }]));
+      const tripletCols = new Set(Array.isArray(raw.tripletBeats) ? raw.tripletBeats : []);
+      (raw.beatNumbers || []).forEach((v, col) => { if (isTripletBeatMarkerText(v)) tripletCols.add(col); });
+      const srcCells = (raw.cells || raw.mainCells || []).filter((c) => c && typeof c.stepIndex === 'number');
+      srcCells.forEach((c) => { if (c.isTriplet || c.tripletSlot !== undefined) tripletCols.add(Math.floor(c.stepIndex / 4)); });
+      const map = new Map(srcCells.filter((c) => c.tripletSlot !== 'unused').map((c) => [c.stepIndex, { ...c }]));
+      for (const col of tripletCols) {
+        if (col * 4 + 3 < 32) {
+          for (let k = 0; k < 3; k++) {
+            const ex = map.get(col * 4 + k);
+            if (ex) map.set(col * 4 + k, { ...ex, isTriplet: true, tripletSlot: k + 1 });
+          }
+          map.set(col * 4 + 3, { stepIndex: col * 4 + 3, durationSteps: 0, syllable: '', isTie: false, isTriplet: true, tripletSlot: 'unused' });
+        }
+      }
       const hasAct = (col) => [0, 1, 2, 3].some((s) => isCellActive(map.get(col * 4 + s)));
       const startB = Math.max(0, beats.indexOf(1)), anacrusisCells = [], mainCells = [], tailCells = [];
       for (let col = 0; col < startB; col++) for (let s = 0; s < 4; s++) if (map.has(col * 4 + s)) anacrusisCells.push({ ...map.get(col * 4 + s), stepIndex: (beats[col] - 1) * 4 + s });
@@ -57,7 +70,7 @@ export function convertScannedPatternToOrganizadorLine(block, role = 'puxador', 
     for (const c of cells) if (c && typeof c.stepIndex === 'number') map.set(c.stepIndex, c);
     return Array.from({ length: total }, (_, idx) => map.get(idx) || null);
   };
-  const isAttack = (cell) => Boolean(cell && !cell.isTie && !['', '───', '---', '───►', '_'].includes(String(cell.syllable || '').trim()));
+  const isAttack = (cell) => Boolean(cell && cell.tripletSlot !== 'unused' && !cell.isTie && !['', '───', '---', '───►', '_', '0', '𝄽'].includes(String(cell.syllable || '').trim()));
 
   if (Array.isArray(block.anacrusisCells) && block.anacrusisCells.some(isAttack)) {
     const maxIdx = block.anacrusisCells.reduce((m, c) => Math.max(m, c?.stepIndex ?? 0), 0);
@@ -103,7 +116,7 @@ export function convertScannedPatternToOrganizadorLine(block, role = 'puxador', 
 }
 
 export function convertScannedVocalBatchToOrganizador(scanResult) {
-  const patterns = normalizeAndMergeBlocks(Array.isArray(scanResult?.patterns) ? scanResult.patterns : []), seqCols = Array.isArray(scanResult?.sequenceColumns) ? scanResult.sequenceColumns : [];
+  const patterns = normalizeAndMergeBlocks(Array.isArray(scanResult?.patterns) ? scanResult.patterns : [], scanResult?.timeSignature || '4/4'), seqCols = Array.isArray(scanResult?.sequenceColumns) ? scanResult.sequenceColumns : [];
   const blockMap = new Map(patterns.map((p) => [String(p.code || '').trim().toUpperCase(), p])), rawLines = [], htmlLines = [];
   const norm = (c) => (!c || ['X', '-', '—', '_'].includes(String(c).trim().toUpperCase()) ? null : String(c).trim().toUpperCase());
   if (seqCols.length > 0) {
@@ -128,7 +141,7 @@ export async function scanVocalPaperMultiPhotos(photoDataUrls = [], options = {}
   const apiKey = options.apiKey || getScanApiKey();
   if (!apiKey) return { success: false, error: "Clé d'accès requise pour la lecture optique", needsApiKey: true };
   const refBlock = options.referenceLyrics?.trim() ? `\nTEXTE OFFICIEL :\n"""\n${options.referenceLyrics.trim()}\n"""\n« Utilise obligatoirement les mots et syllabes du texte officiel fourni pour identifier chaque syllabe manuscrite, tout en respectant à 100 % les cases de temps/subdivisions où elles sont inscrites sur la grille. »` : '';
-  const prompt = `Tu es le moteur de lecture optique de l'Atelier Papier du Chant (O Girador). Analyse ces photos (CHANT-SEQ, CHANT-NOTES-1M/2M à 3 blocs/page, CHANT-RYTHME Paysage à 6 blocs/page, CHANT-TAB-4E à 5 systèmes/page et 4 étages TEMPS/SUBDIVISIONS/NOTES-0/SYLLABES). Sur CHANT-NOTES, les 12 lignes montent du grave en bas (A) vers l'aigu en haut (G#) : ["G#","G","F#","F","E","D#","D","C#","C","B","A#","A"]. Sur CHANT-TAB-4E, lis subdivisionLine (ex: "4/4 2 2" ou "2+2"), notesLine et syllablesLine.${refBlock}\nLis sequenceColumns:[{measureNumber,puxCode,corCode}], beatNumbers et cells (stepIndex 0..31, durationSteps, pitchKey, syllable). Réponds UNIQUEMENT en JSON valide.`;
+  const prompt = `Tu es le moteur de lecture optique de l'Atelier Papier du Chant (O Girador). Analyse ces photos (CHANT-SEQ, CHANT-NOTES-1M/2M à 3 blocs/page, CHANT-RYTHME Paysage à 6 blocs/page, CHANT-TAB-4E à 5 systèmes/page et 4 étages TEMPS/SUBDIVISIONS/NOTES-0/SYLLABES). Sur CHANT-NOTES, les 12 lignes montent du grave en bas (A) vers l'aigu en haut (G#) : ["G#","G","F#","F","E","D#","D","C#","C","B","A#","A"]. Sur CHANT-TAB-4E, restitue beats:[{beatNumber,isTriplet,subdivisions,notes,syllables}] (ou subdivisionLine, notesLine, syllablesLine) ; si un temps porte (3)/┌3┐ ou a une somme de subdivisions = 3 (1 1 1 ou 2 1), marque isTriplet:true et ajoute son indice dans tripletBeats. Sur CHANT-NOTES/CHANT-RYTHME coiffé de ┌ 3 ┐, ajoute l'indice dans tripletBeats et isTriplet:true, tripletSlot:1|2|3 sur les 3 tiers.${refBlock}\nLis sequenceColumns:[{measureNumber,puxCode,corCode}], beatNumbers, tripletBeats et cells (stepIndex 0..31, durationSteps, pitchKey, syllable, isTriplet, tripletSlot). Réponds UNIQUEMENT en JSON valide.`;
   const parts = [{ text: prompt }];
   for (const rawUrl of photoDataUrls) { const comp = await compressImageForScan(rawUrl); parts.push({ inline_data: { mime_type: 'image/jpeg', data: comp.replace(/^data:image\/\w+;base64,/, '') } }); }
   for (const model of SCAN_MODELS) {

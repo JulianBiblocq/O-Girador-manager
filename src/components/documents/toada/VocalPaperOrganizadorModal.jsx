@@ -13,7 +13,7 @@ export const ORGANIZADOR_VOCAL_SHEETS = [
   { key: 'notes', id: 'notes_1m', code: 'CHANT-NOTES-1M', title: 'Feuille 2 — Patterns & Notes (Clavier + Syllabes)', desc: '3 systèmes A4 Paysage (8 temps libres) : Piano Roll A (en bas) ➔ G# (en haut), OCT (3/4/5) & SYLLABES ouverte.' },
   { key: 'rhythm', id: 'rhythm_only', code: 'CHANT-RYTHME', title: 'Feuille 3 — Paroles & Rythme seul', desc: '6 systèmes A4 Paysage (32 subdivisions) : bande TEMPS libre, RYTHME (5.5mm) + SYLLABES ouverte (11mm).' },
   { key: 'instructions', id: 'instructions', code: 'CHANT-GUIDE', title: 'Feuille 4 — Guide & Instructions', desc: 'Mémo illustré A4 Paysage : grille 8 temps libres, traits (───), tirets "-" et élisions.' },
-  { key: 'tab4e', id: 'tab_4e', code: 'CHANT-TAB-4E', title: 'Feuille 5 — Tablature 4 Étages', desc: '5 systèmes A4 Paysage (4 bandes : TEMPS / SUBDIV. 4, 2+2, 4/4 / NOTES ou 0 / SYLLABES et _).' },
+  { key: 'tab4e', id: 'tab_4e', code: 'CHANT-TAB-4E', title: 'Feuille 5 — Tablature 4 Étages', desc: '5 systèmes A4 Paysage (TEMPS / SUBDIV. base 4, 4/4 ou triolet (3) total 3 : 1 1 1, 2 1 / NOTES ou 0 / SYLLABES et _).' },
 ];
 
 const PrintSvg = () => <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z" /></svg>;
