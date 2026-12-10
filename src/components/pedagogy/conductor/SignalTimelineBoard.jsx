@@ -1,11 +1,11 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useMemo } from 'react';
+import { buildCompactTimelineSegments } from '../../../utils/signalTimelineUtils';
 import { useTranslation } from '../../LanguageContext';
 
 /**
- * Plateau interactif de la Timeline des Signaux + Bac à Signaux (< 130 lignes).
- * Supporte le clic sur une mesure pour réécouter l'audio, l'ergonomie Mobile-First
- * « clic-clic » (case [ ? ] <-> vignette du bac, ou clic sur case remplie pour vider)
- * et le glisser-déposer (drag-and-drop) sur PC.
+ * Plateau interactif de la Timeline des Signaux + Bac à Signaux (<= 145 lignes utiles).
+ * Regroupe les longues plages de mesures sans signal en tuiles compactes (zéro scroll inutile),
+ * affiche le compteur X / Y des signaux placés et supporte clic-clic mobile + drag-and-drop PC.
  */
 export default function SignalTimelineBoard({
   totalMeasures = 16, slotsByMeasure = {}, signalTray = [], userSlots = {},
@@ -15,28 +15,79 @@ export default function SignalTimelineBoard({
   const { t } = useTranslation();
   const railRef = useRef(null);
 
+  const segments = useMemo(
+    () => buildCompactTimelineSegments(totalMeasures, slotsByMeasure),
+    [totalMeasures, slotsByMeasure]
+  );
+
+  const slotMeasures = Object.keys(slotsByMeasure || {});
+  const totalSlotsCount = slotMeasures.length;
+  const placedSlotsCount = slotMeasures.filter((m) => Boolean(userSlots[m])).length;
+
   useEffect(() => {
     if (!currentPlayheadMeasure || !railRef.current) return;
-    const el = railRef.current.querySelector(`[data-measure="${currentPlayheadMeasure}"]`);
+    let el = railRef.current.querySelector(`[data-measure="${currentPlayheadMeasure}"]`);
+    if (!el) {
+      el = Array.from(railRef.current.querySelectorAll('[data-measure-start]')).find((node) => {
+        const start = Number(node.getAttribute('data-measure-start'));
+        const end = Number(node.getAttribute('data-measure-end'));
+        return currentPlayheadMeasure >= start && currentPlayheadMeasure <= end;
+      });
+    }
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }, [currentPlayheadMeasure]);
 
-  const measures = Array.from({ length: totalMeasures }, (_, i) => i + 1);
-
   return (
     <div className="flex flex-col gap-3.5 text-left select-none">
-      {/* 1. Frise des mesures avec cases crantées [ ? ] */}
+      {/* 1. Frise compactée des mesures avec cases crantées [ ? ] et compteur X / Y */}
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between px-1 flex-wrap gap-1">
+        <div className="flex items-center justify-between px-1 flex-wrap gap-2">
           <span className="text-[10px] font-black uppercase tracking-wider text-cordel-wood">
             📜 {t('pedagogy.reflex.friseChronologique')}{totalMeasures} {t('pedagogy.reflex.mesuresFermante')}
           </span>
-          <span className="text-[9.5px] font-bold text-encre-noire/65 italic">{t('pedagogy.reflex.signalTrayHint')}</span>
+          <div className="flex items-center gap-2 ml-auto">
+            <span className="text-[9.5px] font-bold text-encre-noire/65 italic hidden sm:inline">
+              {t('pedagogy.reflex.signalTrayHint')}
+            </span>
+            <span className="px-2 py-0.5 rounded bg-[#fdfaf2] border border-encre-noire/30 text-[10px] font-black font-mono text-cordel-wood shrink-0">
+              {placedSlotsCount} / {totalSlotsCount}
+            </span>
+          </div>
         </div>
 
-        <div ref={railRef} className="w-full overflow-x-auto p-3 bg-cordel-bg-light/90 border-2 border-encre-noire rounded-lg shadow-inner varal-scrollbar flex items-center gap-1.5">
-          {measures.map((m) => {
-            const slot = slotsByMeasure[m] || null;
+        <div ref={railRef} className="w-full overflow-x-auto p-3 bg-cordel-bg-light/90 border-2 border-encre-noire rounded-lg shadow-inner varal-scrollbar flex items-center gap-2">
+          {segments.map((seg) => {
+            if (seg.type === 'gap') {
+              const isGapPlaying = Boolean(
+                currentPlayheadMeasure && currentPlayheadMeasure >= seg.startMeasure && currentPlayheadMeasure <= seg.endMeasure
+              );
+              return (
+                <button
+                  key={`gap-${seg.startMeasure}-${seg.endMeasure}`}
+                  type="button"
+                  data-measure-start={seg.startMeasure}
+                  data-measure-end={seg.endMeasure}
+                  onClick={() => onSeekMeasure && onSeekMeasure(seg.startMeasure)}
+                  className={`flex flex-col items-center justify-center gap-0.5 min-w-[104px] h-20 px-3 py-1.5 rounded-lg border border-dashed transition-all shrink-0 cursor-pointer ${
+                    isGapPlaying
+                      ? 'bg-amber-100 border-amber-500 text-amber-950 shadow-xs'
+                      : 'bg-[#fdfaf2]/80 border-cordel-master-dark/25 text-encre-noire/65 hover:bg-amber-50/70'
+                  }`}
+                  title={`M${seg.startMeasure} → M${seg.endMeasure}`}
+                >
+                  <span className="text-[10px] font-mono font-black text-cordel-wood">
+                    M{seg.startMeasure} → M{seg.endMeasure}
+                  </span>
+                  <span className="text-[9px] font-bold opacity-80">{t('pedagogy.reflex.continuousBaque')}</span>
+                  <span className="text-[9px] font-mono opacity-65">
+                    {t('pedagogy.reflex.measuresShort', { count: seg.count })} ▶
+                  </span>
+                </button>
+              );
+            }
+
+            const m = seg.measure;
+            const slot = seg.type === 'slot' ? seg.slot : null;
             const assigned = userSlots[m] || null;
             const valid = validationResults ? validationResults[m] : null;
             const isPlayhead = currentPlayheadMeasure === m;
@@ -47,7 +98,7 @@ export default function SignalTimelineBoard({
                 <button
                   key={m} type="button" data-measure={m} onClick={() => onSeekMeasure && onSeekMeasure(m)}
                   className={`flex flex-col items-center justify-between w-10 h-20 py-1.5 px-0.5 rounded border transition-all shrink-0 cursor-pointer ${isPlayhead ? 'bg-amber-100 border-amber-500 text-amber-950 shadow-xs' : 'bg-[#fdfaf2]/70 border-cordel-master-dark/15 text-encre-noire/55 hover:bg-amber-50/70'}`}
-                  title={`Mesure ${m} — Cliquer pour écouter à partir d'ici`}
+                  title={`M${m}`}
                 >
                   <span className="text-[9px] font-mono font-bold">M{m}</span>
                   <span className="text-[9px] opacity-60">▶</span>
@@ -74,14 +125,14 @@ export default function SignalTimelineBoard({
                 className={`relative flex flex-col justify-between w-22 h-20 p-1.5 rounded-lg transition-all shrink-0 ${borderStyle} ${isPlayhead ? 'ring-2 ring-amber-500' : ''}`}
               >
                 <div className="flex items-center justify-between w-full border-b border-dashed border-current/20 pb-0.5">
-                  <button type="button" onClick={() => onSeekMeasure && onSeekMeasure(m)} className="text-[9px] font-black font-mono text-cordel-wood hover:underline cursor-pointer flex items-center gap-0.5" title={`Réécouter la mesure ${m}`}>
+                  <button type="button" onClick={() => onSeekMeasure && onSeekMeasure(m)} className="text-[9px] font-black font-mono text-cordel-wood hover:underline cursor-pointer flex items-center gap-0.5" title={`M${m}`}>
                     <span>M{m}</span><span>▶</span>
                   </button>
                   {valid === true && <span className="text-[10px] font-black text-[var(--color-cordel-vert,#2d6a4f)]">✓</span>}
                   {valid === false && <span className="text-[10px] font-black text-[var(--cordel-wood,#8b2a1a)]">✗</span>}
                 </div>
 
-                <button type="button" onClick={() => onClickSlot && onClickSlot(m, assigned)} className="flex flex-col items-center justify-center w-full flex-1 overflow-hidden cursor-pointer" title={assigned ? 'Taper pour vider cette case' : 'Taper pour sélectionner cette case [ ? ]'}>
+                <button type="button" onClick={() => onClickSlot && onClickSlot(m, assigned)} className="flex flex-col items-center justify-center w-full flex-1 overflow-hidden cursor-pointer">
                   {assigned ? (
                     <>
                       {assigned.imageUrl ? <img src={assigned.imageUrl} alt={assigned.name} className="w-6 h-6 object-cover rounded border border-encre-noire/20" /> : <span className="text-sm leading-none">✋</span>}

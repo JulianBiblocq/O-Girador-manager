@@ -18,13 +18,16 @@ import { useTranslation } from '../LanguageContext';
  */
 export default function SignalTimelineModal({
   isOpen, onClose, piece, presetData = null, profileData = null,
+  mestreSignals: externalSignals = null, userId: propUserId = null, groupId: propGroupId = null,
   currentComfort = null, onComfortPromoted = null, onValidated = null
 }) {
   const { t } = useTranslation();
   const audioRef = useRef(null);
-  const groupId = profileData?.groupId || piece?.groupId || '';
-  const userId = profileData?.uid || profileData?.id || '';
-  const { signals: catalogSignals } = useMestreSignals(groupId);
+  const groupId = propGroupId || profileData?.groupId || piece?.groupId || '';
+  const userId = propUserId || profileData?.uid || profileData?.id || '';
+  const hasExternalSignals = Array.isArray(externalSignals) && externalSignals.length > 0;
+  const { signals: fetchedSignals } = useMestreSignals(hasExternalSignals ? null : groupId);
+  const catalogSignals = hasExternalSignals ? externalSignals : fetchedSignals;
 
   const challenge = useMemo(() => {
     if (!piece) return { slots: [], slotsByMeasure: {}, signalTray: [], totalMeasures: 16, nominalBpm: 120, measureTimestamps: {}, audioUrl: null };
@@ -101,7 +104,7 @@ export default function SignalTimelineModal({
           catch { await setDoc(pRef, { piecesProgress: { [piece.id]: { timelineValidated: true } } }, { merge: true }); }
         }
         await saveConductorProgress(userId, { pieceId: piece.id, pieceTitle: piece.titre || 'Morceau', totalSignals: challenge.slots.length, perfectScore: true, groupId });
-        await syncComfortAfterPractice({ db, userId, groupId, pieceId: piece.id, practiceSuccess: true, allStagesCompleted: false, currentComfort, onPromoted: onComfortPromoted });
+        await syncComfortAfterPractice({ db, userId, groupId, pieceId: piece.id, currentComfort, quizScorePct: 1, completedStagesCount: 1, totalStagesCount: 0, onPromoted: onComfortPromoted });
         if (onValidated) onValidated(piece.id);
       } catch (err) { console.warn('[SignalTimelineModal] Erreur sauvegarde :', err); }
     }

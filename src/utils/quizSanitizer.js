@@ -63,6 +63,28 @@ export const sanitizeTextHole = (textWithHole, missingWord = '') => {
   return result.replace(/\s{2,}/g, ' ').trim();
 };
 
+/**
+ * Construit et valide une question à trou à partir d'un extrait et du mot cible masqué.
+ * Vérifie la longueur (3 à 25 car., <= 3 mots), la présence du trou et l'absence de fuite.
+ */
+export const buildSanitizedTextHole = (phrase, word = '') => {
+  const cleanWord = sanitizeQuizText(word);
+  if (!phrase || typeof phrase !== 'string' || !cleanWord) {
+    return { isValid: false, cleanWord: '', phraseTrou: '' };
+  }
+  const wordCount = cleanWord.split(/\s+/).filter(Boolean).length;
+  if (cleanWord.length < 3 || cleanWord.length > 25 || wordCount > 3) {
+    return { isValid: false, cleanWord, phraseTrou: '' };
+  }
+  let phraseTrou = sanitizeTextHole(phrase, word);
+  if (cleanWord.toLowerCase() !== String(word).trim().toLowerCase()) {
+    phraseTrou = sanitizeTextHole(phraseTrou, cleanWord);
+  }
+  const contextWithoutHoles = phraseTrou.replace(/_{3,}/g, '').trim();
+  const isValid = phraseTrou.includes('______') && contextWithoutHoles.length >= 8 && !hasAnswerLeak(phraseTrou, cleanWord);
+  return { isValid, cleanWord, phraseTrou };
+};
+
 /** Nettoie le texte d'un choix de réponse (bonne réponse ou leurre). */
 export const cleanChoiceText = (choiceText) => sanitizeQuizText(choiceText);
 

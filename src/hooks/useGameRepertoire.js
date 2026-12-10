@@ -10,6 +10,7 @@ import { getActiveSeasonPieces } from '../utils/cadavreExquisGenerator';
 export function useGameRepertoire(groupId, isEnabled = true) {
   const [repertoireList, setRepertoireList] = useState([]);
   const [varalList, setVaralList] = useState([]);
+  const [signalsList, setSignalsList] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -58,13 +59,21 @@ export function useGameRepertoire(groupId, isEnabled = true) {
       console.warn('[useGameRepertoire] Erreur collection documents varal :', err);
     });
 
+    const signalsRef = query(collection(db, 'mestre_signals'), where('groupId', 'in', Array.from(new Set([groupId, cleanGroupId, 'global']))));
+    const unsubSignals = onSnapshot(signalsRef, (snap) => {
+      setSignalsList(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, (err) => {
+      console.warn('[useGameRepertoire] Erreur signaux du Mestre :', err);
+    });
+
     return () => {
       unsubRep();
       unsubSubVaral();
       unsubDocs();
+      unsubSignals();
     };
   }, [groupId, isEnabled]);
 
-  return { repertoireList, varalList, loading };
+  return { repertoireList, varalList, signalsList, loading };
 }
 

@@ -1,6 +1,25 @@
 import { useEffect, useRef } from 'react';
 
 /**
+ * Met à jour l'URL navigateur pour sélectionner un événement (et optionnellement son onglet initial).
+ */
+export function pushEventSelectionToUrl(eventId, initialTab = null) {
+  if (typeof window === 'undefined' || !eventId) return;
+  const newUrl = new URL(window.location.href);
+  newUrl.searchParams.set('eventId', eventId);
+  if (initialTab) {
+    newUrl.searchParams.set('tab', initialTab);
+  } else {
+    newUrl.searchParams.delete('tab');
+  }
+  window.history.pushState(
+    { ...(window.history.state || {}), eventId, tab: initialTab || null },
+    '',
+    newUrl.toString()
+  );
+}
+
+/**
  * Extrait l'identifiant d'événement éventuellement présent dans l'URL (?eventId=... ou /events/:id).
  */
 function readEventIdFromUrl() {

@@ -95,7 +95,7 @@ const POLES_CONFIG = [
     labelKey: 'poles.mon-espace',
     tabs: [
       { id: 'profil', label: 'Profil', labelKey: 'tabProfil' },
-      { id: 'mon-parcours', label: 'Mon Parcours', labelKey: 'tabParcours' },
+      { id: 'mon-parcours', label: 'Défis', labelKey: 'tabParcours' },
       { id: 'agenda', label: 'Agenda', labelKey: 'tabAgenda' },
       { id: 'repertoire', label: 'Répertoire', labelKey: 'tabRepertoire' },
       { id: 'atelier', label: 'Atelier', labelKey: 'tabAtelier' },

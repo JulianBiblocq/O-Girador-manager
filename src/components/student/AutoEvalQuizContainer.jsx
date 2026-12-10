@@ -1,382 +1,235 @@
-import React, { useState, useEffect } from 'react';
-import { doc, getDoc, setDoc, arrayUnion } from 'firebase/firestore';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import SeloAxeStamp from '../SeloAxeStamp';
 import FirestoreMediaRenderer from './FirestoreMediaRenderer';
-import { generateQuizFromSong, generateQuizFromSheet, generateQuizFromDancador } from '../../utils/quizGenerator';
-import { generateTranslationQuiz } from '../../utils/translationQuizEngine';
-import { calculateNextReview } from '../../utils/spacedRepetitionEngine';
 import StudentToadasProgress from './StudentToadasProgress';
 import QuizResultSummaryCard, { QuizAnswerFeedbackBox } from './QuizResultSummaryCard';
+import QuizOptionsGrid from '../pedagogy/QuizOptionsGrid';
+import { buildAutoEvalThemeQuestions } from '../../utils/autoEvalThemeBuilder';
+import { persistAutoEvalQuizResults } from '../../utils/autoEvalResultsSync';
 import { useDancadorSteps } from '../../hooks/useDancadorData';
 import { useTranslation } from '../LanguageContext';
 
-export default function AutoEvalQuizContainer({ 
-  profileData, 
-  allSongs = [], 
+const DEFAULT_GLOBAL_CONFIG = {
+  themes: { toadas: true, traduction: true, culture: true, atelier: true, danse: true },
+  difficulty: 'medium',
+  questionCount: 10
+};
+
+export default function AutoEvalQuizContainer({
+  profileData,
+  allSongs = [],
   allSheets = [],
   initialTheme = null,
   targetedToadaId = null,
   preGeneratedQuestions = null,
   isExamMode = false,
   examConfig = null,
-  onExit = null
+  qcmGlobalConfig: externalQcmConfig = null,
+  dancadorSteps: externalDancadorSteps = null,
+  onExit = null,
+  inModal = false,
+  onProgressChange = null
 }) {
   const { t } = useTranslation();
-  const [step, setStep] = useState(initialTheme ? 'QUIZ' : 'HOME'); // 'HOME', 'QUIZ', 'RESULT'
-  
-  // App-level config
-  const [globalConfig, setGlobalConfig] = useState({
-    themes: { toadas: true, traduction: true, culture: true, atelier: true, danse: true },
-    difficulty: 'medium',
-    questionCount: 10
-  });
-
-  // User selections
+  const [step, setStep] = useState(initialTheme ? 'QUIZ' : 'HOME');
+  const [globalConfig, setGlobalConfig] = useState(DEFAULT_GLOBAL_CONFIG);
+  const [loadedQcmConfig, setLoadedQcmConfig] = useState(null);
   const [selectedDifficulty, setSelectedDifficulty] = useState('medium');
-  const [selectedTheme, setSelectedTheme] = useState(initialTheme || 'MIX'); // 'MIX', 'toadas', 'traduction', 'culture', 'atelier'
-  
-  // Si le user veut voir la progression des toadas
+  const [selectedTheme, setSelectedTheme] = useState(initialTheme || 'MIX');
   const [showToadaProgress, setShowToadaProgress] = useState(false);
-  
-  // Quiz state
+
   const [questions, setQuestions] = useState([]);
+  const [emptyState, setEmptyState] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [score, setScore] = useState(0);
-  const [wrongAnswers, setWrongAnswers] = useState([]); // [{ prompt, correct }]
-  const [questionResults, setQuestionResults] = useState([]); // [{ q, isCorrect }]
-  
+  const [wrongAnswers, setWrongAnswers] = useState([]);
+  const [questionResults, setQuestionResults] = useState([]);
   const [selectedChoice, setSelectedChoice] = useState(null);
   const [showFeedback, setShowFeedback] = useState(false);
   const [savingScore, setSavingScore] = useState(false);
-
   const [customDistractors, setCustomDistractors] = useState({});
 
-  // Récupération des pas de danse via le nouveau hook
-  const { steps: dancadorSteps } = useDancadorSteps(profileData?.groupId);
+  const feedbackTimerRef = useRef(null);
+  const autoStartKeyRef = useRef(null);
 
-  // Charger association config
+  // Évite une double écoute Firestore lorsque les pas Dançador sont déjà fournis par le parent
+  const hasExternalSteps = Array.isArray(externalDancadorSteps);
+  const { steps: fetchedSteps, loading: dancadorLoading } = useDancadorSteps(
+    hasExternalSteps ? null : profileData?.groupId
+  );
+  const dancadorSteps = hasExternalSteps ? externalDancadorSteps : fetchedSteps;
+  const effectiveQcmConfig = externalQcmConfig || loadedQcmConfig;
+
+  // Charger la configuration associative (quizConfig, quizDistractors, qcmGlobalConfig)
   useEffect(() => {
+    let mounted = true;
     const loadConfig = async () => {
       if (!profileData?.groupId) return;
       try {
-        const d = await getDoc(doc(db, 'associations', profileData.groupId));
-        if (d.exists()) {
-          const data = d.data();
-          if (data.quizConfig) {
-            const cfg = data.quizConfig;
-            setGlobalConfig({
-              themes: { ...globalConfig.themes, ...(cfg.themes || {}) },
-              difficulty: cfg.difficulty || 'medium',
-              questionCount: cfg.questionCount || 10
-            });
-            setSelectedDifficulty(cfg.difficulty || 'medium');
-          }
-          if (data.quizDistractors) {
-            setCustomDistractors(data.quizDistractors);
-          }
+        const snap = await getDoc(doc(db, 'associations', profileData.groupId));
+        if (!mounted || !snap.exists()) return;
+        const data = snap.data();
+        if (data.quizConfig) {
+          const cfg = data.quizConfig;
+          setGlobalConfig({
+            themes: { ...DEFAULT_GLOBAL_CONFIG.themes, ...(cfg.themes || {}) },
+            difficulty: cfg.difficulty || 'medium',
+            questionCount: cfg.questionCount || 10
+          });
+          setSelectedDifficulty(cfg.difficulty || 'medium');
         }
-      } catch (e) {
-        console.error("Error loading config:", e);
+        if (data.quizDistractors) setCustomDistractors(data.quizDistractors);
+        if (data.qcmGlobalConfig) setLoadedQcmConfig(data.qcmGlobalConfig);
+      } catch (err) {
+        console.error('Error loading quiz config:', err);
       }
     };
     loadConfig();
+    return () => {
+      mounted = false;
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    };
   }, [profileData?.groupId]);
 
-const startQuiz = (theme, specificToadaId = null) => {
-  setSelectedTheme(theme);
-  setScore(0);
-  setCurrentIndex(0);
-  setWrongAnswers([]);
-  setQuestionResults([]);
-  
-  const difficultyToUse = isExamMode && examConfig ? examConfig.difficulty : selectedDifficulty;
-  const qcmGlobalConfig = { ...globalConfig, difficulty: difficultyToUse, t };
+  const startQuiz = useCallback((theme, specificToadaId = null) => {
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    setSelectedTheme(theme);
+    setScore(0);
+    setCurrentIndex(0);
+    setWrongAnswers([]);
+    setQuestionResults([]);
+    setSelectedChoice(null);
+    setShowFeedback(false);
+    setEmptyState(false);
 
-  // Génération dynamique
-  let generated = [];
-  const targetCount = isExamMode && examConfig ? examConfig.questionCount : globalConfig.questionCount;
-  
-  if (theme === 'daily_revision' && preGeneratedQuestions) {
-    generated = [...preGeneratedQuestions];
-  } else if (theme === 'traduction') {
-    generated = generateTranslationQuiz({ count: targetCount, direction: 'MIXED', difficulty: selectedDifficulty, customDistractors, songs: allSongs, sheets: allSheets });
-  } else if (theme === 'toadas') {
-    if (specificToadaId) {
-      const song = allSongs.find(s => s.id === specificToadaId);
-      if (song) {
-        generated = generateQuizFromSong(song, allSongs, allSheets, { askRythme: true, askNacao: true, askLexique: true, difficulty: selectedDifficulty, customDistractors, t: qcmGlobalConfig.t });
-        // S'assurer que le toadaId est attaché à la question pour le suivi analytique
-        generated = generated.map(q => ({ ...q, toadaId: specificToadaId }));
-      }
-    } else {
-      const songsCopy = [...allSongs].sort(() => Math.random() - 0.5);
-      for (const song of songsCopy) {
-        if (generated.length >= targetCount) break;
-        const { t } = qcmGlobalConfig;
-        const q = generateQuizFromSong(song, allSongs, allSheets, { askRythme: true, askNacao: true, askLexique: true, difficulty: selectedDifficulty, customDistractors, t });
-        generated.push(...q.map(item => ({ ...item, toadaId: song.id })));
-      }
-    }
-    } else if (theme === 'culture' || theme === 'atelier') {
-      const filteredSheets = allSheets.filter(s => {
-        if (theme === 'culture') return s.categorie?.toLowerCase() === 'culture' || s.type === 'culture_fiche';
-        return s.categorie?.toLowerCase() === theme.toLowerCase();
-      });
-      const sheetsCopy = [...filteredSheets].sort(() => Math.random() - 0.5);
-      for (const sheet of sheetsCopy) {
-        if (generated.length >= targetCount) break;
-        const { t } = qcmGlobalConfig;
-        const q = generateQuizFromSheet(sheet, allSheets, allSongs, { difficulty: selectedDifficulty, customDistractors, t });
-        generated.push(...q);
-      }
-    } else if (theme === 'danse') {
-      const { t } = qcmGlobalConfig;
-      generated = generateQuizFromDancador(dancadorSteps, { questionCount: targetCount, t });
-    } else if (theme === 'MIX') {
-      // Générer un lot de chaque catégorie pour s'assurer d'avoir assez de questions pour le mix final
-      if (globalConfig.themes.danse && dancadorSteps?.length > 0) {
-        const { t } = qcmGlobalConfig;
-        generated.push(...generateQuizFromDancador(dancadorSteps, { questionCount: 3, t }));
-      }
-      if (globalConfig.themes.traduction) {
-        generated.push(...generateTranslationQuiz({ count: targetCount, direction: 'MIXED', difficulty: selectedDifficulty, customDistractors, songs: allSongs, sheets: allSheets }));
-      }
-      if (globalConfig.themes.toadas && allSongs.length > 0) {
-        const songsCopy = [...allSongs].sort(() => Math.random() - 0.5);
-        for (const song of songsCopy.slice(0, 3)) {
-          const { t } = qcmGlobalConfig;
-          generated.push(...generateQuizFromSong(song, allSongs, allSheets, { askRythme: true, askNacao: true, askLexique: true, difficulty: selectedDifficulty, customDistractors, t }));
-        }
-      }
-      if (globalConfig.themes.culture || globalConfig.themes.atelier) {
-        const validSheets = allSheets.filter(s => {
-           if (globalConfig.themes.culture && (s.categorie?.toLowerCase() === 'culture' || s.type === 'culture_fiche')) return true;
-           if (globalConfig.themes.atelier && s.categorie?.toLowerCase() === 'atelier') return true;
-           return false;
-        });
-        const sheetsCopy = [...validSheets].sort(() => Math.random() - 0.5);
-        for (const sheet of sheetsCopy.slice(0, 3)) {
-          const { t } = qcmGlobalConfig;
-          generated.push(...generateQuizFromSheet(sheet, allSheets, allSongs, { difficulty: selectedDifficulty, customDistractors, t }));
-        }
-      }
-    }
-    
-    // S'assurer qu'on ne dépasse pas la limite
-    generated = generated.sort(() => Math.random() - 0.5).slice(0, targetCount);
-    
+    const difficultyToUse = isExamMode && examConfig ? examConfig.difficulty : selectedDifficulty;
+    const targetCount = isExamMode && examConfig ? examConfig.questionCount : globalConfig.questionCount;
+
+    const generated = buildAutoEvalThemeQuestions({
+      theme,
+      specificToadaId,
+      targetCount,
+      difficulty: difficultyToUse,
+      globalConfig,
+      qcmGlobalConfig: effectiveQcmConfig,
+      customDistractors,
+      allSongs,
+      allSheets,
+      dancadorSteps,
+      preGeneratedQuestions,
+      t
+    });
+
     if (generated.length === 0) {
-      alert(t('pedagogy.student.notEnoughData'));
+      setQuestions([]);
+      setEmptyState(true);
+      setStep('QUIZ');
       return;
     }
-    
-    // Apply difficulty modifiers if necessary (future-proofing)
-    
+
     setQuestions(generated);
     setStep('QUIZ');
-  };
+  }, [
+    isExamMode, examConfig, selectedDifficulty, globalConfig, effectiveQcmConfig,
+    customDistractors, allSongs, allSheets, dancadorSteps, preGeneratedQuestions, t
+  ]);
+
+  // Démarrage direct sans verrou allSongs.length > 0 (Traduction, Culture et Danse fonctionnent sans chant)
+  useEffect(() => {
+    if (!initialTheme || step !== 'QUIZ' || questions.length > 0) return;
+    if (initialTheme === 'danse' && !hasExternalSteps && dancadorLoading) return;
+    const launchKey = `${initialTheme}::${targetedToadaId || ''}::${allSongs.length}::${allSheets.length}::${dancadorSteps.length}`;
+    if (autoStartKeyRef.current === launchKey) return;
+    autoStartKeyRef.current = launchKey;
+    startQuiz(initialTheme, targetedToadaId);
+  }, [
+    initialTheme, step, questions.length, targetedToadaId, hasExternalSteps,
+    dancadorLoading, allSongs.length, allSheets.length, dancadorSteps.length, startQuiz
+  ]);
 
   useEffect(() => {
-    if (initialTheme && step === 'QUIZ' && questions.length === 0 && allSongs.length > 0) {
-      startQuiz(initialTheme, targetedToadaId);
-    }
-  }, [initialTheme, allSongs, step]);
-
-  const handleChoiceClick = (choice) => {
-    if (showFeedback) return;
-    setSelectedChoice(choice);
-    setShowFeedback(true);
-    
-    setQuestionResults(prev => [...prev, { q: questions[currentIndex], isCorrect: choice.isCorrect }]);
-    
-    if (choice.isCorrect) {
-      setScore(s => s + 1);
+    if (!onProgressChange) return;
+    if (step === 'QUIZ' && !emptyState && questions.length > 0) {
+      onProgressChange({ current: currentIndex + 1, total: questions.length, score });
     } else {
-      const q = questions[currentIndex];
-      const correctText = q.choices ? q.choices.find(c => c.isCorrect)?.text : (q.correctAnswer || 'Introuvable');
-      setWrongAnswers(prev => [...prev, { prompt: q.questionText || q.prompt, correct: correctText }]);
+      onProgressChange(null);
     }
-    
-    setTimeout(() => {
-      if (currentIndex < questions.length - 1) {
-        setCurrentIndex(currentIndex + 1);
-        setSelectedChoice(null);
-        setShowFeedback(false);
-      } else {
-        finishQuiz();
-      }
-    }, choice.isCorrect ? 1500 : 3500); // Wait longer if incorrect to let them read the answer
-  };
+  }, [onProgressChange, step, emptyState, questions.length, currentIndex, score]);
 
-  const finishQuiz = async () => {
+  const finishQuiz = async (finalScoreValue, allResultsList) => {
     setStep('RESULT');
     if (!profileData?.uid) return;
-    
     setSavingScore(true);
     try {
-      const finalScore = score + (selectedChoice?.isCorrect && !showFeedback ? 1 : 0);
-      const docRef = doc(db, 'users', profileData.uid);
-      const newHistoryEntry = {
-        date: new Date().toISOString(),
-        theme: selectedTheme,
-        difficulty: selectedDifficulty,
-        score: finalScore,
-        total: questions.length,
-        toadaId: targetedToadaId || null
-      };
-      
-      // 1. Extraire les stats par toada depuis les résultats du quiz pour alimenter les analyses
-      const historyUpdates = [newHistoryEntry];
-      const toadaStats = {};
-      
-      // On comptabilise les questions passées
-      questionResults.forEach(res => {
-        if (res.q.toadaId && res.q.toadaId !== targetedToadaId) {
-          if (!toadaStats[res.q.toadaId]) toadaStats[res.q.toadaId] = { score: 0, total: 0 };
-          toadaStats[res.q.toadaId].total += 1;
-          if (res.isCorrect) toadaStats[res.q.toadaId].score += 1;
-        }
+      await persistAutoEvalQuizResults({
+        db,
+        profileData,
+        selectedTheme,
+        selectedDifficulty,
+        targetedToadaId,
+        finalScore: finalScoreValue,
+        totalQuestions: questions.length,
+        allResults: allResultsList
       });
-      
-      // Ajouter la dernière question en cours (questionResults n'est pas encore mis à jour dans ce callback)
-      const finalChoiceIsCorrect = selectedChoice?.isCorrect && !showFeedback;
-      const currentQ = questions[currentIndex];
-      if (currentQ?.toadaId && currentQ.toadaId !== targetedToadaId) {
-        const tId = currentQ.toadaId;
-        if (!toadaStats[tId]) toadaStats[tId] = { score: 0, total: 0 };
-        toadaStats[tId].total += 1;
-        if (finalChoiceIsCorrect) toadaStats[tId].score += 1;
+      if (onExit && isExamMode) {
+        onExit({ score: finalScoreValue, total: questions.length });
       }
-
-      // Créer les sous-sessions pour l'historique
-      Object.keys(toadaStats).forEach(tId => {
-        historyUpdates.push({
-          date: new Date().toISOString(),
-          theme: selectedTheme,
-          difficulty: selectedDifficulty,
-          score: toadaStats[tId].score,
-          total: toadaStats[tId].total,
-          toadaId: tId,
-          isSubSession: true // Indique que c'est une portion d'un quiz plus large
-        });
-      });
-
-      // Sauvegarde dans l'historique brut
-      await setDoc(docRef, { quizHistory: arrayUnion(...historyUpdates) }, { merge: true });
-
-      // 2. Synchronisation avec l'état global (evaluations) pour les quiz ciblés et les sous-sessions
-      if (profileData.groupId) {
-        const parcoursRef = doc(db, 'users', profileData.uid, 'parcours', profileData.groupId);
-        const parcoursSnap = await getDoc(parcoursRef);
-        const currentData = parcoursSnap.exists() ? parcoursSnap.data() : {};
-        const oldEvals = currentData.evaluations || {};
-        
-        let newEvals = { ...oldEvals };
-        let hasUpdates = false;
-
-        const levelValues = { 'decouverte': 1, 'pratique': 2, 'alaise': 3, 'referent': 4 };
-
-        const updateLevelIfBetter = (itemId, percentage) => {
-          let newLevel = 'decouverte';
-          if (percentage === 1) newLevel = 'referent';
-          else if (percentage >= 0.8) newLevel = 'alaise';
-          else if (percentage >= 0.5) newLevel = 'pratique';
-          
-          const oldLevel = oldEvals[itemId];
-          const oldVal = levelValues[oldLevel] || 0;
-          const newVal = levelValues[newLevel] || 0;
-
-          if (newVal > oldVal) {
-            newEvals[itemId] = newLevel;
-            hasUpdates = true;
-          }
-        };
-
-        // Mise à jour pour le quiz ciblé
-        if (targetedToadaId) {
-          updateLevelIfBetter(targetedToadaId, questions.length > 0 ? finalScore / questions.length : 0);
-        }
-
-        // Mise à jour pour les toadas traitées dans le MIX
-        Object.keys(toadaStats).forEach(tId => {
-          const stat = toadaStats[tId];
-          if (stat && stat.total > 0) {
-            updateLevelIfBetter(tId, stat.score / stat.total);
-          }
-        });
-
-        if (hasUpdates) {
-          await setDoc(parcoursRef, { evaluations: newEvals }, { merge: true });
-        }
-      }
-
-      // 3. Sauvegarde de la répétition espacée par question
-      if (profileData.groupId) {
-        const srRef = doc(db, 'users', profileData.uid, 'spaced_repetition', profileData.groupId);
-        const srSnap = await getDoc(srRef);
-        const srData = srSnap.exists() ? srSnap.data() : {};
-        
-        let srUpdates = { ...srData };
-        let hasUpdates = false;
-
-        questionResults.forEach(res => {
-          if (!res.q.id) return; // Ignorer les questions sans ID
-          const currentStats = srUpdates[res.q.id] || { consecutiveCorrect: 0 };
-          srUpdates[res.q.id] = calculateNextReview(res.isCorrect, currentStats.consecutiveCorrect);
-          hasUpdates = true;
-        });
-
-        // Ajouter la dernière question (car le state `questionResults` n'est pas encore mis à jour dans ce contexte asynchrone)
-        const finalChoiceIsCorrect = selectedChoice?.isCorrect && !showFeedback;
-        if (questions[currentIndex]?.id) {
-          const currentStats = srUpdates[questions[currentIndex].id] || { consecutiveCorrect: 0 };
-          srUpdates[questions[currentIndex].id] = calculateNextReview(finalChoiceIsCorrect, currentStats.consecutiveCorrect);
-          hasUpdates = true;
-        }
-
-        if (hasUpdates) {
-          await setDoc(srRef, srUpdates);
-        }
-      }
-      
-      // 4. Si on a une fonction de retour (particulièrement utile pour les examens)
-      if (onExit) {
-        onExit({
-          score: finalScore,
-          total: questions.length
-        });
-      }
-    } catch (e) {
-      console.error(e);
+    } catch (err) {
+      console.error(err);
     } finally {
       setSavingScore(false);
     }
   };
 
-  // ============================
-  // RENDUS
-  // ============================
+  const handleChoiceClick = (choice) => {
+    if (showFeedback) return;
+    setSelectedChoice(choice);
+    setShowFeedback(true);
+
+    const currentQ = questions[currentIndex];
+    const nextResults = [...questionResults, { q: currentQ, isCorrect: Boolean(choice.isCorrect) }];
+    const nextScore = choice.isCorrect ? score + 1 : score;
+    setQuestionResults(nextResults);
+
+    if (choice.isCorrect) {
+      setScore(nextScore);
+    } else {
+      const correctText = currentQ.choices
+        ? currentQ.choices.find((c) => c.isCorrect)?.text
+        : (currentQ.correctAnswer || '');
+      setWrongAnswers((prev) => [...prev, { prompt: currentQ.questionText || currentQ.prompt, correct: correctText }]);
+    }
+
+    feedbackTimerRef.current = setTimeout(() => {
+      if (currentIndex < questions.length - 1) {
+        setCurrentIndex((idx) => idx + 1);
+        setSelectedChoice(null);
+        setShowFeedback(false);
+      } else {
+        finishQuiz(nextScore, nextResults);
+      }
+    }, choice.isCorrect ? 1500 : 3500);
+  };
 
   if (showToadaProgress) {
     return (
       <div className="w-full relative">
-        <button 
-          onClick={() => {
-             if (onExit) onExit(null);
-             else setShowToadaProgress(false);
-          }} 
+        <button
+          type="button"
+          onClick={() => (onExit ? onExit(null) : setShowToadaProgress(false))}
           className="absolute top-4 left-4 z-10 text-[10px] font-black uppercase text-encre-noire/50 hover:text-cordel-rouge cursor-pointer"
         >
           🔙 {t('common.back') || t('pedagogy.student.retour')}
         </button>
         <div className="pt-8">
-          <StudentToadasProgress 
-            profileData={profileData} 
-            allSongs={allSongs} 
-            allSheets={allSheets} 
+          <StudentToadasProgress
+            profileData={profileData}
+            allSongs={allSongs}
+            allSheets={allSheets}
             onSelectToada={(toadaId) => {
               setShowToadaProgress(false);
               startQuiz('toadas', toadaId);
@@ -391,12 +244,13 @@ const startQuiz = (theme, specificToadaId = null) => {
     return (
       <div className="flex flex-col gap-8 w-full max-w-none p-4 select-none relative">
         {onExit && (
-           <button 
-             onClick={() => onExit(null)} 
-             className="absolute top-0 left-0 z-10 text-[10px] font-black uppercase text-encre-noire/50 hover:text-cordel-rouge cursor-pointer"
-           >
-             {t('pedagogy.backToWorkshop')}
-           </button>
+          <button
+            type="button"
+            onClick={() => onExit(null)}
+            className="absolute top-0 left-0 z-10 text-[10px] font-black uppercase text-encre-noire/50 hover:text-cordel-rouge cursor-pointer"
+          >
+            {t('pedagogy.backToWorkshop')}
+          </button>
         )}
         <div className="text-center flex flex-col gap-2">
           <h2 className="text-2xl md:text-3xl font-heading uppercase text-cordel-wood tracking-widest">
@@ -405,15 +259,6 @@ const startQuiz = (theme, specificToadaId = null) => {
           <p className="text-sm text-cordel-master-dark opacity-80 max-w-lg mx-auto mb-2">
             {t('pedagogy.student.testezVosConnaissancesSur')}
           </p>
-          <div className="bg-cordel-ocre/10 border-l-4 border-cordel-ocre p-3 text-left rounded-r max-w-lg mx-auto">
-            <p className="text-xs font-bold text-cordel-master-dark flex items-start gap-2">
-              <span className="text-base">💡</span>
-              <span>
-                <strong>{t('pedagogy.student.ouReviserAvantDe')}</strong><br/>
-                {t('pedagogy.student.toutLeMaterielPedagogique')} <strong>{t('pedagogy.student.varalsCordesALinge')}</strong> {t('pedagogy.student.situesToutEnBas')}
-              </span>
-            </p>
-          </div>
         </div>
 
         <CordelCard className="p-6 flex flex-col gap-6 items-center text-center bg-[#fdfaf2] border-2 border-dashed border-cordel-wood/30">
@@ -421,7 +266,7 @@ const startQuiz = (theme, specificToadaId = null) => {
             {t('pedagogy.student.defiDuJour')}
           </h3>
           <p className="text-xs">{t('pedagogy.student.unMelangeDeToutes')}</p>
-          <CordelButton variant="primary" onClick={() => startQuiz('MIX')} className="text-lg px-8 py-3 animate-pulse">
+          <CordelButton variant="primary" onClick={() => startQuiz('MIX')} className="text-lg px-8 py-3">
             {t('pedagogy.student.lancerLeDefiMix')}{globalConfig.questionCount} Q)
           </CordelButton>
         </CordelCard>
@@ -431,7 +276,7 @@ const startQuiz = (theme, specificToadaId = null) => {
             <h3 className="font-black text-sm uppercase tracking-widest text-cordel-wood">
               {t('pedagogy.student.entrainementParTheme')}
             </h3>
-            <select 
+            <select
               className="text-[10px] p-1 border-2 border-encre-noire/20 rounded font-bold uppercase text-cordel-master-dark"
               value={selectedDifficulty}
               onChange={(e) => setSelectedDifficulty(e.target.value)}
@@ -444,31 +289,31 @@ const startQuiz = (theme, specificToadaId = null) => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {globalConfig.themes.toadas && (
-              <button onClick={() => setShowToadaProgress(true)} className="p-4 bg-white border-2 border-encre-noire/20 rounded-lg text-left hover:border-cordel-wood transition-colors group">
+              <button type="button" onClick={() => setShowToadaProgress(true)} className="p-4 bg-white border-2 border-encre-noire/20 rounded-lg text-left hover:border-cordel-wood transition-colors group cursor-pointer">
                 <span className="block text-sm font-black text-cordel-wood group-hover:text-cordel-rouge uppercase tracking-wider mb-1">{t('pedagogy.student.toadasProgression')}</span>
                 <span className="text-[10px] text-encre-noire/70">{t('pedagogy.student.reviserLeRepertoireEt')}</span>
               </button>
             )}
             {globalConfig.themes.traduction && (
-              <button onClick={() => startQuiz('traduction')} className="p-4 bg-white border-2 border-encre-noire/20 rounded-lg text-left hover:border-cordel-wood transition-colors group">
+              <button type="button" onClick={() => startQuiz('traduction')} className="p-4 bg-white border-2 border-encre-noire/20 rounded-lg text-left hover:border-cordel-wood transition-colors group cursor-pointer">
                 <span className="block text-sm font-black text-cordel-wood group-hover:text-cordel-rouge uppercase tracking-wider mb-1">{t('pedagogy.student.traduction')}</span>
                 <span className="text-[10px] text-encre-noire/70">{t('pedagogy.student.testerVotreVocabulaireFrancais')}</span>
               </button>
             )}
             {globalConfig.themes.culture && (
-              <button onClick={() => startQuiz('culture')} className="p-4 bg-white border-2 border-encre-noire/20 rounded-lg text-left hover:border-cordel-wood transition-colors group">
+              <button type="button" onClick={() => startQuiz('culture')} className="p-4 bg-white border-2 border-encre-noire/20 rounded-lg text-left hover:border-cordel-wood transition-colors group cursor-pointer">
                 <span className="block text-sm font-black text-cordel-wood group-hover:text-cordel-rouge uppercase tracking-wider mb-1">{t('pedagogy.student.culture')}</span>
                 <span className="text-[10px] text-encre-noire/70">{t('pedagogy.student.questionsSurLHistoire')}</span>
               </button>
             )}
             {globalConfig.themes.atelier && (
-              <button onClick={() => startQuiz('atelier')} className="p-4 bg-white border-2 border-encre-noire/20 rounded-lg text-left hover:border-cordel-wood transition-colors group">
+              <button type="button" onClick={() => startQuiz('atelier')} className="p-4 bg-white border-2 border-encre-noire/20 rounded-lg text-left hover:border-cordel-wood transition-colors group cursor-pointer">
                 <span className="block text-sm font-black text-cordel-wood group-hover:text-cordel-rouge uppercase tracking-wider mb-1">{t('pedagogy.student.atelier')}</span>
                 <span className="text-[10px] text-encre-noire/70">{t('pedagogy.student.revisionsTechniquesSurLa')}</span>
               </button>
             )}
-            {globalConfig.themes.danse && (
-              <button onClick={() => startQuiz('danse')} className="p-4 bg-white border-2 border-encre-noire/20 rounded-lg text-left hover:border-cordel-wood transition-colors group">
+            {globalConfig.themes.danse && dancadorSteps.length > 0 && (
+              <button type="button" onClick={() => startQuiz('danse')} className="p-4 bg-white border-2 border-encre-noire/20 rounded-lg text-left hover:border-cordel-wood transition-colors group cursor-pointer">
                 <span className="block text-sm font-black text-cordel-wood group-hover:text-cordel-rouge uppercase tracking-wider mb-1">{t('pedagogy.student.danseDancador')}</span>
                 <span className="text-[10px] text-encre-noire/70">{t('pedagogy.student.reconnaissanceVisuelleDesPas')}</span>
               </button>
@@ -480,6 +325,18 @@ const startQuiz = (theme, specificToadaId = null) => {
   }
 
   if (step === 'QUIZ') {
+    if (emptyState) {
+      return (
+        <CordelCard className="p-8 max-w-xl mx-auto flex flex-col items-center text-center gap-4 bg-[#fdfaf2]">
+          <span className="text-4xl">📭</span>
+          <p className="text-sm font-bold text-encre-noire">{t('pedagogy.student.notEnoughData')}</p>
+          <CordelButton variant="default" onClick={() => (onExit ? onExit(null) : setStep('HOME'))} className="text-xs px-5 py-2 font-black uppercase">
+            {onExit ? (inModal ? t('pedagogy.reflex.fermerBouton') : t('pedagogy.backToWorkshop')) : t('pedagogy.student.back')}
+          </CordelButton>
+        </CordelCard>
+      );
+    }
+
     if (!questions || questions.length === 0) {
       return (
         <div className="flex flex-col gap-6 w-full max-w-2xl mx-auto p-8 text-center animate-pulse text-cordel-wood font-bold">
@@ -487,54 +344,39 @@ const startQuiz = (theme, specificToadaId = null) => {
         </div>
       );
     }
-    
+
     const q = questions[currentIndex];
     const promptText = q.questionText || q.prompt;
     const promptDisplay = (q.targetWord || q.type === 'translation')
       ? t('pedagogy.translatePrompt', { term: q.targetWord || q.prompt?.replace(/^Traduis\s*:\s*"?/, '').replace(/"?$/, '') })
       : promptText;
-    const choices = q.choices || q.options?.map(o => ({ text: o, isCorrect: o === q.correctAnswer })) || [];
+    const choices = q.choices || q.options?.map((o) => ({ text: o, isCorrect: o === q.correctAnswer })) || [];
 
     return (
-      <div className="flex flex-col gap-6 w-full max-w-none p-4 select-none">
-        {onExit && (
-          <button
-            type="button"
-            onClick={() => onExit()}
-            className="self-start text-xs font-bold text-cordel-master-dark hover:text-cordel-wood underline underline-offset-4 cursor-pointer -mb-2"
-          >
-            {t('pedagogy.backToWorkshop')}
-          </button>
+      <div className={`flex flex-col gap-5 w-full max-w-none select-none ${inModal ? 'p-0' : 'p-4'}`}>
+        {!inModal && (
+          <div className="flex justify-between items-center bg-white p-3 rounded-xl border-2 border-encre-noire/20 shadow-sm">
+            <CordelButton variant="default" onClick={() => (onExit ? onExit() : setStep('HOME'))} className="text-[10px] px-3 py-1 font-black uppercase">
+              {t('pedagogy.btnQuitTraining')}
+            </CordelButton>
+            <span className="font-black text-xs text-cordel-wood uppercase tracking-widest">
+              {t('pedagogy.questionProgress', { current: currentIndex + 1, total: questions.length })}
+            </span>
+            <span className="text-xs font-bold text-cordel-vert">⭐ {score}</span>
+          </div>
         )}
-        <div className="flex justify-between items-center bg-white p-3 rounded-xl border-2 border-encre-noire/20 shadow-sm">
-          <CordelButton variant="default" onClick={() => onExit ? onExit() : setStep('HOME')} className="text-[10px] px-3 py-1 font-black uppercase">
-            {t('pedagogy.btnQuitTraining')}
-          </CordelButton>
-          <span className="font-black text-xs text-cordel-wood uppercase tracking-widest">
-            {t('pedagogy.questionProgress', { current: currentIndex + 1, total: questions.length })}
-          </span>
-          <span className="text-xs font-bold text-cordel-vert">
-            ⭐ {score}
-          </span>
-        </div>
 
-        <CordelCard className="p-6 md:p-8 flex flex-col gap-8 items-center text-center min-h-[50vh] justify-center relative">
-          <p className="text-xl md:text-2xl font-bold text-encre-noire leading-snug">
-            {promptDisplay}
-          </p>
+        <CordelCard className={`p-5 md:p-7 flex flex-col gap-6 items-center text-center justify-center relative ${inModal ? '' : 'min-h-[50vh]'}`}>
+          <p className="text-xl md:text-2xl font-bold text-encre-noire leading-snug">{promptDisplay}</p>
 
-          {q.visualElement && q.visualElement.type === 'orixaBadge' && (
-            <div className="flex justify-center my-4 animate-fadeIn">
-              <SeloAxeStamp 
-                size="lg" 
-                stampKey={q.visualElement.stampKey} 
-                couleurs={q.visualElement.couleurs} 
-              />
+          {q.visualElement?.type === 'orixaBadge' && (
+            <div className="flex justify-center my-2 animate-fadeIn">
+              <SeloAxeStamp size="lg" stampKey={q.visualElement.stampKey} couleurs={q.visualElement.couleurs} />
             </div>
           )}
 
           {q.imageUrl && (
-            <div className="flex justify-center my-4 animate-fadeIn w-full max-w-sm rounded-lg overflow-hidden border-4 border-cordel-wood/20 shadow-md">
+            <div className="flex justify-center my-2 animate-fadeIn w-full max-w-sm rounded-lg overflow-hidden border-4 border-cordel-wood/20 shadow-md">
               <img src={q.imageUrl} alt={t('pedagogy.student.illustrationDeLaQuestion')} className="w-full h-auto object-cover max-h-64" />
             </div>
           )}
@@ -542,49 +384,21 @@ const startQuiz = (theme, specificToadaId = null) => {
           {q.audioUrl && q.audioUrl.startsWith('firestore:') ? (
             <FirestoreMediaRenderer url={q.audioUrl} />
           ) : q.audioUrl ? (
-            <div className="flex justify-center my-4 animate-fadeIn w-full">
+            <div className="flex justify-center my-2 animate-fadeIn w-full">
               <audio controls src={q.audioUrl} className="w-full max-w-sm rounded-full border-2 border-cordel-wood/20 shadow-sm" />
             </div>
           ) : null}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
-            {choices.map((c, i) => {
-              let btnClass = "bg-white border-encre-noire/20 text-encre-noire hover:bg-neutral-100 hover:border-cordel-wood/50";
-              if (showFeedback) {
-                if (c.isCorrect) {
-                  btnClass = "bg-[var(--color-cordel-vert)] text-white border-[#1b4332] shadow-[2px_2px_0px_0px_#1b4332] scale-[1.02] z-10";
-                } else if (selectedChoice?.text === c.text) {
-                  btnClass = "bg-cordel-rouge text-white border-[#5c1c11] shadow-none opacity-90";
-                } else {
-                  btnClass = "bg-white border-encre-noire/10 text-encre-noire/30 opacity-40 scale-[0.98]";
-                }
-              }
+          <QuizOptionsGrid
+            question={q}
+            choices={choices}
+            selectedChoice={selectedChoice}
+            showFeedback={showFeedback}
+            onSelectChoice={handleChoiceClick}
+            columnsClass="grid grid-cols-1 md:grid-cols-2 gap-3 w-full"
+          />
 
-              return (
-                <button
-                  key={i}
-                  disabled={showFeedback}
-                  onClick={() => handleChoiceClick(c)}
-                  className={`p-4 rounded-xl border-2 font-bold transition-all duration-300 ease-out text-sm md:text-base flex items-center justify-between gap-4 ${btnClass}`}
-                >
-                  <span className="text-left">{c.text}</span>
-                  {c.visualElement && c.visualElement.type === 'orixaBadge' && (
-                    <div className="shrink-0 scale-75 origin-right">
-                      <SeloAxeStamp 
-                        size="md" 
-                        stampKey={c.visualElement.stampKey} 
-                        couleurs={c.visualElement.couleurs} 
-                      />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          
-          {showFeedback && (
-            <QuizAnswerFeedbackBox question={q} selectedChoice={selectedChoice} />
-          )}
+          {showFeedback && <QuizAnswerFeedbackBox question={q} selectedChoice={selectedChoice} />}
         </CordelCard>
       </div>
     );

@@ -1,8 +1,8 @@
 /**
- * Utilitaire d'extraction de la Timeline des Signaux — Conducteur à trous (< 140 lignes).
+ * Utilitaire d'extraction de la Timeline des Signaux — Conducteur des signaux (<= 160 lignes utiles).
  * Lit sinaisDoMestre, expandedMeasures, measureBpms et bpm du preset Sequenciador,
- * génère les emplacements (slots) indexés par mesure N et horodatage T_annonce,
- * et construit le « Bac à Signaux » (signaux réels + 2 à 3 leurres plausibles).
+ * regroupe les plages de mesures vides consécutives et sélectionne les leurres en priorité
+ * parmi les vrais signaux illustrés du groupe.
  */
 
 import { normalizeString } from './repertoireMatcher.js';
@@ -27,8 +27,77 @@ export function shuffleArray(arr) {
   return result;
 }
 
+/** Résout l'URL de miniature d'un signal depuis ses champs usuels (imageUrl, vignetteUrl, iconUrl). */
+export function resolveSignalImage(sig) {
+  if (!sig || typeof sig !== 'object') return null;
+  const url = sig.imageUrl || sig.vignetteUrl || sig.iconUrl || '';
+  return typeof url === 'string' && url.trim() ? url.trim() : null;
+}
+
 /**
- * Construit le défi du Conducteur à trous (slots, T_annonce, Bac à Signaux et leurres).
+ * Regroupe les suites de >= 2 mesures consécutives sans signal à placer en une tuile compacte
+ * afin d'éliminer tout défilement horizontal inutile sur la frise.
+ */
+export function buildCompactTimelineSegments(totalMeasures = 16, slotsByMeasure = {}) {
+  const safeTotal = Math.max(1, Number(totalMeasures) || 16);
+  const segments = [];
+  let emptyStart = null;
+
+  const flushEmpty = (endMeasure) => {
+    if (emptyStart === null) return;
+    const count = endMeasure - emptyStart + 1;
+    if (count >= 2) {
+      segments.push({ type: 'gap', startMeasure: emptyStart, endMeasure, count });
+    } else {
+      segments.push({ type: 'measure', measure: emptyStart });
+    }
+    emptyStart = null;
+  };
+
+  for (let m = 1; m <= safeTotal; m++) {
+    const slot = slotsByMeasure?.[m] || null;
+    if (slot) {
+      flushEmpty(m - 1);
+      segments.push({ type: 'slot', measure: m, slot });
+    } else if (emptyStart === null) {
+      emptyStart = m;
+    }
+  }
+  flushEmpty(safeTotal);
+  return segments;
+}
+
+/** Sélectionne jusqu'à `count` leurres en priorisant les vrais signaux illustrés du groupe. */
+function pickBestDistractors(groupCatalog, excludedIds, excludedNames, preferIllustrated, count = 3) {
+  const isAvailable = (cand) => cand && !excludedIds.has(cand.id) && !excludedNames.has(normalizeString(cand.name));
+  const picked = [];
+  const usedIds = new Set(excludedIds);
+  const usedNames = new Set(excludedNames);
+
+  const takeFrom = (list) => {
+    for (const cand of shuffleArray(list)) {
+      if (picked.length >= count) break;
+      const norm = normalizeString(cand.name);
+      if (usedIds.has(cand.id) || usedNames.has(norm)) continue;
+      picked.push(cand);
+      usedIds.add(cand.id);
+      usedNames.add(norm);
+    }
+  };
+
+  const groupAvail = groupCatalog.filter(isAvailable);
+  if (preferIllustrated) {
+    takeFrom(groupAvail.filter((c) => Boolean(c.imageUrl)));
+  }
+  takeFrom(groupAvail);
+  if (picked.length < count) {
+    takeFrom(DEFAULT_MESTRE_SIGNALS.filter(isAvailable));
+  }
+  return picked;
+}
+
+/**
+ * Construit le défi du Conducteur des signaux (slots, T_annonce, Bac à Signaux et leurres réalistes).
  */
 export function buildSignalTimelineChallenge(pieceData = {}, presetData = null, allSignalsCatalog = []) {
   const rawSinais = (Array.isArray(presetData?.sinaisDoMestre) && presetData.sinaisDoMestre.length > 0)
@@ -47,22 +116,21 @@ export function buildSignalTimelineChallenge(pieceData = {}, presetData = null, 
     const mBpm = Number(rawBpm ?? expandedMeasures[idx0]?.bpm ?? nominalBpm) || nominalBpm;
     return (60 / mBpm) * beatsPerMeasure;
   };
-
   const getAnnouncementTime = (measureNum1Based) => {
     let totalSec = 0;
     for (let m = 1; m < measureNum1Based; m++) totalSec += getMeasureDuration(m);
     return Number(totalSec.toFixed(3));
   };
 
-  const signalMap = new Map();
+  const groupMap = new Map();
   (allSignalsCatalog || []).forEach((sig) => {
     if (sig && (sig.id || sig.name || sig.nom)) {
       const key = sig.id || normalizeString(sig.name || sig.nom);
-      signalMap.set(key, { id: sig.id || key, name: sig.name || sig.nom || 'Signal', imageUrl: sig.imageUrl || null });
+      groupMap.set(key, { id: sig.id || key, name: sig.name || sig.nom || 'Signal', imageUrl: resolveSignalImage(sig) });
     }
   });
-  DEFAULT_MESTRE_SIGNALS.forEach((sig) => { if (!signalMap.has(sig.id)) signalMap.set(sig.id, sig); });
-  const fullCatalog = Array.from(signalMap.values());
+  const groupCatalog = Array.from(groupMap.values());
+  const lookupCatalog = [...groupCatalog, ...DEFAULT_MESTRE_SIGNALS.filter((d) => !groupMap.has(d.id))];
 
   const signalsByMeasureMap = new Map();
   safeSignals.forEach((s, idx) => {
@@ -70,8 +138,12 @@ export function buildSignalTimelineChallenge(pieceData = {}, presetData = null, 
     if (!signalsByMeasureMap.has(m)) {
       const sName = s.nom || s.name || s.signe || s.label || `Signal Mesure ${m}`;
       const normName = normalizeString(sName);
-      const matched = fullCatalog.find((cat) => (s.id && cat.id === s.id) || (s.signalId && cat.id === s.signalId) || normalizeString(cat.name) === normName);
-      signalsByMeasureMap.set(m, { id: matched?.id || s.id || s.signalId || `sig_m${m}`, name: matched?.name || sName, imageUrl: matched?.imageUrl || s.imageUrl || null });
+      const matched = lookupCatalog.find((cat) => (s.id && cat.id === s.id) || (s.signalId && cat.id === s.signalId) || normalizeString(cat.name) === normName);
+      signalsByMeasureMap.set(m, {
+        id: matched?.id || s.id || s.signalId || `sig_m${m}`,
+        name: matched?.name || sName,
+        imageUrl: matched?.imageUrl || resolveSignalImage(s)
+      });
     }
   });
 
@@ -79,17 +151,27 @@ export function buildSignalTimelineChallenge(pieceData = {}, presetData = null, 
   const slots = sortedMeasures.map((mesure) => {
     const targetSignal = signalsByMeasureMap.get(mesure);
     const announcementTime = getAnnouncementTime(mesure);
-    const candidates = fullCatalog.filter((c) => c.id !== targetSignal.id && normalizeString(c.name) !== normalizeString(targetSignal.name));
-    const slotDistractors = shuffleArray(candidates).slice(0, 3);
+    const slotDistractors = pickBestDistractors(
+      groupCatalog,
+      new Set([targetSignal.id]),
+      new Set([normalizeString(targetSignal.name)]),
+      Boolean(targetSignal.imageUrl),
+      3
+    );
     return { slotId: `slot_m${mesure}`, mesure, announcementTime, timestamp: announcementTime, targetSignal, options: shuffleArray([targetSignal, ...slotDistractors]) };
   });
 
   const realSignalsMap = new Map();
   slots.forEach((sl) => realSignalsMap.set(sl.targetSignal.id, sl.targetSignal));
   const realSignals = Array.from(realSignalsMap.values());
-  const usedNames = new Set(realSignals.map((r) => normalizeString(r.name)));
-  const distractorPool = fullCatalog.filter((c) => !realSignalsMap.has(c.id) && !usedNames.has(normalizeString(c.name)));
-  const distractors = shuffleArray(distractorPool).slice(0, 3);
+  const preferIllustratedTray = realSignals.some((r) => Boolean(r.imageUrl));
+  const distractors = pickBestDistractors(
+    groupCatalog,
+    new Set(realSignalsMap.keys()),
+    new Set(realSignals.map((r) => normalizeString(r.name))),
+    preferIllustratedTray,
+    3
+  );
   const signalTray = slots.length > 0 ? shuffleArray([...realSignals, ...distractors]) : [];
 
   const slotsByMeasure = {};

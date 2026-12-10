@@ -74,16 +74,31 @@ export function resolveScoreCreatorMode({
 }
 
 /**
- * Calcule l'état d'affichage effectif de `ToadaScoreSheetModal` selon `creatorMode`.
+ * Calcule l'état d'affichage effectif de `ToadaScoreSheetModal` selon `creatorMode` :
+ * ouvre les filtres de pupitres, la légende Bula, les options Condensé/Déplié,
+ * Alfaias Unisson, Gaucher, l'impression A4 et l'export MuseScore à TOUS les utilisateurs,
+ * tout en réservant la Tablature 4 Étages (`tab_4e`) et les réglages créateur à `creatorMode = true`.
  */
 export function resolveScoreModalDisplayState({
   creatorMode = false,
   viewMode = 'two_staves',
   clefMode = 'auto',
+  hasVocal = true,
 } = {}) {
+  const sharedOpenFlags = {
+    showPupitreSelector: true,
+    showRepeatModeToggle: true,
+    showBulaToggle: true,
+    showAlfaiaUnisonToggle: true,
+    showLeftHandedToggle: true,
+    canPrint: true,
+    canExportMusicXml: true,
+  };
+
   if (!creatorMode) {
     return {
       creatorMode: false,
+      ...sharedOpenFlags,
       effectiveViewMode: 'two_staves',
       effectiveClefMode: 'auto',
       showModeSwitcher: false,
@@ -93,14 +108,15 @@ export function resolveScoreModalDisplayState({
       tooltipKey: 'repertoire.tooltipScoreSheetStudent',
     };
   }
-  const effectiveViewMode = viewMode === 'tab_4e' ? 'tab_4e' : 'two_staves';
+  const effectiveViewMode = hasVocal && viewMode === 'tab_4e' ? 'tab_4e' : 'two_staves';
   return {
     creatorMode: true,
+    ...sharedOpenFlags,
     effectiveViewMode,
     effectiveClefMode: clefMode || 'auto',
-    showModeSwitcher: true,
-    showClefSelector: effectiveViewMode === 'two_staves',
-    showNotationSelector: effectiveViewMode === 'tab_4e',
+    showModeSwitcher: Boolean(hasVocal),
+    showClefSelector: Boolean(hasVocal) && effectiveViewMode === 'two_staves',
+    showNotationSelector: Boolean(hasVocal) && effectiveViewMode === 'tab_4e',
     titleKey: 'repertoire.scoreModalTitle',
     tooltipKey: 'repertoire.tooltipScoreSheet',
   };

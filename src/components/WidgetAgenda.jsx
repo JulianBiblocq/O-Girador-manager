@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { useAgendaUrlSync } from '../hooks/useAgendaUrlSync';
+import { useAgendaUrlSync, pushEventSelectionToUrl } from '../hooks/useAgendaUrlSync';
 import { collection, query, where, onSnapshot, addDoc, doc } from 'firebase/firestore';
 import { db } from '../firebase';
 import CordelButton from './CordelButton';
@@ -10,6 +10,7 @@ import EventCreateForm from './agenda/EventCreateForm';
 import EmptyState from './EmptyState';
 import AgendaFilterBar, { getActiveAgendaFilterSummary, AgendaMobileFilterTrigger } from './agenda/AgendaFilterBar';
 import AgendaEventTicketCard from './agenda/AgendaEventTicketCard';
+import AgendaSetlistBadge from './agenda/AgendaSetlistBadge';
 import EventDisciplineBadges from './agenda/EventDisciplineBadges';
 import { useTranslation } from './LanguageContext';
 import { XiloCalendar, XiloMegaphone } from './XiloIcons';
@@ -782,20 +783,10 @@ export default function WidgetAgenda({
     }
   };
 
-  const handleSelectEvent = (event) => {
+  const handleSelectEvent = (event, options = null) => {
+    pushEventSelectionToUrl(event.id, options?.initialTab || null);
     setSelectedEvent(event);
-    if (onFocusModeChange) {
-      onFocusModeChange(true);
-    }
-    
-    const newUrl = new URL(window.location);
-    newUrl.searchParams.set('eventId', event.id);
-    
-    window.history.pushState(
-      { ...window.history.state, eventId: event.id },
-      '',
-      newUrl.toString()
-    );
+    if (onFocusModeChange) onFocusModeChange(true);
   };
 
   // Afficher Event Details view if a ticket is clicked
@@ -1058,6 +1049,7 @@ export default function WidgetAgenda({
                         <div className="flex items-center gap-2 flex-wrap">
                           <span>{event.titre}</span>
                           <EventDisciplineBadges event={event} compact={true} />
+                          <AgendaSetlistBadge event={event} onOpenProgram={(ev) => handleSelectEvent(ev, { initialTab: 'program' })} t={t} />
                           <ReunionPrivacyBadge event={event} tagsDisponibles={tagsDisponibles} />
                           {effectiveTemporalTab === 'past' && (
                             <span 

@@ -108,7 +108,7 @@ export function getPieceCultureBonus(piece, varalDocs = []) {
   return { type: 'culture', questionText: `Quelle Nação, Orixá ou fiche culturelle est associée à « ${piece.titre} » ?`, correctChoice, distractors, choices, correctIndex: choices.indexOf(correctChoice) };
 }
 
-/** Construit le défi complet des 5 maillons et évalue la rotation circulaire et le Conseil de Batterie. */
+/** Construit le défi complet des 5 maillons et évalue la rotation circulaire et le Conseil de la Roda. */
 export function buildCadavreRoundChallenge(piece, instrument, allPieces = [], allSignals = [], varalDocs = []) {
   const seasonPool = getActiveSeasonPieces(allPieces);
   const otherPieces = shuffle((seasonPool.length > 0 ? seasonPool : allPieces).filter((p) => p?.id !== piece?.id)).slice(0, 3);
@@ -128,7 +128,7 @@ export function evaluateCadavreCouncilRound(chain = {}, councilVotes = {}) {
   if (chain.patternChoice && chain.patternChoice.isCorrect === false) failedSteps.push('pattern');
   if (chain.signalChoice && chain.signalChoice.isCorrect === false) failedSteps.push('signal');
   if (chain.bonusChoice && chain.bonusChoice.isCorrect === false) failedSteps.push('bonus');
-  if (failedSteps.length === 0) return { isPerfect: true, isSavedByCouncil: false, pointsEarned: 1000, failedSteps, explanation: "Arrangement sans faute ! La batterie résonne d'un seul souffle." };
+  if (failedSteps.length === 0) return { isPerfect: true, isSavedByCouncil: false, pointsEarned: 1000, failedSteps, explanation: "Arrangement sans faute ! Le batuque résonne d'un seul souffle." };
   const isSaved = Object.values(councilVotes || {}).some((v) => (v?.valid === false || v?.isValid === false) && failedSteps.includes(v?.suspectedStep));
   return isSaved
     ? { isPerfect: false, isSavedByCouncil: true, pointsEarned: 500, failedSteps, explanation: `Une faute sur [${failedSteps.join(', ')}] a été repérée par le Conseil ! 500 points d'Axé sauvés.` }

@@ -14,7 +14,7 @@ export const MEGAPHONE_INTERNAL_DESTINATIONS = [
   { value: '/forum', label: '🗣️ Porte-Voix / Forum', poleId: 'mon-espace', tabId: 'forum' },
   { value: '/varal', label: '📜 Varal / Documents', poleId: 'mon-espace', tabId: 'varal' },
   { value: '/trombinoscope', label: '👥 Trombinoscope', poleId: 'mon-espace', tabId: 'trombinoscope' },
-  { value: '/mon-parcours', label: '🎓 Mon Parcours', poleId: 'mon-espace', tabId: 'mon-parcours' },
+  { value: '/mon-parcours', label: '🎯 Défis', poleId: 'mon-espace', tabId: 'mon-parcours' },
   { value: '/materiel', label: '🥁 Matériel / Instruments', poleId: 'mon-espace', tabId: 'materiel' },
   { value: '/vestiaire', label: '👗 Vestiaire', poleId: 'mon-espace', tabId: 'vestiaire' },
   { value: '/treasury', label: '💰 Trésorerie / Cotisations', poleId: 'tresorerie', tabId: 'dashboard-finance' }

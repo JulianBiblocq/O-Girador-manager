@@ -89,6 +89,15 @@ export const distractorPool = {
   populationsTerritoire: ['Sertanejo', 'Cangaceiro', 'Ribeirinho', 'Quilombola', 'Indigène'],
   biomesTerritoire: ['Caatinga', 'Sertão', 'Mangrove', 'Agreste', 'Cerrado', 'Forêt Atlantique'],
   defaultOthersSongs: ['Maracatu Nação', 'Caboclinho', 'Ciranda', 'Coco', 'Afoxé'],
+  nacoesPlausibles: [
+    'Nação Estrela Brilhante',
+    'Nação Porto Rico',
+    'Nação Leão Coroado',
+    'Nação Cambinda Estrela',
+    'Nação Elefante',
+    'Nação Encanto do Pina',
+    'Nação Aurora Africana'
+  ],
   fallbacksDanseNoms: ['Maculelê', 'Ginga', 'Passo de Índio', 'Giro', 'Balanço'],
   fallbackDanseFamilles: ['Guerrier', 'Base', 'Aérien', 'Tournant', 'Marche']
 };

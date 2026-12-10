@@ -6,6 +6,7 @@ import {
 } from './eventScheduleUtils';
 import { resolveReunionPrivacyConfig } from './reunionPrivacyUtils';
 import { normalizePublicVolunteerConfig } from './volunteerApplicationUtils';
+import { normalizeSetlistArray } from './setlistItemNormalizer';
 
 /**
  * Construit le payload Firestore complet pour la création d'un événement ou d'une option de sondage
@@ -108,24 +109,7 @@ export function buildEventCreationPayload({
     latitude: formData.latitude ? Number(formData.latitude) : null,
     longitude: formData.longitude ? Number(formData.longitude) : null,
     linkedPatterns: formData.linkedPatterns || [],
-    setlist: (formData.setlist || []).map((item) => ({
-      id: item.id || item.pieceId,
-      pieceId: item.pieceId || item.id,
-      repertoireId: item.repertoireId || item.pieceId || item.id,
-      titre: (item.titre || '').trim(),
-      notes: (item.notes || '').trim(),
-      sequenceurId: item.sequenceurId || null,
-      sequenceurType: item.sequenceurType || null,
-      sequenceurFileUrl: item.sequenceurFileUrl || item.jsonUrl || null,
-      jsonUrl: item.jsonUrl || item.sequenceurFileUrl || null,
-      audioUrl: item.audioUrl || null,
-      toadaDocId: item.toadaDocId || null,
-      cultureDocId: item.cultureDocId || null,
-      cultureDocIds: Array.isArray(item.cultureDocIds) ? item.cultureDocIds : (item.cultureDocId ? [item.cultureDocId] : []),
-      dancadorChoreoId: item.dancadorChoreoId || null,
-      videos: Array.isArray(item.videos) ? item.videos : [],
-      signalIds: Array.isArray(item.signalIds) ? item.signalIds : []
-    })),
+    setlist: normalizeSetlistArray(formData.setlist),
     specialiteAtelier: ['atelier', 'stage'].includes(formData.type) ? (formData.specialiteAtelier || 'general') : null,
     programmeFabrication: ['atelier', 'stage'].includes(formData.type) && formData.specialiteAtelier === 'fabrication' ? (formData.programmeFabrication || null) : null
   };

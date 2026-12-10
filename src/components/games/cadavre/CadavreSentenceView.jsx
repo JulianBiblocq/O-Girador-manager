@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import CordelCard from '../../CordelCard';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Vue de la Sentence Sonore : Bilan de la manche, écoute du morceau et transition.
@@ -13,6 +14,7 @@ export default function CadavreSentenceView({
   onNextRound,
   onFinishGame
 }) {
+  const { t } = useTranslation();
   const audioRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
@@ -54,7 +56,7 @@ export default function CadavreSentenceView({
             ? 'Harmonie Parfaite !'
             : isSavedByCouncil
               ? 'Sauvetage Solidaire !'
-              : 'Fausse Note dans la Batterie !'}
+              : t('rodaQuiz.sentenceFailTitle')}
         </h3>
 
         <div className="my-2">

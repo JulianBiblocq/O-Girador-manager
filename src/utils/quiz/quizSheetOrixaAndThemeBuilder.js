@@ -2,6 +2,7 @@
 import { distractorPool } from '../../data/distractorPool.js';
 import { cleanPromptTitle, cleanChoiceText } from '../quizSanitizer.js';
 import { buildDeterministicQuizQuestionId } from '../quizOverrideKeyHelper.js';
+import { translateQuiz } from '../quizI18nHelper.js';
 
 const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
 
@@ -22,7 +23,8 @@ export function buildCultureFicheQuestions(sheetData, allSheetsData = [], config
   const questions = [];
   if (!sheetData || sheetData.type !== 'culture_fiche') return questions;
   const docId = sheetData.id || 'doc';
-  const t = config.t || ((_k, fb) => fb || _k);
+  const rawT = config.t || null;
+  const tr = (key, fb, params) => translateQuiz(rawT, key, fb, params);
   const isOrixa = sheetData.themeCulture === 'orixas';
   const isCortejo = /cort(ejo|ège)/i.test(sheetData.themeCulture || '');
   const isCuisine = /cuisine/i.test(sheetData.categorieFiche || sheetData.themeCulture || '');
@@ -35,11 +37,12 @@ export function buildCultureFicheQuestions(sheetData, allSheetsData = [], config
     const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'culture', targetField: 'orixa' });
     questions.push({
       id: detId, deterministicId: detId, legacyId: 'qcm_auto_visuel_orixa', sourceId: docId, category: 'culture', targetField: 'orixa',
-      type: 'devinette_visuelle', instruction: t('pedagogyQuiz.visualRiddleInstruction', 'Devinette visuelle'),
-      questionText: "De quel Orixá s'agit-il ?",
+      type: 'devinette_visuelle',
+      instruction: tr('pedagogyQuiz.visualRiddleInstruction', 'Devinette visuelle'),
+      questionText: tr('pedagogyQuiz.visualRiddleQuestion', "De quel Orixá s'agit-il ?"),
       visualElement: { type: 'orixaBadge', stampKey: sheetData.stampKey, couleurs: sheetData.couleursTheme },
       choices: shuffle([{ text: sheetData.personnageOrisha, isCorrect: true }, ...wrong.map((w) => ({ text: w, isCorrect: false }))]),
-      feedback: `C'est bien ${sheetData.personnageOrisha}.`,
+      feedback: tr('pedagogyQuiz.visualRiddleFeedback', `C'est bien ${sheetData.personnageOrisha}.`, { personnage: sheetData.personnageOrisha })
     });
   }
 
@@ -54,10 +57,11 @@ export function buildCultureFicheQuestions(sheetData, allSheetsData = [], config
       const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'culture', targetField: 'identite' });
       questions.push({
         id: detId, deterministicId: detId, legacyId: 'qcm_auto_qui_est', sourceId: docId, category: 'culture', targetField: 'identite',
-        type: 'culture', instruction: t('pedagogyQuiz.identityInstruction', 'Identité'),
-        questionText: `Qui est ${sheetData.personnageOrisha} ?`,
+        type: 'culture',
+        instruction: tr('pedagogyQuiz.identityInstruction', 'Identité'),
+        questionText: tr('pedagogyQuiz.identityQuestion', `Qui est ${sheetData.personnageOrisha} ?`, { personnage: sheetData.personnageOrisha }),
         choices: shuffle([{ text: correctTitle, isCorrect: true }, ...wrong.map((w) => ({ text: cleanPromptTitle(w), isCorrect: false }))]),
-        feedback: `${sheetData.personnageOrisha} est : ${correctTitle}.`,
+        feedback: tr('pedagogyQuiz.identityFeedback', `${sheetData.personnageOrisha} est : ${correctTitle}.`, { personnage: sheetData.personnageOrisha, titre: correctTitle })
       });
     }
   }
@@ -69,10 +73,11 @@ export function buildCultureFicheQuestions(sheetData, allSheetsData = [], config
     const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'culture', targetField: 'symbole_orixa' });
     questions.push({
       id: detId, deterministicId: detId, legacyId: 'qcm_auto_outil', sourceId: docId, category: 'culture', targetField: 'symbole_orixa',
-      type: 'culture', instruction: t('pedagogyQuiz.toolInstruction', 'Outil sacré'),
-      questionText: `Quel est le symbole sacré (outil) associé à ${cleanOrixa} ?`,
+      type: 'culture',
+      instruction: tr('pedagogyQuiz.toolInstruction', 'Outil sacré'),
+      questionText: tr('pedagogyQuiz.toolQuestion', `Quel est le symbole sacré (outil) associé à ${cleanOrixa} ?`, { personnage: cleanOrixa }),
       choices: shuffle([{ text: cleanTool, isCorrect: true }, ...wrong.map((w) => ({ text: w, isCorrect: false }))]),
-      feedback: `L'outil correct est : ${cleanTool}.`,
+      feedback: tr('pedagogyQuiz.toolFeedback', `L'outil correct est : ${cleanTool}.`, { outil: cleanTool })
     });
   }
 
@@ -81,10 +86,11 @@ export function buildCultureFicheQuestions(sheetData, allSheetsData = [], config
     const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'culture', targetField: 'element_naturel' });
     questions.push({
       id: detId, deterministicId: detId, legacyId: 'qcm_auto_element', sourceId: docId, category: 'culture', targetField: 'element_naturel',
-      type: 'element_naturel', instruction: t('pedagogyQuiz.elementInstruction', 'Élément Naturel'),
-      questionText: `Quel est l'élément naturel associé à ${sheetData.personnageOrisha} ?`,
+      type: 'element_naturel',
+      instruction: tr('pedagogyQuiz.elementInstruction', 'Élément Naturel'),
+      questionText: tr('pedagogyQuiz.elementQuestion', `Quel est l'élément naturel associé à ${sheetData.personnageOrisha} ?`, { personnage: sheetData.personnageOrisha }),
       choices: shuffle([{ text: sheetData.elementNaturel, isCorrect: true }, ...wrong.map((w) => ({ text: w, isCorrect: false }))]),
-      feedback: `L'élément naturel correct est ${sheetData.elementNaturel}.`,
+      feedback: tr('pedagogyQuiz.elementFeedback', `L'élément naturel correct est ${sheetData.elementNaturel}.`, { element: sheetData.elementNaturel })
     });
   }
 
@@ -94,10 +100,11 @@ export function buildCultureFicheQuestions(sheetData, allSheetsData = [], config
     const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'culture', targetField: 'danse_geste' });
     questions.push({
       id: detId, deterministicId: detId, legacyId: 'qcm_auto_geste', sourceId: docId, category: 'culture', targetField: 'danse_geste',
-      type: 'danse_geste', instruction: t('pedagogyQuiz.danceInstruction', 'Danse & Gestuelle'),
-      questionText: 'Quel geste ou mouvement caractérise cette figure culturelle ?',
+      type: 'danse_geste',
+      instruction: tr('pedagogyQuiz.danceInstruction', 'Danse & Gestuelle'),
+      questionText: tr('pedagogyQuiz.danceQuestion', 'Quel geste ou mouvement caractérise cette figure culturelle ?'),
       choices: shuffle([{ text: correctGeste, isCorrect: true }, ...wrong.map((w) => ({ text: w, isCorrect: false }))]),
-      feedback: `Le geste correct est : ${correctGeste}.`,
+      feedback: tr('pedagogyQuiz.danceGesteFeedback', `Le geste correct est : ${correctGeste}.`, { geste: correctGeste })
     });
   }
 
@@ -109,13 +116,13 @@ export function buildCultureFicheQuestions(sheetData, allSheetsData = [], config
     const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'culture', targetField: 'geographie' });
     questions.push({
       id: detId, deterministicId: detId, legacyId: 'qcm_auto_geo_cortejo', sourceId: docId, category: 'culture', targetField: 'geographie',
-      type: 'culture_geographie', instruction: 'Territoire & Région',
-      questionText: `À quelle région ou ville est traditionnellement rattaché "${cleanTitle}" ?`,
+      type: 'culture_geographie',
+      instruction: tr('pedagogyQuiz.regionInstruction', 'Territoire & Région'),
+      questionText: tr('pedagogyQuiz.cultureGeoQuestion', `À quelle région ou ville est traditionnellement rattaché "${cleanTitle}" ?`, { titre: cleanTitle }),
       choices: shuffle([{ text: sheetData.villeRegion, isCorrect: true }, ...wrong.map((w) => ({ text: w, isCorrect: false }))]),
-      feedback: `Cette référence est caractéristique de ${sheetData.villeRegion}.`,
+      feedback: tr('pedagogyQuiz.cultureGeoFeedback', `Cette référence est caractéristique de ${sheetData.villeRegion}.`, { region: sheetData.villeRegion })
     });
   }
 
   return questions;
 }
-

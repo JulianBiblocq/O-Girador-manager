@@ -1,10 +1,18 @@
 // Générateur de QCM pour les fiches Culture et Atelier (<= 140 lignes)
 import { distractorPool } from '../../data/distractorPool.js';
-import { sanitizeTextHole, sanitizeQuizQuestions, filterDistractorsByLength } from '../quizSanitizer.js';
+import { buildSanitizedTextHole, sanitizeQuizQuestions, filterDistractorsByLength } from '../quizSanitizer.js';
 import { buildDeterministicQuizQuestionId, applyQuizOverrides } from '../quizOverrideKeyHelper.js';
 import { buildCultureFicheQuestions } from './quizSheetOrixaAndThemeBuilder.js';
+import { translateQuiz } from '../quizI18nHelper.js';
 
 const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+
+const decodeBasicHtml = (str) =>
+  String(str || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
 
 export function parseLexiqueString(str) {
   if (!str || typeof str !== 'string') return [];
@@ -20,7 +28,8 @@ export function getTransversalLexique(allSheetsData = [], allSongs = []) {
   const translations = new Set();
   if (Array.isArray(allSheetsData)) {
     allSheetsData.forEach((sheet) => {
-      const lex = sheet?.lexique || sheet?.notesLexique;
+      const rawLex = sheet?.lexique || sheet?.notesLexique;
+      const lex = typeof rawLex === 'string' ? parseLexiqueString(rawLex) : rawLex;
       if (Array.isArray(lex)) lex.forEach((w) => { if (w?.fr || w?.explication) translations.add(w.fr || w.explication); });
     });
   }
@@ -37,38 +46,53 @@ export function getTransversalLexique(allSheetsData = [], allSongs = []) {
 export function generateQuizFromSheet(sheetData, allSheetsData = [], allSongsData = [], config = {}) {
   if (!sheetData) return [];
   const docId = sheetData.id || 'sheet';
-  const t = config.t || ((_k, fb) => fb || _k);
+  const rawT = config.t || null;
+  const tr = (key, fb, params) => translateQuiz(rawT, key, fb, params);
   const questions = [];
 
-  // 1. QCM Texte à trous (balises <strong> ou <b> dans content ou corpsHtml)
-  let fullText = sheetData.content || sheetData.corpsHtml || '';
+  // 1. QCM Texte à trous (balises <strong> ou <b> dans content, corpsHtml, texte ou chapitres)
+  let fullText = sheetData.content || sheetData.corpsHtml || sheetData.texte || '';
   if (Array.isArray(sheetData.chapitres)) fullText += ' ' + sheetData.chapitres.map((c) => c.texte || '').join(' ');
   if (fullText) {
-    const strongRegex = /<(strong|b)[^>]*>(.*?)<\/\1>/gi;
-    let match;
+    const strongRegex = /<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi;
+    const matches = Array.from(fullText.matchAll(strongRegex));
+    const sheetBoldWords = matches
+      .map((m) => decodeBasicHtml(m[2].replace(/<[^>]+>/g, '')).trim())
+      .filter((w) => w.length >= 3 && w.length <= 25 && w.split(/\s+/).length <= 3);
+    const fallbacks = Array.from(new Set([
+      ...sheetBoldWords,
+      ...(distractorPool.materiauxEtLutherie || []),
+      ...(distractorPool.orixasNames || ['Calunga', 'Gonguê', 'Alfaia', 'Recife'])
+    ]));
     let strongIdx = 0;
-    const fallbacks = distractorPool.materiauxEtLutherie || ['Calunga', 'Gonguê', 'Alfaia', 'Recife'];
-    while ((match = strongRegex.exec(fullText)) !== null) {
-      const word = match[2].replace(/<[^>]+>/g, '').trim();
-      if (word.length <= 2 || word.length > 25 || word.split(/\s+/).length > 3) continue;
+    for (const match of matches) {
+      const word = decodeBasicHtml(match[2].replace(/<[^>]+>/g, '')).trim();
+      if (word.length < 3 || word.length > 25 || word.split(/\s+/).length > 3) continue;
       strongIdx++;
-      const phrase = fullText.substring(Math.max(0, match.index - 60), Math.min(fullText.length, match.index + match[0].length + 60)).replace(/<[^>]+>/g, ' ');
-      const hole = sanitizeTextHole(phrase, word);
+      const start = Math.max(0, match.index - 70);
+      const end = Math.min(fullText.length, match.index + match[0].length + 70);
+      const before = decodeBasicHtml(fullText.slice(start, match.index).replace(/^[^<]*>/, '').replace(/<[^>]+>/g, ' '));
+      const after = decodeBasicHtml(fullText.slice(match.index + match[0].length, end).replace(/<[^>]*$/, '').replace(/<[^>]+>/g, ' '));
+      const hole = buildSanitizedTextHole(`${before} ______ ${after}`, word);
       if (!hole.isValid) continue;
       const wrongs = shuffle(fallbacks.filter((f) => f.toLowerCase() !== hole.cleanWord.toLowerCase())).slice(0, 3);
       const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'culture', targetField: `hole_${strongIdx}` });
       questions.push({
         id: detId, deterministicId: detId, legacyId: `qcm_auto_culture_${strongIdx}`, sourceId: docId, category: 'culture', targetField: `hole_${strongIdx}`,
-        type: 'culture', instruction: 'Quel mot manque dans cette phrase ?',
-        questionText: `Dans ce contexte : "...${hole.phraseTrou}..."`,
+        type: 'culture',
+        instruction: tr('pedagogyQuiz.missingWordInstruction', 'Quel mot manque dans cette phrase ?'),
+        questionText: tr('pedagogyQuiz.missingWordQuestion', `Dans ce contexte : "...${hole.phraseTrou}..."`, { phraseTrou: hole.phraseTrou }),
         choices: shuffle([{ text: hole.cleanWord, isCorrect: true }, ...wrongs.map((w) => ({ text: w, isCorrect: false }))]),
-        feedback: `Le bon mot était "${hole.cleanWord}".`,
+        correctAnswer: hole.cleanWord,
+        feedback: tr('pedagogyQuiz.missingWordFeedback', `Le bon mot était "${hole.cleanWord}".`, { correctWord: hole.cleanWord })
       });
     }
   }
 
-  // 2. QCM Lexique de la fiche (lexique ou notesLexique)
-  const rawLex = Array.isArray(sheetData.lexique) ? sheetData.lexique : (Array.isArray(sheetData.notesLexique) ? sheetData.notesLexique : []);
+  // 2. QCM Lexique de la fiche (lexique ou notesLexique en Array ou string)
+  const rawLex = Array.isArray(sheetData.lexique)
+    ? sheetData.lexique
+    : (typeof sheetData.notesLexique === 'string' ? parseLexiqueString(sheetData.notesLexique) : (Array.isArray(sheetData.notesLexique) ? sheetData.notesLexique : []));
   if (rawLex.length > 0) {
     const allTrans = getTransversalLexique(allSheetsData, allSongsData);
     rawLex.forEach((wordObj, i) => {
@@ -82,15 +106,17 @@ export function generateQuizFromSheet(sheetData, allSheetsData = [], allSongsDat
       const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'culture', targetField: `lexique_${i}` });
       questions.push({
         id: detId, deterministicId: detId, legacyId: `qcm_auto_lexique_${i}`, sourceId: docId, category: 'culture', targetField: `lexique_${i}`,
-        type: 'lexique', questionText: ptTerm, instruction: 'Que signifie ce terme ?',
+        type: 'lexique', questionText: ptTerm,
+        instruction: tr('pedagogyQuiz.sheetLexiconInstruction', 'Que signifie ce terme ?'),
         choices: shuffle([{ text: frDef, isCorrect: true }, ...wrongs.slice(0, 3).map((w) => ({ text: w, isCorrect: false }))]),
-        feedback: `"${ptTerm}" correspond bien à : "${frDef}".`,
+        correctAnswer: frDef,
+        feedback: tr('pedagogyQuiz.sheetLexiconFeedback', `"${ptTerm}" correspond bien à : "${frDef}".`, { term: ptTerm, definition: frDef })
       });
     });
   }
 
   // 3. Questions spécifiques Fiche Culture (Orixás, Cortège, Géographie)
-  questions.push(...buildCultureFicheQuestions(sheetData, allSheetsData, { t }));
+  questions.push(...buildCultureFicheQuestions(sheetData, allSheetsData, { t: rawT }));
 
   // 4. QCM personnalisés de la fiche (questionsQcm + customQuestions)
   const customAdded = [];
@@ -101,8 +127,9 @@ export function generateQuizFromSheet(sheetData, allSheetsData = [], allSongsDat
         const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'culture', targetField: `custom_qcm_${i}` });
         customAdded.push({
           id: detId, deterministicId: detId, legacyId: `qcm_auto_custom_qcm_${i}`, type: 'custom_culture',
-          instruction: 'Question spécifique', questionText: q.question, choices: shuffle(choices),
-          feedback: q.extraitTexte ? `Extrait : ${q.extraitTexte}` : (choices.find((c) => c.isCorrect)?.text || ''),
+          instruction: tr('pedagogyQuiz.customQuestionInstruction', 'Question spécifique'),
+          questionText: q.question, choices: shuffle(choices),
+          feedback: q.extraitTexte ? tr('pedagogyQuiz.customQuestionExtract', `Extrait : ${q.extraitTexte}`, { extrait: q.extraitTexte }) : (choices.find((c) => c.isCorrect)?.text || '')
         });
       }
     });
@@ -114,8 +141,9 @@ export function generateQuizFromSheet(sheetData, allSheetsData = [], allSongsDat
         const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'culture', targetField: `custom_${q.id || i}` });
         customAdded.push({
           id: detId, deterministicId: detId, legacyId: `qcm_auto_sheet_custom_${q.id || i}`, type: 'custom',
-          instruction: 'Question spécifique', questionText: q.texte, choices: shuffle(choices),
-          audioUrl: q.audioUrl || null, feedback: `La bonne réponse est : ${q.bonneReponse}`,
+          instruction: tr('pedagogyQuiz.customQuestionInstruction', 'Question spécifique'),
+          questionText: q.texte, choices: shuffle(choices), audioUrl: q.audioUrl || null,
+          feedback: tr('pedagogyQuiz.customAnswerFeedback', `La bonne réponse est : ${q.bonneReponse}`, { answer: q.bonneReponse })
         });
       }
     });

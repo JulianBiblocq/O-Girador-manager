@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { collection, getDocs, doc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { collection, getDocs, getDoc, doc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '../../firebase';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { useTranslation } from '../LanguageContext';
+import { upsertPieceInSetlist } from '../../utils/setlistItemNormalizer';
+import { extractPieceDisplayTitle } from '../../utils/repertoirePreviewHelpers';
 
 /**
  * Modale de programmation rapide d'un morceau du répertoire dans un événement futur.
@@ -94,57 +96,13 @@ export default function ProgramPieceModal({
     setErrorMsg(null);
 
     try {
-      // Détermination de la discipline dominante
-      let resolvedType = 'percussion';
-      if (piece.toadaDocId) resolvedType = 'song';
-      else if (piece.dancadorChoreoId) resolvedType = 'danse';
-
-      // Construction stricte de l'objet sans aucune clé undefined (anti-crash Firestore)
-      const setlistItem = {
-        id: `morceau_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-        titre: piece.titre ? piece.titre.trim() : 'Morceau sans titre',
-        notes: (customNotes || '').trim(),
-        type: resolvedType,
-        repertoireId: piece.id || null
-      };
-
-      if (piece.sequenceurFileUrl) {
-        setlistItem.jsonUrl = piece.sequenceurFileUrl;
-      }
-      if (piece.sequenceurId) {
-        setlistItem.sequenceurId = piece.sequenceurId;
-      }
-      if (piece.sequenceurType) {
-        setlistItem.sequenceurType = piece.sequenceurType;
-      }
-      if (piece.audioUrl) {
-        setlistItem.audioUrl = piece.audioUrl;
-      }
-      if (piece.toadaDocId) {
-        setlistItem.toadaDocId = piece.toadaDocId;
-      }
-      if (piece.cantadorToadaId) {
-        setlistItem.cantadorToadaId = piece.cantadorToadaId;
-      }
-      if (piece.dancadorChoreoId) {
-        setlistItem.dancadorChoreoId = piece.dancadorChoreoId;
-      }
-      if (Array.isArray(piece.cultureDocIds) && piece.cultureDocIds.length > 0) {
-        setlistItem.cultureDocIds = piece.cultureDocIds;
-        setlistItem.cultureDocId = piece.cultureDocIds[0];
-      } else if (piece.cultureDocId) {
-        setlistItem.cultureDocId = piece.cultureDocId;
-        setlistItem.cultureDocIds = [piece.cultureDocId];
-      }
-      if (Array.isArray(piece.videos) && piece.videos.length > 0) {
-        setlistItem.videos = piece.videos;
-      }
-      if (Array.isArray(piece.signalIds) && piece.signalIds.length > 0) {
-        setlistItem.signalIds = piece.signalIds;
-      }
+      const eventRef = doc(db, 'events', selectedEventId);
+      const eventSnap = await getDoc(eventRef);
+      const existingSetlist = Array.isArray(eventSnap.data()?.setlist) ? eventSnap.data().setlist : [];
+      const { nextSetlist, alreadyPresent, item } = upsertPieceInSetlist(existingSetlist, piece, customNotes);
 
       const updates = {
-        setlist: arrayUnion(setlistItem)
+        setlist: nextSetlist
       };
 
       // Si le morceau comprend une chorégraphie, on l'associe également à la section danse de l'événement
@@ -152,12 +110,11 @@ export default function ProgramPieceModal({
         updates.dancadorChoreoIds = arrayUnion(piece.dancadorChoreoId);
       }
 
-      const eventRef = doc(db, 'events', selectedEventId);
       await updateDoc(eventRef, updates);
 
       const targetedEvent = events.find((ev) => ev.id === selectedEventId);
       if (onSuccess) {
-        onSuccess(targetedEvent, setlistItem);
+        onSuccess(targetedEvent, item, { alreadyPresent });
       }
       onClose();
     } catch (err) {
@@ -205,7 +162,7 @@ export default function ProgramPieceModal({
           <div className="flex items-center justify-between">
             <span className="font-black text-sm text-encre-noire flex items-center gap-1.5">
               <span>📜</span>
-              <span>{piece.titre}</span>
+              <span>{extractPieceDisplayTitle(piece, t('repertoire.untitledPiece'))}</span>
             </span>
             <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${piece.etatValidation === 'pret' ? 'bg-green-100 text-green-900 border-green-300' : 'bg-amber-100 text-amber-900 border-amber-300'}`}>
               {piece.etatValidation === 'pret' ? '🟢 Prêt' : '🟡 En chantier'}

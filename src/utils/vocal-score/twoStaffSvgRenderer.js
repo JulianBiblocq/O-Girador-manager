@@ -62,11 +62,14 @@ export function renderTwoStaffScoreSvgPages(projectOrPack, options = {}) {
       svg += puxHead.svg + corHead.svg;
 
       const contentX0 = leftM + Math.max(puxHead.widthUsed, corHead.widthUsed), availW = rightM - contentX0;
-      const sysEntries = sysMeasures.map((meas) => ({
-        meas,
-        puxFigs: quantizeMeasureStepsToFigures(meas.puxSteps, meas.beatsCount, model.keySig.fifths, model.puxClef, Boolean(meas.puxRhythmOnly)),
-        corFigs: quantizeMeasureStepsToFigures(meas.corSteps, meas.beatsCount, model.keySig.fifths, model.corClef, Boolean(meas.corRhythmOnly)),
-      }));
+      const sysEntries = sysMeasures.map((meas) => {
+        const qOpts = { beatType: model.beatType, stepsPerUnit: meas.stepsPerUnit, isPickup: meas.isPickup };
+        return {
+          meas,
+          puxFigs: quantizeMeasureStepsToFigures(meas.puxSteps, meas.beatsCount, model.keySig.fifths, model.puxClef, Boolean(meas.puxRhythmOnly), qOpts),
+          corFigs: quantizeMeasureStepsToFigures(meas.corSteps, meas.beatsCount, model.keySig.fifths, model.corClef, Boolean(meas.corRhythmOnly), qOpts),
+        };
+      });
       const widths = computeSystemMeasureWidths(sysEntries, availW);
       const puxPlacedAll = [], corPlacedAll = [];
       let mx = contentX0, sysFontSize = 8.6;
@@ -80,7 +83,7 @@ export function renderTwoStaffScoreSvgPages(projectOrPack, options = {}) {
         }
         if (meas.isBaquePause && meas.pauseLabel) svg += `<text x="${mx + mw / 2}" y="${(puxTopY + 4 * ls + corTopY) / 2 + 4}" text-anchor="middle" font-family="monospace" font-size="9.5" font-weight="900" fill="#000">[ ${escXml(meas.pauseLabel)} ]</text>`;
 
-        const div12 = meas.beatsCount * 12;
+        const div12 = meas.measureDivisions12 || (model.isCompound ? meas.beatsCount * 6 : meas.beatsCount * 12);
         const { xByDiv, lyricFontSize } = computeMeasureTimeSlotXMap(puxFigs, corFigs, mx, mw, div12);
         sysFontSize = Math.min(sysFontSize, lyricFontSize);
         const puxRendered = renderMeasureFiguresDetailed(puxFigs, mx, mw, puxTopY, ls, div12, { xByDiv, lyricFontSize, measureIdx: mIdx });

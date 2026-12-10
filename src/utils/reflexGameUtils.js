@@ -13,6 +13,7 @@ import {
 } from './reflexPatternCatalog.js';
 
 export { CANONICAL_PUPITRE_PATTERNS, arePatternsEqual, getCanonicalPupitrePattern, normalizeStepsArray };
+export { hasPresetPercussionTracks, hasExplicitPupitreTrack, getAvailablePresetPupitres } from './reflexTrackGuard.js';
 
 export function isPupitreMeasureEmpty(presetData, instrumentKey = 'caixa', measureIndex = 0) {
   const { hasTrack, steps } = findExplicitTrackSteps(presetData, instrumentKey, measureIndex);
@@ -20,10 +21,10 @@ export function isPupitreMeasureEmpty(presetData, instrumentKey = 'caixa', measu
   return steps.every((s) => s === '-');
 }
 
-export function extractPupitrePattern(presetData, instrumentKey = 'caixa', measureIndex = 0) {
+export function extractPupitrePattern(presetData, instrumentKey = 'caixa', measureIndex = 0, { allowFallback = true } = {}) {
   const { hasTrack, steps } = findExplicitTrackSteps(presetData, instrumentKey, measureIndex);
   if (hasTrack && Array.isArray(steps) && steps.some((s) => s !== '-')) return steps;
-  return getCanonicalPupitrePattern(instrumentKey, measureIndex);
+  return allowFallback ? getCanonicalPupitrePattern(instrumentKey, measureIndex) : null;
 }
 
 /**

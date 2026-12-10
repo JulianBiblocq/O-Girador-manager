@@ -2,12 +2,13 @@ import React, { useMemo } from 'react';
 import CordelButton from '../CordelButton';
 import ReflexSignalBanner from './reflex/ReflexSignalBanner';
 import ReflexGameBoard from './reflex/ReflexGameBoard';
+import ReflexGuardNotice from './reflex/ReflexGuardNotice';
 import { useReflexGameSession, PUPITRE_DEFINITIONS } from '../../hooks/useReflexGameSession';
 import { useTranslation } from '../LanguageContext';
 
 /**
- * Modale immersive du Défi Réflexe « Temps 1 » (< 140 lignes).
- * Coupe l'audio au temps 1 de la mesure N+1 (en respectant cueOnly et les mesures muettes du pupitre)
+ * Modale immersive du Défi Réflexe « Temps 1 » (<= 140 lignes).
+ * Coupe l'audio au temps 1 de la mesure N+1, refuse toute piste inventée ou session 0 / 0,
  * et synchronise automatiquement le confort (syncComfortAfterPractice).
  */
 export default function ReflexGameModal({
@@ -15,30 +16,33 @@ export default function ReflexGameModal({
   currentComfort = null, onComfortPromoted = null, onScoreSaved = null
 }) {
   const { t } = useTranslation();
-  const availablePupitres = useMemo(
-    () => PUPITRE_DEFINITIONS.map((p) => ({ key: p.key, label: p.labelKey ? t(p.labelKey) : p.defaultLabel })),
-    [t]
-  );
 
   const {
-    audioRef, audioUrl, selectedPupitre, setSelectedPupitre, isPlaying, currentTime, duration, setDuration,
+    audioRef, audioUrl, selectedPupitre, setSelectedPupitre, availablePupitreDefs,
+    hasRealPresetTracks, hasSelectedPupitreTrack, isPlaying, currentTime, duration, setDuration,
     pausePoints, interactiveSignals, currentSignal, isPausedForQuiz, isSignalActive, quizOptions,
     selectedOptionId, validationState, feedback, feedbackType, score, gameFinished,
     resetGame, handleSelectOption, handleAudioEnded, togglePlayPause
   } = useReflexGameSession({
     isOpen, piece, presetData, profileData, groupId,
-    currentComfort, onComfortPromoted, onScoreSaved
+    currentComfort, onComfortPromoted, onScoreSaved, t
   });
+
+  const availablePupitres = useMemo(() => {
+    const sourceDefs = availablePupitreDefs.length > 0 ? availablePupitreDefs : PUPITRE_DEFINITIONS;
+    return sourceDefs.map((p) => ({ key: p.key, label: p.labelKey ? t(p.labelKey) : p.defaultLabel }));
+  }, [availablePupitreDefs, t]);
 
   if (!isOpen) return null;
 
+  const isBlocked = !audioUrl || !hasRealPresetTracks || !hasSelectedPupitreTrack || pausePoints.length === 0 || interactiveSignals.length === 0;
   const nextStop = pausePoints.find((p) => p.pauseTime > currentTime && p.isInteractive);
   const fmtTime = (sec) => `${Math.floor(sec / 60)}:${Math.floor(sec % 60).toString().padStart(2, '0')}`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/75 backdrop-blur-xs select-none">
       <div className="relative w-full max-w-3xl max-h-[92vh] flex flex-col bg-cordel-bg rounded-lg shadow-2xl border-2 border-encre-noire overflow-hidden text-left">
-        {audioUrl && (
+        {audioUrl && !isBlocked && (
           <audio
             ref={audioRef} src={audioUrl} preload="auto" onEnded={handleAudioEnded}
             onLoadedMetadata={() => { if (audioRef.current) setDuration(audioRef.current.duration); }}
@@ -54,18 +58,14 @@ export default function ReflexGameModal({
         </div>
 
         <div className="p-4 overflow-y-auto flex flex-col gap-4 flex-1">
-          {!audioUrl ? (
-            <div className="p-6 bg-red-50 border-2 border-[var(--color-cordel-rouge,#8b2a1a)] text-[var(--color-cordel-rouge,#8b2a1a)] rounded-lg text-center flex flex-col gap-2">
-              <span className="text-2xl">⚠️</span>
-              <p className="text-sm font-black">{t('pedagogy.reflex.aucunEnregistrementAudioRattacheA')}</p>
-              <p className="text-xs text-encre-noire/70">{t('pedagogy.reflex.pourLancerLeSimulateurDe')}</p>
-            </div>
-          ) : pausePoints.length === 0 ? (
-            <div className="p-6 bg-amber-50 border-2 border-amber-300 text-amber-950 rounded-lg text-center flex flex-col gap-2">
-              <span className="text-2xl">🖐️</span>
-              <p className="text-sm font-black">{t('pedagogy.reflex.aucunSignalDuMestreN')}</p>
-              <p className="text-xs text-encre-noire/70">{t('pedagogy.reflex.leMestrePeutConfigurer')}</p>
-            </div>
+          {isBlocked ? (
+            <ReflexGuardNotice
+              audioUrl={audioUrl}
+              hasRealPresetTracks={hasRealPresetTracks}
+              hasSelectedPupitreTrack={hasSelectedPupitreTrack}
+              pausePointsCount={pausePoints.length}
+              interactiveSignalsCount={interactiveSignals.length}
+            />
           ) : gameFinished ? (
             <div className="p-6 bg-[#fdfaf2] border-2 border-encre-noire rounded-lg text-center flex flex-col items-center gap-3">
               <span className="text-4xl">🏆</span>
@@ -113,7 +113,9 @@ export default function ReflexGameModal({
                   </div>
                   <div className="flex items-center gap-1.5 text-[10px] font-bold">
                     <span>{t('pedagogy.reflex.prochainArret')}</span>
-                    <strong className="text-cordel-wood">{nextStop ? `Mesure ${nextStop.targetMeasure} (${nextStop.name})` : 'Fin du morceau'}</strong>
+                    <strong className="text-cordel-wood">
+                      {nextStop ? t('pedagogy.reflex.measureLabel', { measure: nextStop.targetMeasure }) : t('pedagogy.reflex.endOfPiece')}
+                    </strong>
                   </div>
                 </div>
 

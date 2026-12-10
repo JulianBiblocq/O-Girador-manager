@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import CordelButton from '../../CordelButton';
 import { launchCrossApp } from '../../../utils/crossAppAuth';
 import { useTranslation } from '../../LanguageContext';
+import { extractPieceDisplayTitle } from '../../../utils/repertoirePreviewHelpers';
 
 /**
- * Pied de page de l'onglet Fil Conducteur : rythmes Sequenciador associés et formulaire d'ajout Admin (< 130 lignes).
+ * Pied de page de l'onglet Fil Conducteur : rythmes Sequenciador associés (repli historique) et formulaire d'ajout Admin.
  */
 export default function EventRevisionFilConducteurFooter({
+  hasSetlist = false,
   linkedSequencerRhythms = [],
   assocSequenceurUrl,
   isEventDanse = false,
@@ -26,7 +28,7 @@ export default function EventRevisionFilConducteurFooter({
 
   return (
     <>
-      {linkedSequencerRhythms.length > 0 && (
+      {!hasSetlist && linkedSequencerRhythms.length > 0 && (
         <div className="mt-5 pt-4 border-t-2 border-dashed border-cordel-master-dark/15 flex flex-col gap-2.5">
           <h5 className="font-black text-xs uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
             <span>🎛️</span>
@@ -93,7 +95,7 @@ export default function EventRevisionFilConducteurFooter({
                   setSelectedRepertoirePieceId(id);
                   const found = activeRepertoirePieces.find((p) => p.id === id);
                   if (found) {
-                    setNewMorceauTitre(found.titre || '');
+                    setNewMorceauTitre(extractPieceDisplayTitle(found, ''));
                     if (found.notes) setNewMorceauNotes(found.notes);
                   }
                 }}
@@ -103,11 +105,14 @@ export default function EventRevisionFilConducteurFooter({
                 <option value="">
                   {loadingRepertoire ? '-- Chargement du répertoire... --' : activeRepertoirePieces.length === 0 ? '-- Aucun morceau dans le répertoire --' : (t('agenda.programSelectFromRepertoire') || '-- Sélectionner un morceau du Répertoire --')}
                 </option>
-                {activeRepertoirePieces.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.statutSaison === 'chantier' ? '🔨' : '📜'} {p.titre}{p.statutSaison === 'chantier' ? ' (En chantier)' : ''}
-                  </option>
-                ))}
+                {activeRepertoirePieces.map((p) => {
+                  const title = extractPieceDisplayTitle(p, t('repertoire.untitledPiece') || 'Morceau sans titre');
+                  return (
+                    <option key={p.id} value={p.id}>
+                      {p.statutSaison === 'chantier' ? '🔨' : '📜'} {title}{p.statutSaison === 'chantier' ? ` (${t('agenda.pieceInPreparation') || 'En préparation'})` : ''}
+                    </option>
+                  );
+                })}
               </select>
             </div>
             <div className="flex flex-col gap-1 text-left">

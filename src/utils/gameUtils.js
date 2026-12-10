@@ -20,7 +20,7 @@ export const GAME_ROOM_THEMES = {
     id: 'cadavre_exquis',
     label: '🤝 Cadavre Exquis (Coopération)',
     icon: '🤝',
-    description: 'Relais polyrythmique en chaîne et délibération au Conseil de Batterie'
+    description: 'Relais polyrythmique en chaîne et délibération au Conseil de la Roda'
   }
 };
 

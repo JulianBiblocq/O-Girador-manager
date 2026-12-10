@@ -41,7 +41,9 @@ export const sanitizeQuizText = (str) => {
     .replace(/\{\{[^}]*\}\}|\{[a-zA-Z0-9_]+\}/g, '')
     .replace(/\([^)]*\)|\[[^\]]*\]/g, '')
     .replace(/[\p{Extended_Pictographic}\u2600-\u27BF]/gu, '')
-    .replace(/[«»‹›"'`“”‘’„‟[\]()*]/g, '')
+    .replace(/[«»‹›"`“”„‟[\]()*]/g, '')
+    .replace(/(?<!\p{L})['‘’]|['‘’](?!\p{L})/gu, '')
+    .replace(/^["'«»“”‘’]+|["'«»“”‘’]+$/g, '')
     .replace(/^[\s+/•\-–—:;,←→➔]+/, '')
     .replace(/\s+/g, ' ')
     .trim();

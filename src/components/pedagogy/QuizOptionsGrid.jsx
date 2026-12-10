@@ -54,9 +54,13 @@ export default function QuizOptionsGrid({
   const list = Array.isArray(choices) ? choices : [];
   const hasImageOptions = question?.type === 'image_options' || list.some((c) => isQuizChoiceImage(c, question?.type));
 
+  const imageGridClass = list.length === 3
+    ? 'grid grid-cols-1 sm:grid-cols-3 gap-3 mt-1 w-full'
+    : 'grid grid-cols-2 gap-3 mt-1 w-full';
+
   if (hasImageOptions) {
     return (
-      <div className="grid grid-cols-2 gap-3 mt-1 w-full">
+      <div className={imageGridClass}>
         {list.map((choice, idx) => {
           const imgSrc = normalizeQuizMediaUrl(choice?.imageUrl || choice?.text || '');
           const isSelected = selectedChoice === choice || Boolean(selectedChoice?.text && selectedChoice.text === choice?.text);
@@ -85,19 +89,32 @@ export default function QuizOptionsGrid({
     );
   }
 
+  // Évite une case vide sur la grille 2x2 lorsqu'une question comporte exactement 3 choix
+  const effectiveColumnsClass = list.length === 3
+    ? 'grid grid-cols-1 gap-3 w-full'
+    : columnsClass;
+
   return (
-    <div className={columnsClass}>
+    <div className={effectiveColumnsClass}>
       {list.map((choice, idx) => {
         const isSelected = selectedChoice === choice || Boolean(selectedChoice?.text && selectedChoice.text === choice?.text);
+        const isPatternChoice = choice.visualElement?.type === 'pattern';
         const btnCls = showFeedback
           ? (choice.isCorrect ? 'bg-[var(--color-cordel-vert)] text-white border-encre-noire shadow-md' : (isSelected ? 'bg-[var(--color-cordel-rouge)] text-white border-encre-noire opacity-85' : 'bg-white border-encre-noire/10 text-encre-noire/40 opacity-50'))
           : 'bg-white border-encre-noire/20 text-encre-noire hover:bg-neutral-100 cursor-pointer';
 
         return (
-          <button key={idx} type="button" disabled={showFeedback} onClick={() => onSelectChoice?.(choice)} className={`text-left px-4 py-3 rounded-xl border-2 font-bold transition-all flex items-center justify-between gap-3 ${btnCls}`}>
-            <span className="text-sm">{choice.text}</span>
+          <button
+            key={idx}
+            type="button"
+            disabled={showFeedback}
+            onClick={() => onSelectChoice?.(choice)}
+            aria-label={isPatternChoice ? `${t('pedagogyQuiz.thisPatternChoice', 'Ce motif')} ${idx + 1}` : undefined}
+            className={`text-left px-4 py-3 rounded-xl border-2 font-bold transition-all flex items-center justify-between gap-3 ${btnCls}`}
+          >
+            {!isPatternChoice && <span className="text-sm">{choice.text}</span>}
             {choice.visualElement?.type === 'orixaBadge' && <SeloAxeStamp size="sm" stampKey={choice.visualElement.stampKey} couleurs={choice.visualElement.couleurs} />}
-            {choice.visualElement?.type === 'pattern' && <PatternVisualizer patternArray={choice.visualElement.patternData} />}
+            {isPatternChoice && <PatternVisualizer patternArray={choice.visualElement.patternData} />}
           </button>
         );
       })}

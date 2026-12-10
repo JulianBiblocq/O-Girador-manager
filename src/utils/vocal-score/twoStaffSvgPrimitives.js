@@ -4,6 +4,7 @@
  * Clé Sol / Sol 8vb, armure, figures rythmiques, ligatures, soupirs, ties, slurs, triolets et paroles.
  */
 import { DEFAULT_LYRIC_FONT_SIZE, estimateLyricTextWidth } from './twoStaffLayoutHelper.js';
+import { renderVocalStemsAndBeamsSvg } from './vocalBeamGeometryHelper.js';
 
 export const escXml = (s) =>
   String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -75,8 +76,7 @@ export function renderMeasureFiguresDetailed(figs, x0, w, staffTopY, ls, totalDi
     if (fig.dotted) out += `<circle cx="${fx + 7.5}" cy="${ny - 1.5}" r="1.5" fill="#000"/>`;
 
     const stemUp = pos < 4, stemX = stemUp ? fx + 4 : fx - 4, stemTipY = stemUp ? ny - 23 : ny + 23;
-    if (fig.figureType !== 'whole') out += `<line x1="${stemX}" y1="${ny}" x2="${stemX}" y2="${stemTipY}" stroke="#000" stroke-width="1.2"/>`;
-    coords.push({ x: fx, y: ny, stemUp, stemX, stemTipY, fig });
+    coords.push({ x: fx, y: ny, pos, stemUp, stemX, stemTipY, fig });
 
     if (fig.lyricText) {
       const textWidth = estimateLyricTextWidth(fig.lyricText, lyricFontSize);
@@ -94,24 +94,7 @@ export function renderMeasureFiguresDetailed(figs, x0, w, staffTopY, ls, totalDi
     }
   }
 
-  const byBeat = new Map();
-  for (const c of coords) if (!c.fig.isRest && c.fig.beamGroupId !== null) {
-    const arr = byBeat.get(c.fig.beamGroupId) || []; arr.push(c); byBeat.set(c.fig.beamGroupId, arr);
-  }
-  for (const grp of byBeat.values()) {
-    if (grp.length >= 2) {
-      const a = grp[0], b = grp[grp.length - 1];
-      out += `<line x1="${a.stemX}" y1="${a.stemTipY}" x2="${b.stemX}" y2="${b.stemTipY}" stroke="#000" stroke-width="2.6"/>`;
-      for (let i = 0; i < grp.length - 1; i++) if (grp[i].fig.figureType === '16th' && grp[i + 1].fig.figureType === '16th') {
-        const dy = grp[i].stemUp ? 4 : -4;
-        out += `<line x1="${grp[i].stemX}" y1="${grp[i].stemTipY + dy}" x2="${grp[i + 1].stemX}" y2="${grp[i + 1].stemTipY + dy}" stroke="#000" stroke-width="2.2"/>`;
-      }
-    } else if (grp.length === 1) {
-      const c = grp[0], dir = c.stemUp ? 1 : -1;
-      out += `<path d="M${c.stemX},${c.stemTipY} Q${c.stemX + 7},${c.stemTipY + 5 * dir} ${c.stemX + 4},${c.stemTipY + 11 * dir}" fill="none" stroke="#000" stroke-width="1.4"/>`;
-      if (c.fig.figureType === '16th') out += `<path d="M${c.stemX},${c.stemTipY + 4 * dir} Q${c.stemX + 7},${c.stemTipY + 9 * dir} ${c.stemX + 4},${c.stemTipY + 15 * dir}" fill="none" stroke="#000" stroke-width="1.3"/>`;
-    }
-  }
+  out += renderVocalStemsAndBeamsSvg(coords);
 
   for (let i = 0; i < coords.length; i++) {
     const c = coords[i], nx = coords[i + 1];

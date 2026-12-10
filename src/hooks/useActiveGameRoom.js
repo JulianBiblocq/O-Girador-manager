@@ -1,16 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   collection, query, where, onSnapshot, addDoc, updateDoc, getDoc,
-  doc, deleteField, serverTimestamp, increment
+  doc, serverTimestamp, increment
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { isRoomExpired } from '../utils/gameUtils';
-import { generateGameQuestions } from '../utils/gameQuizGenerator';
-import { getActiveSeasonPieces } from '../utils/cadavreExquisGenerator';
+import {
+  EMPTY_CADAVRE_CHAIN,
+  buildLaunchRoomPayload,
+  leaveGameRoomAndTransferHost
+} from '../utils/gameRoomLifecycleHelper';
 
-const EMPTY_CHAIN = { piece: null, instrument: null, patternChoice: null, signalChoice: null, bonusChoice: null };
-
-/** Hook pour détecter et orchestrer le salon et la partie multijoueur (Quiz & Cadavre Exquis) (< 135 lignes). */
+/** Hook pour détecter et orchestrer le salon et la partie multijoueur (Quiz & Cadavre Exquis) (< 130 lignes). */
 export function useActiveGameRoom(groupId, isEnabled = true) {
   const [activeRoom, setActiveRoom] = useState(null);
   const [loading, setLoading] = useState(Boolean(groupId && isEnabled));
@@ -53,38 +54,22 @@ export function useActiveGameRoom(groupId, isEnabled = true) {
     await updateDoc(doc(db, 'game_rooms', roomId), { [`players.${uid}`]: { name: displayName, avatar, isHost: false, ready: true, score: 0 } });
   }, []);
 
-  const leaveRoom = useCallback((roomId, userId) => roomId && userId && updateDoc(doc(db, 'game_rooms', roomId), { [`players.${userId}`]: deleteField() }), []);
+  const leaveRoom = useCallback((roomId, userId) => leaveGameRoomAndTransferHost(roomId, userId), []);
   const cancelRoom = useCallback((roomId) => roomId && updateDoc(doc(db, 'game_rooms', roomId), { status: 'cancelled' }), []);
 
   const launchRoom = useCallback(async (roomId, theme = 'rythme', contextData = {}) => {
     if (!roomId) return;
     const snap = await getDoc(doc(db, 'game_rooms', roomId));
     if (!snap.exists()) return;
-    const players = snap.data()?.players || {};
-    const playerOrder = Object.keys(players);
-    const totalRounds = Math.max(1, playerOrder.length);
-
-    if (theme === 'cadavre_exquis') {
-      const activePieces = getActiveSeasonPieces(contextData?.repertoire);
-      const stepChoices = (activePieces.length > 0 ? activePieces : (contextData?.repertoire || [])).slice(0, 4);
-      await updateDoc(doc(db, 'game_rooms', roomId), {
-        status: 'playing', theme: 'cadavre_exquis', totalRounds, currentRoundIndex: 0,
-        roundPhase: 'step_piece', playerOrder, chain: { ...EMPTY_CHAIN },
-        councilVotes: {}, teamScore: 0, roundEvaluation: null, stepChoices
-      });
-      return;
-    }
-
-    const questions = generateGameQuestions(theme, contextData);
-    const reset = Object.fromEntries(playerOrder.flatMap((u) => [[`players.${u}.score`, 0], [`players.${u}.currentAnswer`, null]]));
-    await updateDoc(doc(db, 'game_rooms', roomId), { status: 'playing', currentQuestionIndex: 0, phase: 'question', questionStartedAt: Date.now(), questions, ...reset });
+    const payload = buildLaunchRoomPayload(snap.data()?.players || {}, theme, contextData);
+    await updateDoc(doc(db, 'game_rooms', roomId), payload);
   }, []);
 
-  const advanceToReveal = useCallback((rId) => rId && updateDoc(doc(db, 'game_rooms', rId), { phase: 'reveal' }), []);
+  const advanceToReveal = useCallback((rId) => rId && updateDoc(doc(db, 'game_rooms', rId), { phase: 'reveal', revealStartedAt: Date.now() }), []);
   const advanceToNextQuestion = useCallback(async (roomId, nextIndex, playerIds = []) => {
     if (!roomId) return;
     const reset = Object.fromEntries(playerIds.map((u) => [`players.${u}.currentAnswer`, null]));
-    await updateDoc(doc(db, 'game_rooms', roomId), { currentQuestionIndex: nextIndex, phase: 'question', questionStartedAt: Date.now(), ...reset });
+    await updateDoc(doc(db, 'game_rooms', roomId), { currentQuestionIndex: nextIndex, phase: 'question', questionStartedAt: Date.now(), revealStartedAt: null, ...reset });
   }, []);
 
   const finishGame = useCallback((rId) => rId && updateDoc(doc(db, 'game_rooms', rId), { status: 'finished' }), []);
@@ -113,7 +98,7 @@ export function useActiveGameRoom(groupId, isEnabled = true) {
   const advanceToNextRound = useCallback(async (roomId, nextRoundIndex, totalRounds, firstChoices = null) => {
     if (!roomId) return;
     if (nextRoundIndex >= totalRounds) return updateDoc(doc(db, 'game_rooms', roomId), { status: 'finished' });
-    await updateDoc(doc(db, 'game_rooms', roomId), { currentRoundIndex: nextRoundIndex, roundPhase: 'step_piece', chain: { ...EMPTY_CHAIN }, councilVotes: {}, roundEvaluation: null, stepChoices: firstChoices });
+    await updateDoc(doc(db, 'game_rooms', roomId), { currentRoundIndex: nextRoundIndex, roundPhase: 'step_piece', chain: { ...EMPTY_CADAVRE_CHAIN }, councilVotes: {}, roundEvaluation: null, stepChoices: firstChoices });
   }, []);
 
   const restartLobby = useCallback(async (roomId) => {
@@ -121,7 +106,10 @@ export function useActiveGameRoom(groupId, isEnabled = true) {
     const snap = await getDoc(doc(db, 'game_rooms', roomId));
     const players = snap.exists() ? snap.data()?.players || {} : {};
     const reset = Object.fromEntries(Object.keys(players).flatMap((u) => [[`players.${u}.score`, 0], [`players.${u}.currentAnswer`, null]]));
-    await updateDoc(doc(db, 'game_rooms', roomId), { status: 'lobby', currentQuestionIndex: 0, phase: 'question', questions: [], createdAt: serverTimestamp(), ...reset });
+    await updateDoc(doc(db, 'game_rooms', roomId), {
+      status: 'lobby', currentQuestionIndex: 0, phase: 'question',
+      revealStartedAt: null, startedAt: null, questions: [], createdAt: serverTimestamp(), ...reset
+    });
   }, []);
 
   return {

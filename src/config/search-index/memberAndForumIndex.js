@@ -6,8 +6,8 @@ import { makeSearchItem } from './searchIndexHelpers.js';
 export const memberAndForumIndex = [
   makeSearchItem({
     id: 'espace-parcours', poleId: 'mon-espace', tabId: 'mon-parcours',
-    fr: { title: 'Mon Parcours & Carnet d’Aisance', description: 'Progression personnelle, paliers de tempo dans Sequenciador, Défi Réflexe et quiz', keywords: ['parcours', 'aisance', 'progression', 'speed trainer', 'sequenciador', 'reflexe', 'conducteur', 'roda quiz'] },
-    pt: { title: 'Meu Percurso & Caderno de Conforto', description: 'Evolução pessoal, níveis de andamento no Sequenciador, Desafio Reflexo e quizzes', keywords: ['percurso', 'trajetoria', 'conforto', 'speed trainer', 'sequenciador', 'reflexo', 'condutor', 'roda quiz'] }
+    fr: { title: 'Défis & Auto-évaluation', description: 'Quiz par morceau, Défi Réflexe Temps 1, Conducteur des signaux, Blind-test Audio, Portugais et Culture', keywords: ['defis', 'parcours', 'quiz', 'reflexe', 'conducteur', 'blind test', 'portugais', 'culture', 'roda quiz'] },
+    pt: { title: 'Desafios & Autoavaliação', description: 'Quiz por música, Desafio Reflexo Tempo 1, Condutor de sinais, Blind-test de Áudio, Português e Cultura', keywords: ['desafios', 'percurso', 'quiz', 'reflexo', 'condutor', 'blind test', 'portugues', 'cultura', 'roda quiz'] }
   }),
   makeSearchItem({
     id: 'espace-agenda', poleId: 'mon-espace', tabId: 'agenda',

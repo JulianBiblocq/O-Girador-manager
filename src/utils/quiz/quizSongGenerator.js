@@ -3,22 +3,27 @@ import { distractorPool } from '../../data/distractorPool.js';
 import { cleanPromptTitle, cleanChoiceText, sanitizeQuizQuestions, filterDistractorsByLength } from '../quizSanitizer.js';
 import { buildDeterministicQuizQuestionId, applyQuizOverrides } from '../quizOverrideKeyHelper.js';
 import { parseLexiqueString, getTransversalLexique } from './quizSheetGenerator.js';
+import { translateQuiz } from '../quizI18nHelper.js';
 
 const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+const DEFAULT_NACOES = ['Nação Estrela Brilhante', 'Nação Porto Rico', 'Nação Leão Coroado', 'Nação Cambinda Estrela'];
 
 export function generateQuizFromSong(song, allSongs = [], allSheetsData = [], config = {}) {
   if (!song) return [];
   const docId = song.id || 'song';
   const songsList = Array.isArray(allSongs) ? allSongs : [];
   const sheetsList = Array.isArray(allSheetsData) ? allSheetsData : [];
-  const { askRythme = true, askNacao = true, askLexique = true, customDistractors = {} } = config;
+  const { askRythme = true, askNacao = true, askLexique = true, customDistractors = {}, t: rawT = null } = config;
+  const tr = (key, fb, params) => translateQuiz(rawT, key, fb, params);
   const questions = [];
 
   const getDistractors = (field, currentVal) => {
     const allVals = songsList.map((s) => s?.[field]).filter((v) => v && v.toLowerCase() !== String(currentVal || '').toLowerCase());
     const fallbacks = field === 'rythme'
       ? (customDistractors.baquesPlausibles?.length ? customDistractors.baquesPlausibles : distractorPool.baquesFictifsEtSimilaires)
-      : (distractorPool.defaultOthersSongs || []);
+      : (field === 'nacao'
+        ? (customDistractors.nacoesPlausibles?.length ? customDistractors.nacoesPlausibles : (distractorPool.nacoesPlausibles || DEFAULT_NACOES))
+        : (distractorPool.defaultOthersSongs || []));
     const merged = Array.from(new Set([...allVals, ...(fallbacks || [])])).filter((v) => v && v.toLowerCase() !== String(currentVal || '').toLowerCase());
     return shuffle(merged).slice(0, 3);
   };
@@ -30,10 +35,12 @@ export function generateQuizFromSong(song, allSongs = [], allSheetsData = [], co
     const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'toada', targetField: 'rythme' });
     questions.push({
       id: detId, deterministicId: detId, legacyId: 'qcm_auto_song_rythme', sourceId: docId, category: 'toada', targetField: 'rythme',
-      type: 'song_rythme', instruction: 'Identifie le rythme de ce chant.',
-      questionText: `Quel est le rythme (baque) de la Toada "${promptTitle}" ?`,
+      type: 'song_rythme',
+      instruction: tr('pedagogyQuiz.songRhythmInstruction', 'Identifie le rythme de ce chant.'),
+      questionText: tr('pedagogyQuiz.songRhythmQuestion', `Quel est le rythme (baque) de la Toada "${promptTitle}" ?`, { titre: promptTitle }),
       choices: shuffle([{ text: song.rythme, isCorrect: true }, ...wrongs.map((w) => ({ text: w, isCorrect: false }))]),
-      correctAnswer: song.rythme, feedback: `Le rythme de "${promptTitle}" est bien "${song.rythme}".`,
+      correctAnswer: song.rythme,
+      feedback: tr('pedagogyQuiz.songRhythmFeedback', `Le rythme de "${promptTitle}" est bien "${song.rythme}".`, { titre: promptTitle, rythme: song.rythme })
     });
   }
 
@@ -44,10 +51,12 @@ export function generateQuizFromSong(song, allSongs = [], allSheetsData = [], co
     const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'toada', targetField: 'nacao' });
     questions.push({
       id: detId, deterministicId: detId, legacyId: 'qcm_auto_song_nacao', sourceId: docId, category: 'toada', targetField: 'nacao',
-      type: 'song_nacao', instruction: "Identifie l'origine de ce chant.",
-      questionText: `De quelle Nação provient la Toada "${promptTitle}" ?`,
+      type: 'song_nacao',
+      instruction: tr('pedagogyQuiz.songNacaoInstruction', "Identifie l'origine de ce chant."),
+      questionText: tr('pedagogyQuiz.songNacaoQuestion', `De quelle Nação provient la Toada "${promptTitle}" ?`, { titre: promptTitle }),
       choices: shuffle([{ text: song.nacao, isCorrect: true }, ...wrongs.map((w) => ({ text: w, isCorrect: false }))]),
-      correctAnswer: song.nacao, feedback: `Cette Toada provient bien de la "${song.nacao}".`,
+      correctAnswer: song.nacao,
+      feedback: tr('pedagogyQuiz.songNacaoFeedback', `Cette Toada provient bien de la "${song.nacao}".`, { nacao: song.nacao })
     });
   }
 
@@ -67,10 +76,12 @@ export function generateQuizFromSong(song, allSongs = [], allSheetsData = [], co
         const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'toada', targetField: 'lexique' });
         questions.push({
           id: detId, deterministicId: detId, legacyId: 'qcm_auto_song_lexique', sourceId: docId, category: 'toada', targetField: 'lexique',
-          type: 'song_lexique', instruction: 'Trouve la bonne explication ou traduction.',
-          questionText: `Dans ce chant, que signifie le mot "${cleanMot}" ?`,
+          type: 'song_lexique',
+          instruction: tr('pedagogyQuiz.songLexiconInstruction', 'Trouve la bonne explication ou traduction.'),
+          questionText: tr('pedagogyQuiz.songLexiconQuestion', `Dans ce chant, que signifie le mot "${cleanMot}" ?`, { mot: cleanMot }),
           choices: shuffle([{ text: cleanExpl, isCorrect: true }, ...wrongs.slice(0, 3).map((w) => ({ text: w, isCorrect: false }))]),
-          correctAnswer: cleanExpl, feedback: `Le mot "${cleanMot}" signifie bien "${cleanExpl}".`,
+          correctAnswer: cleanExpl,
+          feedback: tr('pedagogyQuiz.songLexiconFeedback', `Le mot "${cleanMot}" signifie bien "${cleanExpl}".`, { mot: cleanMot, explication: cleanExpl })
         });
       }
     }
@@ -101,10 +112,12 @@ export function generateQuizFromSong(song, allSongs = [], allSheetsData = [], co
     const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'toada', targetField: 'refrain' });
     questions.push({
       id: detId, deterministicId: detId, legacyId: 'qcm_auto_song_lyrics', sourceId: docId, category: 'toada', targetField: 'refrain',
-      type: 'song_lyrics', instruction: 'Paroles & Répertoire',
-      questionText: `À quelle Toada appartient cet extrait de paroles : "${line}" ?`,
+      type: 'song_lyrics',
+      instruction: tr('pedagogyQuiz.songLyricsInstruction', 'Paroles & Répertoire'),
+      questionText: tr('pedagogyQuiz.songLyricsQuestion', `À quelle Toada appartient cet extrait de paroles : "${line}" ?`, { extrait: line }),
       choices: shuffle([{ text: currentSongTitle, isCorrect: true }, ...wrongs.map((w) => ({ text: w, isCorrect: false }))]),
-      correctAnswer: currentSongTitle, feedback: `Ces paroles font bien partie de la Toada "${currentSongTitle}".`,
+      correctAnswer: currentSongTitle,
+      feedback: tr('pedagogyQuiz.songLyricsFeedback', `Ces paroles font bien partie de la Toada "${currentSongTitle}".`, { titre: currentSongTitle })
     });
   }
 
@@ -117,8 +130,9 @@ export function generateQuizFromSong(song, allSongs = [], allSheetsData = [], co
         const detId = buildDeterministicQuizQuestionId({ sourceId: docId, category: 'toada', targetField: `custom_${q.id || i}` });
         customAdded.push({
           id: detId, deterministicId: detId, legacyId: `qcm_auto_song_custom_${q.id || i}`, type: 'custom',
-          instruction: 'Question spécifique', questionText: q.texte, choices: shuffle(choices),
-          audioUrl: q.audioUrl || null, feedback: `La bonne réponse est : ${q.bonneReponse}`,
+          instruction: tr('pedagogyQuiz.customQuestionInstruction', 'Question spécifique'),
+          questionText: q.texte, choices: shuffle(choices), audioUrl: q.audioUrl || null,
+          feedback: tr('pedagogyQuiz.customAnswerFeedback', `La bonne réponse est : ${q.bonneReponse}`, { answer: q.bonneReponse })
         });
       }
     });
@@ -127,4 +141,3 @@ export function generateQuizFromSong(song, allSongs = [], allSheetsData = [], co
   const finalQs = shuffle([...customAdded, ...questions]).slice(0, 10);
   return sanitizeQuizQuestions(applyQuizOverrides(finalQs, song.quizOverrides, { sourceId: docId, category: 'toada' }));
 }
-

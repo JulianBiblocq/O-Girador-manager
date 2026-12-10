@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { doc, onSnapshot, updateDoc, deleteField } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 import CordelCard from '../CordelCard';
 import GamePlayerList from './GamePlayerList';
@@ -9,6 +9,10 @@ import GameArenaView from './GameArenaView';
 import CadavreExquisArena from './cadavre/CadavreExquisArena';
 import GamePodiumView from './GamePodiumView';
 import { formatThemeTitle, formatThemeIcon } from '../../utils/gameUtils';
+import {
+  leaveGameRoomAndTransferHost,
+  resolveEffectiveHostUid
+} from '../../utils/gameRoomLifecycleHelper';
 
 /**
  * Modale de la Salle d'Attente (Lobby), de l'Arène (Quiz ou Cadavre Exquis) et du Podium.
@@ -23,14 +27,17 @@ export default function GameLobbyModal({
   const [actionInProgress, setActionInProgress] = useState(false);
 
   const currentUserId = profileData?.uid || profileData?.id;
-  const isHost = roomData?.hostUid === currentUserId;
+  const effectiveHostUid = resolveEffectiveHostUid(roomData);
+  const isHost = Boolean(currentUserId && effectiveHostUid === currentUserId);
   const isHostRef = useRef(isHost);
   const statusRef = useRef(roomData?.status);
+  const userIdRef = useRef(currentUserId);
 
   useEffect(() => {
     isHostRef.current = isHost;
     statusRef.current = roomData?.status;
-  }, [isHost, roomData?.status]);
+    userIdRef.current = currentUserId;
+  }, [isHost, roomData?.status, currentUserId]);
 
   useEffect(() => {
     if (!roomId) return;
@@ -42,8 +49,8 @@ export default function GameLobbyModal({
 
   useEffect(() => {
     return () => {
-      if (isHostRef.current && statusRef.current === 'lobby' && roomId) {
-        updateDoc(doc(db, 'game_rooms', roomId), { status: 'cancelled' }).catch(() => {});
+      if (isHostRef.current && statusRef.current === 'lobby' && roomId && userIdRef.current) {
+        leaveGameRoomAndTransferHost(roomId, userIdRef.current).catch(() => {});
       }
     };
   }, [roomId]);
@@ -68,7 +75,7 @@ export default function GameLobbyModal({
     if (!roomId || !currentUserId || actionInProgress) return;
     setActionInProgress(true);
     try {
-      await updateDoc(doc(db, 'game_rooms', roomId), { [`players.${currentUserId}`]: deleteField() });
+      await leaveGameRoomAndTransferHost(roomId, currentUserId);
       onClose();
     } finally { setActionInProgress(false); }
   };
@@ -101,6 +108,7 @@ export default function GameLobbyModal({
               onEvaluateRoundResult={onEvaluateRoundResult}
               onAdvanceToNextRound={onAdvanceToNextRound}
               onFinishGame={onFinishGame}
+              onLeave={handleLeaveTable}
             />
           </div>
         </div>
@@ -111,7 +119,7 @@ export default function GameLobbyModal({
       <GameArenaView
         roomData={roomData} currentUserId={currentUserId} isHost={isHost}
         onAdvanceReveal={onAdvanceReveal} onNextQuestion={onNextQuestion}
-        onFinishGame={onFinishGame} onSubmitAnswer={onSubmitAnswer} onLeave={onClose}
+        onFinishGame={onFinishGame} onSubmitAnswer={onSubmitAnswer} onLeave={handleLeaveTable}
       />
     );
   }

@@ -1,34 +1,38 @@
+// Modales de consultation du Répertoire Adhérent : Tablature, Paroles / Toada à dévoiler, Signes et Culture.
 import React from 'react';
 import TablatureModal from '../mestre/TablatureModal';
 import PieceLyricsModal from './PieceLyricsModal';
 import PieceCultureModal from './PieceCultureModal';
+import PieceSignalsModal from './PieceSignalsModal';
 
 /**
- * Modales multimédias et d'apprentissage pour le Répertoire Adhérent.
- * Isole les fenêtres modales de Tablature, Paroles (PieceLyricsModal)
- * et Fiches Culturelles (PieceCultureModal) (Règle Anti-Monolithe).
+ * Orchestrateur léger des modales consultatives du Répertoire Adhérent.
  */
 export default function MemberMediaModals({
   activeTablaturePiece,
   onCloseTablature,
   activeToadaToView,
   onCloseToada,
+  activeSignalsPiece = null,
+  onCloseSignals = null,
   activeCultureDocToView,
   onCloseCulture,
   groupId,
   profileData,
   onNavigateToView = null
 }) {
+  const isRevealMode = Boolean(activeToadaToView?.revisionMode);
+
   return (
     <>
-      {/* Modale de consultation de la tablature */}
+      {/* Modale de consultation de la tablature percussion */}
       <TablatureModal
         isOpen={Boolean(activeTablaturePiece)}
         onClose={onCloseTablature}
         piece={activeTablaturePiece}
       />
 
-      {/* Modale d'apprentissage Paroles (Option A Parolier, Option B Récitation, Option C Quiz) */}
+      {/* Modale Paroles complètes ou Toada à dévoiler */}
       <PieceLyricsModal
         isOpen={Boolean(activeToadaToView)}
         onClose={onCloseToada}
@@ -37,14 +41,29 @@ export default function MemberMediaModals({
         groupId={groupId}
         profileData={profileData}
         isCreatorContext={false}
+        revisionMode={isRevealMode}
+        hideRepertoirePasserelle={true}
+        vocalActionsVariant={isRevealMode ? 'none' : 'scoreOnly'}
         onNavigateToView={onNavigateToView}
       />
 
-      {/* Modale d'apprentissage Culture (Option A Lire la fiche, Option B Quiz Culture, Sélecteur multi-fiches) */}
+      {/* Modale d'aide-mémoire des Signes du Mestre */}
+      <PieceSignalsModal
+        isOpen={Boolean(activeSignalsPiece)}
+        onClose={onCloseSignals}
+        piece={activeSignalsPiece}
+        groupId={groupId}
+        profileData={profileData}
+      />
+
+      {/* Modale de consultation culturelle (lecture seule, multi-fiches) */}
       <PieceCultureModal
         isOpen={Boolean(activeCultureDocToView)}
         onClose={onCloseCulture}
-        cultureDocs={activeCultureDocToView?.docs || (activeCultureDocToView ? [activeCultureDocToView] : [])}
+        cultureDocs={
+          activeCultureDocToView?.docs ||
+          (activeCultureDocToView ? [activeCultureDocToView] : [])
+        }
         initialDocId={activeCultureDocToView?.id}
         piece={activeCultureDocToView?.piece}
         groupId={groupId}

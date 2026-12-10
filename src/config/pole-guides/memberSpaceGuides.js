@@ -2,30 +2,30 @@ import { makeGuide } from './guideHelpers.js';
 
 /**
  * Guides dédiés bilingues (FR / PT-BR) de l'Espace Membre :
- * - `mon-parcours` (Mon Parcours : Carnet d'aisance & Atelier d'entraînement)
+ * - `mon-parcours` (Défis : quiz par morceau, réflexes, conducteur, blind-test et quiz thématiques)
  * - `atelier` (Mon Atelier : Instruments, Couture & Artisanat)
  */
 export const memberSpaceGuides = {
   'mon-parcours': makeGuide({
     fr: {
-      title: '🧭 Mon Parcours : Carnet d’Aisance & Entraînement',
-      description: 'Suis ta progression sur le répertoire de la saison, travaille avec Sequenciador, Cantador et Dançador, et relève les défis interactifs.',
+      title: '🎯 Défis : Quiz, Réflexes & Blind-test',
+      description: 'Entraîne-toi sur les morceaux du répertoire de la saison et teste tes connaissances en solo ou en direct avec la troupe.',
       steps: [
-        'Consulte ton bandeau de synthèse Roda Quiz et tes statistiques personnelles de progression.',
-        'Bascule entre ton Carnet d’aisance (auto-évaluation et demandes de révision en un clic) et l’Atelier d’entraînement.',
-        'Pratique par paliers de tempo progressifs dans Sequenciador, travaille le chant sur Cantador ou la danse sur Dançador, puis teste-toi au Défi Réflexe et au Conducteur à trous.'
+        'Suis tes statistiques de parties en direct dans le bandeau Roda Quiz (les salons multijoueurs se lancent depuis le bouton vert En ligne).',
+        'Choisis un morceau de la prochaine répétition ou du répertoire pour lancer les défis disponibles : Quiz par morceau, Défi Réflexe Temps 1 ou Conducteur des signaux.',
+        'Explore les cartes thématiques solo : Portugais & Paroles, Culture & Traditions, Blind-test Audio et Pas & Postures Dançador.'
       ]
     },
     pt: {
-      title: '🧭 Meu Percurso: Caderno de Conforto & Treino',
-      description: 'Acompanhe sua evolução no repertório da temporada, pratique com Sequenciador, Cantador e Dançador, e encare os desafios interativos.',
+      title: '🎯 Desafios: Quizzes, Reflexos & Blind-test',
+      description: 'Treine as músicas do repertório da temporada e teste seus conhecimentos no modo solo ou ao vivo com a trupe.',
       steps: [
-        'Confira seu resumo de resultados no Roda Quiz e suas estatísticas pessoais de evolução.',
-        'Alterne entre o Caderno de conforto (autoavaliação e pedidos de revisão em um clique) e a Oficina de treino.',
-        'Treine por níveis progressivos de andamento no Sequenciador, estude as toadas no Cantador ou os passos no Dançador, e pratique no Desafio Reflexo e no Condutor com lacunas.'
+        'Acompanhe suas estatísticas de partidas ao vivo no painel Roda Quiz (as salas multijogador abrem pelo botão verde Online).',
+        'Escolha uma música do próximo ensaio ou do repertório para iniciar os desafios disponíveis: Quiz por música, Desafio Reflexo Tempo 1 ou Condutor de sinais.',
+        'Explore os cartões temáticos solo: Português & Letras, Cultura & Tradições, Blind-test de Áudio e Passos & Posturas do Dançador.'
       ]
     },
-    targets: ['mon-parcours-stats', 'mon-parcours-switch', 'mon-parcours-content']
+    targets: ['mon-parcours-stats', 'defis-piece-panel', 'mon-parcours-content']
   }),
 
   atelier: makeGuide({

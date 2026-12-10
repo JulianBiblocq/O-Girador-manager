@@ -11,12 +11,11 @@ import EventWorkshopProgram from '../EventWorkshopProgram';
  */
 export default function TabProgram({
   event, activeEvent, user, profileData, groupId, isAuthorized, currentConfig, allUsers, t,
-  setlist, updatingSetlist, handleRemoveMorceau, assocSequenceurUrl,
+  setlist, updatingSetlist, handleRemoveMorceau, handleMoveMorceau, assocSequenceurUrl,
   handleAddMorceau, handleAddRepertoirePiece, newMorceauTitre, setNewMorceauTitre,
-  selectedCatalogRhythmUrl, setSelectedCatalogRhythmUrl, fileInputKey,
-  setNewMorceauJsonFile, newMorceauNotes, setNewMorceauNotes,
+  newMorceauNotes, setNewMorceauNotes,
   dancadorChoreoIds, handleAddDancadorChoreo, handleRemoveDancadorChoreo,
-  onGoToStageLayoutEditor
+  onGoToStageLayoutEditor, onCloseEventDetails = null
 }) {
   const targetEvent = activeEvent || event;
   const effectiveGroupId = groupId || targetEvent?.groupId || profileData?.groupId || user?.groupId || '';
@@ -58,15 +57,15 @@ export default function TabProgram({
           <EventRevisionProgram
             event={targetEvent} setlist={setlist} isAuthorized={isAuthorized}
             updatingSetlist={updatingSetlist} handleRemoveMorceau={handleRemoveMorceau}
+            handleMoveMorceau={handleMoveMorceau}
             assocSequenceurUrl={assocSequenceurUrl} handleAddMorceau={handleAddMorceau}
             handleAddRepertoirePiece={handleAddRepertoirePiece}
             newMorceauTitre={newMorceauTitre} setNewMorceauTitre={setNewMorceauTitre}
-            selectedCatalogRhythmUrl={selectedCatalogRhythmUrl} setSelectedCatalogRhythmUrl={setSelectedCatalogRhythmUrl}
-            fileInputKey={fileInputKey} setNewMorceauJsonFile={setNewMorceauJsonFile}
             newMorceauNotes={newMorceauNotes} setNewMorceauNotes={setNewMorceauNotes}
             groupId={effectiveGroupId} dancadorChoreoIds={dancadorChoreoIds}
             handleAddDancadorChoreo={handleAddDancadorChoreo} handleRemoveDancadorChoreo={handleRemoveDancadorChoreo}
             linkedPatterns={event.linkedPatterns || []}
+            onCloseEventDetails={onCloseEventDetails}
           />
         </CordelCard>
       )}

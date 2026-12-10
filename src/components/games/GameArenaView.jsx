@@ -3,9 +3,14 @@ import CordelCard from '../CordelCard';
 import GameQuestionCard from './GameQuestionCard';
 import GameAnswerGrid from './GameAnswerGrid';
 import GameArenaScores from './GameArenaScores';
+import {
+  canPilotGameTransition,
+  computeClockSafeElapsedMs
+} from '../../utils/gameRoomLifecycleHelper';
 
 const QUESTION_DURATION_MS = 10000;
 const REVEAL_DURATION_MS = 4000;
+const HOST_RELAY_GRACE_MS = 2500;
 
 /**
  * Vue principale de l'Arène de jeu en direct quand status === 'playing'.
@@ -31,33 +36,68 @@ export default function GameArenaView({
   const myAnswerData = players[currentUserId]?.currentAnswer || null;
   const mySelectedIndex = myAnswerData !== null ? myAnswerData.choiceIndex : null;
 
-  // Calcul du temps restant
-  const [now, setNow] = useState(Date.now());
+  const remoteStartedAt = phase === 'reveal'
+    ? roomData?.revealStartedAt
+    : roomData?.questionStartedAt;
+  const phaseDurationMs = phase === 'reveal' ? REVEAL_DURATION_MS : QUESTION_DURATION_MS;
+  const phaseKey = `${currentQuestionIndex}:${phase}:${remoteStartedAt ?? 'none'}`;
+
+  // Ancrage local anti-dérive d'horloge entre smartphones
+  const [tick, setTick] = useState({ key: phaseKey, elapsedMs: 0, allAnsweredGrace: false });
+  const phaseEnteredAtRef = useRef(0);
+  const allAnsweredAtRef = useRef(null);
   const transitionTriggeredRef = useRef(false);
 
-  useEffect(() => {
-    transitionTriggeredRef.current = false;
-  }, [currentQuestionIndex, phase]);
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(timer);
-  }, []);
-
-  const startedAt = roomData?.questionStartedAt || now;
-  const elapsed = Math.max(0, now - startedAt);
-  const remainingMs = Math.max(0, QUESTION_DURATION_MS - elapsed);
-  const remainingRatio = remainingMs / QUESTION_DURATION_MS;
-  const remainingSeconds = Math.ceil(remainingMs / 1000);
-
-  // Vérifier si tous les joueurs ont répondu
+  // Vérifier si tous les joueurs actifs ont répondu
   const allAnswered = playerIds.length > 0 && playerIds.every(
     uid => players[uid]?.currentAnswer !== undefined && players[uid]?.currentAnswer !== null
   );
 
-  // Transitions orchestrées par l'hôte
   useEffect(() => {
-    if (!isHost || !roomId || transitionTriggeredRef.current) return;
+    phaseEnteredAtRef.current = Date.now();
+    allAnsweredAtRef.current = null;
+    transitionTriggeredRef.current = false;
+  }, [phaseKey]);
+
+  useEffect(() => {
+    if (phase === 'question' && allAnswered && allAnsweredAtRef.current === null) {
+      allAnsweredAtRef.current = Date.now();
+    }
+  }, [phase, allAnswered]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const nowMs = Date.now();
+      const enteredAt = phaseEnteredAtRef.current || nowMs;
+      const elapsedMs = computeClockSafeElapsedMs({
+        nowMs,
+        phaseEnteredAtMs: enteredAt,
+        remoteStartedAtMs: remoteStartedAt
+      });
+      const allAnsweredGrace = Boolean(
+        phase === 'question' && allAnsweredAtRef.current !== null && (nowMs - allAnsweredAtRef.current) >= HOST_RELAY_GRACE_MS
+      );
+      setTick({ key: phaseKey, elapsedMs, allAnsweredGrace });
+    }, 100);
+    return () => clearInterval(timer);
+  }, [phaseKey, phase, remoteStartedAt]);
+
+  const isPhaseSynced = tick.key === phaseKey;
+  const elapsed = isPhaseSynced ? tick.elapsedMs : 0;
+  const remainingMs = Math.max(0, phaseDurationMs - elapsed);
+  const remainingRatio = phaseDurationMs > 0 ? remainingMs / phaseDurationMs : 0;
+  const remainingSeconds = Math.ceil(remainingMs / 1000);
+
+  // Transitions orchestrées par l'hôte ou reprises par le joueur relais si l'hôte décroche
+  useEffect(() => {
+    if (!roomId || !isPhaseSynced || transitionTriggeredRef.current) return;
+    const canPilot = Boolean(isHost) || canPilotGameTransition(roomData, currentUserId, {
+      elapsedMs: elapsed,
+      durationMs: phaseDurationMs,
+      graceMs: HOST_RELAY_GRACE_MS,
+      forceGraceReached: tick.allAnsweredGrace
+    });
+    if (!canPilot) return;
 
     if (phase === 'question') {
       if (remainingMs <= 0 || allAnswered) {
@@ -75,7 +115,8 @@ export default function GameArenaView({
       }
     }
   }, [
-    isHost, roomId, phase, remainingMs, elapsed, allAnswered,
+    isHost, roomData, currentUserId, roomId, isPhaseSynced, phase,
+    phaseDurationMs, remainingMs, elapsed, tick.allAnsweredGrace, allAnswered,
     currentQuestionIndex, questions.length, playerIds,
     onAdvanceReveal, onNextQuestion, onFinishGame
   ]);

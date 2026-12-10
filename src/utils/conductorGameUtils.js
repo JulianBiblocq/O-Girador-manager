@@ -6,6 +6,8 @@
 export {
   DEFAULT_MESTRE_SIGNALS,
   shuffleArray,
+  resolveSignalImage,
+  buildCompactTimelineSegments,
   buildSignalTimelineChallenge,
   extractConductorChallenge
 } from './signalTimelineUtils.js';

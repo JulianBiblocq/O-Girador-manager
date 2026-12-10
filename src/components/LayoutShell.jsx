@@ -88,7 +88,7 @@ export default function LayoutShell({
   children 
 }) {
   const { urls } = useTenantContext();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   // Synchronisation globale et inconditionnelle du télé-diagnostic Push et du jeton FCM sur toutes les vues
   useAutoSyncPushToken(null, profileData);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -212,7 +212,7 @@ export default function LayoutShell({
     advanceToNextRound
   } = useActiveGameRoom(currentGroupId, isDefisAuthorized);
 
-  const { repertoireList: gameRepertoire, varalList: gameVaral } = useGameRepertoire(currentGroupId, isDefisAuthorized);
+  const { repertoireList: gameRepertoire, varalList: gameVaral, signalsList: gameSignals } = useGameRepertoire(currentGroupId, isDefisAuthorized);
 
   const [activeGameRoomId, setActiveGameRoomId] = useState(null);
 
@@ -518,7 +518,7 @@ export default function LayoutShell({
     },
     { 
       id: 'mon-parcours', 
-      label: 'Mon Parcours', 
+      label: 'Défis', 
       labelKey: 'poles.tabParcours', 
       icon: <XiloCompass size={12} />, 
       onClick: () => { 
@@ -1362,7 +1362,7 @@ export default function LayoutShell({
           roomId={activeGameRoomId}
           profileData={currentProfile}
           onClose={() => setActiveGameRoomId(null)}
-          onLaunchRoom={(rId, theme) => launchGameRoom(rId, theme, { repertoire: gameRepertoire, varalList: gameVaral })}
+          onLaunchRoom={(rId, theme) => launchGameRoom(rId, theme, { repertoire: gameRepertoire, varal: gameVaral, varalList: gameVaral, signals: gameSignals, language: locale, t })}
           onAdvanceReveal={advanceToReveal}
           onNextQuestion={advanceToNextQuestion}
           onFinishGame={finishGame}

@@ -12,14 +12,18 @@ export default function SongCardHeader({
   songbookIndex = null,
   groupId = null,
   onNavigateToView = null,
-  renderFlashcard = null
+  renderFlashcard = null,
+  fallbackAudioUrl = null,
+  hideRepertoirePasserelle = false
 }) {
   const { t } = useTranslation();
   const [showYouTubeEmbed, setShowYouTubeEmbed] = useState(false);
 
   const rawAudioCandidate =
     song?.audioUrl ||
-    (song?.fileUrl && /\.(mp3|wav|ogg|m4a|aac)$/i.test(song.fileUrl) ? song.fileUrl : null);
+    (song?.fileUrl && /\.(mp3|wav|ogg|m4a|aac)$/i.test(song.fileUrl) ? song.fileUrl : null) ||
+    fallbackAudioUrl ||
+    null;
   const isAudioActuallyYouTube = Boolean(
     rawAudioCandidate &&
       (/youtube(?:-nocookie)?\.com|youtu\.be/i.test(rawAudioCandidate) || parseYouTubeMedia(rawAudioCandidate))
@@ -62,7 +66,7 @@ export default function SongCardHeader({
       <SongOfficialMetaBadge song={song} piece={piece} isPrintVersion={isPrintVersion} />
 
       {/* 3. Passerelle directe vers la fiche Répertoire */}
-      {!isPrintVersion && (
+      {!isPrintVersion && !hideRepertoirePasserelle && (
         <div className="mt-1 flex justify-center print:hidden">
           <RepertoirePasserelleButton
             toadaId={song?.id}

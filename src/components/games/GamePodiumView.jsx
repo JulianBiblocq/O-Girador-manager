@@ -1,17 +1,20 @@
 import React, { useEffect, useRef, useMemo } from 'react';
-import { doc, setDoc, increment } from 'firebase/firestore';
-import { db } from '../../firebase';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { formatThemeTitle } from '../../utils/gameUtils';
+import {
+  buildGameStatsSessionKey,
+  persistMatchGameStats
+} from '../../utils/gameStatsPersistence';
+import { useTranslation } from '../LanguageContext';
 
 const MEDALS = ['🥇', '🥈', '🥉', '🏅'];
 
-function getCoopHarmonyLevel(ratio) {
-  if (ratio >= 0.9) return { label: 'Batterie d\'Or', icon: '🥇', desc: 'Axé sublime, synchronisation légendaire !' };
-  if (ratio >= 0.7) return { label: 'Batterie d\'Argent', icon: '🥈', desc: 'Grande cohésion, rythme assuré !' };
-  if (ratio >= 0.5) return { label: 'Batterie de Bronze', icon: '🥉', desc: 'Bel élan collectif, à peaufiner !' };
-  return { label: 'En Apprentissage', icon: '🥁', desc: 'Le souffle commun grandit à chaque répétition !' };
+function getCoopHarmonyLevel(ratio, t) {
+  if (ratio >= 0.9) return { label: t('rodaQuiz.harmonyGold'), icon: '🥇', desc: t('rodaQuiz.harmonyGoldDesc') };
+  if (ratio >= 0.7) return { label: t('rodaQuiz.harmonySilver'), icon: '🥈', desc: t('rodaQuiz.harmonySilverDesc') };
+  if (ratio >= 0.5) return { label: t('rodaQuiz.harmonyBronze'), icon: '🥉', desc: t('rodaQuiz.harmonyBronzeDesc') };
+  return { label: t('rodaQuiz.harmonyLearning'), icon: '🥁', desc: t('rodaQuiz.harmonyLearningDesc') };
 }
 
 /**
@@ -26,17 +29,18 @@ export default function GamePodiumView({
   onClose,
   onRestartLobby
 }) {
-  const hasSavedStatsRef = useRef(false);
+  const { t } = useTranslation();
+  const savedStatsKeyRef = useRef(null);
   const groupId = profileData?.groupId || roomData?.groupId;
   const theme = roomData?.theme;
   const isCoop = theme === 'cadavre_exquis';
 
-  const players = roomData?.players || {};
+  const players = useMemo(() => roomData?.players || {}, [roomData?.players]);
   const teamScore = Number(roomData?.teamScore) || 0;
   const totalRounds = Number(roomData?.totalRounds) || 1;
   const maxAxé = totalRounds * 1000;
   const coopRatio = maxAxé > 0 ? (teamScore / maxAxé) : 0;
-  const harmony = getCoopHarmonyLevel(coopRatio);
+  const harmony = getCoopHarmonyLevel(coopRatio, t);
 
   const rankedPlayers = useMemo(() => {
     return Object.entries(players)
@@ -44,31 +48,23 @@ export default function GamePodiumView({
       .sort((a, b) => b.score - a.score);
   }, [players]);
 
-  // Sauvegarde des statistiques dans Mon Parcours
+  // Sauvegarde idempotente des statistiques dans Mon Parcours (objet imbriqué gameStats)
   useEffect(() => {
-    if (hasSavedStatsRef.current || !currentUserId || !groupId) return;
-    hasSavedStatsRef.current = true;
+    if (!currentUserId || !groupId || !roomData?.id) return;
+    if (!isCoop && rankedPlayers.length === 0) return;
+    const statsSessionKey = buildGameStatsSessionKey(roomData);
+    if (savedStatsKeyRef.current === statsSessionKey) return;
+    savedStatsKeyRef.current = statsSessionKey;
 
-    const parcoursRef = doc(db, 'users', currentUserId, 'parcours', groupId);
-
-    if (isCoop) {
-      const isCoopWin = coopRatio >= 0.7;
-      setDoc(parcoursRef, {
-        'gameStats.played': increment(1),
-        ...(isCoopWin ? { 'gameStats.coopWins': increment(1) } : {})
-      }, { merge: true }).catch(err => console.warn('[Podium] Erreur stats coop :', err));
-    } else {
-      if (rankedPlayers.length === 0) return;
-      const myRankIndex = rankedPlayers.findIndex(p => p.uid === currentUserId);
-      const maxScore = rankedPlayers[0]?.score || 0;
-      const myScore = rankedPlayers.find(p => p.uid === currentUserId)?.score || 0;
-      setDoc(parcoursRef, {
-        'gameStats.played': increment(1),
-        ...(myScore > 0 && myScore === maxScore ? { 'gameStats.wins': increment(1) } : {}),
-        ...(myRankIndex >= 0 && myRankIndex < 3 ? { 'gameStats.podiums': increment(1) } : {})
-      }, { merge: true }).catch(err => console.warn('[Podium] Erreur stats quiz :', err));
-    }
-  }, [currentUserId, groupId, isCoop, coopRatio, rankedPlayers]);
+    persistMatchGameStats({
+      currentUserId,
+      groupId,
+      roomData,
+      isCoop,
+      coopRatio,
+      rankedPlayers
+    });
+  }, [currentUserId, groupId, roomData, isCoop, coopRatio, rankedPlayers]);
 
   return (
     <div className="fixed inset-0 z-[10000] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs select-none animate-fade-in">

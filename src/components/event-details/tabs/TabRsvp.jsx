@@ -4,6 +4,7 @@ import EventRSVPSection from '../EventRSVPSection';
 import EventReportSection from '../EventReportSection';
 import WorkshopAttendanceBreakdownBar from '../WorkshopAttendanceBreakdownBar';
 import WorkshopSanctuaryMestreCard from '../WorkshopSanctuaryMestreCard';
+import EventRsvpSetlistStrip from '../EventRsvpSetlistStrip';
 import { useTranslation } from '../../LanguageContext';
 import {
   resolveReunionPrivacyConfig,
@@ -37,7 +38,8 @@ export default function TabRsvp({
   handleFamilyMemberStatusChange, handleFamilyMemberInstrumentChange, handleFamilySave,
   handleAddToGoogleCalendar, handleDownloadIcs, onOpenQrCodeModal, hasQrCode,
   effectiveUserTags = [], tagsDisponibles = [],
-  pupitresList = [], linkedInstruments = [], workshopPollOtherPupitresPolicy = 'reconfirm', onToast
+  pupitresList = [], linkedInstruments = [], workshopPollOtherPupitresPolicy = 'reconfirm', onToast,
+  setlist = [], groupId = '', onOpenProgramTab = null, onCloseEventDetails = null
 }) {
   const { t: contextT } = useTranslation();
   const tr = typeof t === 'function' ? t : contextT;
@@ -156,6 +158,14 @@ export default function TabRsvp({
           </CordelCard>
         )
       )}
+
+      <EventRsvpSetlistStrip
+        event={event}
+        setlist={setlist}
+        groupId={groupId}
+        onOpenProgramTab={onOpenProgramTab}
+        onCloseEventDetails={onCloseEventDetails}
+      />
 
       {isReunion && canSeeReunionReport && (
         <CordelCard variant="default" useExtremeBorder={true} className="py-4 px-5">

@@ -1,143 +1,158 @@
-// Modale d'essai du Blind Test pour le formateur / Mestre
-// Fichier conforme à la règle anti-monolithe (< 200 lignes)
+/**
+ * Modale du mini-jeu solo « Blind-test Audio » scoré en 5 manches (<= 140 lignes utiles).
+ * Rétrocompatible avec MestreChallengesCompactBar ({ isOpen, onClose, pieces }).
+ */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
+import BlindTestSummaryCard from './BlindTestSummaryCard';
+import { buildBlindTestSession, BLIND_TEST_ROUNDS } from '../../utils/blindTestUtils';
 import { useTranslation } from '../LanguageContext';
 
 export default function BlindTestTrialModal({ isOpen, onClose, pieces = [] }) {
   const { t } = useTranslation();
-  const [selectedChoice, setSelectedChoice] = useState(null);
-  const [showFeedback, setShowFeedback] = useState(false);
-  const [currentPieceIndex, setCurrentPieceIndex] = useState(0);
+  const [sessionSeed, setSessionSeed] = useState(0);
+  const [roundIndex, setRoundIndex] = useState(0);
+  const [score, setScore] = useState(0);
+  const [selectedChoiceId, setSelectedChoiceId] = useState(null);
+  const [isFinished, setIsFinished] = useState(false);
 
-  // Morceaux éligibles disposant d'un audio
-  const audioPieces = useMemo(() => {
-    return (pieces || []).filter((p) => p.audioUrl || p.activeAudioUrl);
-  }, [pieces]);
-
-  const currentPiece = audioPieces[currentPieceIndex] || null;
-
-  // Génération des 4 choix (1 bonne réponse + 3 leurres)
-  const choices = useMemo(() => {
-    if (!currentPiece) return [];
-    const correctTitle = currentPiece.titre || 'Morceau inconnu';
-    const otherTitles = audioPieces
-      .filter((p) => p.id !== currentPiece.id)
-      .map((p) => p.titre)
-      .filter(Boolean);
-
-    const fallbacks = ['Baque Luanda', 'Baque de Parada', 'Baque Estrela', 'Baque de Onda', 'Baque Travado', 'Arrêt Royal'];
-    const pool = [...new Set([...otherTitles, ...fallbacks])].filter((t) => t !== correctTitle);
-    const shuffledLeurres = pool.sort(() => 0.5 - Math.random()).slice(0, 3);
-
-    const all = [
-      { text: correctTitle, isCorrect: true },
-      ...shuffledLeurres.map((t) => ({ text: t, isCorrect: false }))
-    ];
-    return all.sort(() => 0.5 - Math.random());
-  }, [currentPiece, audioPieces]);
-
-  useEffect(() => {
-    setSelectedChoice(null);
-    setShowFeedback(false);
-  }, [currentPieceIndex]);
+  const untitledLabel = t('repertoire.untitledPiece') || 'Morceau';
+  const rounds = useMemo(
+    () => buildBlindTestSession(pieces, { maxRounds: BLIND_TEST_ROUNDS, untitledLabel }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pieces, untitledLabel, sessionSeed]
+  );
 
   if (!isOpen) return null;
 
-  const handleNext = () => {
-    if (audioPieces.length > 1) {
-      setCurrentPieceIndex((prev) => (prev + 1) % audioPieces.length);
+  const currentRound = rounds[roundIndex] || null;
+  const showFeedback = selectedChoiceId !== null;
+  const selectedChoice = currentRound?.choices.find((c) => c.id === selectedChoiceId) || null;
+
+  const handleSelectChoice = (choice) => {
+    if (showFeedback) return;
+    setSelectedChoiceId(choice.id);
+    if (choice.isCorrect) setScore((prev) => prev + 1);
+  };
+
+  const handleNextRound = () => {
+    if (roundIndex + 1 < rounds.length) {
+      setRoundIndex((prev) => prev + 1);
+      setSelectedChoiceId(null);
+    } else {
+      setIsFinished(true);
     }
+  };
+
+  const handleReplay = () => {
+    setSessionSeed((s) => s + 1);
+    setRoundIndex(0);
+    setScore(0);
+    setSelectedChoiceId(null);
+    setIsFinished(false);
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
       <CordelCard
         variant="default"
-        className="w-full max-w-lg p-6 bg-[#fdfaf2] border-2 border-encre-noire shadow-2xl flex flex-col gap-5 select-none relative animate-fadeIn mt-2 sm:mt-0"
+        className="w-full max-w-lg p-6 bg-[#fdfaf2] border-2 border-encre-noire shadow-2xl flex flex-col gap-5 select-none relative animate-fadeIn"
       >
-        {/* En-tête de la modale */}
         <div className="flex justify-between items-start gap-3 border-b-2 border-dashed border-cordel-master-dark/30 pb-3">
-          <div className="flex-1 min-w-0 pr-2 flex items-start gap-2">
-            <span className="text-xl">🎧</span>
-            <h3 className="text-base font-black uppercase tracking-wider text-cordel-wood">{t('pedagogy.progress.essaiDuDefiBlindTest')}</h3>
+          <div className="flex-1 min-w-0 pr-2 flex flex-col gap-1 text-left">
+            <h3 className="text-base font-black uppercase tracking-wider text-cordel-wood flex items-center gap-2">
+              <span>🎧</span>
+              <span>{t('pedagogy.blindTestTitle')}</span>
+            </h3>
+            {rounds.length > 0 && !isFinished && (
+              <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded bg-white border border-encre-noire/25 text-cordel-wood">
+                  {t('pedagogy.questionProgress', { current: roundIndex + 1, total: rounds.length })}
+                </span>
+                <span className="text-[var(--color-cordel-vert)]">⭐ {score}</span>
+              </div>
+            )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-[var(--color-cordel-wood,#8b2a1a)] hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer shrink-0 select-none touch-manipulation"
-            title={t('common.close', 'Fermer')}
-            aria-label={t('common.close', 'Fermer')}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-[var(--color-cordel-wood,#8b2a1a)] hover:bg-black/5 transition-colors cursor-pointer shrink-0"
+            title={t('pedagogy.blindTestBtnClose')}
+            aria-label={t('pedagogy.blindTestBtnClose')}
           >
             <span className="text-xl font-black leading-none pointer-events-none">✕</span>
           </button>
         </div>
 
-        {audioPieces.length === 0 ? (
-          <div className="p-6 text-center text-xs font-bold text-encre-noire/60">{t('pedagogy.progress.aucunMorceauAvecFichierAudio')}</div>
+        {rounds.length === 0 ? (
+          <div className="p-6 text-center text-xs font-bold text-encre-noire/60">
+            {t('pedagogy.progress.aucunMorceauAvecFichierAudio')}
+          </div>
+        ) : isFinished ? (
+          <BlindTestSummaryCard score={score} total={rounds.length} onReplay={handleReplay} onClose={onClose} />
         ) : (
           <div className="flex flex-col gap-4">
-            <p className="text-xs text-cordel-master-dark opacity-80 text-center">{t('pedagogy.progress.ecoutezLExtraitAudioEt')}</p>
-
+            <p className="text-xs font-bold text-cordel-master-dark opacity-80 text-center">
+              {t('pedagogy.blindTestSubtitle')}
+            </p>
             <div className="flex justify-center w-full">
               <audio
+                key={`${sessionSeed}_${currentRound.roundKey}`}
                 controls
-                src={currentPiece.audioUrl || currentPiece.activeAudioUrl}
+                src={currentRound.audioUrl}
                 className="w-full max-w-sm rounded outline-none shadow-xs"
               />
             </div>
 
-            {/* Grille des propositions */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-2">
-              {choices.map((c, i) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-1">
+              {currentRound.choices.map((choice) => {
                 let btnStyle = 'bg-white border-encre-noire/30 hover:bg-neutral-100 text-encre-noire';
                 if (showFeedback) {
-                  if (c.isCorrect) {
-                    btnStyle = 'bg-[var(--color-cordel-vert)] text-white border-[var(--color-cordel-vert)]';
-                  } else if (selectedChoice === c) {
-                    btnStyle = 'bg-[var(--color-cordel-rouge)] text-white border-[var(--color-cordel-rouge)]';
-                  } else {
-                    btnStyle = 'bg-neutral-100 text-encre-noire/40 border-transparent';
-                  }
+                  if (choice.isCorrect) btnStyle = 'bg-[var(--color-cordel-vert)] text-white border-[var(--color-cordel-vert)]';
+                  else if (choice.id === selectedChoiceId) btnStyle = 'bg-[var(--color-cordel-rouge)] text-white border-[var(--color-cordel-rouge)]';
+                  else btnStyle = 'bg-neutral-100 text-encre-noire/40 border-transparent';
                 }
 
                 return (
                   <button
-                    key={i}
+                    key={choice.id}
                     type="button"
-                    onClick={() => {
-                      if (!showFeedback) {
-                        setSelectedChoice(c);
-                        setShowFeedback(true);
-                      }
-                    }}
-                    className={`p-3 rounded border text-xs font-bold text-left transition-all cursor-pointer flex items-center justify-between ${btnStyle}`}
+                    disabled={showFeedback}
+                    onClick={() => handleSelectChoice(choice)}
+                    className={`p-3 rounded-lg border-2 text-xs font-bold text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${btnStyle}`}
                   >
-                    <span>{c.text}</span>
-                    {showFeedback && c.isCorrect && <span>✓</span>}
+                    <span>{choice.text}</span>
+                    {showFeedback && choice.isCorrect && <span>✓</span>}
+                    {showFeedback && !choice.isCorrect && choice.id === selectedChoiceId && <span>✗</span>}
                   </button>
                 );
               })}
             </div>
 
-            {/* Feedback et bouton suivant */}
             {showFeedback && (
-              <div className="flex justify-between items-center mt-2 pt-3 border-t border-dashed border-encre-noire/20 animate-fadeIn">
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-3 mt-1 pt-3 border-t border-dashed border-encre-noire/20 animate-fadeIn">
                 <span className={`text-xs font-black ${selectedChoice?.isCorrect ? 'text-[var(--color-cordel-vert)]' : 'text-[var(--color-cordel-rouge)]'}`}>
-                  {selectedChoice?.isCorrect ? t('pedagogy.progress.bravoBonneReponse') : `❌ Oups ! C'était « ${currentPiece.titre} »`}
+                  {selectedChoice?.isCorrect
+                    ? t('pedagogy.progress.bravoBonneReponse')
+                    : `❌ ${t('pedagogy.blindTestWrongFeedback', { titre: currentRound.correctTitle })}`}
                 </span>
-                <CordelButton variant="wood" onClick={handleNext} className="text-xs px-3 py-1.5 font-black uppercase">{t('pedagogy.progress.morceauSuivant')}</CordelButton>
+                <CordelButton variant="wood" onClick={handleNextRound} className="text-xs px-4 py-1.5 font-black uppercase shrink-0">
+                  {roundIndex + 1 < rounds.length ? t('pedagogy.blindTestBtnNext') : t('pedagogy.blindTestBtnFinish')}
+                </CordelButton>
               </div>
             )}
           </div>
         )}
 
-        {/* Pied de page */}
-        <div className="flex justify-end pt-2 border-t border-encre-noire/15">
-          <CordelButton variant="outline" onClick={onClose} className="text-xs px-3 py-1 font-black uppercase">{t('pedagogy.progress.fermerLEssai')}</CordelButton>
-        </div>
+        {!isFinished && (
+          <div className="flex justify-end pt-2 border-t border-encre-noire/15">
+            <CordelButton variant="outline" onClick={onClose} className="text-xs px-3 py-1 font-black uppercase">
+              {t('pedagogy.blindTestBtnClose')}
+            </CordelButton>
+          </div>
+        )}
       </CordelCard>
     </div>
   );

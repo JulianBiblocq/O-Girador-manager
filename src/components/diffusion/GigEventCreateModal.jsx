@@ -4,6 +4,7 @@ import { db } from '../../firebase';
 import CordelButton from '../CordelButton';
 import EventCreateForm from '../agenda/EventCreateForm';
 import { useTranslation } from '../LanguageContext';
+import { normalizeSetlistArray } from '../../utils/setlistItemNormalizer';
 
 /**
  * Modale d'intégration directe du formulaire officiel de création d'événement de l'Agenda (EventCreateForm)
@@ -220,24 +221,7 @@ export default function GigEventCreateModal({
         budgetDepenses: Array.isArray(formData.budgetDepenses) ? formData.budgetDepenses : [],
         dateLimiteInscription: formData.dateLimiteInscription || '',
         description: formData.description?.trim() || '',
-        setlist: (formData.setlist || []).map((item) => ({
-          id: item.id || item.pieceId,
-          pieceId: item.pieceId || item.id,
-          repertoireId: item.repertoireId || item.pieceId || item.id,
-          titre: (item.titre || '').trim(),
-          notes: (item.notes || '').trim(),
-          sequenceurId: item.sequenceurId || null,
-          sequenceurType: item.sequenceurType || null,
-          sequenceurFileUrl: item.sequenceurFileUrl || item.jsonUrl || null,
-          jsonUrl: item.jsonUrl || item.sequenceurFileUrl || null,
-          audioUrl: item.audioUrl || null,
-          toadaDocId: item.toadaDocId || null,
-          cultureDocId: item.cultureDocId || null,
-          cultureDocIds: Array.isArray(item.cultureDocIds) ? item.cultureDocIds : (item.cultureDocId ? [item.cultureDocId] : []),
-          dancadorChoreoId: item.dancadorChoreoId || null,
-          videos: Array.isArray(item.videos) ? item.videos : [],
-          signalIds: Array.isArray(item.signalIds) ? item.signalIds : []
-        })),
+        setlist: normalizeSetlistArray(formData.setlist),
         inscriptions: [],
         gigId: gig.id,
         createdFromGigId: gig.id,
@@ -363,4 +347,3 @@ export default function GigEventCreateModal({
     </div>
   );
 }
-

@@ -22,8 +22,8 @@ const shuffleArray = (arr) => {
 };
 
 /** Extrait le corpus bilingue pédagogique filtré (<= 4 mots, >= 3 caractères, FR !== PT). */
-export const extractI18nVocabPool = ({ maxWords = 4, songs = [], sheets = [] } = {}) =>
-  buildPedagogicalLexiconPool({ songs, sheets, includeI18n: true, maxWords: Math.min(4, maxWords) });
+export const extractI18nVocabPool = ({ maxWords = 4, songs = [], sheets = [], includeUiLocales = false } = {}) =>
+  buildPedagogicalLexiconPool({ songs, sheets, includeUiLocales, maxWords: Math.min(4, maxWords) });
 
 /**
  * Sélectionne 3 distracteurs morphologiquement et thématiquement calibrés :
@@ -85,7 +85,7 @@ export const generateI18nTranslationQuiz = (options = {}) => {
   const { count = 10, direction = 'mixed', difficulty = 'confirme', customPool = null, songs = [], sheets = [] } = options;
   const pool = Array.isArray(customPool) && customPool.length >= 4
     ? customPool
-    : buildPedagogicalLexiconPool({ songs, sheets, includeI18n: true, maxWords: 4 });
+    : buildPedagogicalLexiconPool({ songs, sheets, includeUiLocales: false, maxWords: 4 });
   if (pool.length < 4) return [];
 
   const ptCandidates = pool.map((p) => ({ text: p.pt, category: p.category }));

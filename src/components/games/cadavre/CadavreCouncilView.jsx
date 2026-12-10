@@ -1,42 +1,51 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import CordelCard from '../../CordelCard';
-import PatternVisualizer from '../../pedagogy/PatternVisualizer';
+import CadavreChainStrip from './CadavreChainStrip';
+import { useTranslation } from '../../LanguageContext';
+import { canPilotGameTransition } from '../../../utils/gameRoomLifecycleHelper';
+
+const COUNCIL_DURATION_MS = 12000;
+const COUNCIL_RELAY_GRACE_MS = 2500;
 
 /**
- * Vue du Conseil de Batterie : Délibération collective sur l'arrangement construit (< 135 lignes).
+ * Vue du Conseil de la Roda : Délibération collective sur l'arrangement construit (< 140 lignes).
  * Permet à chaque joueur de voter pour valider l'enchaînement ou signaler une faille sur un maillon précis.
  */
 export default function CadavreCouncilView({
-  chain = {},
-  councilVotes = {},
-  players = {},
-  currentUserId,
-  isHost,
-  onVote,
-  onEvaluateRound
+  roomData = {}, chain = {}, councilVotes = {}, players = {},
+  currentUserId, isHost, onVote, onEvaluateRound
 }) {
-  const [timeLeft, setTimeLeft] = useState(12);
+  const { t } = useTranslation();
+  const [elapsedMs, setElapsedMs] = useState(0);
   const [suspectStep, setSuspectStep] = useState(null);
+  const startedAtRef = useRef(0);
+  const allVotedAtRef = useRef(null);
+  const evaluatedRef = useRef(false);
   const currentVote = councilVotes[currentUserId];
   const hasVoted = Boolean(currentVote);
-
   const totalPlayers = Object.keys(players).length || 1;
   const votedCount = Object.keys(councilVotes).length;
+  const timeLeft = Math.max(0, Math.ceil((COUNCIL_DURATION_MS - elapsedMs) / 1000));
 
   useEffect(() => {
-    if (timeLeft <= 0) {
-      if (isHost) onEvaluateRound();
-      return;
-    }
-    const timer = setInterval(() => setTimeLeft((prev) => prev - 1), 1000);
+    startedAtRef.current = Date.now();
+    const timer = setInterval(() => setElapsedMs(Date.now() - startedAtRef.current), 250);
     return () => clearInterval(timer);
-  }, [timeLeft, isHost, onEvaluateRound]);
+  }, []);
 
   useEffect(() => {
-    if (isHost && votedCount >= totalPlayers && totalPlayers > 0) {
+    if (evaluatedRef.current) return;
+    const allVoted = totalPlayers > 0 && votedCount >= totalPlayers;
+    if (allVoted && allVotedAtRef.current === null) allVotedAtRef.current = Date.now();
+    const allVotedGrace = Boolean(allVotedAtRef.current && (Date.now() - allVotedAtRef.current) >= COUNCIL_RELAY_GRACE_MS);
+    const canPilot = Boolean(isHost) || canPilotGameTransition(roomData, currentUserId, {
+      elapsedMs, durationMs: COUNCIL_DURATION_MS, graceMs: COUNCIL_RELAY_GRACE_MS, forceGraceReached: allVotedGrace
+    });
+    if (canPilot && (allVoted || elapsedMs >= COUNCIL_DURATION_MS)) {
+      evaluatedRef.current = true;
       onEvaluateRound();
     }
-  }, [votedCount, totalPlayers, isHost, onEvaluateRound]);
+  }, [elapsedMs, votedCount, totalPlayers, isHost, roomData, currentUserId, onEvaluateRound]);
 
   const isVoteValid = currentVote?.valid ?? currentVote?.isValid;
 
@@ -45,7 +54,7 @@ export default function CadavreCouncilView({
       <div className="p-3 bg-cordel-wood/10 border-l-4 border-cordel-wood rounded-r flex items-center justify-between">
         <div>
           <h4 className="text-xs font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
-            <span>🗣️</span><span>Conseil de Batterie</span>
+            <span>🗣️</span><span>{t('rodaQuiz.councilTitle')}</span>
           </h4>
           <p className="text-[11px] font-bold text-encre-noire">L'enchaînement est-il sans fausse note ?</p>
         </div>
@@ -58,36 +67,7 @@ export default function CadavreCouncilView({
       </div>
 
       {/* Frise Cordel horizontale des maillons */}
-      <div className="flex gap-2 overflow-x-auto pb-2 pt-1">
-        <div className="min-w-[130px] flex-1 p-2.5 bg-white border border-cordel-master-dark/30 rounded shadow-sm text-center">
-          <span className="text-[9px] font-mono font-bold text-cordel-wood uppercase block">1. Morceau</span>
-          <span className="text-xs font-black text-encre-noire block mt-0.5 truncate">{chain.piece?.titre || 'Inconnu'}</span>
-        </div>
-        <div className="min-w-[130px] flex-1 p-2.5 bg-white border border-cordel-master-dark/30 rounded shadow-sm text-center">
-          <span className="text-[9px] font-mono font-bold text-cordel-wood uppercase block">2. Pupitre</span>
-          <span className="text-xs font-black text-encre-noire block mt-0.5 truncate">{chain.instrument || 'Inconnu'}</span>
-        </div>
-        <div className="min-w-[160px] flex-[1.4] p-2 bg-white border border-cordel-master-dark/30 rounded shadow-sm flex flex-col items-center">
-          <span className="text-[9px] font-mono font-bold text-cordel-wood uppercase block">3. Tablature</span>
-          {chain.patternChoice?.pattern ? (
-            <PatternVisualizer patternArray={chain.patternChoice.pattern} beatResolution={4} />
-          ) : (
-            <span className="text-[10px] text-cordel-master-dark/60 mt-1">Non définie</span>
-          )}
-        </div>
-        <div className="min-w-[140px] flex-1 p-2.5 bg-white border border-cordel-master-dark/30 rounded shadow-sm text-center">
-          <span className="text-[9px] font-mono font-bold text-cordel-wood uppercase block">4. Signal Mestre</span>
-          <span className="text-xs font-black text-encre-noire block mt-0.5 truncate">
-            {chain.signalChoice?.signal?.name || chain.signalChoice?.signal?.nom || 'Inconnu'}
-          </span>
-        </div>
-        {chain.bonusChoice && (
-          <div className="min-w-[140px] flex-1 p-2.5 bg-white border border-cordel-master-dark/30 rounded shadow-sm text-center">
-            <span className="text-[9px] font-mono font-bold text-cordel-wood uppercase block">5. Bonus</span>
-            <span className="text-[10px] font-bold text-encre-noire block mt-0.5 truncate">{chain.bonusChoice.bonusText}</span>
-          </div>
-        )}
-      </div>
+      <CadavreChainStrip chain={chain} />
 
       {/* Zone de délibération et vote */}
       <CordelCard variant="default" useExtremeBorder={true} className="p-3 bg-cordel-bg-light">

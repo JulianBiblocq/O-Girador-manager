@@ -17,7 +17,8 @@ export default function MestreRepertoireHeader({
   onToggleRepertoire,
   isToggling = false,
   onOpenBatchVideo,
-  onAddPiece
+  onAddPiece,
+  onOpenSongbook = null
 }) {
   const { t } = useTranslation();
 
@@ -78,6 +79,21 @@ export default function MestreRepertoireHeader({
             </>
           )}
         </div>
+
+        {/* Accès discret au Carnet de chants imprimable */}
+        {onOpenSongbook && (
+          <CordelButton
+            type="button"
+            variant="default"
+            useExtremeBorder={true}
+            onClick={onOpenSongbook}
+            className="py-1 px-2.5 text-xs font-black uppercase tracking-wider shrink-0 flex items-center gap-1.5"
+            title={t('toadaPrint.modalTitleSongbook')}
+          >
+            <span>🖨️</span>
+            <span>{t('toadaPrint.btnOpenSongbook')}</span>
+          </CordelButton>
+        )}
 
         {/* 2. Bouton : 🎬 AFFECTER VIDÉO PAR LOT */}
         <CordelButton

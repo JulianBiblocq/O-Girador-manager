@@ -1,1214 +1,179 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { collection, onSnapshot, doc, deleteDoc, addDoc, updateDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
-import CordelCard from '../CordelCard';
-import CordelButton from '../CordelButton';
-import RepertoirePieceModal from './RepertoirePieceModal';
-import RepertoirePieceStatusSelector from './RepertoirePieceStatusSelector';
-import ProgramPieceModal from './ProgramPieceModal';
-import RepertoireVideoModal from './RepertoireVideoModal';
-import SignalZoomModal from './SignalZoomModal';
-import TablatureModal from './TablatureModal';
-import CreateCultureFicheModal from './CreateCultureFicheModal';
-import PieceSignalsModal from '../member/PieceSignalsModal';
-import PieceLyricsModal from '../member/PieceLyricsModal';
-import PieceCultureModal from '../member/PieceCultureModal';
-import RepertoireUnlinkedPresetsBanner from './RepertoireUnlinkedPresetsBanner';
-import useConfirm from '../../hooks/useConfirm';
-import useMestreSignals from '../../hooks/useMestreSignals';
-import { useSequencerRhythms } from '../../hooks/useSequencerRhythms';
-import { useDancadorChoreographies } from '../../hooks/useDancadorData';
-import { useRepertoireVaralDocs } from '../../hooks/useRepertoireVaralDocs';
-import { useCantadorToadas } from '../../hooks/useCantadorToadas';
-// openSequencerWithCrossApp remplacé par launchCrossApp / launchTrainingStage
-import { launchGlobalSequencer } from '../../utils/trainingLauncher';
-import { getEcosystemUrl } from '../../constants/ecosystemUrls'; // dancador.ogirador.fr via getEcosystemUrl
-import { launchCrossApp } from '../../utils/crossAppAuth';
-import PieceVideoSection from '../repertoire/PieceVideoSection';
-import RepertoireVocalActionsBar from '../repertoire/RepertoireVocalActionsBar';
-import BatchAssignVideoModal from '../repertoire/BatchAssignVideoModal';
+// Vue principale « Mestria > Répertoire » harmonisée sur le socle partagé 2 panneaux & 3 tiroirs.
+import React, { useState, useMemo, useCallback } from 'react';
 import MestreRepertoireHeader from './MestreRepertoireHeader';
-import { cleanFirestorePayload } from '../../utils/firestoreUtils';
-import {
-  buildResolutionDictionaries,
-  resolvePieceLiveTechnicalData,
-  getPieceTablature,
-  findMatchingPreset,
-  resolvePieceTrainings
-} from '../../utils/repertoireMatcher';
-import { subscribeGroupTrainings } from '../../services/aisanceService';
-import TrainingCompactCard from '../pedagogy/TrainingCompactCard';
+import MestreSeasonFilterBar, { renderMestreItemStatus } from './MestreSeasonFilterBar';
+import { MestrePupitreMetaBadges, MestrePupitreHeaderActions } from './MestrePupitreHeaderSlots';
+import { MestreCreateCultureCard, MestreEmptyCatalogCard, MestreTopBannerSlot, MestreToastBanner } from './MestreRepertoireSlots';
+import MestreRepertoireModals from './MestreRepertoireModals';
+import RepertoireSplitLayout from '../repertoire/RepertoireSplitLayout';
+import RepertoirePieceListPanel from '../repertoire/RepertoirePieceListPanel';
+import RepertoirePupitrePanel from '../repertoire/RepertoirePupitrePanel';
+import { useRepertoireCatalog } from '../../hooks/useRepertoireCatalog';
+import { useMestreRepertoireActions } from '../../hooks/useMestreRepertoireActions';
+import { useMestreRepertoireModals } from '../../hooks/useMestreRepertoireModals';
 import { useTranslation } from '../LanguageContext';
 
 /**
- * Vue principale du Répertoire de la troupe (Direction Artistique & Mestria).
- * Architecture 100 % réactive : les données techniques (audio, tablature, signes,
- * toadas, danse et culture) sont résolues en direct depuis les hooks en mémoire vive.
- *
- * @param {string} groupId - Identifiant du groupe/association
- * @param {Object} user - Données utilisateur de session
- * @param {Object} profileData - Profil adhérent
- * @param {string} sequenceurUrl - URL de base du Séquenceur
- * @param {Object} [features] - Fonctionnalités et options activées pour le groupe
+ * Vue Direction Artistique & Mestria du Répertoire (<= 160 L utiles).
  */
-export default function MestreRepertoireView({ groupId, user: _user, profileData: _profileData, sequenceurUrl, features, onNavigateToView = null }) {
+export default function MestreRepertoireView({
+  groupId,
+  user: _user,
+  profileData = null,
+  sequenceurUrl,
+  features,
+  onNavigateToView = null
+}) {
   const { t } = useTranslation();
-  const { confirm } = useConfirm();
-  const [pieces, setPieces] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [fetchError, setFetchError] = useState(null);
-
-  // Bibliothèque des Signes du Mestre
-  const { signals } = useMestreSignals(groupId);
-  const signalsMap = useMemo(() => new Map((signals || []).map((s) => [s.id, s])), [signals]);
-
-  // Catalogues vivants des modules transversaux (Séquenceur, Dançador, Varal, Cantador)
-  const { catalogRhythms } = useSequencerRhythms(groupId);
-  const { choreographies } = useDancadorChoreographies(groupId);
-  const { toadasList, cultureDocsList } = useRepertoireVaralDocs(groupId);
-  const { toadaPacks } = useCantadorToadas(groupId);
-
-  // Filtres
-  const [seasonFilter, setSeasonFilter] = useState('saison'); // 'saison' | 'chantier' | 'archive' | 'all'
-  const [searchQuery, setSearchQuery] = useState('');
-
-  // Gestion des modales
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [pieceToEdit, setPieceToEdit] = useState(null);
-  const [isProgramModalOpen, setIsProgramModalOpen] = useState(false);
-  const [pieceToProgram, setPieceToProgram] = useState(null);
-  const [activeVideoToWatch, setActiveVideoToWatch] = useState(null);
-  const [activeSignalToZoom, setActiveSignalToZoom] = useState(null);
-  const [activeTablaturePiece, setActiveTablaturePiece] = useState(null);
-  const [pieceForCultureCreation, setPieceForCultureCreation] = useState(null);
-  const [activeCultureDocToView, setActiveCultureDocToView] = useState(null);
-  const [culturePickerData, setCulturePickerData] = useState(null);
-  const [activeToadaToView, setActiveToadaToView] = useState(null);
-  const [activeSignalsModalPiece, setActiveSignalsModalPiece] = useState(null);
-  const [isBatchVideoModalOpen, setIsBatchVideoModalOpen] = useState(false);
-  const [batchVideoInitial, setBatchVideoInitial] = useState(null);
-
-  // Synchronisation & Importation
-  const [syncingPieceId, setSyncingPieceId] = useState(null);
-  const [importingPresetId, setImportingPresetId] = useState(null);
-
-  // Notification toast
-  const [toastMsg, setToastMsg] = useState(null);
-  const showToast = (msg) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 4000);
-  };
-  const handleOpenPieceLyrics = (targetPiece) => {
-    const toada = targetPiece.activeToada || toadasList.find((x) => x.id === targetPiece.toadaDocId);
-    if (toada) setActiveToadaToView({ ...toada, piece: targetPiece });
-    else showToast(t('mestre.repertoire.errSongNotFoundOnVaral'));
-  };
-
-  // Commutateur interactif d'ouverture du répertoire aux adhérents
-  const [togglingRepertoire, setTogglingRepertoire] = useState(false);
   const isRepertoireOpen = Boolean(features?.repertoireEleves);
 
-  const handleToggleRepertoireEleves = async () => {
-    if (!groupId) return;
-    setTogglingRepertoire(true);
-    try {
-      const newValue = !isRepertoireOpen;
-      await updateDoc(doc(db, 'associations', groupId), {
-        'features.repertoireEleves': newValue
-      });
-      showToast(newValue ? '🟢 Répertoire ouvert aux adhérents !' : '🔒 Répertoire masqué aux adhérents.');
-    } catch (err) {
-      console.error('Erreur lors du basculement du statut du répertoire :', err);
-      showToast(t('mestre.repertoire.errStatusChange'));
-    } finally {
-      setTogglingRepertoire(false);
+  const [seasonFilter, setSeasonFilter] = useState('saison');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedPieceId, setSelectedPieceId] = useState(null);
+
+  const catalog = useRepertoireCatalog({ groupId, mode: 'mestre', seasonFilter, searchQuery });
+
+  const actions = useMestreRepertoireActions({
+    groupId,
+    pieces: catalog.pieces,
+    filteredPieces: catalog.filteredPieces,
+    rhythms: catalog.rhythms,
+    isRepertoireOpen,
+    onSelectPiece: setSelectedPieceId
+  });
+
+  const modalCtrl = useMestreRepertoireModals({
+    toadasList: catalog.toadasList,
+    showToast: actions.showToast,
+    t
+  });
+
+  const selectedPiece = useMemo(
+    () =>
+      catalog.filteredPieces.find((piece) => piece.id === selectedPieceId) ||
+      catalog.pieces.find((piece) => piece.id === selectedPieceId) ||
+      null,
+    [catalog.filteredPieces, catalog.pieces, selectedPieceId]
+  );
+
+  const handleImportPreset = useCallback(async (preset) => {
+    const createdId = await actions.handleImportPreset(preset);
+    if (createdId && seasonFilter !== 'all' && seasonFilter !== 'chantier') {
+      setSeasonFilter('chantier');
     }
-  };
+  }, [actions, seasonFilter]);
 
-  // Entraînements rattachés
-  const [trainings, setTrainings] = useState([]);
-  const [activeTrainingDetailsPieceId, setActiveTrainingDetailsPieceId] = useState(null);
-
-  // Écoute en temps réel des entraînements du groupe
-  useEffect(() => {
-    if (!groupId) return;
-    const unsubTrainings = subscribeGroupTrainings(groupId, setTrainings);
-    return () => unsubTrainings();
-  }, [groupId]);
-
-  // Écoute en temps réel de la collection repertoire
-  useEffect(() => {
-    if (!groupId) return;
-    setLoading(true);
-    setFetchError(null);
-
-    const colRef = collection(db, 'associations', groupId, 'repertoire');
-    const unsubscribe = onSnapshot(
-      colRef,
-      (snap) => {
-        const fetched = [];
-        snap.forEach((d) => {
-          fetched.push({ id: d.id, ...d.data() });
-        });
-        // Tri alphabétique par titre
-        fetched.sort((a, b) => (a.titre || '').localeCompare(b.titre || ''));
-        setPieces(fetched);
-        setLoading(false);
-        setFetchError(null);
-      },
-      (err) => {
-        console.error("Erreur lors de l'écoute du répertoire :", err);
-        setFetchError("Impossible d'accéder au répertoire. Vérifiez vos autorisations d'accès.");
-        setLoading(false);
-      }
-    );
-
-    return () => unsubscribe();
-  }, [groupId]);
-
-  // Construction mémoïsée des dictionnaires de résolution pour un accès instantané O(1)
-  const resolutionDicts = useMemo(() => {
-    return buildResolutionDictionaries({
-      catalogRhythms,
-      toadasList,
-      cultureDocsList,
-      choreographies,
-      toadaPacks
-    });
-  }, [catalogRhythms, toadasList, cultureDocsList, choreographies, toadaPacks]);
-
-  // Résolution vivante mémoïsée de l'ensemble des morceaux du répertoire
-  const resolvedPieces = useMemo(() => {
-    return pieces.map((piece) => resolvePieceLiveTechnicalData(piece, resolutionDicts));
-  }, [pieces, resolutionDicts]);
-
-  // Compteurs par statut de saison
-  const counts = useMemo(() => {
-    let saison = 0;
-    let chantier = 0;
-    let archive = 0;
-
-    resolvedPieces.forEach((p) => {
-      if (p.statutSaison === 'saison') saison++;
-      else if (p.statutSaison === 'chantier') chantier++;
-      else if (p.statutSaison === 'archive') archive++;
-    });
-
-    return {
-      saison,
-      chantier,
-      archive,
-      all: resolvedPieces.length
-    };
-  }, [resolvedPieces]);
-
-  // Morceaux filtrés par saison et recherche textuelle
-  const filteredPieces = useMemo(() => {
-    return resolvedPieces.filter((p) => {
-      if (seasonFilter !== 'all' && p.statutSaison !== seasonFilter) {
-        return false;
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const inTitre = (p.titre || '').toLowerCase().includes(q);
-        const inNotes = (p.notes || '').toLowerCase().includes(q);
-        const inPreset = (p.preset?.titre || p.preset?.name || '').toLowerCase().includes(q);
-        const inToada = (p.activeToada?.titre || '').toLowerCase().includes(q);
-        return inTitre || inNotes || inPreset || inToada;
-      }
-      return true;
-    });
-  }, [resolvedPieces, seasonFilter, searchQuery]);
-
-  // Détection des Presets complets du Séquenceur non encore répertoriés
-  const unlinkedPresets = useMemo(() => {
-    if (!Array.isArray(catalogRhythms) || catalogRhythms.length === 0) return [];
-
-    const fullPresets = catalogRhythms.filter(
-      (r) => r._collection === 'presets' || r.collection === 'presets'
-    );
-
-    const registeredIds = new Set(
-      pieces.map((p) => p.sequenceurId || p.sequenceurFileUrl).filter(Boolean)
-    );
-    const registeredTitles = new Set(
-      pieces.map((p) => (p.titre || '').trim().toLowerCase()).filter(Boolean)
-    );
-
-    return fullPresets.filter((preset) => {
-      if (preset.id && registeredIds.has(preset.id)) return false;
-      if (preset.jsonUrl && registeredIds.has(preset.jsonUrl)) return false;
-
-      const pTitle = (preset.titre || preset.name || '').trim().toLowerCase();
-      if (pTitle && registeredTitles.has(pTitle)) return false;
-
-      return true;
-    });
-  }, [catalogRhythms, pieces]);
-
-  // Suppression d'un morceau
-  const handleDeletePiece = async (piece) => {
-    const isOk = await confirm({
-      title: t('repertoire.btnDeletePiece'),
-      message: t('repertoire.deleteConfirm'),
-      confirmText: t('common.yesDelete'),
-      cancelText: t('common.cancel'),
-      variant: "danger"
-    });
-
-    if (!isOk) return;
-
-    try {
-      const pieceRef = doc(db, 'associations', groupId, 'repertoire', piece.id);
-      await deleteDoc(pieceRef);
-      showToast(`« ${piece.titre} » retiré du répertoire.`);
-    } catch (e) {
-      console.error("Erreur suppression morceau répertoire :", e);
-      alert(t('mestre.repertoire.errDelete'));
+  const handlePieceSaved = useCallback((saved) => {
+    if (saved?.id) setSelectedPieceId(saved.id);
+    if (saved?.statutSaison && seasonFilter !== 'all' && seasonFilter !== saved.statutSaison) {
+      setSeasonFilter(saved.statutSaison);
     }
-  };
+  }, [seasonFilter]);
 
-  // Importation en 1 clic d'un Preset Séquenceur : POINTEURS purs, 0 copie de données dérivées
-  const handleImportPreset = async (preset) => {
-    if (!groupId || !preset) return;
-    setImportingPresetId(preset.id);
-
-    try {
-      const presetVid = preset.videoUrl || preset.youtubeUrl || preset.parsedData?.metadata?.youtubeUrl || preset.parsedData?.metadata?.videoUrl || null;
-      const presetDesc = preset.histoire || preset.parsedData?.metadata?.descriptionFr || preset.parsedData?.metadata?.description || preset.parsedData?.metadata?.descriptionPt || null;
-
-      const newPieceData = {
-        groupId,
-        titre: (preset.titre || preset.name || 'Nouveau Morceau').trim(),
-        statutSaison: 'chantier',
-        etatValidation: 'a_faire',
-        notes: '',
-        videos: presetVid
-          ? [{ id: `vid_${Date.now()}`, titre: 'Vidéo Sequenciador', url: presetVid.trim() }]
-          : [],
-        signalIds: [],
-        sequenceurId: preset.id || null,
-        sequenceurType: 'presets',
-        sequenceurFileUrl:
-          preset.jsonUrl &&
-          (preset.jsonUrl.startsWith('http://') || preset.jsonUrl.startsWith('https://'))
-            ? preset.jsonUrl
-            : null,
-        audioUrl: null,
-        videoUrl: presetVid ? presetVid.trim() : null,
-        contexteHistorique: presetDesc ? presetDesc.trim() : null,
-        histoire: presetDesc ? presetDesc.trim() : null,
-        dancadorChoreoId: null,
-        toadaDocId: null,
-        cultureDocId: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
-
-      const colRef = collection(db, 'associations', groupId, 'repertoire');
-      await addDoc(colRef, cleanFirestorePayload(newPieceData));
-      showToast(`« ${newPieceData.titre} » importé dans le Répertoire (liaison vivante) !`);
-    } catch (err) {
-      console.error("Erreur lors de l'importation du preset :", err);
-      showToast(t('mestre.repertoire.errImportPiece'));
-    } finally {
-      setImportingPresetId(null);
-    }
-  };
-
-  // Raccordement / Réactualisation vivante de la référence Séquenceur
-  const handleSyncWithSequencer = async (piece) => {
-    if (!piece || !groupId) return;
-    setSyncingPieceId(piece.id);
-
-    try {
-      const match = piece.preset || findMatchingPreset(piece, catalogRhythms);
-      if (!match) {
-        showToast(`Rythme associé introuvable dans Sequenciador pour « ${piece.titre} ».`);
-        setSyncingPieceId(null);
-        return;
-      }
-
-      // Mise à jour ciblée : pointeurs d'identification et vidéo/histoire si non renseignés localement
-      const matchVid = match.videoUrl || match.youtubeUrl || match.parsedData?.metadata?.youtubeUrl || match.parsedData?.metadata?.videoUrl || null;
-      const updateData = {
-        sequenceurId: match.id || null,
-        sequenceurType: match._collection || 'presets',
-        sequenceurFileUrl:
-          match.jsonUrl && (match.jsonUrl.startsWith('http://') || match.jsonUrl.startsWith('https://'))
-            ? match.jsonUrl
-            : null,
-        updatedAt: new Date().toISOString()
-      };
-
-      if (matchVid && !piece.videoUrl) {
-        updateData.videoUrl = matchVid.trim();
-      }
-
-      // Mise à jour de sinaisDoMestre à partir du preset uniquement si aucune modification manuelle prioritaire n'est enregistrée
-      const hasManualSignals = Array.isArray(piece.sinaisDoMestre) && piece.sinaisDoMestre.length > 0;
-      if (!hasManualSignals) {
-        const presetSignals = match.sinaisDoMestre || match.parsedData?.sinaisDoMestre || match.parsedData?.metadata?.sinaisDoMestre || [];
-        if (Array.isArray(presetSignals) && presetSignals.length > 0) {
-          updateData.sinaisDoMestre = cleanFirestorePayload(presetSignals);
-        }
-      }
-
-      const pieceRef = doc(db, 'associations', groupId, 'repertoire', piece.id);
-      await updateDoc(pieceRef, cleanFirestorePayload(updateData));
-
-      showToast(`« ${piece.titre} » synchronisé avec Sequenciador !`);
-    } catch (err) {
-      console.error("Erreur lors de la synchronisation avec Sequenciador :", err);
-      showToast(t('mestre.repertoire.errSyncSequencer'));
-    } finally {
-      setSyncingPieceId(null);
-    }
-  };
-
-  // Ouverture paresseuse (lazy) de la tablature au clic
-  const handleOpenTablatureModal = (piece) => {
-    const lazyTab = getPieceTablature(piece);
-    setActiveTablaturePiece({
-      ...piece,
-      tablature: lazyTab
-    });
-  };
+  const createCultureSlot =
+    selectedPiece && !selectedPiece.hasCulture ? (
+      <MestreCreateCultureCard
+        piece={selectedPiece}
+        onCreateCulture={(piece) => modalCtrl.openModal('cultureCreate', piece)}
+      />
+    ) : null;
 
   return (
-    <div className="flex flex-col gap-5 text-left select-none w-full max-w-none">
-      {/* Toast de confirmation */}
-      {toastMsg && (
-        <div className="fixed bottom-5 right-5 z-50 p-3 bg-emerald-800 text-white text-xs font-black uppercase tracking-wider rounded shadow-[2px_2px_0px_0px_#181716] border border-emerald-900 animate-bounce">
-          ✓ {toastMsg}
-        </div>
-      )}
+    <div className="flex flex-col gap-4 text-left select-none w-full max-w-none pb-8">
+      <MestreToastBanner message={actions.toastMsg} />
 
-      {/* En-tête de section compact sur une ligne Desktop (Répertoire adhérents ouvert / Répertoire adhérents masqué) */}
       <MestreRepertoireHeader
         isRepertoireOpen={isRepertoireOpen}
-        onToggleRepertoire={handleToggleRepertoireEleves}
-        isToggling={togglingRepertoire}
-        onOpenBatchVideo={() => {
-          setBatchVideoInitial(null);
-          setIsBatchVideoModalOpen(true);
-        }}
-        onAddPiece={() => {
-          setPieceToEdit(null);
-          setIsEditModalOpen(true);
-        }}
+        onToggleRepertoire={actions.handleToggleRepertoireEleves}
+        isToggling={actions.togglingRepertoire}
+        onOpenSongbook={catalog.toadasList.length > 0 ? () => modalCtrl.openModal('songbook', true) : null}
+        onOpenBatchVideo={() => modalCtrl.openModal('batchVideo', true)}
+        onAddPiece={() => modalCtrl.openModal('edit', { open: true, piece: null })}
       />
 
-      {/* Barre de filtrage & Recherche */}
-      <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3">
-        {/* Filtres de saison */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setSeasonFilter('saison')}
-            className={`px-3 py-1.5 text-xs font-black uppercase rounded-[4px_6px_3px_5px] transition-all cursor-pointer border ${
-              seasonFilter === 'saison'
-                ? 'bg-green-700 text-white border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716]'
-                : 'bg-black/5 dark:bg-white/10 text-cordel-master-dark/70 hover:bg-black/10 border-encre-noire/20'
-            }`}
-          >
-            🟢 {t('repertoire.filterReady') || "Au programme"} ({counts.saison})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSeasonFilter('chantier')}
-            className={`px-3 py-1.5 text-xs font-black uppercase rounded-[4px_6px_3px_5px] transition-all cursor-pointer border ${
-              seasonFilter === 'chantier'
-                ? 'bg-amber-600 text-white border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716]'
-                : 'bg-black/5 dark:bg-white/10 text-cordel-master-dark/70 hover:bg-black/10 border-encre-noire/20'
-            }`}
-          >
-            🟡 {t('repertoire.filterLearning') || "En préparation"} ({counts.chantier})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSeasonFilter('archive')}
-            className={`px-3 py-1.5 text-xs font-black uppercase rounded-[4px_6px_3px_5px] transition-all cursor-pointer border ${
-              seasonFilter === 'archive'
-                ? 'bg-stone-700 text-white border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716]'
-                : 'bg-black/5 dark:bg-white/10 text-cordel-master-dark/70 hover:bg-black/10 border-encre-noire/20'
-            }`}
-          >
-            ⚪ {t('repertoire.filterArchived') || "Archives"} ({counts.archive})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSeasonFilter('all')}
-            className={`px-3 py-1.5 text-xs font-black uppercase rounded-[4px_6px_3px_5px] transition-all cursor-pointer border ${
-              seasonFilter === 'all'
-                ? 'bg-cordel-wood text-white border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716]'
-                : 'bg-black/5 dark:bg-white/10 text-cordel-master-dark/70 hover:bg-black/10 border-encre-noire/20'
-            }`}
-          >
-            {t('repertoire.filterAll') || "Tous"} ({counts.all})
-          </button>
-        </div>
-
-        {/* Barre de recherche rapide */}
-        <div className="relative w-full md:w-64">
-          <input
-            type="text"
-            placeholder={t('repertoire.searchPlaceholder') ? `🔍 ${t('repertoire.searchPlaceholder')}` : '🔍 Rechercher un morceau...'}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="theme-input w-full text-xs font-bold py-1.5 px-3 bg-cordel-bg-light border-2 border-encre-noire rounded"
+      <RepertoireSplitLayout
+        pieces={catalog.filteredPieces}
+        allPieces={catalog.pieces}
+        selectedPieceId={selectedPieceId}
+        onSelectPiece={setSelectedPieceId}
+        loading={catalog.loading}
+        hasActiveFilter={Boolean(searchQuery.trim() || seasonFilter !== 'all')}
+        topBannerSlot={
+          <MestreTopBannerSlot
+            error={catalog.error}
+            unlinkedPresets={actions.unlinkedPresets}
+            onImportPreset={handleImportPreset}
+            importingPresetId={actions.importingPresetId}
           />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 font-bold text-xs"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-      </div>
-
-      {fetchError && (
-        <div className="p-3 bg-red-100 border-2 border-[var(--color-cordel-rouge,#8b2a1a)] text-[var(--color-cordel-rouge,#8b2a1a)] rounded font-bold text-xs flex items-center gap-2">
-          <span className="text-base">⚠️</span>
-          <span>{fetchError}</span>
-        </div>
-      )}
-
-      {/* Encart des Presets complets du Séquenceur non encore répertoriés */}
-      <RepertoireUnlinkedPresetsBanner
-        unlinkedPresets={unlinkedPresets}
-        onImportPreset={handleImportPreset}
-        importingPresetId={importingPresetId}
+        }
+        emptySlot={
+          <MestreEmptyCatalogCard
+            onAddFirstPiece={() => modalCtrl.openModal('edit', { open: true, piece: null })}
+          />
+        }
+        renderListPanel={({ onSelectPiece }) => (
+          <RepertoirePieceListPanel
+            pieces={catalog.filteredPieces}
+            selectedPieceId={selectedPieceId}
+            onSelectPiece={onSelectPiece}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            mode="mestre"
+            trainings={catalog.trainings}
+            listFiltersSlot={
+              <MestreSeasonFilterBar
+                seasonFilter={seasonFilter}
+                onChangeSeason={setSeasonFilter}
+                seasonCounts={catalog.seasonCounts}
+              />
+            }
+            renderItemStatusDot={renderMestreItemStatus}
+          />
+        )}
+        renderPupitrePanel={() => (
+          <RepertoirePupitrePanel
+            piece={selectedPiece}
+            mode="mestre"
+            groupId={groupId}
+            profileData={profileData}
+            trainings={catalog.trainings}
+            signalsCatalog={catalog.mestreSignals}
+            sequenceurUrl={sequenceurUrl}
+            onOpenLyrics={modalCtrl.handleOpenLyrics}
+            onOpenToadaReveal={modalCtrl.handleOpenToadaReveal}
+            onOpenTablature={modalCtrl.handleOpenTablature}
+            onOpenSignals={(piece) => modalCtrl.openModal('signals', piece)}
+            onOpenCulture={modalCtrl.handleOpenCulture}
+            supportsExtraActionsSlot={createCultureSlot}
+            pupitreMetaBadgesSlot={<MestrePupitreMetaBadges piece={selectedPiece} />}
+            pupitreHeaderActionsSlot={
+              <MestrePupitreHeaderActions
+                piece={selectedPiece}
+                groupId={groupId}
+                syncingPieceId={actions.syncingPieceId}
+                onStatusToast={actions.showToast}
+                onSyncSequencer={actions.handleSyncWithSequencer}
+                onProgramPiece={(piece) => modalCtrl.openModal('program', piece)}
+                onEditPiece={(piece) => modalCtrl.openModal('edit', { open: true, piece })}
+                onDeletePiece={actions.handleDeletePiece}
+              />
+            }
+          />
+        )}
       />
 
-      {/* Liste principale des morceaux */}
-      {loading ? (
-        <div className="flex justify-center items-center py-16">
-          <span className="text-xs uppercase tracking-widest font-black animate-pulse opacity-60">
-            {t('mestre.repertoire.loadingRepertoire')}
-          </span>
-        </div>
-      ) : filteredPieces.length === 0 ? (
-        <CordelCard variant="default" useExtremeBorder={true} className="p-10 text-center flex flex-col items-center gap-3">
-          <span className="text-4xl">📜</span>
-          <p className="text-xs font-bold opacity-75">
-            {searchQuery
-              ? (t('repertoire.noPiecesFound') || "Aucun morceau ne correspond à votre recherche.")
-              : "Aucun morceau dans cette catégorie de répertoire."}
-          </p>
-          {!searchQuery && (
-            <CordelButton
-              type="button"
-              variant="ocre"
-              onClick={() => {
-                setPieceToEdit(null);
-                setIsEditModalOpen(true);
-              }}
-              className="py-1 px-3 text-xs font-black uppercase tracking-wider mt-1"
-            >
-              {t('mestre.repertoire.addFirstPiece')}
-            </CordelButton>
-          )}
-        </CordelCard>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {filteredPieces.map((piece) => {
-            const hasSequencer = Boolean(piece.sequenceurFileUrl || piece.sequenceurId);
-
-            return (
-              <div
-                key={piece.id}
-                className="border-2 border-encre-noire rounded-[8px_12px_9px_11px] shadow-[2.5px_2.5px_0px_0px_#181716] bg-white p-4 flex flex-col justify-between gap-3 hover:shadow-[3.5px_3.5px_0px_0px_#181716] transition-all text-left"
-              >
-                {/* Haut de la carte : Titre & Sélecteur interactif de statut */}
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-start justify-between gap-2 flex-wrap sm:flex-nowrap">
-                    <div className="flex flex-col min-w-0">
-                      <h3
-                        onClick={() => {
-                          setPieceToEdit(piece);
-                          setIsEditModalOpen(true);
-                        }}
-                        className="font-extrabold text-sm md:text-base text-encre-noire leading-tight cursor-pointer hover:text-cordel-wood hover:underline transition-colors"
-                        title={t('mestre.repertoire.clickToEditPiece')}
-                      >
-                        {piece.titre}
-                      </h3>
-                    </div>
-
-                    {/* Sélecteur modulaire immédiat : Statut Saison (Au programme / Chantier / Au frigo) + Maturité */}
-                    <RepertoirePieceStatusSelector
-                      piece={piece}
-                      groupId={groupId}
-                      onStatusChange={showToast}
-                    />
-                  </div>
-
-                  {/* Notes du Mestre */}
-                  {piece.notes && (
-                    <p className="text-[11px] text-encre-noire/80 bg-[#fdfaf2] p-2 rounded border border-dashed border-encre-noire/15 italic leading-snug">
-                      💡 {piece.notes}
-                    </p>
-                  )}
-
-                  {/* Badges des liaisons actives résolues en direct */}
-                  <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                    {piece.hasSequencer && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase rounded bg-amber-50 text-amber-900 border border-amber-300"
-                        title={piece.preset ? `Lié en direct au Preset : ${piece.preset.titre || piece.preset.name}` : 'Lié à Sequenciador'}
-                      >
-                        <span>🥁</span>
-                        <span>
-                          {piece.preset?._collection === 'presets' || piece.sequenceurType === 'presets'
-                            ? 'Preset vivant'
-                            : piece.sequenceurType === 'sections'
-                              ? 'Séquence'
-                              : 'Sequenciador'}
-                        </span>
-                      </span>
-                    )}
-
-                    {piece.hasAudio && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase rounded bg-purple-50 text-purple-900 border border-purple-300"
-                        title={piece.preset?.audioUrl ? "Audio direct de Sequenciador" : "Audio de référence lié"}
-                      >
-                        <span>🎵</span>
-                        <span>{t('mestre.repertoire.badgeAudio')}</span>
-                      </span>
-                    )}
-
-                    {piece.hasToada && (
-                      <button
-                        type="button"
-                        onClick={() => piece && handleOpenPieceLyrics(piece)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 transition-colors shadow-2xs cursor-pointer select-none"
-                        title={piece.activeToada?.titre ? `Lire les paroles : ${piece.activeToada.titre}` : 'Lire les paroles de la Toada du Varal'}
-                      >
-                        <span>🗣️</span>
-                        <span className="truncate max-w-[130px]">
-                          {piece.activeToada?.titre ? piece.activeToada.titre : 'Toada'}
-                        </span>
-                        <span className="text-[8px] opacity-70">↗</span>
-                      </button>
-                    )}
-
-                    {/* Actions vocales Cantador & Partition A4 */}
-                    <RepertoireVocalActionsBar piece={piece} groupId={groupId} isMestreView={true} isCreatorContext={true} profileData={_profileData} compact={true} />
-
-                    {(piece.hasChoreography && piece.activeChoreography) || piece.dancadorChoreoId ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          launchCrossApp(
-                            getEcosystemUrl(
-                              'dancador',
-                              `?choreoId=${encodeURIComponent(piece.dancadorChoreoId || piece.activeChoreography?.id || '')}&groupId=${encodeURIComponent(groupId || '')}`
-                            ),
-                            { appLabel: 'Dançador' }
-                          )
-                        }
-                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase rounded bg-pink-50 hover:bg-pink-100 text-pink-900 border border-pink-300 transition-colors shadow-2xs cursor-pointer select-none"
-                        title={`Ouvrir « ${piece.activeChoreography?.nom || piece.titre} » dans Dançador`}
-                      >
-                        <span>💃</span>
-                        <span className="truncate max-w-[120px]">{piece.activeChoreography?.nom || 'Dançador'}</span>
-                        <span className="text-[8px] opacity-70">↗</span>
-                      </button>
-                    ) : null}
-
-                    {piece.hasCulture && (
-                      piece.activeCultureDocs && piece.activeCultureDocs.length > 1 ? (
-                        <div className="flex flex-wrap items-center gap-1">
-                          {piece.activeCultureDocs.map((cDoc, cIdx) => (
-                            <button
-                              key={cDoc.id || cIdx}
-                              type="button"
-                              onClick={() => setActiveCultureDocToView({ ...cDoc, docs: piece.activeCultureDocs, piece })}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase rounded bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-300 transition-colors shadow-2xs cursor-pointer select-none"
-                              title={`Consulter la fiche culturelle : ${cDoc.titre || cDoc.name || 'Culture'}`}
-                            >
-                              <span>📖</span>
-                              <span className="truncate max-w-[120px]">{cDoc.titre || cDoc.name || 'Culture'}</span>
-                              <span className="text-[8px] opacity-70">↗</span>
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const docToOpen = piece.activeCultureDocs?.[0] || piece.activeCultureDoc || {
-                              id: piece.cultureDocId || (Array.isArray(piece.cultureDocIds) && piece.cultureDocIds[0]),
-                              titre: piece.titre,
-                              videoUrl: piece.activeVideoUrl || piece.videoUrl,
-                              chapitres: piece.activeHistoire ? [{ sousTitre: 'Origines & Histoire', texte: piece.activeHistoire }] : []
-                            };
-                            setActiveCultureDocToView({ ...docToOpen, docs: piece.activeCultureDocs || [docToOpen], piece });
-                          }}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase rounded bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-300 transition-colors shadow-2xs cursor-pointer select-none"
-                          title={piece.activeCultureDocs?.[0]?.titre || piece.activeCultureDoc?.titre ? `Consulter la fiche culturelle : ${piece.activeCultureDocs?.[0]?.titre || piece.activeCultureDoc?.titre}` : 'Consulter la fiche culturelle du Varal'}
-                        >
-                          <span>📖</span>
-                          <span className="truncate max-w-[130px]">{piece.activeCultureDocs?.[0]?.titre || piece.activeCultureDoc?.titre || 'Culture'}</span>
-                          <span className="text-[8px] opacity-70">↗</span>
-                        </button>
-                      )
-                    )}
-
-                    {piece.hasTablature && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase rounded bg-stone-100 text-stone-800 border border-stone-300">
-                        <span>📄</span>
-                        <span>{t('mestre.repertoire.tablatureVivante')}</span>
-                      </span>
-                    )}
-
-                    {(() => {
-                      const effectiveSignalsCount = (
-                        Array.isArray(piece.sinaisDoMestre) && piece.sinaisDoMestre.length > 0
-                          ? piece.sinaisDoMestre?.length
-                          : (Array.isArray(piece.activeSinaisDoMestre) && piece.activeSinaisDoMestre.length > 0
-                            ? piece.activeSinaisDoMestre.length
-                            : (Array.isArray(piece.signalIds) ? piece.signalIds.length : 0))
-                      );
-                      if (effectiveSignalsCount === 0) return null;
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => setActiveSignalsModalPiece(piece)}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase rounded bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 transition-colors shadow-2xs cursor-pointer select-none"
-                          title={t('mestre.repertoire.consultSignalsTitle')}
-                        >
-                          <span>🖐️</span>
-                          <span>{effectiveSignalsCount} {t('mestre.repertoire.signalBadge')}{effectiveSignalsCount > 1 ? 's' : ''}</span>
-                        </button>
-                      );
-                    })()}
-
-                    {/* Badge Entraînement si des entraînements sont rattachés au morceau */}
-                    {(() => {
-                      const pieceTrainings = resolvePieceTrainings(piece, trainings);
-                      if (pieceTrainings.length === 0) return null;
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTrainingDetailsPieceId(activeTrainingDetailsPieceId === piece.id ? null : piece.id)}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase rounded bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-400 transition-colors shadow-2xs cursor-pointer select-none"
-                          title={t('mestre.repertoire.showTrainingsTitle')}
-                        >
-                          <span>⚡</span>
-                          <span>{pieceTrainings.length} {t('mestre.repertoire.trainingSingular')}{pieceTrainings.length > 1 ? 's' : ''}</span>
-                          <span className="text-[8px] opacity-70">{activeTrainingDetailsPieceId === piece.id ? '▲' : '▼'}</span>
-                        </button>
-                      );
-                    })()}
-
-                    {!piece.hasSequencer && !piece.hasAudio && !piece.hasTablature && !piece.hasToada && !piece.hasChoreography && !piece.hasCulture && (!piece.activeSinaisDoMestre || piece.activeSinaisDoMestre.length === 0) && (
-                      <span className="text-[9.5px] italic text-encre-noire/50">
-                        {t('mestre.repertoire.autonomousBadge')}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Lecteur direct pour l'audio résolu en temps réel */}
-                  {piece.hasAudio && piece.activeAudioUrl && (
-                    <div className="w-full mt-2 pt-2 border-t border-dashed border-encre-noire/15 flex flex-col gap-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-cordel-master-dark flex items-center gap-1">
-                          <span>🎵</span>
-                          <span>{t('mestre.repertoire.referenceAudioLabel')}</span>
-                        </span>
-                        {piece.preset?.audioUrl ? (
-                          <span className="text-[8.5px] text-amber-800 font-bold lowercase">{t('mestre.repertoire.directSequencer')}</span>
-                        ) : piece.activeToada?.audioUrl ? (
-                          <span className="text-[8.5px] text-emerald-800 font-bold lowercase">{t('mestre.repertoire.directToada')}</span>
-                        ) : null}
-                      </div>
-                      <audio controls src={piece.activeAudioUrl} className="w-full mt-1.5 h-7 rounded border border-encre-noire/10" preload="none" />
-                    </div>
-                  )}
-
-                  {/* Lecteur vidéo multi-pupitres avec smart-default adhérent */}
-                  <PieceVideoSection
-                    videos={piece.videos}
-                    defaultVideoUrl={piece.activeVideoUrl || piece.videoUrl}
-                    userInstrument={_profileData?.instrumentPrincipal || _profileData?.instrument}
-                  />
-
-                  {/* Signes du Mestre réels associés (vignettes propres : nom + consigne, sans identifiant brut) */}
-                  {(() => {
-                    const realSignals = [];
-                    const seen = new Set();
-                    const isPieceSequenced = Boolean(piece.hasSequencer || piece.sequenceurId || piece.sequenceurFileUrl);
-
-                    const addSig = (sig, customMesure = null) => {
-                      if (!sig) return;
-                      const nom = (sig.name || sig.nom || '').trim();
-                      // Filtrer strictement les identifiants bruts Firestore non résolus ou les faux signaux
-                      if (!nom || /^[a-zA-Z0-9_-]{16,}$/.test(nom) || nom.toLowerCase().startsWith('signe ')) return;
-                      const sid = sig.id || sig.signalId || nom;
-                      // Si le morceau n'est pas séquencé, ignorer complètement le numéro de mesure
-                      const m = isPieceSequenced ? (customMesure ?? sig.mesure ?? sig.bar ?? null) : null;
-                      // Déduplication : si non séquencé, strictement par sid/nom. Si séquencé, par sid_mesure.
-                      const dedupeKey = isPieceSequenced ? `${sid}_${m || ''}` : `${sid}`;
-                      if (seen.has(dedupeKey)) return;
-                      seen.add(dedupeKey);
-
-                      realSignals.push({
-                        id: sid,
-                        nom,
-                        name: nom,
-                        mesure: m,
-                        consigne: (sig.consigne || sig.action || sig.description || '').trim(),
-                        imageUrl: sig.imageUrl || null
-                      });
-                    };
-
-                    const rawSinais = Array.isArray(piece.sinaisDoMestre) && piece.sinaisDoMestre.length > 0
-                      ? piece.sinaisDoMestre
-                      : (Array.isArray(piece.activeSinaisDoMestre) ? piece.activeSinaisDoMestre : []);
-
-                    rawSinais.forEach((item) => {
-                      const sid = typeof item === 'object' && item !== null ? (item.signalId || item.id) : String(item);
-                      const m = typeof item === 'object' && item !== null ? (item.mesure ?? item.bar ?? item.barIndex) : null;
-                      const match = sid ? signalsMap.get(sid) : null;
-                      if (match) {
-                        addSig({ ...match, ...item, imageUrl: match.imageUrl || item.imageUrl, consigne: item.consigne || match.consigne }, m);
-                      } else if (typeof item === 'object' && item !== null && (item.name || item.nom)) {
-                        addSig(item, m);
-                      }
-                    });
-
-                    // Rétrocompatibilité : uniquement si rawSinais était vide
-                    if (rawSinais.length === 0 && Array.isArray(piece.signalIds)) {
-                      piece.signalIds.forEach((id) => {
-                        const match = signalsMap.get(id);
-                        if (match) addSig(match);
-                      });
-                    }
-
-                    if (realSignals.length === 0) return null;
-
-                    return (
-                      <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                        <span className="text-[9px] font-black uppercase tracking-wider text-cordel-master-dark/70 mr-0.5">
-                          {t('mestre.repertoire.signalsLabel')}
-                        </span>
-                        {realSignals.map((sig, idx) => (
-                          <button
-                            key={`${sig.id}_${sig.mesure || idx}`}
-                            type="button"
-                            onClick={() => setActiveSignalToZoom(sig)}
-                            className="inline-flex items-center gap-2 p-1.5 pr-2.5 rounded-[4px_6px_3px_5px] bg-amber-50 hover:bg-amber-100/90 text-amber-950 border border-amber-300 transition-all cursor-pointer shadow-sm select-none text-left"
-                            title={`Agrandir le geste : ${sig.name}${sig.consigne ? ` — Consigne : ${sig.consigne}` : ''}`}
-                          >
-                            <div className="w-6 h-6 rounded bg-stone-900 shrink-0 overflow-hidden flex items-center justify-center border border-encre-noire/20">
-                              {sig.imageUrl ? (
-                                <img src={sig.imageUrl} alt={sig.name} className="w-full h-full object-cover" />
-                              ) : (
-                                <span className="text-[10px]">✋</span>
-                              )}
-                            </div>
-                            <div className="flex flex-col min-w-0">
-                              <div className="flex items-center gap-1">
-                                {isPieceSequenced && sig.mesure && (
-                                  <span className="text-[8.5px] font-black text-cordel-wood uppercase">
-                                    M.{sig.mesure}
-                                  </span>
-                                )}
-                                <span className="text-[9.5px] font-extrabold truncate max-w-[110px]">{sig.name}</span>
-                              </div>
-                              {sig.consigne && (
-                                <span className="text-[8.5px] text-stone-600 font-medium truncate max-w-[130px] italic leading-tight">
-                                  {sig.consigne}
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-[8.5px] opacity-40 ml-0.5">🔍</span>
-                          </button>
-                        ))}
-                      </div>
-                    );
-                  })()}
-
-
-                  {/* Volet déplié : Entraînements rattachés */}
-                  {(() => {
-                    const pieceTrainings = resolvePieceTrainings(piece, trainings);
-                    if (activeTrainingDetailsPieceId !== piece.id || pieceTrainings.length === 0) return null;
-
-                    return (
-                      <div className="w-full mt-3 p-3 bg-amber-50/70 border border-dashed border-amber-300 rounded-[4px_6px_3px_5px] flex flex-col gap-2.5 text-left">
-                        <div className="flex items-center justify-between border-b border-dashed border-amber-300/60 pb-1.5">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-amber-950 flex items-center gap-1.5">
-                            <span>⚡</span>
-                            <span>{t('mestre.repertoire.trainingsPrefix')}{pieceTrainings.length})</span>
-                          </span>
-                          <span className="text-[9px] text-amber-900/70 font-bold">
-                            {t('mestre.repertoire.sequencerBadge')}
-                          </span>
-                        </div>
-                        <TrainingCompactCard
-                          trainings={pieceTrainings}
-                          sequenceurUrl={sequenceurUrl}
-                          profileData={_profileData}
-                          mode="repertoire"
-                        />
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                {/* Bas de la carte : Barre d'actions responsive */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-3 border-t border-dashed border-cordel-master-dark/15 mt-1">
-                  {/* Boutons d'accès et de synchronisation Séquenceur */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {hasSequencer ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const targetSeqId = piece.sequenceurId || piece.preset?.id || piece.id;
-                          launchGlobalSequencer(targetSeqId, { baseUrl: sequenceurUrl });
-                        }}
-                        className="text-[10px] font-black uppercase tracking-wider text-cordel-wood hover:underline inline-flex items-center gap-1.5 bg-transparent border-none p-0 cursor-pointer font-extrabold w-fit shrink-0"
-                        title={t('repertoire.tooltipListenSequencer')}
-                      >
-                        <span>🥁</span>
-                        <span>{t('repertoire.btnListenSequencer')}</span>
-                      </button>
-                    ) : null}
-
-                    {/* Bouton de synchronisation / rattachement au Séquenceur */}
-                    <button
-                      type="button"
-                      disabled={syncingPieceId === piece.id}
-                      onClick={() => handleSyncWithSequencer(piece)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] bg-stone-100 hover:bg-stone-200 text-stone-800 border border-encre-noire/25 cursor-pointer shadow-2xs transition-all active:translate-y-[0.5px] disabled:opacity-50 select-none"
-                      title={piece.sequenceurId ? "Synchroniser les références et données vives de Sequenciador" : "Lier automatiquement au Preset Sequenciador correspondant"}
-                    >
-                      <span className={syncingPieceId === piece.id ? 'animate-spin inline-block' : ''}>🔄</span>
-                      <span>
-                        {syncingPieceId === piece.id
-                          ? (t('common.saving') || 'Synchronisation...')
-                          : piece.sequenceurId
-                            ? t('mestre.btnSynchronize')
-                            : t('mestre.btnLinkSequenceur')}
-                      </span>
-                    </button>
-                  </div>
-
-                  {/* Actions rapides */}
-                  <div className="flex items-center gap-1.5 flex-wrap justify-end sm:justify-end sm:ml-auto">
-                    {/* Bouton Tablature avec calcul paresseux (lazy) à la demande */}
-                    {piece.hasTablature && (
-                      <CordelButton
-                        type="button"
-                        variant="default"
-                        useExtremeBorder={false}
-                        onClick={() => handleOpenTablatureModal(piece)}
-                        className="py-1 px-2 text-[9.5px] uppercase tracking-wider font-black bg-stone-100 hover:bg-stone-200 border border-encre-noire/25 text-encre-noire flex items-center gap-1 shrink-0"
-                        title={t('mestre.repertoire.consultTablatureTitle')}
-                      >
-                        <span>📄</span>
-                        <span>{t('mestre.repertoire.tablatureBadge')}</span>
-                      </CordelButton>
-                    )}
-
-                    {/* Bouton consultation Toada (Chant & Paroles) */}
-                    {piece.hasToada && (
-                      <CordelButton
-                        type="button"
-                        variant="default"
-                        useExtremeBorder={false}
-                        onClick={() => piece && handleOpenPieceLyrics(piece)}
-                        className="py-1 px-2 text-[9.5px] uppercase tracking-wider font-black bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-950 flex items-center gap-1 shrink-0"
-                        title={piece.activeToada?.titre ? `Lire les paroles de « ${piece.activeToada.titre} »` : "Lire les paroles du chant associé (Toada du Varal)"}
-                      >
-                        <span>🗣️</span>
-                        <span>{t('mestre.repertoire.toadaBadge')}</span>
-                      </CordelButton>
-                    )}
-
-                    {/* Actions rapides Cantador & Partition A4 */}
-                    <RepertoireVocalActionsBar piece={piece} groupId={groupId} isMestreView={true} isCreatorContext={true} profileData={_profileData} compact={true} />
-
-                    {/* Bouton consultation Fiche Varal Culture liée ou passerelle de création */}
-                    {piece.hasCulture ? (
-                      piece.activeCultureDocs && piece.activeCultureDocs.length > 1 ? (
-                        <CordelButton
-                          type="button"
-                          variant="default"
-                          useExtremeBorder={false}
-                          onClick={() => setCulturePickerData({ piece, docs: piece.activeCultureDocs })}
-                          className="py-1 px-2 text-[9.5px] uppercase tracking-wider font-black bg-blue-50 hover:bg-blue-100 border border-blue-300 text-blue-950 flex items-center gap-1 shrink-0"
-                          title={t('mestre.repertoire.consultCultureSheetsTitle')}
-                        >
-                          <span>📖</span>
-                          <span>{piece.activeCultureDocs.length} {t('mestre.repertoire.cultureSheetsBadge')}</span>
-                        </CordelButton>
-                      ) : (
-                        <CordelButton
-                          type="button"
-                          variant="default"
-                          useExtremeBorder={false}
-                          onClick={() => {
-                            const docToOpen = piece.activeCultureDocs?.[0] || piece.activeCultureDoc || {
-                              id: piece.cultureDocId || (Array.isArray(piece.cultureDocIds) && piece.cultureDocIds[0]),
-                              titre: piece.titre,
-                              videoUrl: piece.activeVideoUrl || piece.videoUrl,
-                              chapitres: piece.activeHistoire ? [{ sousTitre: 'Origines & Histoire', texte: piece.activeHistoire }] : []
-                            };
-                            setActiveCultureDocToView({ ...docToOpen, docs: piece.activeCultureDocs || [docToOpen], piece });
-                          }}
-                          className="py-1 px-2 text-[9.5px] uppercase tracking-wider font-black bg-blue-50 hover:bg-blue-100 border border-blue-300 text-blue-950 flex items-center gap-1 shrink-0"
-                          title={t('mestre.repertoire.consultSingleCultureTitle')}
-                        >
-                          <span>📖</span>
-                          <span>{t('mestre.repertoire.singleCultureBadge')}</span>
-                        </CordelButton>
-                      )
-                    ) : (
-                      /* Bouton de passerelle Contexte & Histoire vers la fiche culture */
-                      <CordelButton
-                        type="button"
-                        variant="default"
-                        useExtremeBorder={false}
-                        onClick={() => setPieceForCultureCreation(piece)}
-                        className="py-1 px-2 text-[9.5px] uppercase tracking-wider font-black bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 flex items-center gap-1 shrink-0"
-                        title={t('mestre.repertoire.createCultureFromContextTitle')}
-                      >
-                        <span>➕</span>
-                        <span>{t('mestre.repertoire.singleCultureBadge')}</span>
-                      </CordelButton>
-                    )}
-
-                    <CordelButton
-                      type="button"
-                      variant="ocre"
-                      useExtremeBorder={false}
-                      onClick={() => {
-                        setPieceToProgram(piece);
-                        setIsProgramModalOpen(true);
-                      }}
-                      className="py-1 px-2 text-[9.5px] uppercase tracking-wider font-black shrink-0"
-                      title={t('mestre.repertoire.addToProgramTitle')}
-                    >
-                      {t('mestre.repertoire.btnProgram')}
-                    </CordelButton>
-
-                    <CordelButton
-                      type="button"
-                      variant="default"
-                      useExtremeBorder={false}
-                      onClick={() => {
-                        setPieceToEdit(piece);
-                        setIsEditModalOpen(true);
-                      }}
-                      className="py-1 px-2 text-[9.5px] uppercase tracking-wider font-black bg-stone-100 hover:bg-stone-200 border border-encre-noire/20 shrink-0"
-                      title={t('mestre.repertoire.editPieceInfoTitle')}
-                    >
-                      ✏️
-                    </CordelButton>
-
-                    <CordelButton
-                      type="button"
-                      variant="rouge"
-                      useExtremeBorder={false}
-                      onClick={() => handleDeletePiece(piece)}
-                      className="py-1 px-2 text-[9.5px] uppercase tracking-wider font-black shrink-0"
-                      title={t('repertoire.btnDeletePiece')}
-                    >
-                      🗑️
-                    </CordelButton>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Modale d'ajout / modification */}
-      <RepertoirePieceModal
-        isOpen={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
+      <MestreRepertoireModals
         groupId={groupId}
-        pieceToEdit={pieceToEdit}
-        piecesList={filteredPieces && filteredPieces.length > 0 ? filteredPieces : pieces}
-        onNavigatePiece={(nextPiece) => setPieceToEdit(nextPiece)}
-        onSaveSuccess={(saved) => {
-          showToast(`Morceau « ${saved.titre} » enregistré.`);
-        }}
+        profileData={profileData}
+        pieces={catalog.pieces}
+        filteredPieces={catalog.filteredPieces}
+        toadasList={catalog.toadasList}
+        modalCtrl={modalCtrl}
+        onSelectPiece={setSelectedPieceId}
+        onPieceSaved={handlePieceSaved}
+        onNavigateToView={onNavigateToView}
+        showToast={actions.showToast}
       />
-
-      {/* Modale d'injection dans l'Agenda */}
-      <ProgramPieceModal
-        isOpen={isProgramModalOpen}
-        onClose={() => setIsProgramModalOpen(false)}
-        groupId={groupId}
-        piece={pieceToProgram}
-        onSuccess={(_event, _item) => {
-          showToast(t('repertoire.programPieceSuccess'));
-        }}
-      />
-
-      {/* Modale d'affectation par lot de vidéo */}
-      <BatchAssignVideoModal
-        isOpen={isBatchVideoModalOpen}
-        onClose={() => setIsBatchVideoModalOpen(false)}
-        initialVideo={batchVideoInitial}
-        piecesList={pieces}
-        groupId={groupId}
-        onSuccess={(count) => {
-          showToast(t('repertoire.batchAssignSuccess', { count }));
-        }}
-      />
-
-
-      {/* Modale de lecture vidéo Cordel */}
-      <RepertoireVideoModal
-        isOpen={Boolean(activeVideoToWatch)}
-        onClose={() => setActiveVideoToWatch(null)}
-        video={activeVideoToWatch}
-      />
-
-      {/* Modale de zoom sur le geste du Mestre */}
-      <SignalZoomModal
-        isOpen={Boolean(activeSignalToZoom)}
-        onClose={() => setActiveSignalToZoom(null)}
-        signal={activeSignalToZoom}
-      />
-
-      {/* Modale de consultation et d'impression de la tablature */}
-      <TablatureModal
-        isOpen={Boolean(activeTablaturePiece)}
-        onClose={() => setActiveTablaturePiece(null)}
-        piece={activeTablaturePiece}
-      />
-
-      {/* Modale passerelle vers le Varal Culture */}
-      <CreateCultureFicheModal
-        isOpen={Boolean(pieceForCultureCreation)}
-        onClose={() => setPieceForCultureCreation(null)}
-        groupId={groupId}
-        piece={pieceForCultureCreation}
-        onSuccess={(newCultureId) => {
-          if (pieceForCultureCreation) {
-            setPieces((prev) =>
-              prev.map((p) => {
-                if (p.id !== pieceForCultureCreation.id) return p;
-                const existingIds = Array.isArray(p.cultureDocIds)
-                  ? p.cultureDocIds
-                  : (p.cultureDocId ? [p.cultureDocId] : []);
-                const updatedIds = Array.from(new Set([...existingIds, newCultureId]));
-                return {
-                  ...p,
-                  cultureDocIds: updatedIds,
-                  cultureDocId: updatedIds[0] || newCultureId
-                };
-              })
-            );
-            showToast(`Fiche culture créée sur le Varal et liée à « ${pieceForCultureCreation.titre} » !`);
-          }
-          setPieceForCultureCreation(null);
-        }}
-      />
-
-      {/* Modale de sélection lorsqu'un morceau possède plusieurs fiches culturelles */}
-      {culturePickerData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60 backdrop-blur-xs select-none">
-          <div className="relative w-full max-w-[460px] bg-cordel-bg p-4 rounded-lg shadow-2xl border-2 border-encre-noire text-left">
-            <div className="flex justify-between items-center border-b-2 border-dashed border-cordel-master-dark/20 pb-2 mb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-lg">📖</span>
-                <span className="text-xs font-black uppercase text-cordel-wood tracking-wider">
-                  {t('mestre.repertoire.cultureSheetsModalHeading')} {culturePickerData.piece?.titre}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCulturePickerData(null)}
-                className="w-6 h-6 rounded-full bg-encre-noire text-white font-bold text-xs flex items-center justify-center hover:bg-red-700 cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-            <p className="text-xs text-cordel-master-dark/80 mb-3 font-semibold">
-              {t('mestre.repertoire.selectCultureToConsult')}
-            </p>
-            <div className="flex flex-col gap-2 max-h-[60vh] overflow-y-auto">
-              {culturePickerData.docs.map((docItem, idx) => (
-                <button
-                  key={docItem.id || idx}
-                  type="button"
-                  onClick={() => {
-                    setActiveCultureDocToView({
-                      ...docItem,
-                      docs: culturePickerData.docs,
-                      piece: culturePickerData.piece
-                    });
-                    setCulturePickerData(null);
-                  }}
-                  className="flex items-center justify-between p-2.5 rounded bg-blue-50 hover:bg-blue-100 border border-blue-300 text-blue-950 font-bold text-xs cursor-pointer transition-all shadow-xs text-left"
-                >
-                  <span className="flex items-center gap-2 truncate">
-                    <span>📖</span>
-                    <span className="truncate">{docItem.titre || docItem.name || 'Fiche Culture'}</span>
-                  </span>
-                  <span className="text-[10px] text-blue-700 underline shrink-0 font-black">{t('mestre.repertoire.btnConsultExternal')}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modale d'apprentissage Culture du Varal */}
-      {activeCultureDocToView && (
-        <PieceCultureModal
-          isOpen={Boolean(activeCultureDocToView)}
-          onClose={() => setActiveCultureDocToView(null)}
-          cultureDocs={activeCultureDocToView?.docs || [activeCultureDocToView]}
-          initialDocId={activeCultureDocToView?.id}
-          piece={activeCultureDocToView?.piece}
-          groupId={groupId}
-          profileData={_profileData}
-          isCreatorContext={true}
-          onNavigateToView={onNavigateToView}
-        />
-      )}
-
-      {/* Modale d'apprentissage Paroles (Chant & Paroles) */}
-      {activeToadaToView && (
-        <PieceLyricsModal
-          isOpen={Boolean(activeToadaToView)}
-          onClose={() => setActiveToadaToView(null)}
-          song={activeToadaToView}
-          piece={activeToadaToView?.piece}
-          groupId={groupId}
-          profileData={_profileData}
-          isCreatorContext={true}
-          onNavigateToView={onNavigateToView}
-        />
-      )}
-
-      {/* Modale des Signes du Mestre (Aide-mémoire) */}
-      {activeSignalsModalPiece && (
-        <PieceSignalsModal
-          isOpen={Boolean(activeSignalsModalPiece)}
-          onClose={() => setActiveSignalsModalPiece(null)}
-          piece={activeSignalsModalPiece}
-          groupId={groupId}
-          profileData={_profileData}
-        />
-      )}
     </div>
   );
 }

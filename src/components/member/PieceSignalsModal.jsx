@@ -12,7 +12,8 @@ export default function PieceSignalsModal({
   onClose,
   piece,
   groupId = null,
-  profileData = null
+  profileData = null,
+  onZoomSignal = null
 }) {
   const { t } = useTranslation();
   const { signals: catalogSignals = [] } = useMestreSignals(groupId);
@@ -108,7 +109,17 @@ export default function PieceSignalsModal({
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {resolvedSignals.map((sig) => (
-                <div key={sig.id} className="p-3 rounded bg-white border-2 border-encre-noire/20 flex gap-3 items-center shadow-2xs">
+                <div
+                  key={sig.id}
+                  onClick={() =>
+                    onZoomSignal &&
+                    onZoomSignal({ ...sig, name: sig.nom, description: sig.consigne })
+                  }
+                  title={onZoomSignal ? `${t('mestre.repertoire.zoomSignalTitle')} : ${sig.nom}` : undefined}
+                  className={`p-3 rounded bg-white border-2 border-encre-noire/20 flex gap-3 items-center shadow-2xs ${
+                    onZoomSignal ? 'cursor-pointer hover:border-cordel-wood transition-colors' : ''
+                  }`}
+                >
                   <div className="shrink-0 w-16 h-16 rounded border border-encre-noire/15 overflow-hidden flex items-center justify-center bg-stone-50">
                     {sig.imageUrl ? <img src={sig.imageUrl} alt={sig.nom} className="w-full h-full object-contain p-1" loading="lazy" /> : <span className="text-2xl">✋</span>}
                   </div>
@@ -117,6 +128,7 @@ export default function PieceSignalsModal({
                     <h4 className="text-xs sm:text-sm font-black text-encre-noire truncate uppercase">{sig.nom}</h4>
                     {sig.consigne && <p className="text-[11px] text-stone-600 italic line-clamp-3 leading-tight">{sig.consigne}</p>}
                   </div>
+                  {onZoomSignal && <span className="text-xs opacity-50 shrink-0">🔍</span>}
                 </div>
               ))}
             </div>

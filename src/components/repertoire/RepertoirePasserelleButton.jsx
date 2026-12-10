@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { useTranslation } from '../LanguageContext';
+import { openPieceInRepertoire } from '../../utils/repertoireNavigationUtils';
 
 /**
  * Bouton passerelle Varal ➔ Répertoire (< 110 lignes).
@@ -57,28 +58,10 @@ export default function RepertoirePasserelleButton({
 
   const handleClick = (e) => {
     e.stopPropagation();
-
-    // 1. Émission d'événement global
-    window.dispatchEvent(
-      new CustomEvent('open-repertoire-piece', {
-        detail: { pieceId: matchedPiece.id, piece: matchedPiece }
-      })
-    );
-
-    // 2. Mise à jour de l'URL
-    try {
-      const searchParams = new URLSearchParams(window.location.search);
-      searchParams.set('tab', 'repertoire');
-      searchParams.set('pieceId', matchedPiece.id);
-      window.history.pushState({}, '', `${window.location.pathname}?${searchParams.toString()}`);
-    } catch {
-      // Ignorer si indisponible
-    }
-
-    // 3. Callback de routage interne
-    if (onNavigateToView) {
-      onNavigateToView('repertoire', { pieceId: matchedPiece.id });
-    }
+    openPieceInRepertoire(matchedPiece.id, {
+      piece: matchedPiece,
+      onNavigateToView
+    });
   };
 
   return (

@@ -12,6 +12,7 @@ import { useTranslation } from './LanguageContext';
 import { useEventRSVP, checkRegistrationDeadlinePassed } from '../hooks/useEventRSVP';
 import { useEventCarpool, calculateCarStatus } from '../hooks/useEventCarpool';
 import { useEventSetlist } from '../hooks/useEventSetlist';
+import { normalizeSetlistArray } from '../utils/setlistItemNormalizer';
 import useConfirm from '../hooks/useConfirm';
 
 import { DEFAULT_CUSTOM_CATEGORIES, resolveCategory, isUserCategoryMatchingEvent } from '../utils/categoryUtils';
@@ -224,10 +225,10 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   useHardwareBack(() => setIsMoreMenuOpen(false), Boolean(isMoreMenuOpen));
 
   const {
-    setlist, newMorceauTitre, setNewMorceauTitre, selectedCatalogRhythmUrl, setSelectedCatalogRhythmUrl,
-    setNewMorceauJsonFile, fileInputKey, newMorceauNotes, setNewMorceauNotes, updatingSetlist,
-    handleAddMorceau, handleAddRepertoirePiece, handleRemoveMorceau, handleAddDancadorChoreo,
-    handleRemoveDancadorChoreo, dancadorChoreoIds
+    setlist, newMorceauTitre, setNewMorceauTitre,
+    newMorceauNotes, setNewMorceauNotes, updatingSetlist,
+    handleAddMorceau, handleAddRepertoirePiece, handleRemoveMorceau, handleMoveMorceau,
+    handleAddDancadorChoreo, handleRemoveDancadorChoreo, dancadorChoreoIds
   } = useEventSetlist(event);
 
   const [assocSequenceurUrl, setAssocSequenceurUrl] = useState('');
@@ -1041,24 +1042,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
         latitude: editForm.latitude ? Number(editForm.latitude) : null,
         longitude: editForm.longitude ? Number(editForm.longitude) : null,
         linkedPatterns: editForm.linkedPatterns || [],
-        setlist: (editForm.setlist || []).map((item) => ({
-          id: item.id || item.pieceId,
-          pieceId: item.pieceId || item.id,
-          repertoireId: item.repertoireId || item.pieceId || item.id,
-          titre: (item.titre || '').trim(),
-          notes: (item.notes || '').trim(),
-          sequenceurId: item.sequenceurId || null,
-          sequenceurType: item.sequenceurType || null,
-          sequenceurFileUrl: item.sequenceurFileUrl || item.jsonUrl || null,
-          jsonUrl: item.jsonUrl || item.sequenceurFileUrl || null,
-          audioUrl: item.audioUrl || null,
-          toadaDocId: item.toadaDocId || null,
-          cultureDocId: item.cultureDocId || null,
-          cultureDocIds: Array.isArray(item.cultureDocIds) ? item.cultureDocIds : (item.cultureDocId ? [item.cultureDocId] : []),
-          dancadorChoreoId: item.dancadorChoreoId || null,
-          videos: Array.isArray(item.videos) ? item.videos : [],
-          signalIds: Array.isArray(item.signalIds) ? item.signalIds : []
-        })),
+        setlist: normalizeSetlistArray(editForm.setlist),
         specialiteAtelier: (editForm.type === 'atelier' || editForm.type === 'stage') ? (editForm.specialiteAtelier || 'general') : null,
         programmeFabrication: (editForm.type === 'atelier' || editForm.type === 'stage') && editForm.specialiteAtelier === 'fabrication' ? (editForm.programmeFabrication || null) : null,
         formatJeu: editForm.formatJeu || 'scene',
@@ -1885,6 +1869,10 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                 effectiveUserTags={effectiveUserTags} tagsDisponibles={tagsDisponibles}
                 pupitresList={pupitresList} linkedInstruments={linkedInstruments}
                 workshopPollOtherPupitresPolicy={workshopPollOtherPupitresPolicy}
+                setlist={setlist}
+                groupId={resolvedGroupId}
+                onOpenProgramTab={() => handleSelectTab('program')}
+                onCloseEventDetails={onClose}
                 onToast={(msg) => { setToastMessage(msg); setTimeout(() => setToastMessage(null), 3500); }}
               />
             )}
@@ -1948,14 +1936,14 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                 event={sanitizedEvent} activeEvent={activeEvent} user={user} profileData={profileData}
                 groupId={resolvedGroupId} isAuthorized={isAuthorized} currentConfig={currentConfig}
                 allUsers={effectiveAllUsers} t={t} setlist={setlist} updatingSetlist={updatingSetlist}
-                handleRemoveMorceau={handleRemoveMorceau} assocSequenceurUrl={assocSequenceurUrl}
+                handleRemoveMorceau={handleRemoveMorceau} handleMoveMorceau={handleMoveMorceau}
+                assocSequenceurUrl={assocSequenceurUrl}
                 handleAddMorceau={handleAddMorceau} handleAddRepertoirePiece={handleAddRepertoirePiece}
                 newMorceauTitre={newMorceauTitre} setNewMorceauTitre={setNewMorceauTitre}
-                selectedCatalogRhythmUrl={selectedCatalogRhythmUrl} setSelectedCatalogRhythmUrl={setSelectedCatalogRhythmUrl}
-                fileInputKey={fileInputKey} setNewMorceauJsonFile={setNewMorceauJsonFile}
                 newMorceauNotes={newMorceauNotes} setNewMorceauNotes={setNewMorceauNotes}
                 dancadorChoreoIds={dancadorChoreoIds} handleAddDancadorChoreo={handleAddDancadorChoreo}
                 handleRemoveDancadorChoreo={handleRemoveDancadorChoreo} onGoToStageLayoutEditor={onGoToStageLayoutEditor}
+                onCloseEventDetails={onClose}
               />
             )}
 
@@ -1970,6 +1958,10 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                 onEdit={() => setIsEditingEvent(true)} onDelete={handleDeleteEvent}
                 allUsers={effectiveAllUsers} pupitresList={pupitresList} linkedInstruments={linkedInstruments}
                 workshopPollOtherPupitresPolicy={workshopPollOtherPupitresPolicy}
+                setlist={setlist}
+                groupId={resolvedGroupId}
+                onOpenProgramTab={() => handleSelectTab('program')}
+                onCloseEventDetails={onClose}
                 onToast={(msg) => { setToastMessage(msg); setTimeout(() => setToastMessage(null), 3500); }}
                 t={t}
               />

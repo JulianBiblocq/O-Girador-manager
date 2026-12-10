@@ -1,38 +1,23 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { collection, query, where, onSnapshot, getDocs } from 'firebase/firestore';
-import { ref, listAll, getDownloadURL } from 'firebase/storage';
-import { db, storage, auth } from '../firebase';
+import { db, auth } from '../firebase';
 import { canonicalizeGroupId, buildGroupQueryVariants } from '../utils/tenantUtils';
-import { decompressSequencerData, extractSequencerPresetMeta } from '../utils/sequencerPresetMetaHelper';
+import {
+  isTestOrE2ESequence,
+  processSequencerDoc,
+  processAudioMasterDoc,
+  buildSortedSequencerCatalog
+} from '../utils/sequencerDocProcessor';
+import { loadSequencerStorageFiles } from '../utils/sequencerStorageLoader';
 
-/**
- * Vérifie si un morceau ou une séquence est un artefact issu de tests automatisés (E2E)
- * pour éviter de polluer les catalogues et classeurs artistiques.
- *
- * @param {Object} item - Ressource musicale
- * @returns {boolean}
- */
-export function isTestOrE2ESequence(item) {
-  if (!item) return false;
-  const id = String(item.id || '').toLowerCase();
-  const title = String(item.title || item.titre || item.name || '').toLowerCase();
-  const combined = `${id} ${title}`;
-  return (
-    combined.includes('e2e test') ||
-    combined.includes('e2e_test') ||
-    combined.includes('teste2e') ||
-    combined.includes('test eleve') ||
-    combined.includes('test élève')
-  );
-}
+export { isTestOrE2ESequence };
 
 /**
  * Hook unifié pour récupérer l'ensemble des morceaux, motifs (patterns),
- * sections et préréglages (presets) du Séquenceur O Girador, qu'ils proviennent
- * de Firestore (collections patterns, sections, presets) ou de Firebase Storage
- * (documents/${groupId}/sequencer), sans exclure les créations privées de l'association.
+ * sections et préréglages (presets) de Sequenciador O Girador, qu'ils proviennent
+ * de Firestore ou de Firebase Storage, sans exclure les créations privées de l'association.
  *
- * @param {string} groupId - Identifiant de l'association
+ * @param {string} rawGroupId - Identifiant de l'association
  * @returns {{ rhythms: Array, loading: boolean, error: any, refresh: Function }}
  */
 export function useSequencerFirestoreData(rawGroupId) {
@@ -40,7 +25,6 @@ export function useSequencerFirestoreData(rawGroupId) {
   const [rhythms, setRhythms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
   const unsubsRef = useRef([]);
 
   const cleanupListeners = useCallback(() => {
@@ -66,263 +50,94 @@ export function useSequencerFirestoreData(rawGroupId) {
       const canonicalGroup = canonicalizeGroupId(groupId) || groupId.toLowerCase();
       const groupVariants = buildGroupQueryVariants(groupId);
 
-      // 1. Résolution exhaustive des identifiants membres de l'association
+      // 1. Résolution des identifiants membres et découpage par lots de 10 (limite Firestore 'in')
       const memberIdsSet = new Set();
+      if (auth.currentUser?.uid) memberIdsSet.add(auth.currentUser.uid);
 
-      // Utilisateur actuellement connecté (Mestre ou animateur en session)
-      const currentUid = auth.currentUser?.uid;
-      if (currentUid) {
-        memberIdsSet.add(currentUid);
-      }
-
-      // Adhérents enregistrés dans la collection users pour ce groupe
       if (canonicalGroup) {
         try {
-          const qUsers = query(collection(db, 'users'), where('groupId', '==', canonicalGroup));
-          const usersSnap = await getDocs(qUsers);
+          const usersSnap = await getDocs(
+            query(collection(db, 'users'), where('groupId', '==', canonicalGroup))
+          );
           usersSnap.docs.forEach((d) => memberIdsSet.add(d.id));
         } catch (userErr) {
-          console.warn("useSequencerFirestoreData - Impossible de lister les utilisateurs par groupId :", userErr);
+          console.warn(
+            'useSequencerFirestoreData - Impossible de lister les utilisateurs par groupId :',
+            userErr
+          );
         }
-      }
-
-      // Ajout du groupId canonique lui-même pour les motifs créés sous l'identifiant de groupe
-      if (canonicalGroup) {
         memberIdsSet.add(canonicalGroup);
       }
 
       const memberIds = Array.from(memberIdsSet);
-
-      // Découpage par lots de 10 pour respecter la limite de l'opérateur 'in' de Firestore
       const chunks = [];
       for (let i = 0; i < memberIds.length; i += 10) {
         chunks.push(memberIds.slice(i, i + 10));
       }
 
-      // Dictionnaires de stockage des éléments en temps réel
-      const itemsMap = new Map(); // id -> item
-
+      const itemsMap = new Map();
       const mergeAndSet = () => {
-        const allItems = Array.from(itemsMap.values());
-        // Filtrage des artéfacts de test
-        const cleanItems = allItems.filter((item) => !isTestOrE2ESequence(item));
-
-        // Tri alphabétique sur le titre d'affichage
-        cleanItems.sort((a, b) => {
-          const titleA = (a.displayTitle || a.titre || a.name || '').toLowerCase();
-          const titleB = (b.displayTitle || b.titre || b.name || '').toLowerCase();
-          return titleA.localeCompare(titleB);
-        });
-
-        setRhythms(cleanItems);
+        setRhythms(buildSortedSequencerCatalog(itemsMap));
         setLoading(false);
       };
 
-      // Traitement et décompression d'un document Firestore
-      const processDoc = (doc, collectionName) => {
-        const data = doc.data() || {};
-        const parsedData = (data.data ? decompressSequencerData(data.data) : null) || data;
-
-        const rawTitle = data.name || parsedData?.name || data.title || parsedData?.title || 'Sans titre';
-        const folder = data.folder || parsedData?.folder || null;
-
-        let displayTitle = rawTitle;
-        if (folder) {
-          displayTitle = `[${folder}] ${rawTitle}`;
-        } else if (collectionName === 'sections') {
-          displayTitle = `[Séquence] ${rawTitle}`;
-        } else if (collectionName === 'presets') {
-          displayTitle = `[Preset] ${rawTitle}`;
-        }
-
-        const {
-          audioUrl,
-          sinaisDoMestre,
-          bpm,
-          troupeKey,
-          toadaDocId,
-          toadaPackId,
-          videoUrl
-        } = extractSequencerPresetMeta(data, parsedData);
-
-        return {
-          ...data,
-          id: doc.id,
-          _collection: collectionName,
-          source: 'firestore',
-          isJson: true,
-          isAudio: Boolean(audioUrl),
-          titre: rawTitle,
-          name: rawTitle,
-          displayTitle: displayTitle,
-          folder: folder,
-          jsonUrl: doc.id,
-          audioUrl: audioUrl,
-          sinaisDoMestre: sinaisDoMestre,
-          bpm: bpm,
-          troupeKey: troupeKey,
-          toadaDocId: toadaDocId,
-          toadaPackId: toadaPackId,
-          videoUrl: videoUrl,
-          youtubeUrl: videoUrl,
-          parsedData
-        };
-      };
-
-      // 2. Écoute directe et temps réel des collections Séquenceur
-      // Note : les règles Firestore autorisent la lecture publique sur presets, sections, patterns et audio_masters.
-      // Une écoute directe de la collection est donc exhaustive, sans risque de rater de morceaux par filtre restrictif.
-      const listenCollection = (colName) => {
-        const colRef = collection(db, colName);
-
+      const subscribeMapped = (q, mapDoc, label, onErrorFallback = null) => {
         try {
           const unsub = onSnapshot(
-            colRef,
+            q,
             (snap) => {
               snap.docs.forEach((d) => {
-                const item = processDoc(d, colName);
-                if (item) {
-                  itemsMap.set(d.id, item);
-                }
+                const item = mapDoc(d);
+                if (item) itemsMap.set(d.id, item);
               });
               mergeAndSet();
             },
             (err) => {
-              console.warn(`useSequencerFirestoreData - Écoute directe ${colName} (repli ciblé) :`, err);
-              // Repli ciblé si l'écoute globale est restreinte
-              listenCollectionTargeted(colName, colRef);
+              console.warn(`useSequencerFirestoreData - ${label} :`, err);
+              if (onErrorFallback) onErrorFallback();
             }
           );
           unsubsRef.current.push(unsub);
         } catch {
-          listenCollectionTargeted(colName, colRef);
+          if (onErrorFallback) onErrorFallback();
         }
       };
 
       // Stratégie de repli par requêtes ciblées si l'écoute globale est refusée
       const listenCollectionTargeted = (colName, colRef) => {
+        const mapper = (d) => processSequencerDoc(d, colName);
         if (groupVariants.length > 0) {
-          try {
-            const qGroup = query(colRef, where('groupId', 'in', groupVariants.slice(0, 10)));
-            const unsubGroup = onSnapshot(
-              qGroup,
-              (snap) => {
-                snap.docs.forEach((d) => itemsMap.set(d.id, processDoc(d, colName)));
-                mergeAndSet();
-              },
-              (err) => console.warn(`useSequencerFirestoreData - ${colName} groupVariants :`, err)
-            );
-            unsubsRef.current.push(unsubGroup);
-          } catch {}
+          const qGroup = query(colRef, where('groupId', 'in', groupVariants.slice(0, 10)));
+          subscribeMapped(qGroup, mapper, `${colName} groupVariants`);
         }
-
         chunks.forEach((chunk) => {
-          try {
-            const qOwner = query(colRef, where('ownerId', 'in', chunk));
-            const unsubOwner = onSnapshot(
-              qOwner,
-              (snap) => {
-                snap.docs.forEach((d) => itemsMap.set(d.id, processDoc(d, colName)));
-                mergeAndSet();
-              },
-              (err) => console.warn(`useSequencerFirestoreData - ${colName} owner chunk :`, err)
-            );
-            unsubsRef.current.push(unsubOwner);
-          } catch {}
+          subscribeMapped(query(colRef, where('ownerId', 'in', chunk)), mapper, `${colName} owner chunk`);
         });
-
-        try {
-          const qPublic = query(colRef, where('visibility', '==', 'public'));
-          const unsubPublic = onSnapshot(
-            qPublic,
-            (snap) => {
-              snap.docs.forEach((d) => itemsMap.set(d.id, processDoc(d, colName)));
-              mergeAndSet();
-            },
-            (err) => console.warn(`useSequencerFirestoreData - ${colName} public :`, err)
-          );
-          unsubsRef.current.push(unsubPublic);
-        } catch {}
+        subscribeMapped(query(colRef, where('visibility', '==', 'public')), mapper, `${colName} public`);
       };
 
-      // Déclenchement exhaustif pour les ressources du Séquenceur
-      listenCollection('presets');
-      listenCollection('sections');
-      listenCollection('patterns');
-      listenCollection('audio_masters');
+      // 2. Écoute directe et temps réel des collections Sequenciador
+      ['presets', 'sections', 'patterns', 'audio_masters'].forEach((colName) => {
+        const colRef = collection(db, colName);
+        subscribeMapped(
+          colRef,
+          (d) => processSequencerDoc(d, colName),
+          `Écoute directe ${colName} (repli ciblé)`,
+          () => listenCollectionTargeted(colName, colRef)
+        );
+      });
 
-      // 5. Écoute des Audio Masters
-      const audioMastersRef = collection(db, 'audio_masters');
+      // 3. Écoute ciblée des Audio Masters rattachés au tenant actif
       if (canonicalGroup) {
-        try {
-          const qAMTenant = query(audioMastersRef, where('tenantId', '==', canonicalGroup));
-          const unsubAM = onSnapshot(qAMTenant, (snap) => {
-            snap.docs.forEach((doc) => {
-              const d = doc.data() || {};
-              itemsMap.set(doc.id, {
-                id: doc.id,
-                _collection: 'audio_masters',
-                source: 'firestore',
-                isJson: false,
-                isAudio: true,
-                titre: d.nom || 'Master Audio',
-                displayTitle: `[Audio] ${d.nom || 'Master Audio'}`,
-                audioUrl: d.audioUrl || null,
-                bpm: d.bpm,
-                ...d
-              });
-            });
-            mergeAndSet();
-          }, (err) => console.warn("useSequencerFirestoreData - Audio Masters :", err));
-          unsubsRef.current.push(unsubAM);
-        } catch {}
+        const qAMTenant = query(
+          collection(db, 'audio_masters'),
+          where('tenantId', '==', canonicalGroup)
+        );
+        subscribeMapped(qAMTenant, processAudioMasterDoc, 'Audio Masters');
       }
 
-      // 6. Récupération des fichiers physiques Firebase Storage (documents/${groupId}/sequencer)
-      const loadStorageFiles = async () => {
-        const candidatePaths = [
-          `documents/${groupId}/sequencer`,
-          canonicalGroup !== groupId ? `documents/${canonicalGroup}/sequencer` : null
-        ].filter(Boolean);
-
-        for (const storagePath of candidatePaths) {
-          try {
-            const folderRef = ref(storage, storagePath);
-            const res = await listAll(folderRef);
-            for (const itemRef of res.items) {
-              try {
-                const url = await getDownloadURL(itemRef);
-                const rawName = itemRef.name;
-                const cleanName = rawName.replace(/^\d+_/, '').replace(/\.(json|mp3|wav|ogg|m4a|aac)$/i, '');
-                const isAudio = /\.(mp3|wav|ogg|m4a|aac)$/i.test(rawName);
-                const isJson = /\.json$/i.test(rawName);
-
-                // Ajout si non déjà présent dans le map
-                if (!itemsMap.has(rawName)) {
-                  itemsMap.set(rawName, {
-                    id: rawName,
-                    _collection: 'storage',
-                    source: 'storage',
-                    isJson,
-                    isAudio,
-                    titre: cleanName,
-                    displayTitle: cleanName,
-                    jsonUrl: url,
-                    fileName: rawName,
-                    audioUrl: isAudio ? url : null
-                  });
-                }
-              } catch {}
-            }
-          } catch {
-            // Dossier Storage inexistant ou vide pour cette association
-          }
-        }
-        mergeAndSet();
-      };
-
-      loadStorageFiles();
-
+      // 4. Chargement des fichiers physiques Firebase Storage
+      loadSequencerStorageFiles({ groupId, canonicalGroup, itemsMap }).then(mergeAndSet);
     } catch (err) {
       console.error("useSequencerFirestoreData - Erreur d'initialisation :", err);
       setError(err);

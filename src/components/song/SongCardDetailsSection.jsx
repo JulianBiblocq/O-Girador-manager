@@ -14,7 +14,8 @@ export default function SongCardDetailsSection({
   printSections = null,
   hasLyricsAbove = true,
   renderFlashcard = null,
-  hideCantadorButton = false
+  hideCantadorButton = false,
+  hideRepertoirePasserelle = false
 }) {
   const { t } = useTranslation();
   const vis = isPrintVersion && printSections ? normalizePrintSections(printSections) : null;
@@ -71,19 +72,22 @@ export default function SongCardDetailsSection({
             <span>{t('pedagogy.cards.lexiqueNotes')}</span>
           </h4>
           <div className="text-[10px] md:text-[11px] toada-print-notes-text font-medium text-encre-noire print:text-black leading-normal">
-            {Array.isArray(song.notesLexique) ? (
-              <ul className="flex flex-col gap-1.5">
-                {song.notesLexique.map((note, index) => (
-                  <li key={index} className="flex w-full">
-                    <div className="w-full">
-                      <span className="font-bold mr-1">{note?.mot || note?.mot_cle} :</span>
-                      <span>{note?.explication || note?.definition}</span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="whitespace-pre-wrap">{song.notesLexique}</div>
+            {formatContent(
+              'lexique',
+              Array.isArray(song.notesLexique) ? (
+                <ul className="flex flex-col gap-1.5">
+                  {song.notesLexique.map((note, index) => (
+                    <li key={index} className="flex w-full">
+                      <div className="w-full">
+                        <span className="font-bold mr-1">{note?.mot || note?.mot_cle} :</span>
+                        <span>{note?.explication || note?.definition}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="whitespace-pre-wrap">{song.notesLexique}</div>
+              )
             )}
           </div>
         </div>
@@ -103,7 +107,7 @@ export default function SongCardDetailsSection({
       )}
 
       {/* Passerelles interactives Cantador & Répertoire (écran uniquement) */}
-      {!isPrintVersion && (
+      {!isPrintVersion && (canTrainInCantador || !hideRepertoirePasserelle) && (
         <div className="flex items-center justify-between gap-2 flex-wrap pt-3 mt-4 border-t border-dashed border-encre-noire/20 print:hidden">
           {canTrainInCantador && (
             <button
@@ -117,7 +121,9 @@ export default function SongCardDetailsSection({
               <span className="text-[8px] opacity-70">↗</span>
             </button>
           )}
-          <RepertoirePasserelleButton toadaId={song?.id} groupId={groupId || song?.groupId} onNavigateToView={onNavigateToView} />
+          {!hideRepertoirePasserelle && (
+            <RepertoirePasserelleButton toadaId={song?.id} groupId={groupId || song?.groupId} onNavigateToView={onNavigateToView} />
+          )}
         </div>
       )}
     </div>

@@ -27,7 +27,9 @@ export default function SongCard({
   userId = null,
   groupId = null,
   onNavigateToView = null,
-  hideCantadorButton = false
+  hideCantadorButton = false,
+  fallbackAudioUrl = null,
+  hideRepertoirePasserelle = false
 }) {
   const { t } = useTranslation();
   const [activePuxador, setActivePuxador] = useState(!defaultRevisionMode || isPrintVersion);
@@ -94,7 +96,7 @@ export default function SongCard({
 
         <table className="w-full table-fixed border-collapse toada-print-table">
           <thead className="table-header-group">
-            <tr><td className="p-4 md:p-6 pb-0 pt-4 print:p-0"><SongCardHeader song={song} piece={piece} isPrintVersion={isPrintVersion} songbookIndex={songbookIndex} groupId={effectiveGroupId} onNavigateToView={onNavigateToView} renderFlashcard={renderFlashcard} /></td></tr>
+            <tr><td className="p-4 md:p-6 pb-0 pt-4 print:p-0"><SongCardHeader song={song} piece={piece} isPrintVersion={isPrintVersion} songbookIndex={songbookIndex} groupId={effectiveGroupId} onNavigateToView={onNavigateToView} renderFlashcard={renderFlashcard} fallbackAudioUrl={fallbackAudioUrl} hideRepertoirePasserelle={hideRepertoirePasserelle} /></td></tr>
           </thead>
           <tbody>
             {(!isPrintVersion || activeLangCount > 0) && (
@@ -113,7 +115,7 @@ export default function SongCard({
             {(!isPrintVersion || hasBottomSections) && (
               <tr>
                 <td className="px-4 md:px-6 pb-6 pt-1 print:px-0 print:pb-0">
-                  <SongCardDetailsSection song={song} groupId={effectiveGroupId} onNavigateToView={onNavigateToView} isPrintVersion={isPrintVersion} printSections={normSections} hasLyricsAbove={activeLangCount > 0} renderFlashcard={renderFlashcard} hideCantadorButton={hideCantadorButton} />
+                  <SongCardDetailsSection song={song} groupId={effectiveGroupId} onNavigateToView={onNavigateToView} isPrintVersion={isPrintVersion} printSections={normSections} hasLyricsAbove={activeLangCount > 0} renderFlashcard={renderFlashcard} hideCantadorButton={hideCantadorButton} hideRepertoirePasserelle={hideRepertoirePasserelle} />
                 </td>
               </tr>
             )}

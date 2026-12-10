@@ -3,6 +3,7 @@ import { XiloMegaphone } from '../XiloIcons';
 import EventDisciplineBadges from './EventDisciplineBadges';
 import ReunionPrivacyBadge from './ReunionPrivacyBadge';
 import EventThumbnail from './EventThumbnail';
+import AgendaSetlistBadge from './AgendaSetlistBadge';
 import { formatLocationShort } from '../../utils/locationUtils';
 import { getSeasonFromDate } from '../../utils/seasonUtils';
 
@@ -147,9 +148,16 @@ export default function AgendaEventTicketCard({
                 <span className="text-[8px] font-bold px-1.5 py-0.5 rounded-[4px_6px_3px_5px] uppercase tracking-wider badge-status-pending leading-none select-none">{t('agenda.waitingResponse') || t('common.pending')}</span>
               )}
             </div>
-            {event.enableInscriptions !== false && presentCount > 0 && (
-              <span className="text-[8px] font-bold px-1.5 py-0.5 bg-encre-noire text-cordel-bg-light rounded-sm self-end shrink-0">{presentCount} {t('common.presentCountLabel')}</span>
-            )}
+            <div className="flex items-center gap-1.5 self-end shrink-0">
+              <AgendaSetlistBadge
+                event={event}
+                onOpenProgram={(ev) => onSelectEvent(ev, { initialTab: 'program' })}
+                t={t}
+              />
+              {event.enableInscriptions !== false && presentCount > 0 && (
+                <span className="text-[8px] font-bold px-1.5 py-0.5 bg-encre-noire text-cordel-bg-light rounded-sm">{presentCount} {t('common.presentCountLabel')}</span>
+              )}
+            </div>
           </div>
         </div>
         <EventThumbnail event={event} />

@@ -23,7 +23,10 @@ export default function RepertoireVocalActionsBar({
   profileData = null,
   canWrite = false,
   creatorMode = undefined,
+  signalsCatalog = [],
+  userInstrument = '',
   compact = false,
+  variant = 'all',
 }) {
   const { t } = useTranslation();
   const [scoreOpen, setScoreOpen] = useState(false);
@@ -43,14 +46,27 @@ export default function RepertoireVocalActionsBar({
 
   const isValidated =
     isCantadorValidated(piece, piece?.activeCantadorPack) || isCantadorValidated(resolvedDoc);
-  const showTrainBtn = isMestreView ? hasAnyVocalLink : isValidated;
-  const showScoreBtn = hasScoreSource || isValidated;
+  const showTrainBtn =
+    variant !== 'none' &&
+    variant !== 'scoreOnly' &&
+    (isMestreView ? hasAnyVocalLink : isValidated);
+  const showScoreBtn =
+    variant !== 'none' &&
+    variant !== 'cantadorOnly' &&
+    (hasScoreSource || isValidated || Boolean(piece?.hasPercussionScore));
+  const resolvedUserInstrument =
+    userInstrument || profileData?.instrumentPrincipal || profileData?.instrument || '';
 
   if (!showTrainBtn && !showScoreBtn) return null;
 
   const btnSizeClass = compact
     ? 'px-2 py-0.5 text-[9.5px] uppercase tracking-wider'
-    : 'px-2.5 py-1 text-xs';
+    : 'px-3 py-2 text-xs';
+
+  const cantadorLabel =
+    variant === 'cantadorOnly'
+      ? t('repertoire.openCantador')
+      : (isMestreView ? t('repertoire.btnStudioShort') : t('repertoire.btnTrainShort'));
 
   const handleOpenCantador = (e) => {
     e.stopPropagation();
@@ -75,7 +91,7 @@ export default function RepertoireVocalActionsBar({
             <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
             <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8" />
           </svg>
-          <span>{isMestreView ? t('repertoire.btnStudioShort') : t('repertoire.btnTrainShort')}</span>
+          <span>{cantadorLabel}</span>
         </button>
       )}
 
@@ -103,6 +119,9 @@ export default function RepertoireVocalActionsBar({
           toadaDoc={resolvedDoc}
           groupId={groupId}
           creatorMode={resolvedCreatorMode}
+          signalsCatalog={signalsCatalog}
+          userInstrument={resolvedUserInstrument}
+          userProfile={profileData}
         />
       )}
     </span>
