@@ -1,14 +1,14 @@
 // Constructeur de parcours de révision ciblé sur un morceau du Répertoire (<= 130 lignes)
-// Combine Toada, caractéristiques musicales, Danse/Postures Dançador, Culture et surcharges quizOverrides
+// Combine Toada, caractéristiques musicales, Danse/Postures Dançador, Culture, customQuestions et quizOverrides
 
 import { detectAlfaiaSticks } from './sequencerParser.js';
 import { hasActiveAlfaiaTrack, normalizePatternSteps, buildDistinctPatternDistractors } from './piecePatternQuizHelper.js';
 import { buildPieceToadaLexiconQuestion } from './pieceToadaLexiconHelper.js';
-import { cleanPromptTitle, sanitizeQuizText, sanitizeQuizQuestions, hasAnswerLeak } from './quizSanitizer.js';
-import { distractorPool } from '../data/distractorPool.js';
+import { cleanPromptTitle, sanitizeQuizText, sanitizeQuizQuestions } from './quizSanitizer.js';
 import { buildPieceDanceAndPostureQuestions } from './danceQuizBuilder.js';
 import { buildDeterministicQuizQuestionId, applyQuizOverrides } from './quizOverrideKeyHelper.js';
 import { translateQuiz } from './quizI18nHelper.js';
+import { buildPieceBaqueAndNacaoQuestions, buildPieceCustomQuestions } from './pieceCustomAndMetaQuizHelper.js';
 
 const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
 
@@ -17,6 +17,13 @@ export const buildPieceRevisionQuestions = (pieceDoc, contextData = {}, config =
   const { generateQuizFromPieceSignals, generateQuizFromSheet, generateQuizFromSong } = helpers;
   const questions = [];
   const rawT = config.t || contextData.t || null;
+  const customDistractors = config.customDistractors || contextData.customDistractors || {};
+  const qcmFlags = config.qcmGlobalConfig || contextData.qcmGlobalConfig || {};
+  const askRythme = qcmFlags.askRythme !== false;
+  const askNacao = qcmFlags.askNacao !== false;
+  const askLexique = qcmFlags.askLexique !== false;
+  const difficulty = config.difficulty || 'medium';
+  const maxQuestionCount = Number(config.questionCount) > 0 ? Number(config.questionCount) : null;
   const tr = (key, fb, params) => translateQuiz(rawT, key, fb, params);
 
   const pieceId = pieceDoc.id || 'p';
@@ -26,7 +33,7 @@ export const buildPieceRevisionQuestions = (pieceDoc, contextData = {}, config =
   const matchedPreset = (contextData.allPresets || []).find((p) => p.id === pieceDoc.sequenceurId || p.presetId === pieceDoc.sequenceurId);
   const parsedSeqData = contextData.presetData || pieceDoc.preset?.parsedData || pieceDoc.parsedSequencerData || matchedPreset?.parsedData || null;
 
-  // 1. Axe Matériel Alfaia : uniquement si une vraie piste Alfaia active existe dans les données décompressées
+  // 1. Axe Matériel Alfaia
   if (parsedSeqData && hasActiveAlfaiaTrack(parsedSeqData)) {
     const sticksDetId = buildDeterministicQuizQuestionId({ sourceId: pieceId, category: 'repertoire', targetField: 'sticks' });
     const sticksResult = detectAlfaiaSticks(parsedSeqData, { pieceTitle, pieceId, id: sticksDetId, t: rawT });
@@ -35,40 +42,14 @@ export const buildPieceRevisionQuestions = (pieceDoc, contextData = {}, config =
     }
   }
 
-  // 2. Caractéristiques musicales : Signes du Mestre, Rythme/Baque, Nação & Tablature
+  // 2. Signes du Mestre, Rythme/Baque, Nação & Tablature
   const rawSignals = pieceDoc.sinaisDoMestre?.length ? pieceDoc.sinaisDoMestre : (pieceDoc.activeSinaisDoMestre?.length ? pieceDoc.activeSinaisDoMestre : (parsedSeqData?.sinaisDoMestre || []));
   if (rawSignals.length > 0 && generateQuizFromPieceSignals) {
     const sigQs = generateQuizFromPieceSignals(pieceDoc, rawSignals, contextData.catalogSignals || contextData.mestreSignals || [], { t: rawT });
     if (Array.isArray(sigQs)) questions.push(...sigQs.slice(0, 2));
   }
 
-  const baque = sanitizeQuizText(pieceDoc.rythme || pieceDoc.style || toadaDoc?.rythme || '');
-  if (baque && !hasAnswerLeak(pieceTitle, baque)) {
-    const wrongs = shuffle(['Baque Virado', 'Baque Luanda', 'Arrasto', 'Martelo', 'Parada', 'Samba Reggae', 'Ijexá', 'Coco'].filter((b) => b.toLowerCase() !== baque.toLowerCase())).slice(0, 3);
-    const detId = buildDeterministicQuizQuestionId({ sourceId: pieceId, category: 'repertoire', targetField: 'rythme' });
-    questions.push({
-      id: detId, deterministicId: detId, sourceId: pieceId, category: 'repertoire', targetField: 'rythme', type: 'rythme_carac',
-      instruction: tr('pedagogyQuiz.pieceRhythmInstruction', 'Caractéristiques Musicales'),
-      questionText: tr('pedagogyQuiz.pieceRhythmQuestion', `Quel est le rythme principal associé à ${pieceTitle} ?`, { titre: pieceTitle }),
-      choices: shuffle([{ text: baque, isCorrect: true }, ...wrongs.map((w) => ({ text: w, isCorrect: false }))]),
-      correctAnswer: baque,
-      feedback: tr('pedagogyQuiz.pieceRhythmFeedback', `Le rythme associé à ${pieceTitle} est ${baque}.`, { titre: pieceTitle, baque })
-    });
-  }
-
-  const nacao = sanitizeQuizText(pieceDoc.nacao || toadaDoc?.nacao || '');
-  if (nacao && !hasAnswerLeak(pieceTitle, nacao)) {
-    const wrongs = shuffle((distractorPool.nacoesPlausibles || ['Estrela Brilhante', 'Porto Rico', 'Leão Coroado', 'Cambinda Estrela', 'Elefante', 'Encanto do Pina']).filter((n) => n.toLowerCase() !== nacao.toLowerCase())).slice(0, 3);
-    const detId = buildDeterministicQuizQuestionId({ sourceId: pieceId, category: 'repertoire', targetField: 'nacao' });
-    questions.push({
-      id: detId, deterministicId: detId, sourceId: pieceId, category: 'repertoire', targetField: 'nacao', type: 'nacao_carac',
-      instruction: tr('pedagogyQuiz.pieceNacaoInstruction', 'Origine & Nação'),
-      questionText: tr('pedagogyQuiz.pieceNacaoQuestion', `À quelle Nação ou tradition se rattache ${pieceTitle} ?`, { titre: pieceTitle }),
-      choices: shuffle([{ text: nacao, isCorrect: true }, ...wrongs.map((w) => ({ text: w, isCorrect: false }))]),
-      correctAnswer: nacao,
-      feedback: tr('pedagogyQuiz.pieceNacaoFeedback', `${pieceTitle} est rattaché à la tradition ${nacao}.`, { titre: pieceTitle, nacao })
-    });
-  }
+  questions.push(...buildPieceBaqueAndNacaoQuestions({ pieceDoc, toadaDoc, pieceId, pieceTitle, customDistractors, askRythme, askNacao, tr }));
 
   const userInst = (contextData.userInstrument || contextData.pupitre || 'alfaia').toLowerCase();
   const tracks = parsedSeqData?.tracks || pieceDoc.tracks || [];
@@ -93,17 +74,21 @@ export const buildPieceRevisionQuestions = (pieceDoc, contextData = {}, config =
     });
   }
 
-  // 3. Axe Toada & Paroles (supporte notesLexique en Array ou en string)
+  // 3. Axe Toada & Paroles
   if (toadaDoc) {
-    const lexQ = buildPieceToadaLexiconQuestion(toadaDoc, pieceId, pieceTitle, rawT);
-    if (lexQ) questions.push(lexQ);
+    if (askLexique) {
+      const lexQ = buildPieceToadaLexiconQuestion(toadaDoc, pieceId, pieceTitle, rawT);
+      if (lexQ) questions.push(lexQ);
+    }
     if (generateQuizFromSong) {
-      const songQs = generateQuizFromSong(toadaDoc, contextData.allSongs || [], contextData.allSheetsData || [], { t: rawT });
+      const songQs = generateQuizFromSong(toadaDoc, contextData.allSongs || [], contextData.allSheetsData || [], {
+        askRythme, askNacao, askLexique, difficulty, customDistractors, t: rawT
+      });
       if (Array.isArray(songQs)) questions.push(...songQs.slice(0, 2));
     }
   }
 
-  // 4. Axe Danse Dançador & Postures d'Orixás + Fiches Culture
+  // 4. Danse Dançador, Fiches Culture & Questions personnalisées du Mestre
   questions.push(...buildPieceDanceAndPostureQuestions(pieceDoc, contextData, { t: rawT }));
   const cIds = Array.from(new Set([...(Array.isArray(pieceDoc.cultureDocIds) ? pieceDoc.cultureDocIds : []), ...(pieceDoc.cultureDocId ? [pieceDoc.cultureDocId] : [])]));
   const cDocs = [...(contextData.cultureDoc ? [contextData.cultureDoc] : []), ...(Array.isArray(pieceDoc.activeCultureDocs) ? pieceDoc.activeCultureDocs : []), ...(pieceDoc.activeCultureDoc ? [pieceDoc.activeCultureDoc] : []), ...(contextData.allSheetsData || []).filter((s) => cIds.includes(s.id))];
@@ -111,11 +96,14 @@ export const buildPieceRevisionQuestions = (pieceDoc, contextData = {}, config =
   cDocs.forEach((cDoc) => {
     if (!cDoc || (cDoc.id && seenDocIds.has(cDoc.id)) || !generateQuizFromSheet) return;
     if (cDoc.id) seenDocIds.add(cDoc.id);
-    const cQuiz = generateQuizFromSheet(cDoc, contextData.allSheetsData || [], contextData.allSongs || [], { t: rawT });
+    const cQuiz = generateQuizFromSheet(cDoc, contextData.allSheetsData || [], contextData.allSongs || [], { difficulty, customDistractors, t: rawT });
     if (Array.isArray(cQuiz) && cQuiz.length > 0) {
       const prio = cQuiz.filter((q) => ['devinette_visuelle', 'symbole_orixa', 'culture', 'anecdote', 'histoire_orixa'].includes(q.type));
       questions.push(...(prio.length > 0 ? prio.slice(0, 2) : cQuiz.slice(0, 1)));
     }
   });
-  return sanitizeQuizQuestions(applyQuizOverrides(questions, { ...(toadaDoc?.quizOverrides || {}), ...(pieceDoc.quizOverrides || {}), ...(config.quizOverrides || {}) }, { sourceId: pieceId, category: 'repertoire' }));
+  questions.push(...buildPieceCustomQuestions(pieceDoc, pieceId));
+
+  const resolvedQs = sanitizeQuizQuestions(applyQuizOverrides(questions, { ...(toadaDoc?.quizOverrides || {}), ...(pieceDoc.quizOverrides || {}), ...(config.quizOverrides || {}) }, { sourceId: pieceId, category: 'repertoire' }));
+  return maxQuestionCount ? resolvedQs.slice(0, maxQuestionCount) : resolvedQs;
 };

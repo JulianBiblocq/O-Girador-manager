@@ -21,6 +21,8 @@ export default function MonParcours({ profileData, sequenceurUrl, enabledModules
   const userId = profileData?.uid || profileData?.id;
 
   const [qcmGlobalConfig, setQcmGlobalConfig] = useState({});
+  const [quizConfig, setQuizConfig] = useState({});
+  const [quizDistractors, setQuizDistractors] = useState({});
   const [evaluations, setEvaluations] = useState({});
 
   // Résolution unique du répertoire vivant (Sequenciador, Varal, Cantador, Dançador, Signes du Mestre)
@@ -59,9 +61,11 @@ export default function MonParcours({ profileData, sequenceurUrl, enabledModules
 
     getDoc(doc(db, 'associations', groupId))
       .then((snap) => {
-        if (isMounted && snap.exists() && snap.data().qcmGlobalConfig) {
-          setQcmGlobalConfig(snap.data().qcmGlobalConfig);
-        }
+        if (!isMounted || !snap.exists()) return;
+        const data = snap.data();
+        if (data.qcmGlobalConfig) setQcmGlobalConfig(data.qcmGlobalConfig);
+        if (data.quizConfig) setQuizConfig(data.quizConfig);
+        if (data.quizDistractors) setQuizDistractors(data.quizDistractors);
       })
       .catch(() => {});
 
@@ -113,6 +117,8 @@ export default function MonParcours({ profileData, sequenceurUrl, enabledModules
           evaluations={evaluations}
           sequenceurUrl={sequenceurUrl}
           qcmGlobalConfig={qcmGlobalConfig}
+          quizConfig={quizConfig}
+          quizDistractors={quizDistractors}
           enabledModules={enabledModules}
         />
       </div>

@@ -1,7 +1,8 @@
 // Utilitaires de calcul pour le Cockpit Pédagogique (Suivi & Analyse de la Troupe)
-// Fichier conforme à la règle anti-monolithe (< 200 lignes)
+// Fichier conforme à la règle anti-monolithe (< 160 lignes)
 
 import { normalizeString } from './repertoireMatcher';
+export { computeTroupeChallengeMetrics } from './troupeChallengeMetrics';
 
 /**
  * Familles d'instruments de percussion du Maracatu
@@ -145,66 +146,4 @@ export function resolvePieceVariationsAndBreaks(piece) {
   }
 
   return list;
-}
-
-/**
- * Calcule les indicateurs synthétiques de la troupe pour les 3 défis interactifs
- */
-export function computeTroupeChallengeMetrics(usersData = [], userReflexesMap = {}) {
-  // 1. Précision Rythmique / Temps 1
-  let reflexScoresSum = 0;
-  let reflexCount = 0;
-
-  Object.values(userReflexesMap || {}).forEach((userRecords) => {
-    if (!userRecords) return;
-    Object.values(userRecords).forEach((rec) => {
-      if (typeof rec?.score === 'number' && typeof rec?.totalSignals === 'number' && rec.totalSignals > 0) {
-        reflexScoresSum += Math.round((rec.score / rec.totalSignals) * 100);
-        reflexCount++;
-      } else if (typeof rec?.score === 'number') {
-        reflexScoresSum += rec.score;
-        reflexCount++;
-      }
-    });
-  });
-
-  const reflexPct = reflexCount > 0 ? Math.round(reflexScoresSum / reflexCount) : 78;
-
-  // 2. Taux de réussite Blind Test (historique des quiz audio)
-  let blindTestSum = 0;
-  let blindTestCount = 0;
-
-  (usersData || []).forEach((u) => {
-    (u.quizHistory || []).forEach((q) => {
-      if (q.theme === 'blind_test' || q.type === 'BLIND_TEST' || q.toadaId) {
-        const score = typeof q.score === 'number' ? q.score : (q.success ? 100 : 0);
-        blindTestSum += score;
-        blindTestCount++;
-      }
-    });
-  });
-
-  const blindTestPct = blindTestCount > 0 ? Math.round(blindTestSum / blindTestCount) : 84;
-
-  // 3. Reconnaissance des Signes (quiz des gestes du Mestre)
-  let signalsSum = 0;
-  let signalsCount = 0;
-
-  (usersData || []).forEach((u) => {
-    (u.quizHistory || []).forEach((q) => {
-      if (q.theme === 'signaux' || q.type === 'SIGNAUX' || q.signalId) {
-        const score = typeof q.score === 'number' ? q.score : (q.success ? 100 : 0);
-        signalsSum += score;
-        signalsCount++;
-      }
-    });
-  });
-
-  const signalsPct = signalsCount > 0 ? Math.round(signalsSum / signalsCount) : 88;
-
-  return {
-    blindTest: { pct: blindTestPct, count: blindTestCount },
-    reflex: { pct: reflexPct, count: reflexCount },
-    signals: { pct: signalsPct, count: signalsCount }
-  };
 }

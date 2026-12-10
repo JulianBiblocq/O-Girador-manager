@@ -10,6 +10,11 @@ import { db } from '../firebase';
 import { canonicalizeGroupId } from '../utils/tenantUtils';
 import { buildResolutionDictionaries, resolvePieceLiveTechnicalData } from '../utils/repertoireMatcher';
 import { extractPieceDisplayTitle } from '../utils/repertoirePreviewHelpers';
+import {
+  resolveEventDateIso,
+  extractScheduledKeysFromSetlist,
+  isPieceScheduledInKeys
+} from '../utils/rehearsalSetlistBridge';
 import useMestreSignals from './useMestreSignals';
 
 export function useAtelierRepertoireRevision({
@@ -36,7 +41,7 @@ export function useAtelierRepertoireRevision({
       const list = [];
       snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
       setInternalRepertoire(list);
-    }, () => {});
+    }, () => { });
     return () => unsub();
   }, [groupId, externalRepertoire, externalPiecesResolved]);
 
@@ -51,10 +56,10 @@ export function useAtelierRepertoireRevision({
         const upcoming = [];
         snap.forEach((d) => {
           const ev = { id: d.id, ...d.data() };
-          const dateStr = String(ev.date || ev.startDate || '');
+          const dateStr = resolveEventDateIso(ev);
           if (dateStr >= nowIso && !ev.isCancelled && !ev.isArchived) upcoming.push(ev);
         });
-        upcoming.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+        upcoming.sort((a, b) => resolveEventDateIso(a).localeCompare(resolveEventDateIso(b)));
 
         const rehearsal = upcoming.find((ev) => {
           const tStr = String(ev.type || '').toLowerCase();
@@ -64,16 +69,7 @@ export function useAtelierRepertoireRevision({
         }) || upcoming.find((ev) => Array.isArray(ev.setlist) && ev.setlist.length > 0);
 
         if (isMounted && rehearsal) {
-          const keys = new Set();
-          (rehearsal.setlist || []).forEach((item) => {
-            if (item.id) keys.add(String(item.id));
-            if (item.pieceId) keys.add(String(item.pieceId));
-            if (item.repertoireId) keys.add(String(item.repertoireId));
-            if (item.sequenceurId) keys.add(String(item.sequenceurId));
-            const label = extractPieceDisplayTitle(item, '').trim().toLowerCase();
-            if (label) keys.add(label);
-          });
-          setScheduledKeys(keys);
+          setScheduledKeys(extractScheduledKeysFromSetlist(rehearsal.setlist || []));
           setNextRehearsalTitle(rehearsal.titre || rehearsal.title || '');
         }
       } catch {
@@ -106,12 +102,7 @@ export function useAtelierRepertoireRevision({
             ? resolved.activeSinaisDoMestre
             : (Array.isArray(fallbackSignals) ? fallbackSignals : []);
         const preset = resolved.preset || (fallbackParsed ? { id: resolved.sequenceurId, parsedData: fallbackParsed } : null);
-        const displayTitle = extractPieceDisplayTitle(resolved, '');
-        const normTitle = displayTitle.trim().toLowerCase();
-        const isScheduled =
-          scheduledKeys.has(String(resolved.id)) ||
-          (resolved.sequenceurId && scheduledKeys.has(String(resolved.sequenceurId))) ||
-          (normTitle && scheduledKeys.has(normTitle));
+        const isScheduled = isPieceScheduledInKeys(resolved, scheduledKeys);
 
         return {
           ...resolved,

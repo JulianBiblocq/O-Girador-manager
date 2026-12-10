@@ -4,13 +4,22 @@
  */
 
 import React, { useState, useMemo } from 'react';
+import { doc, setDoc, arrayUnion } from 'firebase/firestore';
+import { db } from '../../firebase';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import BlindTestSummaryCard from './BlindTestSummaryCard';
 import { buildBlindTestSession, BLIND_TEST_ROUNDS } from '../../utils/blindTestUtils';
 import { useTranslation } from '../LanguageContext';
 
-export default function BlindTestTrialModal({ isOpen, onClose, pieces = [] }) {
+export default function BlindTestTrialModal({
+  isOpen,
+  onClose,
+  pieces = [],
+  profileData = null,
+  isPreviewMode = false,
+  maxRounds = BLIND_TEST_ROUNDS
+}) {
   const { t } = useTranslation();
   const [sessionSeed, setSessionSeed] = useState(0);
   const [roundIndex, setRoundIndex] = useState(0);
@@ -18,11 +27,12 @@ export default function BlindTestTrialModal({ isOpen, onClose, pieces = [] }) {
   const [selectedChoiceId, setSelectedChoiceId] = useState(null);
   const [isFinished, setIsFinished] = useState(false);
 
+  const effectiveMaxRounds = Number(maxRounds) > 0 ? Number(maxRounds) : BLIND_TEST_ROUNDS;
   const untitledLabel = t('repertoire.untitledPiece') || 'Morceau';
   const rounds = useMemo(
-    () => buildBlindTestSession(pieces, { maxRounds: BLIND_TEST_ROUNDS, untitledLabel }),
+    () => buildBlindTestSession(pieces, { maxRounds: effectiveMaxRounds, untitledLabel }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pieces, untitledLabel, sessionSeed]
+    [pieces, effectiveMaxRounds, untitledLabel, sessionSeed]
   );
 
   if (!isOpen) return null;
@@ -43,6 +53,22 @@ export default function BlindTestTrialModal({ isOpen, onClose, pieces = [] }) {
       setSelectedChoiceId(null);
     } else {
       setIsFinished(true);
+      const uid = profileData?.uid || profileData?.id;
+      if (!isPreviewMode && uid && rounds.length > 0) {
+        setDoc(
+          doc(db, 'users', uid),
+          {
+            quizHistory: arrayUnion({
+              date: new Date().toISOString(),
+              theme: 'blind_test',
+              difficulty: 'moyen',
+              score,
+              total: rounds.length
+            })
+          },
+          { merge: true }
+        ).catch((err) => console.warn('[BlindTestTrialModal] Erreur sauvegarde score :', err));
+      }
     }
   };
 

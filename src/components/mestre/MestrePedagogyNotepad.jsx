@@ -1,119 +1,85 @@
 import React, { useState, useEffect } from 'react';
-import { useTranslation } from '../LanguageContext';
-import { collection, getDocs, doc, deleteDoc, updateDoc, onSnapshot, arrayUnion } from 'firebase/firestore';
+import { collection, doc, deleteDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase';
+import { useTranslation } from '../LanguageContext';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
+import {
+  fetchUpcomingRehearsals,
+  buildNormalizedSetlistItem,
+  appendItemsToRehearsalSetlist,
+  resolveEventDateIso
+} from '../../utils/rehearsalSetlistBridge';
 
+/**
+ * Bloc-notes pédagogique du Mestre relié à l'Agenda des répétitions (< 170 lignes utiles).
+ */
 export default function MestrePedagogyNotepad({ groupId }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedNotes, setSelectedNotes] = useState(new Set());
-  
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [events, setEvents] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState('');
   const [pushing, setPushing] = useState(false);
 
+  const dateLocale = locale === 'pt' ? 'pt-BR' : 'fr-FR';
+
   useEffect(() => {
-    if (!groupId) return;
-
-    const q = collection(db, 'associations', groupId, 'blocNotes');
-    const unsubscribe = onSnapshot(q, (snap) => {
-      const fetchedNotes = [];
-      snap.forEach(d => {
-        fetchedNotes.push({ id: d.id, ...d.data() });
-      });
-      // Trier by date (newest first)
-      fetchedNotes.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-      setNotes(fetchedNotes);
-      setLoading(false);
-    }, (err) => {
-      console.warn("MestrePedagogyNotepad - Erreur lecture bloc-notes :", err);
-      setLoading(false);
-    });
-
+    if (!groupId) return undefined;
+    const colRef = collection(db, 'associations', groupId, 'blocNotes');
+    const unsubscribe = onSnapshot(
+      colRef,
+      (snap) => {
+        const fetched = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        setNotes(fetched);
+        setLoading(false);
+      },
+      (err) => {
+        console.warn('MestrePedagogyNotepad - Erreur lecture bloc-notes :', err);
+        setLoading(false);
+      }
+    );
     return () => unsubscribe();
   }, [groupId]);
 
   const toggleNote = (noteId) => {
-    const newSet = new Set(selectedNotes);
-    if (newSet.has(noteId)) {
-      newSet.delete(noteId);
-    } else {
-      newSet.add(noteId);
-    }
-    setSelectedNotes(newSet);
+    const next = new Set(selectedNotes);
+    if (next.has(noteId)) next.delete(noteId);
+    else next.add(noteId);
+    setSelectedNotes(next);
   };
 
-  // Ouverture de la modale de programmation avec récupération des répétitions futures
   const handleOpenProgramModal = async () => {
     if (selectedNotes.size === 0) return;
     setIsModalOpen(true);
-    
-    // Récupération des répétitions futures uniquement
-    const today = new Date().toISOString().split('T')[0];
-    const eventsRef = collection(db, 'events');
-    const snap = await getDocs(eventsRef);
-    const fetchedEvents = [];
-    snap.forEach(d => {
-      const data = d.data();
-      const eventDate = data.dateDebut || data.date || '';
-      if (data.groupId === groupId && data.type === 'repetition' && eventDate >= today) {
-        fetchedEvents.push({ id: d.id, ...data });
-      }
-    });
-    fetchedEvents.sort((a, b) => (a.dateDebut || a.date || '').localeCompare(b.dateDebut || b.date || ''));
-    setEvents(fetchedEvents);
-    if (fetchedEvents.length > 0) setSelectedEventId(fetchedEvents[0].id);
+    try {
+      const upcoming = await fetchUpcomingRehearsals(db, groupId);
+      setEvents(upcoming);
+      setSelectedEventId(upcoming[0]?.id || '');
+    } catch (err) {
+      console.error('Erreur chargement répétitions bloc-notes :', err);
+      setEvents([]);
+    }
   };
 
-  // Injection des notes sélectionnées dans la setlist de la répétition choisie
   const handlePushToEvent = async () => {
     if (!selectedEventId || selectedNotes.size === 0) return;
     setPushing(true);
     try {
-      const eventRef = doc(db, 'events', selectedEventId);
-      
-      const newItems = Array.from(selectedNotes).map(noteId => {
-        const note = notes.find(n => n.id === noteId);
-        // Déduction sémantique de la discipline
-        let disciplineType = note?.type;
-        if (!disciplineType) {
-          const lower = (note?.titre || '').toLowerCase();
-          if (lower.includes('danse')) disciplineType = 'danse';
-          else if (lower.includes('chant') || lower.includes('toada')) disciplineType = 'song';
-          else disciplineType = 'percussion';
-        }
-
-        const itemObj = {
-          id: `revision_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-          titre: note?.titre || '🛠️ À travailler',
-          notes: note?.contenu || '',
-          type: disciplineType
-        };
-
-        if (note?.itemId) {
-          itemObj.itemId = note.itemId;
-        }
-
-        return itemObj;
+      const items = Array.from(selectedNotes).map((noteId) => {
+        const note = notes.find((n) => n.id === noteId) || {};
+        return buildNormalizedSetlistItem(note, t('mestre.pedagogy.noteToWorkPrefix'));
       });
-
-      // Injection dans la setlist de l'événement
-      for (const item of newItems) {
-        await updateDoc(eventRef, {
-          setlist: arrayUnion(item)
-        });
-      }
-
-      // Suppression des notes transférées depuis le bloc-notes
-      for (const noteId of selectedNotes) {
-        const noteRef = doc(db, 'associations', groupId, 'blocNotes', noteId);
-        await deleteDoc(noteRef);
-      }
-
+      await appendItemsToRehearsalSetlist(db, selectedEventId, items);
+      await Promise.all(
+        Array.from(selectedNotes).map((noteId) =>
+          deleteDoc(doc(db, 'associations', groupId, 'blocNotes', noteId))
+        )
+      );
       setSelectedNotes(new Set());
       setIsModalOpen(false);
     } catch (err) {
@@ -125,15 +91,18 @@ export default function MestrePedagogyNotepad({ groupId }) {
 
   const handleDeleteNote = async (noteId) => {
     try {
-      const noteRef = doc(db, 'associations', groupId, 'blocNotes', noteId);
-      await deleteDoc(noteRef);
-      const newSet = new Set(selectedNotes);
-      newSet.delete(noteId);
-      setSelectedNotes(newSet);
+      await deleteDoc(doc(db, 'associations', groupId, 'blocNotes', noteId));
+      const next = new Set(selectedNotes);
+      next.delete(noteId);
+      setSelectedNotes(next);
     } catch (e) {
-      console.error("Erreur suppression note", e);
+      console.error('Erreur suppression note', e);
     }
   };
+
+  const modalSummaryText = selectedNotes.size > 1
+    ? t('mestre.pedagogy.notepadTransferSummaryPlural', { count: selectedNotes.size })
+    : t('mestre.pedagogy.notepadTransferSummarySingular', { count: selectedNotes.size });
 
   return (
     <CordelCard variant="default" className="flex flex-col h-full bg-[#fdfaf2] border-2 border-encre-noire relative overflow-hidden">
@@ -155,18 +124,18 @@ export default function MestrePedagogyNotepad({ groupId }) {
             {t('mestre.pedagogy.noPinnedPoints')}
           </div>
         ) : (
-          notes.map(note => (
-            <div 
-              key={note.id} 
+          notes.map((note) => (
+            <div
+              key={note.id}
               className={`p-3 border-2 border-dashed rounded relative transition-all ${
-                selectedNotes.has(note.id) 
-                  ? 'border-cordel-vert bg-cordel-vert/10' 
+                selectedNotes.has(note.id)
+                  ? 'border-cordel-vert bg-cordel-vert/10'
                   : 'border-cordel-master-dark/30 hover:bg-white'
               }`}
             >
               <div className="flex items-start gap-2">
-                <input 
-                  type="checkbox" 
+                <input
+                  type="checkbox"
                   checked={selectedNotes.has(note.id)}
                   onChange={() => toggleNote(note.id)}
                   className="mt-1 cursor-pointer"
@@ -178,9 +147,10 @@ export default function MestrePedagogyNotepad({ groupId }) {
                     {t('mestre.pedagogy.pinnedByPrefix')} {note.createdBy}
                   </span>
                 </div>
-                <button 
+                <button
+                  type="button"
                   onClick={(e) => { e.stopPropagation(); handleDeleteNote(note.id); }}
-                  className="text-cordel-master-dark/40 hover:text-cordel-rouge transition-colors"
+                  className="text-cordel-master-dark/40 hover:text-cordel-rouge transition-colors cursor-pointer"
                   title={t('mestre.pedagogy.deleteNoteTitle')}
                 >
                   ✕
@@ -193,8 +163,8 @@ export default function MestrePedagogyNotepad({ groupId }) {
 
       {notes.length > 0 && (
         <div className="p-4 border-t-2 border-encre-noire/10 bg-white">
-          <CordelButton 
-            variant="primary" 
+          <CordelButton
+            variant="primary"
             onClick={handleOpenProgramModal}
             disabled={selectedNotes.size === 0}
             className="w-full text-xs"
@@ -204,7 +174,6 @@ export default function MestrePedagogyNotepad({ groupId }) {
         </div>
       )}
 
-      {/* Modal Programmation en Répétition */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
           <CordelCard className="w-full max-w-md p-6 flex flex-col gap-4 animate-scale-in">
@@ -212,11 +181,7 @@ export default function MestrePedagogyNotepad({ groupId }) {
               <span>📅</span>
               <span>{t('mestre.pedagogy.addToRehearsalHeading')}</span>
             </h3>
-            
-            <p className="text-xs font-medium text-encre-noire/80 leading-relaxed">
-              {t('mestre.pedagogy.thePluralWord')} {selectedNotes.size} {t('mestre.pedagogy.noteWord')}{selectedNotes.size > 1 ? 's' : ''} {t('mestre.pedagogy.selectedWord')}{selectedNotes.size > 1 ? 's' : ''} {t('mestre.pedagogy.willBePrefix')}{selectedNotes.size > 1 ? t('pedagogy.admin.ont') : 'a'} {t('mestre.pedagogy.addedWord')}{selectedNotes.size > 1 ? 's' : ''} {t('mestre.pedagogy.toRehearsalRoadbookNotice')}
-            </p>
-
+            <p className="text-xs font-medium text-encre-noire/80 leading-relaxed">{modalSummaryText}</p>
             <select
               value={selectedEventId}
               onChange={(e) => setSelectedEventId(e.target.value)}
@@ -227,9 +192,11 @@ export default function MestrePedagogyNotepad({ groupId }) {
               ) : (
                 <>
                   <option value="" disabled>{t('mestre.pedagogy.chooseRehearsalPlaceholder')}</option>
-                  {events.map(ev => {
-                    const evDate = ev.dateDebut || ev.date;
-                    const formattedDate = evDate ? new Date(evDate).toLocaleDateString('fr-FR') : 'Date indéfinie';
+                  {events.map((ev) => {
+                    const evDate = resolveEventDateIso(ev);
+                    const formattedDate = evDate
+                      ? new Date(`${evDate}T12:00:00`).toLocaleDateString(dateLocale)
+                      : t('mestre.pedagogy.undefinedDateLabel');
                     return (
                       <option key={ev.id} value={ev.id}>
                         {formattedDate} - {ev.titre || ev.title || t('pedagogy.admin.repetition')}
@@ -239,16 +206,11 @@ export default function MestrePedagogyNotepad({ groupId }) {
                 </>
               )}
             </select>
-
             <div className="flex gap-2 justify-end mt-4">
               <CordelButton variant="secondary" onClick={() => setIsModalOpen(false)}>
                 {t('mestre.pedagogy.cancelBtn')}
               </CordelButton>
-              <CordelButton 
-                variant="primary" 
-                onClick={handlePushToEvent}
-                disabled={pushing || !selectedEventId}
-              >
+              <CordelButton variant="primary" onClick={handlePushToEvent} disabled={pushing || !selectedEventId}>
                 {pushing ? t('pedagogy.admin.ajout') : t('pedagogy.admin.valider')}
               </CordelButton>
             </div>

@@ -19,7 +19,7 @@ import { useTranslation } from '../LanguageContext';
 export default function SignalTimelineModal({
   isOpen, onClose, piece, presetData = null, profileData = null,
   mestreSignals: externalSignals = null, userId: propUserId = null, groupId: propGroupId = null,
-  currentComfort = null, onComfortPromoted = null, onValidated = null
+  currentComfort = null, onComfortPromoted = null, onValidated = null, isPreviewMode = false
 }) {
   const { t } = useTranslation();
   const audioRef = useRef(null);
@@ -96,7 +96,7 @@ export default function SignalTimelineModal({
     setValidationResults(results);
     const allGood = challenge.slots.length > 0 && correctCount === challenge.slots.length;
     setIsAllCorrect(allGood);
-    if (allGood && userId && piece?.id) {
+    if (allGood && !isPreviewMode && userId && piece?.id) {
       try {
         if (groupId) {
           const pRef = doc(db, 'users', userId, 'parcours', groupId);

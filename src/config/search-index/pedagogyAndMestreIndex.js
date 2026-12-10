@@ -11,8 +11,8 @@ export const pedagogyAndMestreIndex = [
   }),
   makeSearchItem({
     id: 'peda-qcm', poleId: 'pedagogie', tabId: 'mestre-pedagogy-qcm',
-    fr: { title: 'Questionnaires QCM, Roda Quiz & Défis Pédagogiques', description: 'Création des quiz culturels, reconnaissance des signaux de direction et exercices d’écoute', keywords: ['qcm', 'quiz', 'roda quiz', 'questions', 'signaux', 'histoire', 'culture', 'exercices'] },
-    pt: { title: 'Questionários, Roda Quiz & Desafios Pedagógicos', description: 'Criação de quizzes culturais, reconhecimento de sinais de regência e treinos auditivos', keywords: ['qcm', 'quiz', 'roda quiz', 'perguntas', 'sinais', 'historia', 'cultura', 'exercicios'] }
+    fr: { title: 'Pilotage des Défis, Signaux & Questions', description: 'Activation des cartes de Défis, réglages des sessions, inspecteur de questions, signaux du Mestre et banque de leurres', keywords: ['defis', 'quiz', 'roda quiz', 'questions', 'signaux', 'leurres', 'culture', 'exercices'] },
+    pt: { title: 'Gestão dos Desafios, Sinais & Perguntas', description: 'Ativação dos cartões de Desafios, ajustes das sessões, inspetor de perguntas, sinais do Mestre e banco de distratores', keywords: ['desafios', 'quiz', 'roda quiz', 'perguntas', 'sinais', 'distratores', 'cultura', 'exercicios'] }
   }),
   makeSearchItem({
     id: 'peda-dashboard', poleId: 'pedagogie', tabId: 'mestre-pedagogy-dashboard',

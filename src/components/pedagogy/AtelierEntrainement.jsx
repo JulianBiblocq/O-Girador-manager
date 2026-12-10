@@ -19,7 +19,7 @@ export default function AtelierEntrainement({
   profileData, songs = [], educationalSheets = [], rhythms = [], rhythmsJsonData = {},
   repertoire = [], piecesResolved = false, mestreSignals: externalSignals = null,
   choreographies = [], dancadorSteps = [], evaluations = {},
-  sequenceurUrl, qcmGlobalConfig = null, enabledModules = {}
+  sequenceurUrl, qcmGlobalConfig = null, quizConfig = null, quizDistractors = null, enabledModules = {}
 }) {
   const { t } = useTranslation();
   const [activeQuizType, setActiveQuizType] = useState(null);
@@ -77,7 +77,8 @@ export default function AtelierEntrainement({
     return { icon: '🎯', title: '' };
   }, [isPieceQuizOpen, selectedRevisionPiece, activeQuizType, t]);
 
-  const leadingPieceCard = repertoirePieces.length > 0 ? (
+  const showPieceChallenges = enabledModules?.monParcoursPieceChallenges !== false;
+  const leadingPieceCard = showPieceChallenges && repertoirePieces.length > 0 ? (
     <PieceRevisionSelectorBanner
       {...sharedPieceProps}
       repertoirePieces={repertoirePieces}
@@ -107,6 +108,7 @@ export default function AtelierEntrainement({
             {...sharedPieceProps} piece={selectedRevisionPiece}
             currentComfort={evaluations[selectedRevisionPiece.id] || null}
             allChoreographies={choreographies} sequenceurUrl={sequenceurUrl}
+            qcmGlobalConfig={qcmGlobalConfig} quizConfig={quizConfig} quizDistractors={quizDistractors}
             inModal onProgressChange={setQuizProgress} onExit={handleExitQuiz}
           />
         )}
@@ -119,7 +121,13 @@ export default function AtelierEntrainement({
         )}
       </SoloQuizModal>
       {isBlindTestOpen && (
-        <BlindTestTrialModal isOpen={isBlindTestOpen} onClose={() => setIsBlindTestOpen(false)} pieces={audioPieces} />
+        <BlindTestTrialModal
+          isOpen={isBlindTestOpen}
+          onClose={() => setIsBlindTestOpen(false)}
+          pieces={audioPieces}
+          profileData={profileData}
+          maxRounds={Number(quizConfig?.questionCount) > 0 ? Math.min(Number(quizConfig.questionCount), 10) : 5}
+        />
       )}
     </div>
   );

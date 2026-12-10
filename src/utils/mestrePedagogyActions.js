@@ -5,20 +5,44 @@ import { isTestOrE2ESequence } from '../hooks/useSequencerFirestoreData';
 /**
  * Actions d'administration et d'épinglage pour le Cockpit Pédagogique Mestre (< 115 lignes).
  */
-export async function pinPedagogyNote({ groupId, itemTitre, categoryInfo, requestCount = 0, authorName = 'Mestre' }) {
+export async function pinPedagogyNote({
+  groupId,
+  itemTitre,
+  categoryInfo,
+  requestCount = 0,
+  authorName = 'Mestre',
+  pieceId = null,
+  itemId = null,
+  itemType = null,
+  t = null
+}) {
   if (!groupId || !itemTitre) return null;
+  const cleanTitle = String(itemTitre).trim();
   const mentionDemandes = requestCount > 0
-    ? ` (${requestCount} demande${requestCount > 1 ? 's' : ''} d'élèves)`
+    ? (t ? ` (${t('mestre.pedagogy.studentRequestsCount', { count: requestCount })})` : ` (${requestCount})`)
     : '';
+  const prefixLabel = t ? t('mestre.pedagogy.noteToWorkPrefix') : '🛠️ À travailler';
+  const priorityLine = t
+    ? t('mestre.pedagogy.notePriorityContent', { titre: cleanTitle })
+    : `${cleanTitle}`;
+  const requestsLine = requestCount > 0
+    ? `\n🙋 ${t ? t('mestre.pedagogy.noteFlaggedByStudents', { count: requestCount }) : String(requestCount)}`
+    : '';
+
   const newNote = {
     id: `note_${Date.now()}`,
-    titre: `🛠️ À travailler${categoryInfo ? ` [${categoryInfo}]` : ''} : ${itemTitre}${mentionDemandes}`,
-    contenu: `Point de répétition prioritaire : ${itemTitre}.${requestCount > 0 ? `\n🙋 Signalé par ${requestCount} élève${requestCount > 1 ? 's' : ''} en demande de révision.` : ''}`,
+    rawTitle: cleanTitle,
+    pieceId: pieceId || null,
+    itemId: itemId || pieceId || null,
+    itemType: itemType || null,
+    type: itemType || null,
+    titre: `${prefixLabel}${categoryInfo ? ` [${categoryInfo}]` : ''} : ${cleanTitle}${mentionDemandes}`,
+    contenu: `${priorityLine}${requestsLine}`,
     createdBy: authorName,
     createdAt: new Date().toISOString()
   };
   await setDoc(doc(db, 'associations', groupId, 'blocNotes', newNote.id), newNote);
-  return `${itemTitre}${mentionDemandes}`;
+  return `${cleanTitle}${mentionDemandes}`;
 }
 
 export async function resetAllGroupEvaluations({ groupId, usersData = [] }) {

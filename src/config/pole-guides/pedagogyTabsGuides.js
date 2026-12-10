@@ -14,7 +14,7 @@ export const pedagogyTabsGuides = {
       steps: [
         'Ajoutez ou éditez les fiches de chants, livrets de Cordel et notices historiques du Varal.',
         'Associez les enregistrements audio témoins et reliez les morceaux aux ressources de Sequenciador et Cantador.',
-        'Réglez la visibilité pédagogique afin d’alimenter proprement le Répertoire et le Parcours des élèves.'
+        'Réglez la visibilité pédagogique afin d’alimenter proprement le Répertoire et les Défis des élèves.'
       ]
     },
     pt: {
@@ -23,28 +23,28 @@ export const pedagogyTabsGuides = {
       steps: [
         'Adicione ou edite fichas de toadas, livretos de Cordel e notas históricas no Varal.',
         'Vincule áudios de referência e conecte as músicas aos recursos do Sequenciador e do Cantador.',
-        'Defina a visibilidade pedagógica para abastecer de forma organizada o Repertório e o Percurso dos alunos.'
+        'Defina a visibilidade pedagógica para abastecer de forma organizada o Repertório e os Desafios dos alunos.'
       ]
     }
   }),
 
   'mestre-pedagogy-qcm': makeGuide({
     fr: {
-      title: '📝 Configuration des QCM, Signaux & Défis',
-      description: 'Paramétrage des questionnaires culturels, de la reconnaissance des signaux du Mestre, du Défi Réflexe et du Conducteur à trous.',
+      title: '🎯 Pilotage des Défis, Questions & Signaux',
+      description: 'Activation des cartes de l’espace Défis, réglages des sessions, inspecteur vivant des questions générées, catalogue des signaux du Mestre et banque de leurres.',
       steps: [
-        'Créez ou ajustez les questions culturelles et rythmiques par niveau et par pupitre.',
-        'Vérifiez les signaux de commandement reliés aux arrangements de Sequenciador et les distracteurs proposés.',
-        'Activez ou excluez finement les pièces visibles dans les sessions d’entraînement de l’espace membre.'
+        'Activez ou masquez les 5 familles de cartes de l’onglet Défis et réglez la difficulté, la longueur et les axes des questions.',
+        'Inspectez en direct les questions générées en FR ou PT-BR, personnalisez un énoncé ou ajoutez vos propres questions sur les fiches Répertoire, Toadas et Culture.',
+        'Maintenez le catalogue des signaux du Mestre et la banque de leurres utilisés dans les défis.'
       ]
     },
     pt: {
-      title: '📝 Configuração de Quizzes, Sinais & Desafios',
-      description: 'Parametrização dos questionários culturais, reconhecimento de sinais do Mestre, Desafio Reflexo e Condutor com lacunas.',
+      title: '🎯 Gestão dos Desafios, Perguntas & Sinais',
+      description: 'Ativação dos cartões do espaço Desafios, ajustes das sessões, inspetor ao vivo das perguntas geradas, catálogo de sinais do Mestre e banco de distratores.',
       steps: [
-        'Crie ou ajuste perguntas culturais e rítmicas por nível de prática e por naipe.',
-        'Confira os sinais de condução conectados aos arranjos do Sequenciador e as alternativas geradas.',
-        'Ative ou oculte com precisão as peças incluídas nas sessões de treino do espaço do integrante.'
+        'Ative ou oculte as 5 famílias de cartões da aba Desafios e ajuste a dificuldade, a quantidade e os eixos das perguntas.',
+        'Inspecione ao vivo as perguntas geradas em FR ou PT-BR, personalize enunciados ou adicione perguntas próprias nas fichas de Repertório, Toadas e Cultura.',
+        'Mantenha o catálogo de sinais do Mestre e o banco de distratores utilizados nos desafios.'
       ]
     }
   }),

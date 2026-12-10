@@ -68,7 +68,11 @@ export default function MestreHotPointsBanner({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onPinNote && onPinNote(item.titre, item.discipline, item.requestCount || 0)}
+                    onClick={() => onPinNote && onPinNote(item.rawTitle || item.titre, item.discipline, item.requestCount || 0, {
+                      pieceId: item.pieceId || null,
+                      itemId: item.itemId || item.id,
+                      itemType: item.itemType || item.type || 'percussion'
+                    })}
                     className="text-[9px] font-black uppercase tracking-wider px-2 py-1 bg-white text-encre-noire border border-encre-noire/30 rounded hover:bg-neutral-100 active:scale-95 transition-all flex items-center gap-1 cursor-pointer shadow-xs"
                     title={t('mestre.pedagogy.pinInNotepadTitle')}
                   >

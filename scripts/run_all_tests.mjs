@@ -179,7 +179,8 @@ const testScripts = [
   'scripts/test_anti_erasure_typing_stability.mjs',
   'scripts/test_resolve_official_toada_meta.mjs',
   'scripts/test_choral_score_syllabics_and_creator_mode.mjs',
-  'scripts/test_vocal_tab4e_triplets.mjs'
+  'scripts/test_vocal_tab4e_triplets.mjs',
+  'scripts/test_event_ticket_date_stub.mjs'
 ];
 
 console.log("===============================================================");

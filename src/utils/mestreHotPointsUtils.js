@@ -2,7 +2,7 @@ import { calculateToadaScore } from './toadaProgressEngine';
 import { normalizePupitreName } from './secretariatMetrics';
 import { isTestOrE2ESequence } from '../hooks/useSequencerFirestoreData';
 
-/** Utilitaires d'analyse des pupitres, des Points Chauds (Top 3) et des éléments E2E (< 135 lignes). */
+/** Utilitaires d'analyse des pupitres et du Top 3 des Points Chauds branché sur Répertoire (< 160 lignes utiles). */
 export function isDanseMember(u) {
   if (!u) return false;
   if (u.pratiqueDanse === true || (u.niveauDanse && u.niveauDanse !== 'aucun')) return true;
@@ -34,43 +34,82 @@ export function buildPupitresList(assocInstruments = [], percuUsers = []) {
   return Array.from(set);
 }
 
-export function buildUnifiedRhythms({ sequencerRhythms = [], rhythmMetaList = [], evaluationsMap = {}, songs = [], fiches = [] }) {
+export function buildUnifiedRhythms({ repertoire = [], sequencerRhythms = [], rhythmMetaList = [], evaluationsMap = {}, songs = [], fiches = [] }) {
   const map = new Map();
+  const knownPieceKeys = new Set();
+  (repertoire || []).filter((p) => p && !p.isArchived && p.statutSaison !== 'archive').forEach((p) => {
+    const cleanTitle = p.titre || p.title || p.id;
+    if (isTestOrE2ESequence({ id: p.id, title: cleanTitle })) return;
+    knownPieceKeys.add(p.id);
+    if (p.sequenceurId) knownPieceKeys.add(p.sequenceurId);
+    if (p.presetId) knownPieceKeys.add(p.presetId);
+    map.set(p.id, { ...p, id: p.id, pieceId: p.id, titre: cleanTitle, source: 'repertoire' });
+  });
   (sequencerRhythms || []).forEach((r) => {
     const cleanTitle = r.title || r.titre || r.name || r.id;
-    if (isTestOrE2ESequence(r) || isTestOrE2ESequence({ id: r.id, title: cleanTitle })) return;
-    map.set(r.id, { id: r.id, titre: cleanTitle, jsonUrl: r.jsonUrl || null, source: 'sequencer' });
+    if (knownPieceKeys.has(r.id) || isTestOrE2ESequence(r) || isTestOrE2ESequence({ id: r.id, title: cleanTitle })) return;
+    map.set(r.id, { id: r.id, pieceId: null, titre: cleanTitle, jsonUrl: r.jsonUrl || null, source: 'sequencer' });
   });
   (rhythmMetaList || []).forEach((m) => {
+    const cleanTitle = m.titre || m.title || m.id;
+    if (knownPieceKeys.has(m.id) || isTestOrE2ESequence({ id: m.id, title: cleanTitle })) return;
     const existing = map.get(m.id);
-    const cleanTitle = m.titre || m.title || existing?.titre || m.id;
-    if (isTestOrE2ESequence({ id: m.id, title: cleanTitle })) return;
-    map.set(m.id, { id: m.id, titre: cleanTitle, jsonUrl: m.jsonUrl || existing?.jsonUrl || null, source: 'metadata', ...m });
+    map.set(m.id, { id: m.id, pieceId: null, titre: existing?.titre || cleanTitle, jsonUrl: m.jsonUrl || existing?.jsonUrl || null, source: 'metadata', ...m });
   });
   Object.values(evaluationsMap || {}).forEach((userEvals) => {
     Object.keys(userEvals || {}).forEach((key) => {
-      if (isTestOrE2ESequence({ id: key, title: key })) return;
+      if (knownPieceKeys.has(key) || map.has(key) || isTestOrE2ESequence({ id: key, title: key })) return;
       if (!songs.find((s) => s.id === key) && !fiches.find((f) => f.id === key) && key !== 'entretien_global' && !key.endsWith('_chant') && !key.startsWith('danse_')) {
-        if (!map.has(key)) map.set(key, { id: key, titre: key.replace(/_/g, ' '), source: 'evaluations' });
+        map.set(key, { id: key, pieceId: null, titre: key.replace(/_/g, ' '), source: 'evaluations' });
       }
     });
   });
   return Array.from(map.values()).sort((a, b) => a.titre.localeCompare(b.titre));
 }
 
-export function computeTopHotPoints({ pupitres = [], percuUsers = [], danseUsers = [], unifiedRhythms = [], songs = [], usersData = [], evaluationsMap = {}, revisionsCountMap = {}, t }) {
+function formatHotPointDetail(reqCount, stats, t) {
+  if (reqCount > 0) {
+    return t ? t('mestre.pedagogy.hotPointRequestsDetail', { count: reqCount, pct: stats.pct }) : `🙋 ${reqCount} • ${stats.pct}%`;
+  }
+  if (stats.total > 0) return t ? t('pedagogy.masteryRate', { rate: stats.pct }) : `${stats.pct}%`;
+  return t ? t('mestre.pedagogy.notEvaluatedYet') : '—';
+}
+
+export function computeTopHotPoints({
+  pupitres = [], percuUsers = [], danseUsers = [], repertoire = [], dancadorChoreos = [],
+  dancadorSteps = [], unifiedRhythms = [], songs = [], usersData = [], evaluationsMap = {}, revisionsCountMap = {}, t
+}) {
   const list = [];
   const seenKeys = new Set();
 
-  const getStats = (rhythmId, filteredUsers, isDanse = false) => {
-    let total = 0; let okCount = 0;
+  const getStats = (keys, filteredUsers) => {
+    let total = 0;
+    let okCount = 0;
     filteredUsers.forEach((u) => {
-      const e = isDanse ? (evaluationsMap[u.id]?.[`danse_${rhythmId}`] || evaluationsMap[u.id]?.[rhythmId]) : evaluationsMap[u.id]?.[rhythmId];
-      if (e) { total++; if (e === 'alaise' || e === 'referent' || e === 'oui') okCount++; }
+      const uEvals = evaluationsMap[u.id] || {};
+      const e = keys.map((k) => uEvals[k]).find(Boolean);
+      if (e) {
+        total++;
+        if (e === 'alaise' || e === 'referent' || e === 'oui') okCount++;
+      }
     });
     return { total, pct: total > 0 ? Math.round((okCount / total) * 100) : 0 };
   };
 
+  // 1. Percussion : priorité aux fiches Répertoire + repli legacy hors Répertoire
+  const percuSources = (repertoire || []).length > 0
+    ? [
+      ...(repertoire || []).filter((p) => p && !p.isArchived && p.statutSaison !== 'archive').map((p) => ({
+        id: p.id, pieceId: p.id, titre: p.titre || p.title || p.id,
+        evalKeys: [p.id, p.sequenceurId, p.presetId].filter(Boolean), rawItem: p
+      })),
+      ...(unifiedRhythms || []).filter((r) => r.source !== 'repertoire').map((r) => ({
+        id: r.id, pieceId: null, titre: r.titre, evalKeys: [r.id], rawItem: r
+      }))
+    ]
+    : (unifiedRhythms || []).map((r) => ({ id: r.id, pieceId: r.pieceId || null, titre: r.titre, evalKeys: [r.id], rawItem: r }));
+
+  const percuLabel = t ? t('mestre.pedagogy.disciplinePercussion') : 'Percussion';
   pupitres.forEach((pupitre) => {
     const target = pupitre.toLowerCase().trim();
     const matched = percuUsers.filter((u) => {
@@ -80,54 +119,77 @@ export function computeTopHotPoints({ pupitres = [], percuUsers = [], danseUsers
     const pUsers = matched.length > 0 ? matched : percuUsers;
     if (pUsers.length === 0) return;
 
-    unifiedRhythms.forEach((r) => {
-      const stats = getStats(r.id, pUsers, false);
-      const reqCount = revisionsCountMap[r.id] || 0;
+    percuSources.forEach((src) => {
+      const stats = getStats(src.evalKeys, pUsers);
+      const reqCount = src.evalKeys.reduce((acc, k) => Math.max(acc, revisionsCountMap[k] || 0), 0);
       if ((stats.total > 0 && stats.pct < 60) || reqCount > 0) {
-        const itemKey = `percu_${pupitre}_${r.id}`;
+        const itemKey = `percu_${pupitre}_${src.id}`;
         if (!seenKeys.has(itemKey)) {
           seenKeys.add(itemKey);
           list.push({
-            id: itemKey, titre: r.titre, discipline: `🥁 Percussion [${pupitre}]`, pupitre, pct: stats.pct,
-            requestCount: reqCount, urgencyScore: (reqCount * 30) + (100 - (stats.total > 0 ? stats.pct : 0)),
-            detail: reqCount > 0 ? `🙋 ${reqCount} demande(s) • ${stats.pct}%` : (stats.total > 0 ? (t ? t('pedagogy.masteryRate', { rate: stats.pct }) : `${stats.pct}%`) : 'Non évalué'),
-            rawItem: r, type: 'percussion', itemId: r.id
+            id: itemKey, pieceId: src.pieceId, itemId: src.id, itemType: 'percussion', type: 'percussion',
+            rawTitle: src.titre, titre: src.titre, discipline: `🥁 ${percuLabel} [${pupitre}]`, pupitre,
+            pct: stats.pct, requestCount: reqCount,
+            urgencyScore: (reqCount * 30) + (100 - (stats.total > 0 ? stats.pct : 0)),
+            detail: formatHotPointDetail(reqCount, stats, t), rawItem: src.rawItem
           });
         }
       }
     });
   });
 
+  // 2. Danse : aligné sur Répertoire + Chorégraphies & Pas Dançador
   if (danseUsers.length > 0) {
-    unifiedRhythms.forEach((r) => {
-      const stats = getStats(r.id, danseUsers, true);
-      const reqCount = revisionsCountMap[`danse_${r.id}`] || 0;
+    const danseLabel = t ? t('pedagogy.tabDanse') : 'Danse';
+    const danseSources = [];
+    (repertoire || []).filter((p) => p && !p.isArchived && p.statutSaison !== 'archive').forEach((p) => {
+      const hasDance = Boolean(p.hasDanse || p.inclutDanse || p.danse || (p.discipline || '').toLowerCase().includes('danse') || danseUsers.some((u) => evaluationsMap[u.id]?.[`danse_${p.id}`] || revisionsCountMap[`danse_${p.id}`]));
+      if (hasDance) danseSources.push({ id: p.id, pieceId: p.id, itemId: `danse_${p.id}`, titre: p.titre || p.title || p.id, evalKeys: [`danse_${p.id}`, p.id], rawItem: p });
+    });
+    (dancadorChoreos || []).forEach((c) => danseSources.push({ id: c.id, pieceId: null, itemId: `danse_${c.id}`, titre: c.titre || c.nom || c.id, evalKeys: [`danse_${c.id}`, c.id], rawItem: c }));
+    (dancadorSteps || []).forEach((s) => danseSources.push({ id: s.id, pieceId: null, itemId: `danse_${s.id}`, titre: s.nom || s.name || s.id, evalKeys: [`danse_${s.id}`, s.id], rawItem: s }));
+
+    danseSources.forEach((src) => {
+      const stats = getStats(src.evalKeys, danseUsers);
+      const reqCount = Math.max(revisionsCountMap[`danse_${src.id}`] || 0, revisionsCountMap[src.id] || 0);
       if ((stats.total > 0 && stats.pct < 60) || reqCount > 0) {
         list.push({
-          id: `danse_${r.id}`, titre: r.titre, discipline: '💃 Danse', pupitre: 'Danse', pct: stats.pct,
-          requestCount: reqCount, urgencyScore: (reqCount * 30) + (100 - (stats.total > 0 ? stats.pct : 0)),
-          detail: reqCount > 0 ? `🙋 ${reqCount} demande(s) • ${stats.pct}%` : `${stats.pct}%`,
-          rawItem: r, type: 'danse', itemId: `danse_${r.id}`
+          id: `danse_${src.id}`, pieceId: src.pieceId, itemId: src.itemId, itemType: 'danse', type: 'danse',
+          rawTitle: src.titre, titre: src.titre, discipline: `💃 ${danseLabel}`, pupitre: danseLabel,
+          pct: stats.pct, requestCount: reqCount,
+          urgencyScore: (reqCount * 30) + (100 - (stats.total > 0 ? stats.pct : 0)),
+          detail: formatHotPointDetail(reqCount, stats, t), rawItem: src.rawItem
         });
       }
     });
   }
 
+  // 3. Chants & Toadas
+  const chantLabel = t ? t('mestre.pedagogy.disciplineChantsToadas') : 'Chants & Toadas';
   (songs || []).filter((s) => !s.isArchived).forEach((song) => {
-    let totalScore = 0; let evaluatedCount = 0;
+    const linkedPiece = (repertoire || []).find((p) => p.toadaDocId === song.id || p.toadaId === song.id || p.id === song.id);
+    let totalScore = 0;
+    let evaluatedCount = 0;
     usersData.forEach((u) => {
       const toadaSessions = (u.quizHistory || []).filter((e) => e.toadaId === song.id);
-      if (toadaSessions.length > 0) { totalScore += calculateToadaScore(song.id, u.quizHistory || []).score; evaluatedCount++; }
-      else if (evaluationsMap[u.id]?.[song.id]) {
+      if (toadaSessions.length > 0) {
+        totalScore += calculateToadaScore(song.id, u.quizHistory || []).score;
+        evaluatedCount++;
+      } else if (evaluationsMap[u.id]?.[song.id]) {
         const m = evaluationsMap[u.id][song.id];
         evaluatedCount++;
         totalScore += m === 'referent' ? 100 : (m === 'alaise' || m === 'oui') ? 75 : m === 'pratique' ? 50 : 25;
       }
     });
     const avg = evaluatedCount > 0 ? Math.round(totalScore / evaluatedCount) : 0;
-    const reqCount = revisionsCountMap[song.id] || 0;
+    const reqCount = (revisionsCountMap[song.id] || 0) + (linkedPiece && linkedPiece.id !== song.id ? (revisionsCountMap[linkedPiece.id] || 0) : 0);
     if ((evaluatedCount > 0 && avg < 60) || reqCount > 0) {
-      list.push({ id: `song_${song.id}`, titre: song.titre, discipline: '📜 Chant & Toada', pupitre: 'Chœur', pct: avg, requestCount: reqCount, urgencyScore: (reqCount * 30) + (100 - avg), detail: reqCount > 0 ? `🙋 ${reqCount} demande(s) • ${avg}%` : `${avg}%`, rawItem: song, type: 'song', itemId: song.id });
+      list.push({
+        id: `song_${song.id}`, pieceId: linkedPiece?.id || null, itemId: song.id, itemType: 'song', type: 'song',
+        rawTitle: song.titre, titre: song.titre, discipline: `📜 ${chantLabel}`, pupitre: chantLabel,
+        pct: avg, requestCount: reqCount, urgencyScore: (reqCount * 30) + (100 - avg),
+        detail: formatHotPointDetail(reqCount, { total: evaluatedCount, pct: avg }, t), rawItem: song
+      });
     }
   });
 

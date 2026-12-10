@@ -12,7 +12,7 @@ export { PUPITRE_DEFINITIONS };
 /** Hook de session du Défi Réflexe « Temps 1 » (<= 135 lignes). */
 export function useReflexGameSession({
   isOpen, piece, presetData, profileData, groupId,
-  currentComfort = null, onComfortPromoted = null, onScoreSaved = null, t = null
+  currentComfort = null, onComfortPromoted = null, onScoreSaved = null, isPreviewMode = false, t = null
 }) {
   const audioRef = useRef(null);
   const animFrameRef = useRef(null);
@@ -113,6 +113,7 @@ export function useReflexGameSession({
 
   const handleAudioEnded = async () => {
     setIsPlaying(false); setGameFinished(true);
+    if (isPreviewMode) return;
     try {
       await persistReflexSessionScore({
         db, userId: profileData?.uid || profileData?.id, groupId: groupId || profileData?.groupId || '',

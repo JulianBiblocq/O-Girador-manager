@@ -40,10 +40,10 @@ export const pedagogyGuide = makeDoubleViewGuide({
         }
       },
       {
-        heading: { fr: '4. Carnet d’aisance & demandes de révision', pt: '4. Caderno de conforto & pedidos de revisão' },
+        heading: { fr: '4. Auto-évaluation d’aisance & demandes de révision dans le Répertoire', pt: '4. Autoavaliação de conforto & pedidos de revisão no Repertório' },
         text: {
-          fr: 'Indique ton ressenti sur chaque pièce et coche « Révision souhaitée » en un clic pour signaler au Mestre les passages à retravailler en répétition.',
-          pt: 'Registre seu nível de conforto em cada peça e marque « Revisão desejada » em um clique para indicar ao Mestre os trechos a reforçar no ensaio.'
+          fr: 'Indique ton ressenti directement sur chaque fiche du Répertoire et coche « Révision souhaitée » en un clic pour signaler au Mestre les passages à retravailler en répétition.',
+          pt: 'Registre seu nível de conforto diretamente em cada ficha do Repertório e marque « Revisão desejada » em um clique para indicar ao Mestre os trechos a reforçar no ensaio.'
         }
       }
     ]
@@ -52,8 +52,8 @@ export const pedagogyGuide = makeDoubleViewGuide({
     title: { fr: 'Piloter la progression pédagogique et artistique', pt: 'Coordenar a evolução pedagógica e artística' },
     roleBadge: { fr: 'Mestre • Direction Artistique • Formateurs', pt: 'Mestre • Direção Artística • Instrutores' },
     summary: {
-      fr: 'Structuration du Varal, calibrage des entraînements Sequenciador, suivi collectif d’aisance et QCM.',
-      pt: 'Organização do Varal, calibração de treinos no Sequenciador, acompanhamento coletivo de conforto e quizzes.'
+      fr: 'Structuration du Varal, calibrage des Défis, suivi collectif d’aisance et préparation des répétitions.',
+      pt: 'Organização do Varal, calibração dos Desafios, acompanhamento coletivo de conforto e preparação dos ensaios.'
     },
     workflowSteps: [
       {
@@ -90,10 +90,10 @@ export const pedagogyGuide = makeDoubleViewGuide({
       },
       {
         step: 5,
-        title: { fr: 'Calibrage des QCM, Défi Réflexe & Conducteur', pt: 'Calibração de Quizzes, Desafio Reflexo & Condutor' },
+        title: { fr: 'Pilotage des Défis, Signaux & Inspecteur de questions', pt: 'Gestão dos Desafios, Sinais & Inspetor de perguntas' },
         desc: {
-          fr: 'Ajuste les questionnaires culturels, les signaux de commandement et les paramètres des jeux rythmiques proposés aux membres.',
-          pt: 'Ajuste os questionários culturais, os sinais de regência e os parâmetros dos desafios interativos disponíveis aos membros.'
+          fr: 'Active les cartes visibles dans l’onglet Défis, inspecte ou personnalise les questions générées, gère les signaux du Mestre et la banque de leurres.',
+          pt: 'Ative os cartões visíveis na aba Desafios, inspecione ou personalize as perguntas geradas, gerencie os sinais do Mestre e o banco de distratores.'
         }
       }
     ],

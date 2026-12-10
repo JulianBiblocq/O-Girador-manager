@@ -33,14 +33,17 @@ export default function MestrePedagogyDashboard({ profileData }) {
 
   const {
     isLoading, setLoadingData, setRefreshTrigger, sequencerRhythms, dancadorSteps, dancadorChoreos,
-    usersData, evaluationsMap, setEvaluationsMap, piecesProgressMap, revisionsDemandeesMap,
+    mestreSignals, usersData, evaluationsMap, setEvaluationsMap, piecesProgressMap, revisionsDemandeesMap,
     assocInstruments, songs, fiches, rhythmMetaList, repertoire, userAisanceMap, resolvedTrainings, troupeChallengeMetrics
   } = useMestrePedagogyData({ groupId, isAuthorized });
 
   const percuUsers = useMemo(() => usersData.filter(isPercuMember), [usersData]);
   const danseUsers = useMemo(() => usersData.filter(isDanseMember), [usersData]);
   const pupitres = useMemo(() => buildPupitresList(assocInstruments, percuUsers), [assocInstruments, percuUsers]);
-  const unifiedRhythms = useMemo(() => buildUnifiedRhythms({ sequencerRhythms, rhythmMetaList, evaluationsMap, songs, fiches }), [sequencerRhythms, rhythmMetaList, evaluationsMap, songs, fiches]);
+  const unifiedRhythms = useMemo(
+    () => buildUnifiedRhythms({ repertoire, sequencerRhythms, rhythmMetaList, evaluationsMap, songs, fiches }),
+    [repertoire, sequencerRhythms, rhythmMetaList, evaluationsMap, songs, fiches]
+  );
 
   const revisionsCountMap = useMemo(() => {
     const counts = {};
@@ -51,28 +54,53 @@ export default function MestrePedagogyDashboard({ profileData }) {
   }, [revisionsDemandeesMap]);
 
   const hotPoints = useMemo(
-    () => computeTopHotPoints({ pupitres, percuUsers, danseUsers, unifiedRhythms, songs, usersData, evaluationsMap, revisionsCountMap, t }),
-    [pupitres, percuUsers, danseUsers, unifiedRhythms, songs, usersData, evaluationsMap, revisionsCountMap, t]
+    () => computeTopHotPoints({
+      pupitres, percuUsers, danseUsers, repertoire, dancadorChoreos, dancadorSteps,
+      unifiedRhythms, songs, usersData, evaluationsMap, revisionsCountMap, t
+    }),
+    [pupitres, percuUsers, danseUsers, repertoire, dancadorChoreos, dancadorSteps, unifiedRhythms, songs, usersData, evaluationsMap, revisionsCountMap, t]
   );
 
   const detectedE2EItems = useMemo(() => detectE2EArtifacts({ sequencerRhythms, rhythmMetaList, evaluationsMap }), [sequencerRhythms, rhythmMetaList, evaluationsMap]);
 
-  const handlePinNote = async (itemTitre, categoryInfo, requestCount = 0) => {
+  const handlePinNote = async (itemTitre, categoryInfo, requestCount = 0, meta = {}) => {
     try {
-      const label = await pinPedagogyNote({ groupId, itemTitre, categoryInfo, requestCount, authorName: profileData?.displayName || 'Mestre' });
+      const label = await pinPedagogyNote({
+        groupId,
+        itemTitre,
+        categoryInfo,
+        requestCount,
+        authorName: profileData?.displayName || 'Mestre',
+        pieceId: meta?.pieceId || null,
+        itemId: meta?.itemId || null,
+        itemType: meta?.itemType || null,
+        t
+      });
       if (label) { setPinnedSuccessItem(label); setTimeout(() => setPinnedSuccessItem(null), 3000); }
     } catch (e) { console.error('Erreur épinglage :', e); }
   };
 
   const handleResetAllEvaluations = async () => {
-    const ok = await confirm({ title: 'Remise à zéro annuelle', message: '⚠️ Remettre à zéro toutes les évaluations des membres ?', confirmText: 'Oui, réinitialiser', cancelText: 'Annuler', variant: 'danger' });
+    const ok = await confirm({
+      title: t('mestre.pedagogy.annualResetConfirmTitle'),
+      message: t('mestre.pedagogy.annualResetConfirmMsg'),
+      confirmText: t('mestre.pedagogy.annualResetConfirmBtn'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
+    });
     if (!ok) return;
     setLoadingData(true);
     try { setEvaluationsMap(await resetAllGroupEvaluations({ groupId, usersData })); } finally { setLoadingData(false); }
   };
 
   const handlePurgeE2ETests = async () => {
-    const ok = await confirm({ title: 'Purger les données E2E ?', message: 'Supprimer définitivement les séquences et évaluations de test E2E ?', confirmText: 'Purger', cancelText: 'Annuler', variant: 'danger' });
+    const ok = await confirm({
+      title: t('mestre.pedagogy.purgeE2eConfirmTitle'),
+      message: t('mestre.pedagogy.purgeE2eConfirmMsg'),
+      confirmText: t('mestre.pedagogy.purgeE2eConfirmBtn'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
+    });
     if (!ok) return;
     setPurgingE2E(true);
     try { await purgeE2ETestData({ groupId, usersData }); setRefreshTrigger((v) => v + 1); } finally { setPurgingE2E(false); }
@@ -104,8 +132,14 @@ export default function MestrePedagogyDashboard({ profileData }) {
       {/* Zone 1 : ⚠️ Top 3 des Points Chauds */}
       <MestreHotPointsBanner hotPoints={hotPoints} isLoading={isLoading} onProgramDirect={setItemToProgramDirect} onPinNote={handlePinNote} />
 
-      {/* Barre synthétique d'une seule ligne pour les 3 défis */}
-      <MestreChallengesCompactBar metrics={troupeChallengeMetrics} pieces={repertoire} profileData={profileData} groupId={groupId} />
+      {/* Barre synthétique d'une seule ligne pour les défis */}
+      <MestreChallengesCompactBar
+        metrics={troupeChallengeMetrics}
+        pieces={repertoire}
+        mestreSignals={mestreSignals}
+        profileData={profileData}
+        groupId={groupId}
+      />
 
       {/* Zone 2 : Sélecteur de discipline & Matrices */}
       <section aria-label={t('mestre.pedagogy.fluencyMatricesAriaLabel')} className="flex flex-col gap-4">
@@ -122,9 +156,29 @@ export default function MestrePedagogyDashboard({ profileData }) {
 
         {!isLoading && (
           <div className="flex flex-col gap-6 w-full">
-            {activeAnalyseTab === 'percussion' && <PercussionRepertoireAnalytics repertoire={repertoire} percuUsers={percuUsers} evaluationsMap={evaluationsMap} userAisanceMap={userAisanceMap} resolvedTrainings={resolvedTrainings} revisionsCountMap={revisionsCountMap} onProgramDirect={(p) => setItemToProgramDirect({ titre: p.titre, discipline: '🥁 Percussion', id: p.id })} onPinNote={handlePinNote} />}
+            {activeAnalyseTab === 'percussion' && (
+              <PercussionRepertoireAnalytics
+                repertoire={repertoire}
+                percuUsers={percuUsers}
+                evaluationsMap={evaluationsMap}
+                userAisanceMap={userAisanceMap}
+                resolvedTrainings={resolvedTrainings}
+                revisionsCountMap={revisionsCountMap}
+                onProgramDirect={(p) => setItemToProgramDirect({
+                  titre: p.titre,
+                  rawTitle: p.titre,
+                  discipline: `🥁 ${t('mestre.pedagogy.disciplinePercussion')}`,
+                  id: p.id,
+                  pieceId: p.id,
+                  itemId: p.id,
+                  type: 'percussion',
+                  rawItem: p
+                })}
+                onPinNote={handlePinNote}
+              />
+            )}
             {activeAnalyseTab === 'danse' && <DanseChoregraphieAnalytics danseUsers={danseUsers} repertoire={repertoire} steps={dancadorSteps} choreographies={dancadorChoreos} evaluationsMap={evaluationsMap} revisionsCountMap={revisionsCountMap} onProgramDirect={setItemToProgramDirect} onPinNote={handlePinNote} />}
-            {activeAnalyseTab === 'toadas' && <MestreToadasAnalytics profileData={profileData} allSongs={songs} repertoire={repertoire} usersData={usersData} evaluationsMap={evaluationsMap} piecesProgressMap={piecesProgressMap} revisionsCountMap={revisionsCountMap} onPinNote={handlePinNote} />}
+            {activeAnalyseTab === 'toadas' && <MestreToadasAnalytics profileData={profileData} allSongs={songs} repertoire={repertoire} usersData={usersData} evaluationsMap={evaluationsMap} piecesProgressMap={piecesProgressMap} revisionsCountMap={revisionsCountMap} onProgramDirect={setItemToProgramDirect} onPinNote={handlePinNote} />}
             {activeAnalyseTab === 'entrainement' && <EntrainementMacroAnalytics usersData={usersData} resolvedTrainings={resolvedTrainings} userAisanceMap={userAisanceMap} evaluationsMap={evaluationsMap} pupitres={pupitres} />}
             {activeAnalyseTab === 'admin' && <MestreSeasonAdminTab onResetAllEvaluations={handleResetAllEvaluations} onPurgeE2ETests={handlePurgeE2ETests} purgingE2E={purgingE2E} detectedE2ECount={detectedE2EItems.length} />}
           </div>
@@ -132,7 +186,18 @@ export default function MestrePedagogyDashboard({ profileData }) {
       </section>
 
       <MestrePedagogyNotepad groupId={groupId} />
-      {itemToProgramDirect && <ProgramRehearsalModal isOpen onClose={() => setItemToProgramDirect(null)} groupId={groupId} item={itemToProgramDirect} onSuccess={(setlistItem) => { setProgramDirectSuccess(`« ${setlistItem.titre} » programmé !`); setTimeout(() => setProgramDirectSuccess(null), 4000); }} />}
+      {itemToProgramDirect && (
+        <ProgramRehearsalModal
+          isOpen
+          onClose={() => setItemToProgramDirect(null)}
+          groupId={groupId}
+          item={itemToProgramDirect}
+          onSuccess={(setlistItem) => {
+            setProgramDirectSuccess(t('mestre.pedagogy.programmedToast', { titre: setlistItem.titre }));
+            setTimeout(() => setProgramDirectSuccess(null), 4000);
+          }}
+        />
+      )}
     </div>
   );
 }

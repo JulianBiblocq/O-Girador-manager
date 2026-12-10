@@ -20,11 +20,11 @@ export default function QuizDistractorManager({ profileData }) {
   });
 
   const categories = [
-    { key: 'genresMusicaux', label: t('pedagogy.progress.genresMusicauxHorsMaracatu'), desc: 'Utilisés pour les leurres faciles sur les Toadas.' },
-    { key: 'baquesPlausibles', label: t('pedagogy.progress.baquesEtRythmesFictifs'), desc: 'Utilisés comme faux choix de Rythmes en mode extrême.' },
-    { key: 'geographieEtVilles', label: t('pedagogy.progress.villesGeographie'), desc: 'Faux choix pour les questions géographiques ou lieux de la Culture.' },
-    { key: 'lutherieEtMateriaux', label: t('pedagogy.progress.lutherieMateriaux'), desc: 'Leurres pour les QCM des Ateliers (parties d\'instruments, matières).' },
-    { key: 'expressionsTraduction', label: t('pedagogy.progress.traductionsEtExpressions'), desc: 'Faux choix portugais ou français pour le QCM de lexique/traduction.' }
+    { key: 'genresMusicaux', label: t('pedagogy.progress.genresMusicauxHorsMaracatu'), desc: t('mestre.pedagogy.distractorDescGenres') },
+    { key: 'baquesPlausibles', label: t('pedagogy.progress.baquesEtRythmesFictifs'), desc: t('mestre.pedagogy.distractorDescBaques') },
+    { key: 'geographieEtVilles', label: t('pedagogy.progress.villesGeographie'), desc: t('mestre.pedagogy.distractorDescGeo') },
+    { key: 'lutherieEtMateriaux', label: t('pedagogy.progress.lutherieMateriaux'), desc: t('mestre.pedagogy.distractorDescCraft') },
+    { key: 'expressionsTraduction', label: t('pedagogy.progress.traductionsEtExpressions'), desc: t('mestre.pedagogy.distractorDescTranslation') }
   ];
 
   useEffect(() => {

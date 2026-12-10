@@ -4,6 +4,7 @@ import EventDisciplineBadges from './EventDisciplineBadges';
 import ReunionPrivacyBadge from './ReunionPrivacyBadge';
 import EventThumbnail from './EventThumbnail';
 import AgendaSetlistBadge from './AgendaSetlistBadge';
+import AgendaEventDateStub from './AgendaEventDateStub';
 import { formatLocationShort } from '../../utils/locationUtils';
 import { getSeasonFromDate } from '../../utils/seasonUtils';
 
@@ -36,16 +37,6 @@ export default function AgendaEventTicketCard({
   onSelectEvent,
   t
 }) {
-  const dateObj = new Date(event.date);
-  const day = isNaN(dateObj.getTime()) ? '?' : dateObj.getDate();
-  const dateLocale = locale === 'pt' ? 'pt-BR' : 'fr-FR';
-  const month = isNaN(dateObj.getTime())
-    ? '???'
-    : dateObj.toLocaleDateString(dateLocale, { month: 'short' }).toUpperCase().replace('.', '');
-  const time = isNaN(dateObj.getTime())
-    ? '--h--'
-    : dateObj.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
-
   const variant = variants[event.type] || 'kraft';
   const isDarkGreenTicket = variant === 'vert';
   const secondaryTextClass = isDarkGreenTicket ? 'text-[#F5EFE6]' : 'text-encre-noire/75';
@@ -96,11 +87,7 @@ export default function AgendaEventTicketCard({
       )}
 
       {/* Bloc Date à gauche */}
-      <div className="w-16 sm:w-20 shrink-0 flex flex-col justify-center items-center text-center border-r-2 border-dashed border-encre-noire/30 px-1 sm:px-2 select-none">
-        <span className="text-xl sm:text-2xl font-black tracking-tighter leading-none">{day}</span>
-        <span className="text-[9px] sm:text-[10px] font-bold tracking-widest mt-0.5">{month}</span>
-        <span className="text-[8px] sm:text-[9px] font-semibold opacity-85 mt-0.5 sm:mt-1">{time}</span>
-      </div>
+      <AgendaEventDateStub event={event} locale={locale} t={t} />
 
       {/* Détails à droite */}
       <div className="flex-1 p-3 sm:p-4 flex items-center gap-2.5 sm:gap-4 text-left pl-3.5 sm:pl-5 pr-7 sm:pr-8 min-w-0">

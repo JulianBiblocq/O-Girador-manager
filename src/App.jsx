@@ -207,7 +207,7 @@ const POLES_CONFIG = [
     labelKey: 'poles.pedagogie',
     tabs: [
       { id: 'varal-manager', label: 'Varal', labelKey: 'tabVaralManager' },
-      { id: 'mestre-pedagogy-qcm', label: 'QCM & Quiz', labelKey: 'tabMestrePedagogyQcm' },
+      { id: 'mestre-pedagogy-qcm', label: 'Défis', labelKey: 'tabMestrePedagogyQcm' },
       { id: 'mestre-pedagogy-dashboard', label: 'Suivi et Analyse', labelKey: 'tabMestrePedagogyDashboard' }
     ]
   },

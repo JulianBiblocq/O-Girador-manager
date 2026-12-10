@@ -13,7 +13,7 @@ import { useTranslation } from '../LanguageContext';
  */
 export default function ReflexGameModal({
   isOpen, onClose, piece, presetData, profileData, groupId,
-  currentComfort = null, onComfortPromoted = null, onScoreSaved = null
+  currentComfort = null, onComfortPromoted = null, onScoreSaved = null, isPreviewMode = false
 }) {
   const { t } = useTranslation();
 
@@ -25,7 +25,7 @@ export default function ReflexGameModal({
     resetGame, handleSelectOption, handleAudioEnded, togglePlayPause
   } = useReflexGameSession({
     isOpen, piece, presetData, profileData, groupId,
-    currentComfort, onComfortPromoted, onScoreSaved, t
+    currentComfort, onComfortPromoted, onScoreSaved, isPreviewMode, t
   });
 
   const availablePupitres = useMemo(() => {

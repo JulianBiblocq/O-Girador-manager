@@ -1,6 +1,6 @@
 /**
- * Exécuteur du parcours « Réviser un Morceau du Répertoire » (< 140 lignes).
- * Combine Toada, caractéristiques musicales et fiches Culture, et synchronise le confort si >= 75%.
+ * Exécuteur du parcours « Réviser un Morceau du Répertoire » (<= 135 lignes).
+ * Combine Toada, caractéristiques musicales et fiches Culture, persiste quizHistory et synchronise le confort.
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -8,21 +8,24 @@ import { db } from '../../firebase';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import QuizOptionsGrid, { QuestionSignalImage } from './QuizOptionsGrid';
+import PieceRevisionResultCard from './PieceRevisionResultCard';
 import { generateQuizFromRepertoirePiece } from '../../utils/quizGenerator';
 import { isCantadorValidated } from '../../utils/repertoireMatcher';
 import { launchCantador, launchTrainingStage, resolveUserSequencerRole } from '../../utils/trainingLauncher';
 import { syncComfortAfterPractice } from '../../utils/aisanceAutoSync';
+import { persistAutoEvalQuizResults } from '../../utils/autoEvalResultsSync';
 import { useTranslation } from '../LanguageContext';
 
 export default function PieceRevisionRunner({
   piece, profileData, songs = [], educationalSheets = [], currentComfort = null,
   rhythms = [], rhythmsJsonData = {}, mestreSignals = [], allChoreographies = [],
-  dancadorSteps = [], sequenceurUrl, onExit, onComfortPromoted = null,
-  inModal = false, onProgressChange = null
+  dancadorSteps = [], sequenceurUrl, qcmGlobalConfig = null, quizConfig = null, quizDistractors = null,
+  onExit, onComfortPromoted = null, inModal = false, onProgressChange = null
 }) {
   const { t } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [score, setScore] = useState(0);
+  const [questionResults, setQuestionResults] = useState([]);
   const [selectedChoice, setSelectedChoice] = useState(null);
   const [showFeedback, setShowFeedback] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
@@ -41,11 +44,12 @@ export default function PieceRevisionRunner({
       {
         presetData, allPresets: rhythms, toadaDoc: activeToada, allSongs: songs,
         allSheetsData: educationalSheets, catalogSignals: mestreSignals,
-        allChoreographies, stepsData: dancadorSteps, dancadorSteps, audioUrl, userInstrument, t
+        allChoreographies, stepsData: dancadorSteps, dancadorSteps, audioUrl, userInstrument,
+        customDistractors: quizDistractors || {}, t
       },
-      { t }
+      { difficulty: quizConfig?.difficulty || 'medium', questionCount: quizConfig?.questionCount || null, qcmGlobalConfig, customDistractors: quizDistractors || {}, t }
     );
-  }, [piece, activeToada, rhythmsJsonData, rhythms, songs, educationalSheets, mestreSignals, allChoreographies, dancadorSteps, profileData, t]);
+  }, [piece, activeToada, rhythmsJsonData, rhythms, songs, educationalSheets, mestreSignals, allChoreographies, dancadorSteps, profileData, qcmGlobalConfig, quizConfig, quizDistractors, t]);
   const canOpenCantador = useMemo(() => isCantadorValidated({ ...piece, activeToada }), [piece, activeToada]);
   const hasSequencer = Boolean(piece?.sequenceurId);
 
@@ -65,6 +69,7 @@ export default function PieceRevisionRunner({
     if (showFeedback) return;
     setSelectedChoice(choice);
     setShowFeedback(true);
+    setQuestionResults((prev) => [...prev, { q: questions[currentIndex], isCorrect: Boolean(choice.isCorrect) }]);
     if (choice.isCorrect) setScore((s) => s + 1);
   };
   const handleNext = () => {
@@ -75,6 +80,11 @@ export default function PieceRevisionRunner({
       return;
     }
     setIsFinished(true);
+    const linkedToadaId = activeToada?.id || piece?.toadaDocId || piece?.toadaId || null;
+    persistAutoEvalQuizResults({
+      db, profileData, selectedTheme: 'piece_revision', selectedDifficulty: quizConfig?.difficulty || 'medium',
+      targetedToadaId: linkedToadaId, pieceId: piece?.id || null, finalScore: score, totalQuestions: questions.length, allResults: questionResults
+    }).catch(() => {});
     syncComfortAfterPractice({
       db, userId: profileData?.uid || profileData?.id, groupId: profileData?.groupId,
       pieceId: piece?.id, currentComfort, quizScorePct: questions.length > 0 ? score / questions.length : 0,
@@ -84,21 +94,11 @@ export default function PieceRevisionRunner({
 
   if (questions.length === 0 || isFinished) {
     return (
-      <CordelCard className="p-6 md:p-8 flex flex-col items-center text-center gap-4 bg-[#fdfaf2]">
-        <div className="text-4xl">{questions.length === 0 ? '🎼' : '🏆'}</div>
-        <h3 className="text-2xl font-heading uppercase tracking-widest text-cordel-wood">{piece?.titre || t('pedagogy.student.bilanDuQuiz')}</h3>
-        {questions.length > 0 && <p className="text-lg font-black text-encre-noire">{score} / {questions.length}</p>}
-        {promotedToast && (
-          <div className="px-3.5 py-2 rounded border border-[var(--color-cordel-vert)] bg-[var(--color-cordel-vert)]/10 text-xs font-black text-[var(--color-cordel-vert)]">
-            🌿 {t('pedagogy.carnet.toastAutoPromotedPratique')}
-          </div>
-        )}
-        <div className="flex flex-wrap items-center justify-center gap-3 w-full pt-2">
-          {canOpenCantador && <button type="button" onClick={handlePracticeCantador} className="px-4 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider bg-[var(--color-cordel-ocre)] text-white border-2 border-encre-noire shadow-[2px_2px_0px_0px_#181716] cursor-pointer">{t('pedagogy.btnPracticeCantador')}</button>}
-          {hasSequencer && <button type="button" onClick={handlePracticeSequencer} className="px-4 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider bg-[var(--color-cordel-vert)] text-white border-2 border-encre-noire shadow-[2px_2px_0px_0px_#181716] cursor-pointer">{t('pedagogy.btnPracticeSequenciador')}</button>}
-          <CordelButton variant="default" onClick={onExit} className="px-5 py-2.5 text-xs font-black uppercase">{inModal ? t('pedagogy.reflex.fermerBouton') : t('pedagogy.backToWorkshop')}</CordelButton>
-        </div>
-      </CordelCard>
+      <PieceRevisionResultCard
+        pieceTitre={piece?.titre} score={score} total={questions.length} promotedToast={promotedToast}
+        canOpenCantador={canOpenCantador} hasSequencer={hasSequencer} inModal={inModal}
+        onPracticeCantador={handlePracticeCantador} onPracticeSequencer={handlePracticeSequencer} onExit={onExit}
+      />
     );
   }
 
@@ -112,18 +112,10 @@ export default function PieceRevisionRunner({
           <button type="button" onClick={onExit} className="text-xs font-bold underline cursor-pointer">{t('pedagogy.btnQuitTraining')}</button>
         </div>
       )}
-      {(q.questionImage || q.imageUrl) && (
-        <QuestionSignalImage src={q.questionImage || q.imageUrl} alt={t('pedagogy.progress.illustrationDeLaQuestion')} />
-      )}
-      {q.audioUrl && !q.audioUrl.startsWith('firestore:') && (
-        <audio controls src={q.audioUrl} className="w-full max-w-sm mx-auto rounded-full shadow-2xs" />
-      )}
+      {(q.questionImage || q.imageUrl) && <QuestionSignalImage src={q.questionImage || q.imageUrl} alt={t('pedagogy.progress.illustrationDeLaQuestion')} />}
+      {q.audioUrl && !q.audioUrl.startsWith('firestore:') && <audio controls src={q.audioUrl} className="w-full max-w-sm mx-auto rounded-full shadow-2xs" />}
       <h4 className="text-base md:text-lg font-black text-encre-noire">{q.questionText || q.prompt}</h4>
-      <QuizOptionsGrid
-        question={q} choices={q.choices} selectedChoice={selectedChoice}
-        showFeedback={showFeedback} onSelectChoice={handleSelectChoice}
-        columnsClass="grid grid-cols-1 md:grid-cols-2 gap-3"
-      />
+      <QuizOptionsGrid question={q} choices={q.choices} selectedChoice={selectedChoice} showFeedback={showFeedback} onSelectChoice={handleSelectChoice} columnsClass="grid grid-cols-1 md:grid-cols-2 gap-3" />
       {showFeedback && (
         <div className="p-3.5 rounded-lg border-2 border-cordel-wood/40 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs font-bold text-encre-noire">{explanationText}</p>

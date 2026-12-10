@@ -18,24 +18,26 @@ export async function persistAutoEvalQuizResults({
   selectedTheme,
   selectedDifficulty,
   targetedToadaId = null,
+  pieceId = null,
   finalScore,
   totalQuestions,
-  allResults = []
+  allResults = [],
+  isPreviewMode = false
 }) {
-  if (!db || !profileData?.uid) return;
+  if (isPreviewMode || !db || !profileData?.uid) return;
 
   const docRef = doc(db, 'users', profileData.uid);
   const nowIso = new Date().toISOString();
-  const historyUpdates = [
-    {
-      date: nowIso,
-      theme: selectedTheme,
-      difficulty: selectedDifficulty,
-      score: finalScore,
-      total: totalQuestions,
-      toadaId: targetedToadaId || null
-    }
-  ];
+  const baseEntry = {
+    date: nowIso,
+    theme: selectedTheme,
+    difficulty: selectedDifficulty,
+    score: finalScore,
+    total: totalQuestions,
+    toadaId: targetedToadaId || null
+  };
+  if (pieceId) baseEntry.pieceId = pieceId;
+  const historyUpdates = [baseEntry];
 
   // Agrégation par toada pour les analyses et sous-sessions
   const toadaStats = {};

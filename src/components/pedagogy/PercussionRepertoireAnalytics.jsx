@@ -76,7 +76,7 @@ export default function PercussionRepertoireAnalytics({
                 <th key={f.id} className="p-2 font-bold uppercase text-center text-encre-noire">
                   <span className="flex items-center justify-center gap-1">
                     <span>{f.icon}</span>
-                    <span>{f.label}</span>
+                    <span>{t(f.labelKey)}</span>
                   </span>
                 </th>
               ))}

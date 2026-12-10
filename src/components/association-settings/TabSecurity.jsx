@@ -373,7 +373,7 @@ const PERMISSION_POLES = [
       },
       {
         id: "mestre-pedagogy-qcm",
-        label: "QCM & Quiz",
+        label: "Défis",
         labelKey: "settings.security.tabSecurity.qcmQuiz",
         desc: "Gestion des questionnaires et seuils de validation",
         descKey: "settings.security.tabSecurity.gestionDesQuestionnairesEtSeuils"
