@@ -71,7 +71,7 @@ export default function VolunteerGuestModal({
               <label className="text-[9px] uppercase font-bold">{t('agenda.volunteerGuestFirstName') || 'Prénom'} *</label>
               <input
                 type="text" required value={prenom} disabled={saving} autoFocus
-                placeholder="Ex. : Julien"
+                placeholder={t('eventAgendaExtraUi.volunteerGuestFirstNamePlaceholder')}
                 onChange={(e) => setPrenom(e.target.value)}
                 className="theme-input py-1.5 px-2.5 text-xs w-full"
               />
@@ -80,7 +80,7 @@ export default function VolunteerGuestModal({
               <label className="text-[9px] uppercase font-bold">{t('agenda.volunteerGuestLastName') || 'Nom'} *</label>
               <input
                 type="text" required value={nom} disabled={saving}
-                placeholder="Ex. : Martin"
+                placeholder={t('eventAgendaExtraUi.volunteerGuestLastNamePlaceholder')}
                 onChange={(e) => setNom(e.target.value)}
                 className="theme-input py-1.5 px-2.5 text-xs w-full"
               />
@@ -91,7 +91,7 @@ export default function VolunteerGuestModal({
             <label className="text-[9px] uppercase font-bold">{t('agenda.volunteerGuestPhone') || 'Téléphone (contact Jour J)'} *</label>
             <input
               type="tel" required value={telephone} disabled={saving}
-              placeholder="Ex. : 06 12 34 56 78"
+              placeholder={t('eventAgendaExtraUi.volunteerGuestPhonePlaceholder')}
               onChange={(e) => setTelephone(e.target.value)}
               className="theme-input py-1.5 px-2.5 text-xs w-full"
             />

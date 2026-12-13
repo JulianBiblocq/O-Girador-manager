@@ -29,7 +29,9 @@ export default function EventCreateForm({
   t,
   groupId,
   defaultDropUrl = '',
-  pupitresList = []
+  pupitresList = [],
+  isReunionOnly = false,
+  onToast = null
 }) {
   const { t: contextT } = useTranslation();
   const tr = typeof t === 'function' ? t : contextT;
@@ -52,7 +54,7 @@ export default function EventCreateForm({
       if (name && !seen.has(name)) {
         seen.add(name);
         const label = item.targetCategory ? `${name} (${item.targetCategory})` : name;
-        list.push({ id: item.id || name, name, displayName: label, category: item.targetCategory || 'Vestiaire' });
+        list.push({ id: item.id || name, name, displayName: label, category: item.targetCategory || tr('agendaUi.wardrobeCategory') });
       }
     });
 
@@ -61,7 +63,7 @@ export default function EventCreateForm({
       if (name && !seen.has(name)) {
         seen.add(name);
         const label = dc.included ? `${name} (${dc.included})` : name;
-        list.push({ id: dc.id || name, name, displayName: label, category: 'Paramètres' });
+        list.push({ id: dc.id || name, name, displayName: label, category: tr('agendaUi.settingsCategory') });
       }
     });
 
@@ -71,9 +73,9 @@ export default function EventCreateForm({
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="text-left py-6 px-6">
       <h4 className="panel-title text-base font-bold mb-4 text-cordel-wood flex items-center justify-between">
-        <span>{translate('widgetAgenda.createEventTitle', "Créer un événement")}</span>
+        <span>{tr('widgetAgenda.createEventTitle')}</span>
         <span className="text-xs font-normal opacity-75 text-[var(--encre-noire)]">
-          Saisie Express & Options rapides
+          {tr('agendaUi.quickEntrySubtitle')}
         </span>
       </h4>
 
@@ -95,6 +97,8 @@ export default function EventCreateForm({
           groupId={groupId}
           defaultDropUrl={defaultDropUrl}
           pupitresList={pupitresList}
+          isReunionOnly={isReunionOnly}
+          onToast={onToast}
           t={t}
         />
 

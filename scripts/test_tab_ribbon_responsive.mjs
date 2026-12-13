@@ -58,16 +58,16 @@ assert(layoutCode.includes('data-tab-active'), "LayoutShell/PoleStickyHeaderBar 
 assert(layoutCode.includes('sticky top-0 z-30') || layoutCode.includes('sticky top-0 z-20'), "L'en-tête de pôle doit être sticky top-0");
 console.log("✅ Test 4 validé : Ruban défilant intégré dans LayoutShell.jsx.\n");
 
-// 5. Intégration dans AssociationSettings.jsx et AssociationSettingsTabRibbon.jsx
-console.log("▶️ Test 5 : Vérification de AssociationSettings.jsx et AssociationSettingsTabRibbon.jsx...");
-const settingsCode =
-  fs.readFileSync('src/components/AssociationSettings.jsx', 'utf8') + '\n' +
-  fs.readFileSync('src/components/association-settings/AssociationSettingsTabRibbon.jsx', 'utf8');
-assert(settingsCode.includes('HorizontalRibbonContainer'), "AssociationSettings doit utiliser HorizontalRibbonContainer");
+// 5. Intégration dans AssociationSettings.jsx et PoleStickyHeaderBar.jsx
+console.log("▶️ Test 5 : Vérification de AssociationSettings.jsx et PoleStickyHeaderBar.jsx...");
+const settingsCode = fs.readFileSync('src/components/AssociationSettings.jsx', 'utf8');
+const poleHeaderCode = fs.readFileSync('src/components/navigation/PoleStickyHeaderBar.jsx', 'utf8');
 assert(!settingsCode.includes('flex flex-wrap gap-2 border-b border-dashed border-cordel-master-dark/20 pb-3 mb-1 select-none'), "Le flex-wrap initial doit avoir été supprimé");
-assert(settingsCode.includes('min-h-[40px]'), "AssociationSettings doit appliquer min-h-[40px] sur les boutons d'onglets");
-assert(settingsCode.includes('data-tab-active'), "AssociationSettings doit renseigner data-tab-active");
-console.log("✅ Test 5 validé : Ruban défilant intégré dans AssociationSettings.jsx.\n");
+assert(!settingsCode.includes('AssociationSettingsTabRibbon'), "L'import mort AssociationSettingsTabRibbon doit avoir été supprimé");
+assert(poleHeaderCode.includes('HorizontalRibbonContainer'), "PoleStickyHeaderBar doit utiliser HorizontalRibbonContainer");
+assert(poleHeaderCode.includes('min-h-[40px]'), "PoleStickyHeaderBar doit appliquer min-h-[40px] sur les boutons d'onglets");
+assert(poleHeaderCode.includes('data-tab-active'), "PoleStickyHeaderBar doit renseigner data-tab-active");
+console.log("✅ Test 5 validé : Ruban défilant intégré et ruban orphelin nettoyé.\n");
 
 // 6. Intégration dans GigsPipelineManager.jsx, InventoryManager.jsx, WardrobeManager.jsx
 console.log("▶️ Test 6 : Vérification des autres gestionnaires de pôles...");

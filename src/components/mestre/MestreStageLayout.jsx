@@ -2,35 +2,35 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import EventStageLayoutSection from '../event-details/EventStageLayoutSection';
+import { useEventAccessFlags } from '../../hooks/useEventAccessFlags';
+import { resolveEffectiveUserTags } from '../../utils/tagUtils';
+import { getEffectiveMemberTags } from '../../utils/memberUtils';
 import { isPastEvent } from '../../utils/dateUtils';
 import { formatLocationShort } from '../../utils/locationUtils';
 
-/**
- * Formate une date avec le jour de la semaine abrégé en majuscules.
- */
+/** Formate une date avec le jour de la semaine abrégé en majuscules. */
 const formatDateWithDay = (dateStr, locale, includeYear = true) => {
   const date = new Date(dateStr);
   if (isNaN(date.getTime())) return '';
-  const weekday = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'fr-FR', { weekday: 'short' })
+  const lang = locale === 'pt' ? 'pt-BR' : 'fr-FR';
+  const weekday = new Intl.DateTimeFormat(lang, { weekday: 'short' })
     .format(date)
     .toUpperCase()
     .replace('.', '');
-
   const options = includeYear
     ? { day: '2-digit', month: '2-digit', year: 'numeric' }
     : { day: '2-digit', month: '2-digit' };
-
-  const dateParts = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'fr-FR', options).format(date);
+  const dateParts = new Intl.DateTimeFormat(lang, options).format(date);
   return `${weekday} ${dateParts}`;
 };
 
 /**
- * Composant unifié Plan de Scène & Cortejo (Mestria).
- * Intègre la vue tableau des dates alignées avec filtrage intelligent (Prestations par défaut)
- * et l'éditeur graphique de disposition scénique en flux continu.
+ * Composant unifié Plan de Scène & Disposition (Direction artistique multi-univers).
+ * Intègre la vue tableau des dates avec filtrage et l'éditeur graphique gouverné par Piste A.
  */
 export default function MestreStageLayout({
   groupId,
@@ -41,19 +41,17 @@ export default function MestreStageLayout({
   onOpenDetails
 }) {
   const { t, locale } = useTranslation();
+  const { eventLabel } = useTerminologyContext();
   const [events, setEvents] = useState([]);
   const [activeEvent, setActiveEvent] = useState(null);
   const [allUsers, setAllUsers] = useState([]);
-  const [lieuxImportants, setLieuxImportants] = useState([]);
+  const [assocData, setAssocData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [timeFilter, setTimeFilter] = useState('upcoming');
+  const [stageFilter, setStageFilter] = useState('prestation');
 
-  // Filtres d'affichage du tableau
-  const [timeFilter, setTimeFilter] = useState('upcoming'); // 'upcoming' (défaut), 'past', 'all'
-  const [stageFilter, setStageFilter] = useState('prestation'); // 'prestation' (défaut), 'with_stage', 'all'
-
-  // Récupération en temps réel de tous les événements musicaux du groupe
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId) return undefined;
     setLoading(true);
 
     const q = query(collection(db, 'events'), where('groupId', '==', groupId));
@@ -63,7 +61,6 @@ export default function MestreStageLayout({
         const fetched = [];
         snapshot.forEach((docSnap) => {
           const data = docSnap.data();
-          // Restreindre aux types musicaux et scéniques
           if (['prestation', 'repetition', 'atelier', 'stage'].includes(data.type)) {
             fetched.push({ id: docSnap.id, ...data });
           }
@@ -72,21 +69,21 @@ export default function MestreStageLayout({
         setLoading(false);
       },
       (error) => {
-        console.error("MestreStageLayout - Erreur écoute événements :", error);
+        console.error('MestreStageLayout - Erreur écoute événements :', error);
         setLoading(false);
       }
     );
 
-    // Lieux importants pour affichage court
     const assocRef = doc(db, 'associations', groupId);
-    const unsubscribeAssoc = onSnapshot(assocRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        setLieuxImportants(Array.isArray(data.lieuxImportants) ? data.lieuxImportants : []);
+    const unsubscribeAssoc = onSnapshot(
+      assocRef,
+      (docSnap) => {
+        if (docSnap.exists()) setAssocData(docSnap.data() || {});
+      },
+      (err) => {
+        console.warn('MestreStageLayout - Erreur lecture association :', err);
       }
-    }, (err) => {
-      console.warn("MestreStageLayout - Erreur lecture lieux importants :", err);
-    });
+    );
 
     return () => {
       unsubscribe();
@@ -94,47 +91,70 @@ export default function MestreStageLayout({
     };
   }, [groupId]);
 
-  // Synchronisation en direct de l'événement actif sélectionné
   useEffect(() => {
     if (!selectedEventId) {
       setActiveEvent(null);
-      return;
+      return undefined;
     }
-    const unsubscribe = onSnapshot(doc(db, 'events', selectedEventId), (docSnap) => {
-      if (docSnap.exists()) {
-        setActiveEvent({ id: docSnap.id, ...docSnap.data() });
-      } else {
-        setActiveEvent(null);
+    const unsubscribe = onSnapshot(
+      doc(db, 'events', selectedEventId),
+      (docSnap) => {
+        setActiveEvent(docSnap.exists() ? { id: docSnap.id, ...docSnap.data() } : null);
+      },
+      (err) => {
+        console.warn('MestreStageLayout - Erreur écoute événement actif :', err);
       }
-    }, (err) => {
-      console.warn("MestreStageLayout - Erreur écoute événement actif :", err);
-    });
+    );
     return () => unsubscribe();
   }, [selectedEventId]);
 
-  // Récupération de tous les membres pour la résolution des avatars et noms du plan de scène
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId) return undefined;
     const q = query(collection(db, 'users'), where('groupId', '==', groupId));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const usersList = [];
-      snapshot.forEach((docSnap) => {
-        usersList.push({ id: docSnap.id, ...docSnap.data() });
-      });
-      setAllUsers(usersList);
-    }, (err) => {
-      console.warn("MestreStageLayout - Erreur écoute membres :", err);
-    });
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const usersList = [];
+        snapshot.forEach((docSnap) => {
+          usersList.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        setAllUsers(usersList);
+      },
+      (err) => {
+        console.warn('MestreStageLayout - Erreur écoute membres :', err);
+      }
+    );
     return () => unsubscribe();
   }, [groupId]);
 
-  // Vérification si un événement a déjà un plan de scène configuré
+  const lieuxImportants = useMemo(
+    () => (Array.isArray(assocData?.lieuxImportants) ? assocData.lieuxImportants : []),
+    [assocData]
+  );
+  const tagsDisponibles = useMemo(
+    () => (Array.isArray(assocData?.tagsDisponibles) ? assocData.tagsDisponibles : []),
+    [assocData]
+  );
+  const effectiveUserTags = useMemo(() => {
+    const resolvedFromCatalog = resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles);
+    const inheritedMemberTags = getEffectiveMemberTags(profileData);
+    return Array.from(new Set([...resolvedFromCatalog, ...inheritedMemberTags]));
+  }, [profileData, tagsDisponibles]);
+
+  const { canManageStageLayout } = useEventAccessFlags({
+    profileData,
+    permissionsMatrice: assocData?.permissionsMatrice || null,
+    effectiveUserTags,
+    tagsDisponibles,
+    isAuthorized: false,
+    eventGroupId: activeEvent?.groupId || groupId
+  });
+
   const hasStageLayout = (evt) => {
     const placements = evt?.stageLayout?.placements;
     return Boolean(evt?.isStageLayoutPublished || (placements && Object.keys(placements).length > 0));
   };
 
-  // Compteurs dynamiques selon le filtre temporel actif
   const counts = useMemo(() => {
     const timeFiltered = events.filter((evt) => {
       const isPast = isPastEvent(evt);
@@ -145,41 +165,26 @@ export default function MestreStageLayout({
 
     let presta = 0;
     let withStage = 0;
-
     timeFiltered.forEach((evt) => {
       const hasLayout = hasStageLayout(evt);
       if (evt.type === 'prestation' || hasLayout) presta++;
       if (hasLayout) withStage++;
     });
 
-    return {
-      prestation: presta,
-      withStage: withStage,
-      all: timeFiltered.length
-    };
+    return { prestation: presta, withStage, all: timeFiltered.length };
   }, [events, timeFilter]);
 
-  // Filtrage et tri des événements pour le tableau
   const displayEvents = useMemo(() => {
     const filtered = events.filter((evt) => {
-      // 1. Filtre temporel
       const isPast = isPastEvent(evt);
       if (timeFilter === 'upcoming' && isPast) return false;
       if (timeFilter === 'past' && !isPast) return false;
-
-      // 2. Filtre de scénographie / type
       const hasLayout = hasStageLayout(evt);
-      if (stageFilter === 'prestation') {
-        // Affiche les prestations ainsi que tout événement ayant déjà un plan de scène commencé
-        return evt.type === 'prestation' || hasLayout;
-      }
-      if (stageFilter === 'with_stage') {
-        return hasLayout;
-      }
+      if (stageFilter === 'prestation') return evt.type === 'prestation' || hasLayout;
+      if (stageFilter === 'with_stage') return hasLayout;
       return true;
     });
 
-    // Tri chronologique
     return filtered.sort((a, b) => {
       if (timeFilter === 'past') {
         return new Date(b.dateFin || b.date) - new Date(a.dateFin || a.date);
@@ -189,35 +194,20 @@ export default function MestreStageLayout({
   }, [events, timeFilter, stageFilter]);
 
   const getTypeBadgeClass = (type) => {
-    switch (type) {
-      case 'prestation':
-        return 'theme-bg-ocre text-encre-noire border-amber-900/30';
-      case 'repetition':
-        return 'theme-bg-vert text-encre-noire border-green-900/30';
-      case 'atelier':
-      case 'stage':
-        return 'theme-bg-jaune text-encre-noire border-yellow-700/30';
-      default:
-        return 'bg-neutral-100 text-neutral-800 border-neutral-300';
-    }
+    if (type === 'prestation') return 'theme-bg-ocre text-encre-noire border-amber-900/30';
+    if (type === 'repetition') return 'theme-bg-vert text-encre-noire border-green-900/30';
+    if (type === 'atelier' || type === 'stage') return 'theme-bg-jaune text-encre-noire border-yellow-700/30';
+    return 'bg-neutral-100 text-neutral-800 border-neutral-300';
   };
 
   const getTranslatedType = (type) => {
-    switch (type) {
-      case 'prestation':
-        return t('widgetAgenda.typePrestation') || 'Prestation';
-      case 'repetition':
-        return t('widgetAgenda.typeRepetition') || 'Répétition';
-      case 'atelier':
-        return t('widgetAgenda.typeAtelier') || 'Atelier';
-      case 'stage':
-        return 'Stage';
-      default:
-        return type;
-    }
+    if (type === 'prestation') return t('widgetAgenda.typePrestation');
+    if (type === 'repetition') return t('widgetAgenda.typeRepetition');
+    if (type === 'atelier') return t('widgetAgenda.typeAtelier');
+    if (type === 'stage') return t('agenda.typeStage');
+    return type;
   };
 
-  // Rendu du badge de statut du plan de scène
   const renderStageStatusBadge = (evt) => {
     if (evt.isStageLayoutPublished) {
       return (
@@ -244,12 +234,16 @@ export default function MestreStageLayout({
     );
   };
 
+  const timeFilterButtons = [
+    { key: 'upcoming', label: t('agendaTemporal.upcoming') },
+    { key: 'past', label: t('agendaTemporal.past') },
+    { key: 'all', label: t('agendaTemporal.all') }
+  ];
+
   return (
     <div className="flex flex-col gap-5 text-left select-none w-full max-w-none">
-      {/* VUE 1 : ÉDITEUR GRAPHIQUE DU PLAN DE SCÈNE ACTIF */}
       {activeEvent ? (
         <div className="flex flex-col gap-4 animate-fadeIn">
-          {/* Barre d'action supérieure en mode éditeur */}
           <div className="p-3 bg-white border-2 border-encre-noire rounded-[8px_12px_9px_11px] shadow-[2.5px_2.5px_0px_0px_#181716] flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
             <div className="flex items-center gap-2.5 flex-wrap">
               <CordelButton
@@ -273,12 +267,12 @@ export default function MestreStageLayout({
                   {renderStageStatusBadge(activeEvent)}
                 </div>
                 <span className="text-[10px] text-cordel-master-dark/70 font-semibold mt-0.5">
-                  📅 {formatDateWithDay(activeEvent.date, locale, true)} {activeEvent.lieu ? `• 📍 ${formatLocationShort(activeEvent, lieuxImportants)}` : ''}
+                  📅 {formatDateWithDay(activeEvent.date, locale, true)}{' '}
+                  {activeEvent.lieu ? `• 📍 ${formatLocationShort(activeEvent, lieuxImportants)}` : ''}
                 </span>
               </div>
             </div>
 
-            {/* Sélecteur rapide d'événement en haut à droite */}
             <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
               <label htmlFor="stage-quick-select" className="text-[9.5px] font-black uppercase tracking-wider text-cordel-master-dark/70 whitespace-nowrap">
                 {t('mestre.stageLayout.changeColon')}
@@ -311,75 +305,52 @@ export default function MestreStageLayout({
             </div>
           </div>
 
-          {/* Section éditeur de scène */}
           <div data-tour="mestre-stage-grid" className="w-full">
             <EventStageLayoutSection
               event={activeEvent}
               user={user}
               profileData={profileData}
               allUsers={allUsers}
-              isAuthorized={true}
+              canManageStageLayout={canManageStageLayout}
+              associationSettings={assocData}
               t={t}
             />
           </div>
         </div>
       ) : (
-        /* VUE 2 : TABLEAU DES DATES AVEC FILTRAGE DES PRESTATIONS & PLANS DE SCÈNE */
         <div className="flex flex-col gap-4 animate-fadeIn">
-          {/* En-tête de la section */}
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-2 border-b-2 border-dashed border-cordel-master-dark/30">
             <div>
               <h2 className="text-sm font-extrabold tracking-widest text-cordel-wood uppercase flex items-center gap-2">
                 <span>🎭</span>
-                <span>{t('mestre.stageLayout.headerTitle')}</span>
+                <span>{t('mestre.stageLayout.headerTitleDynamic', { eventLabel })}</span>
               </h2>
               <p className="text-[11px] font-bold text-encre-noire/70 mt-0.5">
                 {t('mestre.stageLayout.headerSubtitle')}
               </p>
             </div>
 
-            {/* Filtre temporel */}
             <div className="flex items-center gap-1 shrink-0 select-none">
               <span className="text-[10px] font-black uppercase tracking-wider text-cordel-master-dark/60 shrink-0 mr-1">
-                {t('agendaTemporal.filterLabel') || "Afficher :"}
+                {t('agendaTemporal.filterLabel')}
               </span>
-              <button
-                type="button"
-                onClick={() => setTimeFilter('upcoming')}
-                className={`px-2.5 py-1 text-[9.5px] font-black uppercase rounded transition-all cursor-pointer ${
-                  timeFilter === 'upcoming'
-                    ? 'bg-cordel-wood text-white border border-encre-noire shadow-[1px_1px_0px_0px_#181716]'
-                    : 'bg-black/5 dark:bg-white/10 text-cordel-master-dark/70 hover:bg-black/10'
-                }`}
-              >
-                {t('agendaTemporal.upcoming') || "À venir (Défaut)"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setTimeFilter('past')}
-                className={`px-2.5 py-1 text-[9.5px] font-black uppercase rounded transition-all cursor-pointer ${
-                  timeFilter === 'past'
-                    ? 'bg-cordel-wood text-white border border-encre-noire shadow-[1px_1px_0px_0px_#181716]'
-                    : 'bg-black/5 dark:bg-white/10 text-cordel-master-dark/70 hover:bg-black/10'
-                }`}
-              >
-                {t('agendaTemporal.past') || "Passés"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setTimeFilter('all')}
-                className={`px-2.5 py-1 text-[9.5px] font-black uppercase rounded transition-all cursor-pointer ${
-                  timeFilter === 'all'
-                    ? 'bg-cordel-wood text-white border border-encre-noire shadow-[1px_1px_0px_0px_#181716]'
-                    : 'bg-black/5 dark:bg-white/10 text-cordel-master-dark/70 hover:bg-black/10'
-                }`}
-              >
-                {t('agendaTemporal.all') || "Tous"}
-              </button>
+              {timeFilterButtons.map((btn) => (
+                <button
+                  key={btn.key}
+                  type="button"
+                  onClick={() => setTimeFilter(btn.key)}
+                  className={`px-2.5 py-1 text-[9.5px] font-black uppercase rounded transition-all cursor-pointer ${
+                    timeFilter === btn.key
+                      ? 'bg-cordel-wood text-white border border-encre-noire shadow-[1px_1px_0px_0px_#181716]'
+                      : 'bg-black/5 dark:bg-white/10 text-cordel-master-dark/70 hover:bg-black/10'
+                  }`}
+                >
+                  {btn.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Barre de filtrage par type / plan de scène */}
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
@@ -390,7 +361,7 @@ export default function MestreStageLayout({
                   : 'bg-black/5 dark:bg-white/10 text-cordel-master-dark/70 hover:bg-black/10 border-encre-noire/20'
               }`}
             >
-              {t('mestre.stageLayout.filterGigsCount')}{counts.prestation})
+              {t('mestre.stageLayout.filterGigsDynamicCount', { eventLabel })}{counts.prestation})
             </button>
 
             <button
@@ -418,7 +389,6 @@ export default function MestreStageLayout({
             </button>
           </div>
 
-          {/* Tableau des dates alignées */}
           {loading ? (
             <div className="flex justify-center items-center py-16">
               <span className="text-xs uppercase tracking-widest font-black animate-pulse opacity-60">
@@ -430,8 +400,8 @@ export default function MestreStageLayout({
               <span className="text-4xl">🎭</span>
               <p className="text-xs font-bold opacity-75">
                 {stageFilter === 'prestation'
-                  ? "Aucune prestation trouvée. Basculez sur « Tous les événements » pour configurer le plan de scène d'une répétition ou d'un stage."
-                  : "Aucun événement ne correspond à ce filtre."}
+                  ? t('mestre.stageLayout.emptyPrestationNotice')
+                  : t('mestre.stageLayout.emptyFilterNotice')}
               </p>
               {stageFilter !== 'all' && (
                 <CordelButton
@@ -449,13 +419,13 @@ export default function MestreStageLayout({
               <table className="w-full text-xs text-left border-collapse">
                 <thead>
                   <tr className="border-b-2 border-encre-noire bg-cordel-master-light/50 font-black uppercase text-[10px] tracking-wider text-cordel-wood select-none">
-                    <th className="p-2 md:p-3 border-r border-encre-noire/15">{t('mestre.eventDate') || "Date"}</th>
-                    <th className="p-2 md:p-3 border-r border-encre-noire/15">{t('mestre.eventTitle') || "Événement"}</th>
-                    <th className="p-2 md:p-3 border-r border-encre-noire/15">{t('mestre.eventType') || "Type"}</th>
-                    <th className="p-2 md:p-3 border-r border-encre-noire/15">{t('mestre.eventLocation') || "Lieu"}</th>
-                    <th className="p-2 md:p-3 border-r border-encre-noire/15 text-center">{t('mestre.eventInscriptions') || "Inscriptions"}</th>
+                    <th className="p-2 md:p-3 border-r border-encre-noire/15">{t('mestre.eventDate')}</th>
+                    <th className="p-2 md:p-3 border-r border-encre-noire/15">{t('mestre.eventTitle')}</th>
+                    <th className="p-2 md:p-3 border-r border-encre-noire/15">{t('mestre.eventType')}</th>
+                    <th className="p-2 md:p-3 border-r border-encre-noire/15">{t('mestre.eventLocation')}</th>
+                    <th className="p-2 md:p-3 border-r border-encre-noire/15 text-center">{t('mestre.eventInscriptions')}</th>
                     <th className="p-2 md:p-3 border-r border-encre-noire/15 text-center">{t('mestre.stageLayout.thStageLayout')}</th>
-                    <th className="p-2 md:p-3 text-center">{t('common.actions') || "Actions"}</th>
+                    <th className="p-2 md:p-3 text-center">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -465,10 +435,7 @@ export default function MestreStageLayout({
                     const totalRegistered = insList.filter((ins) => ins.status !== 'absent').length;
 
                     return (
-                      <tr
-                        key={evt.id}
-                        className="border-b border-encre-noire/15 hover:bg-cordel-master-light/10 transition-colors"
-                      >
+                      <tr key={evt.id} className="border-b border-encre-noire/15 hover:bg-cordel-master-light/10 transition-colors">
                         <td className="p-2 md:p-3 border-r border-encre-noire/15 font-bold whitespace-nowrap">
                           {formatDateWithDay(evt.date, locale, true)}
                         </td>
@@ -504,7 +471,7 @@ export default function MestreStageLayout({
                             className="py-1 px-3 text-[9.5px] uppercase tracking-wider font-black"
                             onClick={() => onSelectEventId(evt.id)}
                           >
-                            🎭 {t('mestre.actionStageLayout') || "Plan de scène"}
+                            🎭 {t('mestre.actionStageLayout')}
                           </CordelButton>
                           {onOpenDetails && (
                             <CordelButton
@@ -514,7 +481,7 @@ export default function MestreStageLayout({
                               className="py-1 px-2.5 text-[9.5px] uppercase tracking-wider font-black bg-cordel-bg hover:bg-neutral-100"
                               onClick={() => onOpenDetails(evt)}
                             >
-                              🔍 {t('mestre.actionDetails') || "Détails"}
+                              🔍 {t('mestre.actionDetails')}
                             </CordelButton>
                           )}
                         </td>

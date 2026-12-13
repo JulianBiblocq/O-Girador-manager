@@ -13,8 +13,17 @@ import TabModules from './association-settings/TabModules';
 import TabAgenda from './association-settings/TabAgenda';
 import TabPublicContent from './association-settings/TabPublicContent';
 import TabPublicTheme from './association-settings/TabPublicTheme';
-import AssociationSettingsTabRibbon from './association-settings/AssociationSettingsTabRibbon';
-import { canEditVitrine } from '../utils/permissionUtils';
+import { canEditVitrine, canAccessTabPermission } from '../utils/permissionUtils';
+
+const MODE_TO_CONFIG_TAB = {
+  'identity-only': 'config-identity',
+  'profile-only': 'config-profile',
+  'profile-fields-only': 'config-profile',
+  'agenda-only': 'config-agenda',
+  'security-only': 'config-security',
+  'comms-only': 'config-comms',
+  'modules-only': 'config-modules'
+};
 
 export { DEFAULT_FIELDS_CONFIG, DEFAULT_VARAL_CATEGORIES, DEFAULT_INSTRUMENTS } from '../hooks/useAssociationSettings';
 
@@ -38,12 +47,16 @@ export default function AssociationSettings({
   onNavigateToView
 }) {
   const { t } = useTranslation();
+  const effectiveProfile = profileData || { role, isSystemAdmin };
   const hasVitrinePermission = canEditVitrine(
-    profileData || { role, isSystemAdmin },
+    effectiveProfile,
     permissionsMatrice,
     effectiveUserTags
   );
-  const isAuthorized = role === 'mestre' || role === 'super-admin' || role === 'admin' || role === 'bureau' || isSystemAdmin === true || (mode === 'public-theme-only' && hasVitrinePermission);
+  const targetConfigTab = MODE_TO_CONFIG_TAB[mode] || null;
+  const isAuthorized = mode === 'public-theme-only'
+    ? hasVitrinePermission
+    : canAccessTabPermission(targetConfigTab || 'config-identity', 'config', effectiveProfile, permissionsMatrice, effectiveUserTags);
 
   const {
     formData,
@@ -62,10 +75,6 @@ export default function AssociationSettings({
     setPlanSceneFile,
     kitPresseFile,
     setKitPresseFile,
-    droitImageFile: _droitImageFile,
-    setDroitImageFile: _setDroitImageFile,
-    aptitudeMedicaleFile: _aptitudeMedicaleFile,
-    setAptitudeMedicaleFile: _setAptitudeMedicaleFile,
     signaturePresidentFile,
     setSignaturePresidentFile,
     signatureTresorierFile,
@@ -74,7 +83,6 @@ export default function AssociationSettings({
     saving,
     loading,
     toastMessage,
-    handleSaveHelloAssoKey: _handleSaveHelloAssoKey,
     handleSave,
     handleSyncCombinedSeal
   } = useAssociationSettings(groupId, isAuthorized, onBack, t, associationData);
@@ -224,44 +232,12 @@ export default function AssociationSettings({
 
   return (
     <div className="flex flex-col gap-4 text-left select-none w-full max-w-none min-w-0">
-      {/* En-tête */}
-      {!mode && (
-        <div className="flex justify-between items-center pb-2 border-b-2 border-dashed border-cordel-master-dark/30 gap-2 min-w-0 w-full">
-          <button
-            type="button"
-            onClick={onBack}
-            disabled={saving}
-            className="text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-1 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer disabled:opacity-50 flex items-center justify-center select-none shrink-0"
-          >
-            {t('settings.general.associationSettings.retour')}
-          </button>
-
-          <h2 className="text-sm font-extrabold tracking-widest text-cordel-wood uppercase flex items-center truncate">
-            <XiloSettings size={14} className="inline mr-1.5 shrink-0" /> {t('settings.general.associationSettings.parametresAssociation')}
-          </h2>
-        </div>
-      )}
-
-      {/* Carte d'information */}
-      {!mode && (
-        <div className="w-full text-xs text-encre-noire dark:text-cordel-bg-light opacity-80 border border-dashed border-cordel-master-dark/30 p-3 rounded-[6px_4px_8px_5px] bg-[#fdfaf2] dark:bg-[#201d1a] leading-relaxed">
-          {t('settings.general.associationSettings.personnalisezLIdentiteVisuelleDe')}
-        </div>
-      )}
-
       {loading ? (
         <div className="flex justify-center items-center py-12">
           <span className="text-xs uppercase tracking-widest font-black animate-pulse opacity-60">⏳</span>
         </div>
       ) : (
         <div className="flex flex-col gap-3 w-full">
-          {!mode && (
-            <AssociationSettingsTabRibbon
-              activeSettingsTab={activeSettingsTab}
-              setActiveSettingsTab={setActiveSettingsTab}
-            />
-          )}
-
           <div className="flex flex-col gap-3 w-full">
             {renderActiveTab()}
 

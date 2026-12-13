@@ -4,7 +4,7 @@ import CordelButton from './CordelButton';
 import ErrorBoundary from './ErrorBoundary';
 import { useTranslation } from './LanguageContext';
 import { useDocumentUploadPipeline } from '../hooks/useDocumentUploadPipeline';
-import { resolveVaralCategoryLabel } from '../utils/documentCategories';
+import { resolveVaralCategoryLabel, resolveDefaultVaralCategory } from '../utils/documentCategories';
 import DocumentFormBatchSection from './documents/form/DocumentFormBatchSection';
 import DocumentFormToadaFields from './documents/form/DocumentFormToadaFields';
 import DocumentFormCultureFields from './documents/form/DocumentFormCultureFields';
@@ -68,12 +68,12 @@ export default function DocumentUploadForm({
         const vidCat = varalCategories.find(c => c.id === 'TutorielsVideo' || c.id === 'PhotosPrestations');
         if (vidCat) return vidCat.id;
       }
-      return varalCategories && varalCategories.length > 0 ? varalCategories[0].id : 'Toadas';
+      return resolveDefaultVaralCategory(varalCategories, 'Toadas');
     }
     const match = (documentToEdit.categoryId && varalCategories.find(c => c.id === documentToEdit.categoryId))
       || (documentToEdit.categorie && varalCategories.find(c => c.nom === documentToEdit.categorie))
       || (documentToEdit.categorie && varalCategories.find(c => c.id === documentToEdit.categorie));
-    return match ? match.id : (documentToEdit.categoryId || documentToEdit.categorie || 'Toadas');
+    return match ? match.id : (documentToEdit.categoryId || documentToEdit.categorie || resolveDefaultVaralCategory(varalCategories, 'Toadas'));
   });
 
   const [annee] = useState(documentToEdit ? documentToEdit.annee : new Date().getFullYear());

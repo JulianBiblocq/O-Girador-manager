@@ -1,7 +1,7 @@
 /**
  * Synchronisation Firebase Storage & Firestore du Double Sceau Combiné O Girador × Association :
- * - `brandings/{groupId}/combined-logo.png` (`purpose: "any"`, médaillon détouré à coins transparents)
- * - `brandings/{groupId}/combined-logo-maskable.png` (`purpose: "maskable"`, carré 512x512 100 % opaque `#8B2A1A`)
+ * - `associations/{groupId}/brandings/combined-logo.png` (`purpose: "any"`, médaillon détouré)
+ * - `associations/{groupId}/brandings/combined-logo-maskable.png` (`purpose: "maskable"`, carré 512x512 opaque)
  */
 
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -16,21 +16,15 @@ import {
 const autoSyncAttemptedGroups = new Set();
 
 /**
- * Téléverse un Blob PNG sur Firebase Storage avec repli automatique sur le chemin miroir `associations/{groupId}/brandings/...`.
+ * Téléverse un Blob PNG sur Firebase Storage directement sous `associations/{groupId}/brandings/...`
+ * (chemin déclaré et autorisé dans `storage.rules`).
  */
-async function uploadSealVariantBlob(primaryPath, mirrorPath, blob) {
-  if (!blob) return '';
+async function uploadSealVariantBlob(targetPath, blob) {
+  if (!blob || !targetPath) return '';
   const metadata = { contentType: 'image/png', cacheControl: 'public, max-age=86400' };
-  try {
-    const primaryRef = storageRef(storage, primaryPath);
-    const snap = await uploadBytes(primaryRef, blob, metadata);
-    return await getDownloadURL(snap.ref);
-  } catch (primaryErr) {
-    console.warn(`Chemin ${primaryPath} restreint, bascule sur ${mirrorPath} :`, primaryErr);
-    const fallbackRef = storageRef(storage, mirrorPath);
-    const snap = await uploadBytes(fallbackRef, blob, metadata);
-    return await getDownloadURL(snap.ref);
-  }
+  const targetRef = storageRef(storage, targetPath);
+  const snap = await uploadBytes(targetRef, blob, metadata);
+  return await getDownloadURL(snap.ref);
 }
 
 /**
@@ -49,8 +43,8 @@ export async function uploadDualCombinedSealsToStorage(groupId, associationData,
 
     const paths = getCombinedSealStoragePaths(groupId);
     const [combinedLogoUrl, combinedLogoMaskableUrl] = await Promise.all([
-      uploadSealVariantBlob(paths.anyPrimary, paths.anyMirror, anyBlob),
-      uploadSealVariantBlob(paths.maskablePrimary, paths.maskableMirror, maskableBlob)
+      uploadSealVariantBlob(paths.anyMirror, anyBlob),
+      uploadSealVariantBlob(paths.maskableMirror, maskableBlob)
     ]);
 
     if (updateFirestore && (combinedLogoUrl || combinedLogoMaskableUrl)) {

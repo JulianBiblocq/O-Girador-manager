@@ -30,7 +30,7 @@ export default function VolunteerSynopticTable({
     (shifts || []).forEach((s) => {
       if (s.commissionId && !map.has(s.commissionId)) {
         const c = commById[s.commissionId];
-        map.set(s.commissionId, { id: s.commissionId, label: `${c?.icone || '📋'} ${c?.titre || s.commissionTitre || 'Commission'}` });
+        map.set(s.commissionId, { id: s.commissionId, label: `${c?.icone || '📋'} ${c?.titre || s.commissionTitre || t('eventCommissionsUi.commissionFallback')}` });
       }
     });
     return Array.from(map.values());
@@ -80,7 +80,7 @@ export default function VolunteerSynopticTable({
                       {sh.consigne && <span className="text-[10px] italic opacity-75 block mt-0.5 line-clamp-2">💡 {sh.consigne}</span>}
                     </td>
                     <td className="py-2 px-2.5 whitespace-nowrap font-bold text-[11px]">
-                      {sh.commissionId ? `${comm?.icone || '📋'} ${comm?.titre || sh.commissionTitre || 'Commission'}` : `🤝 ${t('agenda.volunteerGeneralShort') || 'Général'}`}
+                      {sh.commissionId ? `${comm?.icone || '📋'} ${comm?.titre || sh.commissionTitre || t('eventCommissionsUi.commissionFallback')}` : `🤝 ${t('agenda.volunteerGeneralShort')}`}
                     </td>
                     <td className="py-2 px-2.5 whitespace-nowrap">
                       {sh.dateJour && sh.dateJour !== evtDay && <span className="text-[10px] font-bold block opacity-75">📅 {sh.dateJour}</span>}
@@ -97,11 +97,11 @@ export default function VolunteerSynopticTable({
                         <div className="flex flex-wrap gap-1">
                           {sh.inscrits.map((ins) => {
                             const tag = ins.type === 'external' ? '🌐' : ins.type === 'guest' ? '🤝' : '👤';
-                            const nm = `${ins.prenom || ''} ${ins.nom ? `${ins.nom.charAt(0)}.` : ''}`.trim() || 'Bénévole';
+                            const nm = `${ins.prenom || ''} ${ins.nom ? `${ins.nom.charAt(0)}.` : ''}`.trim() || t('eventCommissionsUi.volunteerFallback');
                             return (
                               <span key={ins.id} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--cordel-bg)] border border-[var(--theme-border)]/30 text-[10.5px] font-bold">
                                 <button type="button" onClick={() => onInspectInscrit && onInspectInscrit(sh, ins)} className="cursor-pointer hover:underline text-left">{tag} {nm}</button>
-                                {manageable && onRemoveInscrit && <button type="button" onClick={() => onRemoveInscrit(sh, ins)} className="text-[var(--color-cordel-rouge)] font-black cursor-pointer ml-0.5" title="Retirer">×</button>}
+                                {manageable && onRemoveInscrit && <button type="button" onClick={() => onRemoveInscrit(sh, ins)} className="text-[var(--color-cordel-rouge)] font-black cursor-pointer ml-0.5" title={t('agenda.volunteerRemoveBtn')}>×</button>}
                               </span>
                             );
                           })}

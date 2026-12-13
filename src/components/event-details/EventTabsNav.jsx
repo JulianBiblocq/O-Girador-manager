@@ -64,7 +64,7 @@ export default function EventTabsNav({
 
   return (
     <div className="w-full border-b-2 border-dashed border-cordel-master-dark/20 pb-2 mb-3 select-none">
-      <HorizontalRibbonContainer activeTabId={activeTab} ariaLabel="Navigation de l'événement">
+      <HorizontalRibbonContainer activeTabId={activeTab} ariaLabel={t('eventDetailsUi.eventNavAriaLabel')}>
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           const inactiveBadgeCls = tab.tone === 'vert'

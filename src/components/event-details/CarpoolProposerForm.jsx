@@ -1,12 +1,14 @@
 import React from 'react';
 import { useTranslation } from '../LanguageContext';
 import { getCarpoolBulkyTerminology } from '../../utils/carpoolCascadeUtils';
+import {
+  readCarTrunkBulkyCapacity,
+  buildCarTrunkCapacityFields
+} from '../../utils/carpoolBulkyUtils';
 
 /**
  * Formulaire de proposition d'un véhicule dans le covoiturage.
- * Intègre la capacité, les places réservées et la case simple "Retour direct".
- *
- * @param {Object} props
+ * Intègre la capacité, la terminologie multi-univers du fût encombrant, les places réservées et le retour direct.
  */
 export default function CarpoolProposerForm({
   voitureForm,
@@ -17,19 +19,19 @@ export default function CarpoolProposerForm({
   universeId,
   terminology
 }) {
-  const { t } = useTranslation();
-  const term = terminology || getCarpoolBulkyTerminology(universeId);
+  const { t, locale } = useTranslation();
+  const term = terminology || getCarpoolBulkyTerminology(universeId, locale);
 
   return (
     <form onSubmit={handleProposerVoiture} className="flex flex-col gap-3 theme-inner-panel p-4 rounded text-left">
       <h5 className="font-bold text-[10px] uppercase tracking-widest text-cordel-wood">
-        {t('agenda.carpoolProposeVehicle') || "Je propose mon véhicule"}
+        {t('agenda.carpoolProposeVehicle')}
       </h5>
 
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1">
           <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-            Places passagers totales
+            {t('eventCarpoolUi.proposerTotalSeatsLabel')}
           </label>
           <input
             type="number"
@@ -45,19 +47,18 @@ export default function CarpoolProposerForm({
 
         <div className="flex flex-col gap-1">
           <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-            {term.trunkVolumeLabel || `Volume coffre (${term.instrumentName})`}
+            {term.trunkVolumeLabel || term.instrumentName}
           </label>
           <input
             type="number"
             min="0"
             max="10"
-            value={voitureForm.trunkBulkyCapacity !== undefined ? voitureForm.trunkBulkyCapacity : (voitureForm.trunkAlfayaCapacity || 0)}
+            value={readCarTrunkBulkyCapacity(voitureForm, 0)}
             onChange={(e) => {
               const val = parseInt(e.target.value, 10) || 0;
               setVoitureForm((prev) => ({
                 ...prev,
-                trunkBulkyCapacity: val,
-                trunkAlfayaCapacity: val
+                ...buildCarTrunkCapacityFields(val)
               }));
             }}
             disabled={submittingCovoit}
@@ -67,7 +68,7 @@ export default function CarpoolProposerForm({
         </div>
       </div>
 
-      {/* Option Retour direct simplifié */}
+      {/* Option Retour direct */}
       <div className="pt-1">
         <label className="flex items-center gap-2 cursor-pointer select-none text-[11px] font-bold text-amber-950 bg-amber-50 p-2 rounded border border-amber-200">
           <input
@@ -77,7 +78,7 @@ export default function CarpoolProposerForm({
             disabled={submittingCovoit}
             className="accent-amber-700 w-4 h-4 cursor-pointer"
           />
-          <span>⚡ Retour direct après le jeu (impératif horaire)</span>
+          <span>{t('eventCarpoolUi.directReturnFullOption')}</span>
         </label>
       </div>
 
@@ -85,7 +86,7 @@ export default function CarpoolProposerForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-dashed border-cordel-master-dark/15 pt-2">
         <div className="flex flex-col gap-1">
           <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-            Places réservées hors-asso
+            {t('eventCarpoolUi.proposerExternalSeatsLabel')}
           </label>
           <input
             type="number"
@@ -105,11 +106,11 @@ export default function CarpoolProposerForm({
 
         <div className="flex flex-col gap-1">
           <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-            Motif réservation externe
+            {t('eventCarpoolUi.proposerExternalReasonLabel')}
           </label>
           <input
             type="text"
-            placeholder="Ex: Caméraman officiel"
+            placeholder={t('eventCarpoolUi.proposerExternalReasonPlaceholder')}
             value={voitureForm.motifReserveesExternes || ''}
             onChange={(e) => setVoitureForm((prev) => ({ ...prev, motifReserveesExternes: e.target.value }))}
             disabled={submittingCovoit || !voitureForm.placesReserveesExternes}
@@ -121,11 +122,11 @@ export default function CarpoolProposerForm({
       {/* Matériel */}
       <div className="flex flex-col gap-1 border-t border-dashed border-cordel-master-dark/15 pt-2">
         <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-          Matériel collectif pris en charge
+          {t('eventCarpoolUi.proposerCollectiveGearLabel')}
         </label>
         <input
           type="text"
-          placeholder="Ex: sac de baguettes, 3 caixas..."
+          placeholder={t('eventCarpoolUi.proposerCollectiveGearPlaceholder')}
           value={voitureForm.materielCharge || ''}
           onChange={(e) => setVoitureForm((prev) => ({ ...prev, materielCharge: e.target.value }))}
           disabled={submittingCovoit}
@@ -135,11 +136,11 @@ export default function CarpoolProposerForm({
 
       <div className="flex flex-col gap-1">
         <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-          Matériel transporté (Coffre)
+          {t('eventCarpoolUi.proposerTrunkGearLabel')}
         </label>
         <input
           type="text"
-          placeholder={term.placeholder || `Ex: Je prends 2 ${term.instrumentName}, mon coffre est plein...`}
+          placeholder={term.placeholder || ''}
           value={voitureForm.materielTransporte || ''}
           onChange={(e) => setVoitureForm((prev) => ({ ...prev, materielTransporte: e.target.value }))}
           disabled={submittingCovoit}
@@ -154,14 +155,14 @@ export default function CarpoolProposerForm({
           disabled={submittingCovoit}
           className="text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded bg-neutral-200 hover:bg-neutral-300"
         >
-          Annuler
+          {t('eventCarpoolUi.proposerCancelBtn')}
         </button>
         <button
           type="submit"
           disabled={submittingCovoit}
           className="text-[10px] font-black uppercase tracking-widest bg-cordel-vert border border-encre-noire px-3.5 py-1 rounded shadow-[1px_1px_0px_0px_#181716]"
         >
-          {submittingCovoit ? 'Envoi...' : 'Valider'}
+          {submittingCovoit ? t('eventCarpoolUi.proposerSubmittingBtn') : t('eventCarpoolUi.proposerSubmitBtn')}
         </button>
       </div>
     </form>

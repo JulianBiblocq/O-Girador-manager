@@ -3,8 +3,35 @@
  * Prend en charge le Mode Strict (Navigation Normale quotidienne selon les étiquettes effectives)
  * et le Mode Intervention (Break-Glass / Passe-partout technique complet pour Super-Admin).
  */
-import { getTagId, findTagObject, resolvePupitreForInstrument } from './tagUtils.js';
+import { getTagId, findTagObject, resolvePupitreForInstrument, resolveEffectiveUserTags } from './tagUtils.js';
 import { getEffectiveMemberTags, getCanonicalTagKey, isMemberCaOrBureau } from './memberUtils.js';
+import { evaluateCanManageAgendaEvent, evaluateAgendaCreationAccess } from './eventManagementAccessUtils.js';
+
+/**
+ * Agrège et normalise les étiquettes effectives d'un membre (incluant héritage récursif `inheritsFrom`
+ * et fonctions du Bureau) tout en filtrant les étiquettes système réservées.
+ */
+function collectNormalizedUserTags(profileData, effectiveUserTags = [], tagsDisponibles = []) {
+  const baseTags = [
+    ...(Array.isArray(effectiveUserTags) ? effectiveUserTags : []),
+    ...(Array.isArray(profileData?.tags) ? profileData.tags : []),
+    ...(profileData?.roleOfficiel ? [profileData.roleOfficiel] : [])
+  ];
+  const resolved = Array.isArray(tagsDisponibles) && tagsDisponibles.length > 0
+    ? resolveEffectiveUserTags(baseTags, tagsDisponibles)
+    : baseTags;
+  const expanded = Array.isArray(tagsDisponibles) && tagsDisponibles.length > 0
+    ? resolved.flatMap((tagEntry) => {
+        const found = findTagObject(tagEntry, tagsDisponibles);
+        return found ? [tagEntry, found.id, found.nomM, found.nomF] : [tagEntry];
+      })
+    : resolved;
+  return Array.from(new Set(
+    expanded
+      .map((t) => (typeof t === 'string' ? t.toLowerCase().trim() : String(t?.id || t?.nomM || t?.nomF || '').toLowerCase().trim()))
+      .filter((t) => t && t !== 'super-admin' && t !== 'superadmin')
+  ));
+}
 
 /**
  * Vérifie si une étiquette utilisateur correspond à un mot-clé d'accès autorisé.
@@ -68,60 +95,32 @@ export function isSuperAdminProfile(profileData) {
 }
 
 /**
- * Vérifie si l'utilisateur possède les droits de gestion de l'Agenda (création, modification, suppression d'événements).
- * 
+ * Vérifie si l'utilisateur possède les droits de gestion de l'Agenda (politique RBAC Piste B).
+ * Si `eventType` est fourni dans `optionsOrEventType`, autorise un profil CA pur uniquement sur `reunion`.
+ * Sans `eventType`, renvoie strictement `hasFullAgendaAccess`.
+ *
  * @param {Object} profileData Profil de l'utilisateur (role, isSystemAdmin, tags, etc.)
- * @param {Object} permissionsMatrice Matrice des permissions de l'association
+ * @param {Object|null} permissionsMatrice Matrice des permissions de l'association
  * @param {Array} effectiveUserTags Liste des étiquettes effectives de l'utilisateur
- * @param {boolean} breakGlassActive Mode intervention d'urgence actif
- * @returns {boolean} true si l'utilisateur peut gérer les événements de l'agenda
+ * @param {boolean|string|Object} optionsOrEventType Booléen breakGlass, type d'événement ou objet d'options
+ * @returns {boolean} true si l'utilisateur peut gérer l'événement ciblé
  */
-export function canManageEvents(profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false) {
-  if (!profileData) return false;
+export function canManageEvents(profileData, permissionsMatrice = null, effectiveUserTags = [], optionsOrEventType = false) {
+  return evaluateCanManageAgendaEvent(profileData, permissionsMatrice, effectiveUserTags, optionsOrEventType);
+}
 
-  // Mode Intervention : déverrouillage pour super-admin
-  if (breakGlassActive && isSuperAdminProfile(profileData)) {
-    return true;
-  }
-
-  // Rôle Mestre artistique ou Administrateur d'association
-  const systemRole = (profileData.role || '').toLowerCase();
-  if (systemRole === 'mestre' || systemRole === 'admin') {
-    return true;
-  }
-
-  // Badges de direction / bureau / CA (incluant l'héritage automatique Président(e)/Trésorier(e)/Secrétaire -> Bureau/C.A.)
-  const mergedRawTags = [
-    ...(Array.isArray(effectiveUserTags) ? effectiveUserTags : []),
-    ...(Array.isArray(profileData.tags) ? profileData.tags : []),
-    ...getEffectiveMemberTags(profileData)
-  ];
-  const userTagsList = mergedRawTags
-    .map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomM || t.nomF || '').toLowerCase()))
-    .filter(t => t && t !== 'super-admin' && t !== 'superadmin');
-
-  const DEFAULT_ALLOWED_KEYWORDS = ['bureau', 'président', 'présidente', 'présidence', 'admin', 'direction', 'ca'];
-  if (userTagsList.some(ut => DEFAULT_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)))) {
-    return true;
-  }
-
-  // Matrice des permissions de l'association (clés : 'agenda', 'studio-events', 'mestre-events', 'events')
-  if (permissionsMatrice && typeof permissionsMatrice === 'object') {
-    const agendaAllowedTags = [
-      ...(permissionsMatrice['agenda'] || []),
-      ...(permissionsMatrice['studio-events'] || []),
-      ...(permissionsMatrice['mestre-events'] || []),
-      ...(permissionsMatrice['events'] || [])
-    ].map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomF || t.nomM || '').toLowerCase()));
-
-    if (agendaAllowedTags.length > 0) {
-      if (userTagsList.some(ut => agendaAllowedTags.includes(ut))) {
-        return true;
-      }
-    }
-  }
-
-  return false;
+/**
+ * Retourne les capacités de création Agenda (`{ canCreateEvent, isReunionOnly }`)
+ * afin de verrouiller la création sur `reunion` pour les profils CA purs.
+ *
+ * @param {Object} profileData Profil de l'utilisateur
+ * @param {Object|null} permissionsMatrice Matrice des permissions de l'association
+ * @param {Array} effectiveUserTags Étiquettes effectives du membre
+ * @param {Object} [options] Options ({ tagsDisponibles, breakGlassActive, eventGroupId })
+ * @returns {{ canCreateEvent: boolean, isReunionOnly: boolean }}
+ */
+export function getAgendaCreationAccess(profileData, permissionsMatrice = null, effectiveUserTags = [], options = {}) {
+  return evaluateAgendaCreationAccess(profileData, permissionsMatrice, effectiveUserTags, options);
 }
 
 /**
@@ -145,13 +144,7 @@ export function canPreviewVitrineDraft(profileData, permissionsMatrice = null, e
     return true;
   }
 
-  const userTagsList = (
-    effectiveUserTags && effectiveUserTags.length > 0
-      ? effectiveUserTags
-      : profileData.tags || []
-  )
-    .map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomM || t.nomF || '').toLowerCase()))
-    .filter(t => t !== 'super-admin' && t !== 'superadmin');
+  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
 
   const DEFAULT_ALLOWED_KEYWORDS = ['bureau', 'président', 'présidente', 'présidence', 'admin', 'direction', 'ca'];
   if (userTagsList.some(ut => DEFAULT_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)))) {
@@ -191,33 +184,31 @@ export function canEditVitrine(profileData, permissionsMatrice = null, effective
   }
 
   const systemRole = (profileData.role || '').toLowerCase();
-  if (systemRole === 'mestre' || systemRole === 'bureau' || systemRole === 'ca' || systemRole === 'admin') {
+  if (systemRole === 'mestre' || systemRole === 'bureau' || systemRole === 'admin') {
     return true;
   }
 
-  const userTagsList = (
-    effectiveUserTags && effectiveUserTags.length > 0
-      ? effectiveUserTags
-      : profileData.tags || []
-  )
-    .map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomM || t.nomF || '').toLowerCase()))
-    .filter(t => t !== 'super-admin' && t !== 'superadmin');
-
-  const DEFAULT_ALLOWED_KEYWORDS = ['bureau', 'président', 'présidente', 'présidence', 'admin', 'direction', 'ca', 'vitrine', 'webmaster'];
-  if (userTagsList.some(ut => DEFAULT_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)))) {
-    return true;
-  }
+  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
 
   if (permissionsMatrice && typeof permissionsMatrice === 'object') {
     const allowedTags = [
       ...(permissionsMatrice['vitrine-edit'] || []),
       ...(permissionsMatrice['vitrine'] || []),
       ...(permissionsMatrice['public-theme'] || [])
-    ].map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomF || t.nomM || '').toLowerCase()));
+    ].map(t => (typeof t === 'string' ? t.toLowerCase().trim() : (t.id || t.nomF || t.nomM || '').toLowerCase().trim()));
 
-    if (allowedTags.length > 0 && userTagsList.some(ut => allowedTags.includes(ut))) {
-      return true;
+    if (allowedTags.length > 0) {
+      return userTagsList.some(ut => allowedTags.includes(ut));
     }
+  }
+
+  if (systemRole === 'ca') {
+    return true;
+  }
+
+  const DEFAULT_ALLOWED_KEYWORDS = ['bureau', 'président', 'présidente', 'présidence', 'admin', 'direction', 'ca', 'vitrine', 'webmaster'];
+  if (userTagsList.some(ut => DEFAULT_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)))) {
+    return true;
   }
 
   return false;
@@ -244,13 +235,7 @@ export function canAccessDiffusion(profileData, permissionsMatrice = null, effec
     return true;
   }
 
-  const userTagsList = (
-    effectiveUserTags && effectiveUserTags.length > 0
-      ? effectiveUserTags
-      : profileData.tags || []
-  )
-    .map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomM || t.nomF || '').toLowerCase()))
-    .filter(t => t !== 'super-admin' && t !== 'superadmin');
+  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
 
   const DEFAULT_ALLOWED_KEYWORDS = ['bureau', 'président', 'présidente', 'présidence', 'admin', 'direction', 'ca', 'diffusion', 'booking', 'trésorier', 'secrétaire'];
   if (userTagsList.some(ut => DEFAULT_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)))) {
@@ -301,13 +286,7 @@ export function canAccessMestre(profileData, permissionsMatrice = null, effectiv
   }
 
   // 3. Badges de l'utilisateur (mots-clés artistiques : mestre, mestria, chef de pupitre...)
-  const userTagsList = (
-    effectiveUserTags && effectiveUserTags.length > 0
-      ? effectiveUserTags
-      : profileData.tags || []
-  )
-    .map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomM || t.nomF || '').toLowerCase()))
-    .filter(t => t !== 'super-admin' && t !== 'superadmin');
+  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
 
   const MESTRE_ALLOWED_KEYWORDS = ['mestre', 'direction', 'artistique', 'scène', 'scene', 'chef de pupitre', 'mestria'];
   if (userTagsList.some(ut => MESTRE_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)))) {
@@ -338,6 +317,7 @@ export function canAccessMestre(profileData, permissionsMatrice = null, effectiv
  */
 export const TAB_TO_POLE_MAP = {
   // Mon Espace
+  'mon-parcours': 'mon-espace',
   repertoire: 'mon-espace',
 
   // Logistique
@@ -396,6 +376,8 @@ export const TAB_TO_POLE_MAP = {
   'studio-social': 'studio',
   newsletter: 'studio',
   'varal-photos': 'studio',
+  'studio-communication': 'studio',
+  'studio-lexique': 'studio',
 
   // Pédagogie
   'varal-manager': 'pedagogie',
@@ -460,7 +442,7 @@ export const POLE_ALLOWED_KEYWORDS = {
  * @param {boolean} breakGlassActive Mode intervention d'urgence actif
  * @returns {boolean} true si l'accès au pôle est déverrouillé pour ce membre
  */
-export function canAccessPole(poleId, profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false) {
+export function canAccessPole(poleId, profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false, tagsDisponibles = []) {
   if (!profileData) return false;
 
   // Pôles publics Espace Membre : toujours déverrouillés
@@ -471,16 +453,9 @@ export function canAccessPole(poleId, profileData, permissionsMatrice = null, ef
     return true;
   }
 
-  // Rôle Administrateur ou Bureau de l'association, ou Fondateur (ignoré en simulation)
+  // Rôle Administrateur ou Bureau de l'association
   const systemRole = (profileData.role || '').toLowerCase();
-  if (
-    systemRole === 'admin' ||
-    systemRole === 'bureau' ||
-    (!profileData.isSimulated && (
-      profileData.uid === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1' ||
-      profileData.id === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1'
-    ))
-  ) {
+  if (systemRole === 'admin' || systemRole === 'bureau') {
     return true;
   }
 
@@ -501,15 +476,7 @@ export function canAccessPole(poleId, profileData, permissionsMatrice = null, ef
     return canEditVitrine(profileData, permissionsMatrice, effectiveUserTags, breakGlassActive);
   }
 
-  // En Mode Normal, les étiquettes effectives sont filtrées pour exclure tout tag 'super-admin'
-  // et enrichies avec l'héritage institutionnel automatique (Président(e)/Trésorier(e)/Secrétaire -> Bureau/C.A.)
-  const userTagsList = (
-    effectiveUserTags && effectiveUserTags.length > 0
-      ? effectiveUserTags
-      : profileData.tags || []
-  )
-    .map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomM || t.nomF || '').toLowerCase()))
-    .filter(t => t && t !== 'super-admin' && t !== 'superadmin');
+  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags, tagsDisponibles);
 
   // 1. Matrice des permissions Firestore de l'association (clé globale du pôle)
   if (permissionsMatrice && typeof permissionsMatrice === 'object') {
@@ -562,7 +529,7 @@ export function canAccessTabPermission(tabId, poleIdOrProfile, profileDataArg = 
   if (!profileData) return false;
 
   // Onglets publics Espace Membre : toujours autorisés
-  if (['profil', 'agenda', 'atelier', 'materiel', 'vestiaire', 'trombinoscope', 'forum', 'dashboard', 'varal', 'repertoire'].includes(tabId)) {
+  if (['profil', 'mon-parcours', 'agenda', 'atelier', 'materiel', 'vestiaire', 'trombinoscope', 'forum', 'dashboard', 'varal', 'repertoire'].includes(tabId)) {
     return true;
   }
 
@@ -571,16 +538,9 @@ export function canAccessTabPermission(tabId, poleIdOrProfile, profileDataArg = 
     return true;
   }
 
-  // Rôle Administrateur ou Bureau de l'association, ou Fondateur (ignoré en simulation)
+  // Rôle Administrateur ou Bureau de l'association
   const systemRole = (profileData.role || '').toLowerCase();
-  if (
-    systemRole === 'admin' ||
-    systemRole === 'bureau' ||
-    (!profileData.isSimulated && (
-      profileData.uid === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1' ||
-      profileData.id === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1'
-    ))
-  ) {
+  if (systemRole === 'admin' || systemRole === 'bureau') {
     return true;
   }
 
@@ -629,14 +589,7 @@ export function canAccessTabPermission(tabId, poleIdOrProfile, profileDataArg = 
       tabTags = permissionsMatrice['secretariat-reports'];
     }
     if (Array.isArray(tabTags) && tabTags.length > 0) {
-      const mergedTabUserTags = [
-        ...(Array.isArray(effectiveUserTags) ? effectiveUserTags : []),
-        ...(Array.isArray(profileData.tags) ? profileData.tags : []),
-        ...getEffectiveMemberTags(profileData)
-      ];
-      const userTagsList = mergedTabUserTags
-        .map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomM || t.nomF || '').toLowerCase()))
-        .filter(t => t && t !== 'super-admin' && t !== 'superadmin');
+      const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
 
       const formattedTabTags = tabTags.map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomF || t.nomM || '').toLowerCase()));
       if (userTagsList.some(ut => formattedTabTags.includes(ut))) {
@@ -655,7 +608,7 @@ export function canAccessTabPermission(tabId, poleIdOrProfile, profileDataArg = 
  * @param {boolean} breakGlassActive Mode intervention d'urgence actif
  * @returns {boolean} true si le membre est modérateur ou administrateur
  */
-export function isUserModeratorOrAdmin(profileData, breakGlassActive = false) {
+export function isUserModeratorOrAdmin(profileData, breakGlassActive = false, effectiveUserTags = [], tagsDisponibles = []) {
   if (!profileData) return false;
 
   // Mode Intervention : Super-Admin dispose des droits de modération technique
@@ -668,10 +621,7 @@ export function isUserModeratorOrAdmin(profileData, breakGlassActive = false) {
     return true;
   }
 
-  const rawTags = Array.isArray(profileData.tags) ? profileData.tags : [];
-  const tagStrings = rawTags
-    .map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomM || t.nomF || '').toLowerCase()))
-    .filter(t => t !== 'super-admin' && t !== 'superadmin');
+  const tagStrings = collectNormalizedUserTags(profileData, effectiveUserTags, tagsDisponibles);
 
   const MODERATION_KEYWORDS = [
     'modérateur',
@@ -726,7 +676,10 @@ export function checkUserAccessToList(allowedList = ['all'], userRole = 'membre'
   const extraProfileInstruments = profileObj
     ? [profileObj.instrumentPrincipal, profileObj.instrument, ...(Array.isArray(profileObj.instrumentsJoues) ? profileObj.instrumentsJoues : [])].filter(Boolean)
     : [];
-  const combinedTags = [...(userTags || []), ...extraProfileInstruments];
+  const resolvedInheritedTags = Array.isArray(tagsAvailable) && tagsAvailable.length > 0
+    ? resolveEffectiveUserTags(userTags || [], tagsAvailable)
+    : (userTags || []);
+  const combinedTags = [...(userTags || []), ...resolvedInheritedTags, ...extraProfileInstruments];
 
   // Résolution exhaustive de toutes les variantes textuelles des étiquettes et pupitres de l'utilisateur
   const allUserTagVariants = new Set();
@@ -1017,13 +970,7 @@ export function canValidateWorkshop(profileData, permissionsMatrice = null, effe
     return true;
   }
 
-  const userTagsList = (
-    effectiveUserTags && effectiveUserTags.length > 0
-      ? effectiveUserTags
-      : profileData.tags || []
-  )
-    .map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomM || t.nomF || '').toLowerCase()))
-    .filter(t => t !== 'super-admin' && t !== 'superadmin');
+  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
 
   if (permissionsMatrice && typeof permissionsMatrice === 'object') {
     const configuredTags = (permissionsMatrice.canValidateWorkshopSteps || []).map(t =>
@@ -1075,23 +1022,12 @@ export function canPublishAnnonces(profileData, permissionsMatrice = null, effec
     systemRole === 'mestre' ||
     systemRole === 'super-admin' ||
     systemRole === 'admin' ||
-    systemRole === 'bureau' ||
-    (!profileData.isSimulated && (
-      profileData.uid === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1' ||
-      profileData.id === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1'
-    ))
+    systemRole === 'bureau'
   ) {
     return true;
   }
 
-  // 4. Liste des étiquettes effectives de l'utilisateur
-  const userTagsList = (
-    effectiveUserTags && effectiveUserTags.length > 0
-      ? effectiveUserTags
-      : profileData.tags || []
-  )
-    .map(t => (typeof t === 'string' ? t.toLowerCase().trim() : (t.id || t.nomM || t.nomF || '').toLowerCase().trim()))
-    .filter(t => t !== 'super-admin' && t !== 'superadmin');
+  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
 
   // 5. Vérification dans la matrice des permissions configurées par l'association
   if (permissionsMatrice && typeof permissionsMatrice === 'object') {

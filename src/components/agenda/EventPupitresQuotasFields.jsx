@@ -1,28 +1,21 @@
 import React from 'react';
 import { useTranslation } from '../LanguageContext';
+import { resolveDynamicPupitresList } from '../../utils/associationSectionsHelper';
 
 /**
  * Sous-composant pour la sélection des pupitres requis et quotas d'effectifs pour un événement.
- * Respecte strictement la modularité (< 200 lignes) et le design Cordel.
- *
- * @param {Object} props
- * @param {Object} props.formData - Données actuelles du formulaire d'événement
- * @param {Function} props.setFormData - Setter du formulaire
- * @param {Array<string>} [props.pupitresList] - Noms réels des pupitres configurés pour l'association
- * @param {boolean} [props.disabled] - Indicateur de verrouillage des champs
+ * Résout dynamiquement les pupitres par univers culturel (zéro liste Maracatu en dur, FR | PT-BR).
  */
 export default function EventPupitresQuotasFields({
   formData = {},
   setFormData,
   pupitresList = [],
+  linkedInstruments = [],
+  universeId = 'maracatu',
   disabled = false
 }) {
   const { t } = useTranslation();
-  // Liste de repli des pupitres unifiés si non encore chargés
-  const availablePupitres = pupitresList && pupitresList.length > 0
-    ? pupitresList
-    : ['Alfaias', 'Caixas', 'Sementes', 'Gonguê', 'Timbal', 'Danse', 'Chant'];
-
+  const availablePupitres = resolveDynamicPupitresList({ pupitresList, linkedInstruments, universeId });
   const quotasPupitres = formData.quotasPupitres || {};
 
   const handleQuotaChange = (pupitre, value) => {
@@ -48,7 +41,7 @@ export default function EventPupitresQuotasFields({
       if (currentQuotas[pupitre] !== undefined) {
         delete currentQuotas[pupitre];
       } else {
-        currentQuotas[pupitre] = 1; // Valeur par défaut quand activé
+        currentQuotas[pupitre] = 1;
       }
       return {
         ...prev,
@@ -64,12 +57,12 @@ export default function EventPupitresQuotasFields({
       <div className="flex items-center justify-between border-b border-dashed border-cordel-master-dark/15 pb-1">
         <span className="text-[10px] font-black uppercase text-cordel-wood flex items-center gap-1.5">
           <span>🎯</span>
-          <span>{t('agenda.targetQuotasTitle') || "Pupitres requis & quotas cibles (optionnel)"}</span>
+          <span>{t('agenda.targetQuotasTitle')}</span>
         </span>
         <span className="text-[8px] font-bold text-neutral-500">
-          {targetCount > 1 
-            ? (t('agenda.targetPupitresCountPlural', { count: targetCount }) || `${targetCount} pupitres ciblés`)
-            : (t('agenda.targetPupitresCount', { count: targetCount }) || `${targetCount} pupitre ciblé`)}
+          {targetCount > 1
+            ? t('agenda.targetPupitresCountPlural', { count: targetCount })
+            : t('agenda.targetPupitresCount', { count: targetCount })}
         </span>
       </div>
 
@@ -105,7 +98,7 @@ export default function EventPupitresQuotasFields({
 
               {isSelected && (
                 <div className="flex items-center gap-1 shrink-0">
-                  <span className="text-[8px] font-semibold text-neutral-500">obj:</span>
+                  <span className="text-[8px] font-semibold text-neutral-500">{t('agenda.quotaObjectiveShort')}</span>
                   <input
                     type="number"
                     min="1"
@@ -115,7 +108,7 @@ export default function EventPupitresQuotasFields({
                     disabled={disabled}
                     className="w-10 theme-input text-[10px] font-black text-center py-0.5 px-1 bg-white"
                     placeholder="1"
-                    title={`Objectif d'effectif pour ${pupitre}`}
+                    title={t('agenda.quotaObjectiveTooltip', { pupitre })}
                   />
                 </div>
               )}

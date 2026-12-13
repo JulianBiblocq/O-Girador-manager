@@ -12,12 +12,19 @@ export default function AdminExportModal({
   checkedFields,
   handleCheckboxChange,
   handleToggleCategory,
+  includeHealthData = false,
+  onToggleHealthData,
   onExport,
   membersCount = 0
 }) {
   if (!isOpen) return null;
 
-  const totalSelectedColumns = Object.values(checkedFields).filter(Boolean).length;
+  const totalSelectedColumns = Object.values(columnsConfig).reduce((sum, category) => {
+    return sum + category.fields.filter((f) => {
+      if (f.sensitiveHealth && !includeHealthData) return false;
+      return Boolean(checkedFields[f.key]);
+    }).length;
+  }, 0);
 
   return (
     <div 
@@ -52,43 +59,66 @@ export default function AdminExportModal({
         <div className="flex-1 overflow-y-auto p-4 space-y-4 text-left">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {Object.entries(columnsConfig).map(([catKey, category]) => {
+              const isHealthCat = Boolean(category.isSensitiveHealthCategory);
               const catFields = category.fields;
-              const checkedCount = catFields.filter(f => checkedFields[f.key]).length;
+              const checkedCount = catFields.filter(f => (!f.sensitiveHealth || includeHealthData) && checkedFields[f.key]).length;
               const allChecked = checkedCount === catFields.length;
 
               return (
                 <div 
                   key={catKey} 
-                  className="border border-dashed border-cordel-master-dark/20 p-3 rounded-[4px_6px_3px_5px] bg-white/40 shadow-xs"
+                  className={`border border-dashed p-3 rounded-[4px_6px_3px_5px] shadow-xs ${
+                    isHealthCat ? 'border-[var(--color-cordel-ocre,#c05621)]/50 bg-amber-50/40' : 'border-cordel-master-dark/20 bg-white/40'
+                  }`}
                 >
                   <div className="flex justify-between items-center mb-2 pb-1.5 border-b border-dashed border-cordel-master-dark/15">
                     <span className="font-extrabold text-xs text-encre-noire">
                       {category.label}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleCategory(catKey, allChecked)}
-                      className="text-[9px] font-black uppercase tracking-wider text-cordel-wood hover:opacity-80 transition-opacity cursor-pointer border border-dashed border-cordel-wood/30 px-1.5 py-0.5 rounded bg-white"
-                    >
-                      {allChecked ? "Aucun" : "Tous"}
-                    </button>
+                    {(!isHealthCat || includeHealthData) && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleCategory(catKey, allChecked)}
+                        className="text-[9px] font-black uppercase tracking-wider text-cordel-wood hover:opacity-80 transition-opacity cursor-pointer border border-dashed border-cordel-wood/30 px-1.5 py-0.5 rounded bg-white"
+                      >
+                        {allChecked ? "Aucun" : "Tous"}
+                      </button>
+                    )}
                   </div>
 
+                  {isHealthCat && onToggleHealthData && (
+                    <label className="flex items-start gap-2 mb-2 p-2 rounded border border-[var(--color-cordel-ocre,#c05621)]/40 bg-amber-100/60 text-[10px] font-bold text-amber-950 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={includeHealthData}
+                        onChange={(e) => onToggleHealthData(e.target.checked)}
+                        className="mt-0.5 w-3.5 h-3.5 cursor-pointer"
+                      />
+                      <span>🔒 Inclure les informations médicales/alimentaires — strictement confidentiel</span>
+                    </label>
+                  )}
+
                   <div className="flex flex-col gap-1.5">
-                    {catFields.map(field => (
-                      <label 
-                        key={field.key} 
-                        className="flex items-center gap-2 text-xs font-semibold text-encre-noire cursor-pointer select-none py-0.5 hover:translate-x-[1px] transition-transform"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checkedFields[field.key] || false}
-                          onChange={() => handleCheckboxChange(field.key)}
-                          className="w-3.5 h-3.5 border-2 border-encre-noire text-cordel-wood rounded-sm focus:ring-0 focus:ring-offset-0 cursor-pointer"
-                        />
-                        <span className="text-[11px]">{field.label}</span>
-                      </label>
-                    ))}
+                    {catFields.map(field => {
+                      const isLockedHealth = Boolean(field.sensitiveHealth && !includeHealthData);
+                      return (
+                        <label 
+                          key={field.key} 
+                          className={`flex items-center gap-2 text-xs font-semibold text-encre-noire select-none py-0.5 ${
+                            isLockedHealth ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer hover:translate-x-[1px] transition-transform'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={isLockedHealth}
+                            checked={!isLockedHealth && Boolean(checkedFields[field.key])}
+                            onChange={() => handleCheckboxChange(field.key)}
+                            className="w-3.5 h-3.5 border-2 border-encre-noire text-cordel-wood rounded-sm focus:ring-0 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed"
+                          />
+                          <span className="text-[11px]">{field.label}</span>
+                        </label>
+                      );
+                    })}
                   </div>
                 </div>
               );

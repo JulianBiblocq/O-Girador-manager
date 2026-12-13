@@ -1,355 +1,178 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import CordelButton from '../CordelButton';
+import DiffusionModalShell from './DiffusionModalShell';
+import EmailComposeFields from './EmailComposeFields';
+import EmailStatusBanner, { recordGigExchangeHistory } from './EmailStatusBanner';
+import { db } from '../../firebase';
 import { generateContractPDF, downloadContractPDF } from '../../utils/contractPdfGenerator';
+import { ensureGigContractNumber } from '../../utils/billingSequenceService';
 import { updateContactLastDate } from '../../utils/updateContactLastDate';
-import { sendAssociationEmail } from '../../utils/emailService';
-import useModalEscape from '../../hooks/useModalEscape';
+import { sendAssociationEmail, formatPlainTextToHtml } from '../../utils/emailService';
+import { formatGigDate } from '../../utils/diffusionUtils';
+import { isDemoMode } from '../../demo/demoManager';
+import { useTranslation } from '../LanguageContext';
+
+const EMPTY_FORM = { senderEmail: '', senderName: '', recipientEmail: '', recipientName: '', subject: '', messageBody: '' };
 
 /**
- * Modale d'envoi du Contrat de Prestation PDF par E-mail.
- * Utilise le service centralisé sendAssociationEmail pour le routage.
+ * Modale d'envoi du Contrat de Prestation PDF par e-mail.
+ * Le numéro `CTR-YYYY-0001` est attribué une seule fois par dossier (idempotent) à la première génération ou impression.
  */
 export default function GigSendContractModal({
   isOpen,
   onClose,
   gig,
+  groupId,
   associationSettings = {},
   onSendSuccess
 }) {
+  const { t, locale } = useTranslation();
   const assocName = associationSettings.nom || associationSettings.associationName || 'O GIRADOR';
-  const configuredApiKey = associationSettings.publicTheme?.brevoApiKey || associationSettings.brevoApiKey || '';
-  const configuredSenderEmail = associationSettings.email || associationSettings.emailOfficiel || associationSettings.publicContactEmail || '';
+  const effectiveGroupId = String(groupId || gig?.groupId || associationSettings.groupId || associationSettings.id || '').trim();
 
-  const [senderEmail, setSenderEmail] = useState(configuredSenderEmail);
-  const [senderName, setSenderName] = useState(assocName);
-  const [recipientEmail, setRecipientEmail] = useState('');
-  const [recipientName, setRecipientName] = useState('');
-  const [subject, setSubject] = useState('');
-  const [messageBody, setMessageBody] = useState('');
-  const [_brevoApiKey, setBrevoApiKey] = useState(configuredApiKey);
-
+  const [form, setForm] = useState(EMPTY_FORM);
   const [sending, setSending] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
-  const [showErrorDetails, setShowErrorDetails] = useState(false);
+  const closeTimerRef = useRef(null);
+  const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
-  // Initialisation du formulaire au chargement
+  useEffect(() => () => { if (closeTimerRef.current) clearTimeout(closeTimerRef.current); }, []);
+
   useEffect(() => {
-    if (gig && isOpen) {
-      const clientEmail = gig.contactEmail || gig.client?.email || '';
-      const clientNom = gig.organizer || gig.client?.nom || 'Organisateur';
-      const eventNameStr = gig.eventName || 'Prestation artistique';
-      const dateStr = gig.date || '';
-
-      setSenderEmail(configuredSenderEmail);
-      setSenderName(assocName);
-      setRecipientEmail(clientEmail);
-      setRecipientName(clientNom);
-      setSubject(`[Contrat de Prestation] - ${eventNameStr}`);
-      setMessageBody(
-        `Bonjour ${clientNom},\n\n` +
-        `Veuillez trouver ci-joint notre contrat de prestation concernant "${eventNameStr}"` +
-        (dateStr ? ` prévue le ${dateStr}.` : '.') + `\n\n` +
-        `Nous vous invitons à le consulter, le parapher et à nous le retourner signé avec la mention "Lu et approuvé - Bon pour accord".\n\n` +
-        `Nous restons à votre entière disposition pour tout échange logistique ou complémentaire.\n\n` +
-        `Cordialement,\n` +
-        `L'équipe ${assocName}`
-      );
-      setBrevoApiKey(configuredApiKey);
-      setStatusMessage(null);
-      setShowErrorDetails(false);
-    }
-  }, [gig, isOpen, configuredApiKey, configuredSenderEmail, assocName]);
-
-  // Fermeture accessible avec la touche Échap
-  useModalEscape(isOpen, onClose, sending);
+    if (!isOpen || !gig) return;
+    const clientNom = gig.organizer || gig.client?.nom || t('diffusion.email.defaultOrganizer');
+    const dateStr = formatGigDate(gig.date, locale);
+    const eventName = gig.eventName || t('diffusion.email.defaultEvent');
+    setForm({
+      senderEmail: associationSettings.emailReplyTo || associationSettings.email || associationSettings.emailOfficiel || associationSettings.publicContactEmail || '',
+      senderName: assocName,
+      recipientEmail: gig.contactEmail || gig.client?.email || '',
+      recipientName: clientNom,
+      subject: t('diffusion.email.contractSubject', { event: eventName }),
+      messageBody: t('diffusion.email.contractBody', {
+        client: clientNom,
+        event: eventName,
+        dateClause: dateStr ? t('diffusion.email.dateClause', { date: dateStr }) : '',
+        assoc: assocName
+      })
+    });
+    setStatusMessage(null);
+  }, [isOpen, gig?.id]);
 
   if (!isOpen || !gig) return null;
 
-  // Envoi effectif du Contrat PDF par email via Brevo API v3
-  const handleSendContract = async (e) => {
-    if (e && e.preventDefault) e.preventDefault();
+  const resolveNumberedGig = async () => {
+    const contractNumber = await ensureGigContractNumber(db, { gig, groupId: effectiveGroupId });
+    return { ...gig, contractNumber };
+  };
 
-    if (!recipientEmail || !recipientEmail.trim()) {
-      setStatusMessage({ type: 'error', title: 'E-mail manquant', text: "Veuillez renseigner l'adresse e-mail du destinataire." });
+  const handleDownloadBackup = async () => {
+    try {
+      await downloadContractPDF(await resolveNumberedGig(), associationSettings);
+    } catch (err) {
+      setStatusMessage({ type: 'error', title: t('diffusion.email.sendErrorTitle'), text: err.message });
+    }
+  };
+
+  const handleSendContract = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    if (!form.recipientEmail.trim()) {
+      setStatusMessage({ type: 'error', title: t('diffusion.email.missingRecipientTitle'), text: t('diffusion.email.missingRecipientText') });
       return;
     }
-
-    if (!senderEmail || !senderEmail.trim()) {
-      setStatusMessage({ type: 'error', title: 'Expéditeur manquant', text: "Veuillez renseigner une adresse e-mail expéditeur (validée dans votre compte Brevo)." });
+    if (!form.senderEmail.trim()) {
+      setStatusMessage({ type: 'error', title: t('diffusion.email.missingSenderTitle'), text: t('diffusion.email.missingSenderText') });
       return;
     }
 
     setSending(true);
     setStatusMessage(null);
-
     try {
-      // 1. Génération du Contrat PDF en mémoire et conversion en Base64 pure
-      const pdfDoc = await generateContractPDF(gig, associationSettings);
-      const pdfBase64 = pdfDoc.output('base64');
-      const filename = `Contrat_${(gig.eventName || 'prestation').replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+      const recipient = form.recipientEmail.trim();
+      const numberedGig = await resolveNumberedGig();
+      const filename = `Contrat_${numberedGig.contractNumber}_${(gig.eventName || 'prestation').replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+      const pdfBase64 = isDemoMode() ? '' : (await generateContractPDF(numberedGig, associationSettings)).output('base64');
 
-      // 2. Préparation du payload e-mail
-      const emailParams = {
-        senderEmail: senderEmail.trim(),
-        senderName: senderName.trim() || assocName,
-        to: [
-          {
-            email: recipientEmail.trim(),
-            name: recipientName.trim() || recipientEmail.trim()
-          }
-        ],
-        subject: subject.trim(),
-        htmlContent: messageBody.replace(/\n/g, '<br/>'),
-        attachment: [
-          {
-            name: filename,
-            content: pdfBase64
-          }
-        ]
-      };
-
-      const result = await sendAssociationEmail(emailParams, associationSettings);
+      const result = await sendAssociationEmail({
+        groupId: effectiveGroupId,
+        senderEmail: form.senderEmail.trim(),
+        senderName: form.senderName.trim() || assocName,
+        to: [{ email: recipient, name: form.recipientName.trim() || recipient }],
+        subject: form.subject.trim(),
+        messageBody: form.messageBody,
+        htmlContent: formatPlainTextToHtml(form.messageBody),
+        attachment: [{ name: filename, content: pdfBase64 }]
+      }, { ...associationSettings, groupId: effectiveGroupId });
 
       if (result.success) {
-        // Mise à jour automatique de la date de dernier contact CRM
-        if (gig) {
-          updateContactLastDate(gig.groupId || associationSettings.groupId, gig.contactId || recipientEmail);
-        }
-
+        await updateContactLastDate(effectiveGroupId, gig.contactId || recipient);
+        await recordGigExchangeHistory(gig.id, {
+          type: 'contrat',
+          description: t('diffusion.email.contractHistory', {
+            num: numberedGig.contractNumber,
+            date: new Date().toLocaleDateString(locale === 'pt' ? 'pt-BR' : 'fr-FR'),
+            email: recipient
+          })
+        });
         setStatusMessage({
           type: 'success',
-          title: '✓ Contrat envoyé avec succès !',
-          text: `Le contrat de prestation a été expédié à ${recipientEmail}. (ID: ${result.messageId})`
+          title: t('diffusion.email.contractSentTitle'),
+          text: t('diffusion.email.sentText', { email: recipient, id: result.messageId })
         });
-
-        setTimeout(() => {
+        closeTimerRef.current = setTimeout(() => {
           if (onSendSuccess) onSendSuccess();
           onClose();
-        }, 2200);
+        }, 2000);
       }
     } catch (err) {
       console.error("GigSendContractModal - Exception lors de l'envoi :", err);
       setStatusMessage({
         type: 'error',
-        title: "❌ Erreur d'envoi",
-        text: `Impossible d'envoyer le contrat : ${err.message || 'Erreur réseau.'}`
+        title: t('diffusion.email.sendErrorTitle'),
+        text: t('diffusion.email.sendErrorText', { message: err.message || t('diffusion.email.networkError') })
       });
     } finally {
       setSending(false);
     }
   };
 
-  // Option de téléchargement local de secours
-  const handleDownloadBackup = async () => {
-    await downloadContractPDF(gig, associationSettings);
-  };
-
   return (
-    <div
-      tabIndex={-1}
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 select-none outline-none animate-fade-in"
+    <DiffusionModalShell
+      icon="✍️"
+      title={t('diffusion.email.contractModalTitle')}
+      subtitle={`${gig.eventName || ''} — ${gig.organizer || ''}`}
+      onClose={onClose}
+      closeDisabled={sending}
+      onSubmit={handleSendContract}
+      footerStart={(
+        <button type="button" onClick={handleDownloadBackup} className="text-[11px] font-bold text-stone-600 hover:text-stone-900 underline cursor-pointer">
+          {t('diffusion.email.contractDownloadBackup')}
+        </button>
+      )}
+      footerEnd={(
+        <>
+          <CordelButton type="button" variant="default" onClick={onClose} disabled={sending} className="text-xs">
+            {t('diffusion.common.cancel')}
+          </CordelButton>
+          <CordelButton type="submit" variant="vert" disabled={sending} className="text-xs font-extrabold uppercase tracking-wider">
+            {sending ? t('diffusion.email.contractSending') : t('diffusion.email.contractSend')}
+          </CordelButton>
+        </>
+      )}
     >
-      <div className="relative w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-lg bg-white shadow-2xl border-2 border-cordel-master-dark/40 overflow-hidden text-left">
-        {/* 1. Header (Fixe) */}
-        <div className="shrink-0 p-4 border-b border-dashed border-cordel-master-dark/20 flex items-center justify-between bg-white">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">✍️</span>
-            <div>
-              <h3 className="text-sm sm:text-base font-extrabold uppercase text-cordel-wood">
-                Envoi du Contrat PDF par E-mail (Brevo)
-              </h3>
-              <p className="text-[10px] text-stone-500 font-bold">
-                Prestation : {gig?.eventName} — {gig?.organizer}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={sending}
-            className="text-stone-400 hover:text-stone-800 font-bold text-lg cursor-pointer"
-            title="Fermer (Échap)"
-          >
-            ✕
-          </button>
+      <EmailStatusBanner statusMessage={statusMessage} />
+      <div className="flex items-center justify-between bg-purple-50 border border-purple-300 p-2.5 rounded text-xs">
+        <div className="flex flex-col">
+          <span className="font-extrabold text-purple-950">
+            {gig.contractNumber ? `${gig.contractNumber} — ` : ''}{t('diffusion.email.contractAttachmentName')}
+          </span>
+          <span className="text-[9px] font-semibold text-purple-800">{t('diffusion.email.contractAttachmentHint')}</span>
         </div>
-
-        {/* Form Wrapper */}
-        <form onSubmit={handleSendContract} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-          {/* 2. Body (Défilable verticalement) */}
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4">
-            {/* Message d'état et erreurs explicites */}
-            {statusMessage && (
-              <div className={`p-3 rounded border text-xs font-bold flex flex-col gap-1 ${
-                statusMessage.type === 'success' 
-                  ? 'bg-emerald-50 border-emerald-400 text-emerald-900' 
-                  : 'bg-red-50 border-red-400 text-red-900'
-              }`}>
-                <div className="flex items-center justify-between">
-                  <span className="font-extrabold">{statusMessage.title}</span>
-                  {statusMessage.rawError && (
-                    <button
-                      type="button"
-                      onClick={() => setShowErrorDetails(!showErrorDetails)}
-                      className="text-[9px] underline cursor-pointer text-red-800 font-bold"
-                    >
-                      {showErrorDetails ? 'Masquer détails bruts' : '🔍 Voir rapport brut'}
-                    </button>
-                  )}
-                </div>
-                <p className="text-[11px] font-normal leading-relaxed">{statusMessage.text}</p>
-
-                {statusMessage.rawError && showErrorDetails && (
-                  <pre className="p-2 mt-2 bg-stone-900 text-green-400 font-mono text-[10px] rounded overflow-x-auto max-h-40">
-                    {statusMessage.rawError}
-                  </pre>
-                )}
-              </div>
-            )}
-
-            {/* Pièce jointe Contrat PDF */}
-            <div className="flex items-center justify-between bg-purple-50 border border-purple-300 p-2.5 rounded text-xs">
-              <div className="flex items-center gap-2">
-                <span className="text-base">📜</span>
-                <div className="flex flex-col">
-                  <span className="font-extrabold text-purple-950">
-                    Contrat_{(gig?.eventName || 'prestation').replace(/[^a-zA-Z0-9]/g, '_')}.pdf
-                  </span>
-                  <span className="text-[9px] font-semibold text-purple-800">
-                    Contrat de prestation avec en-tête légal et signature numérisée
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleDownloadBackup}
-                className="px-2.5 py-1 text-[10px] font-extrabold uppercase bg-purple-800 hover:bg-purple-900 text-white rounded cursor-pointer shadow-xs"
-                title="Télécharger une copie locale"
-              >
-                📥 Copie Locale
-              </button>
-            </div>
-
-            {/* Expéditeur Brevo (Nom & Email) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-stone-50 p-2.5 rounded border border-stone-200">
-              <div className="flex flex-col gap-1">
-                <label className="text-[9px] font-extrabold uppercase text-cordel-wood">
-                  E-mail Expéditeur (Vérifié Brevo) *
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={senderEmail}
-                  onChange={(e) => setSenderEmail(e.target.value)}
-                  disabled={sending}
-                  placeholder="contact@votre-association.fr"
-                  className="text-xs font-mono font-bold px-2.5 py-1 border border-stone-300 rounded bg-white"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label className="text-[9px] font-extrabold uppercase text-cordel-wood">
-                  Nom Expéditeur
-                </label>
-                <input
-                  type="text"
-                  value={senderName}
-                  onChange={(e) => setSenderName(e.target.value)}
-                  disabled={sending}
-                  className="text-xs font-bold px-2.5 py-1 border border-stone-300 rounded bg-white"
-                />
-              </div>
-            </div>
-
-            {/* Destinataire */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-extrabold uppercase text-stone-700">
-                  E-mail Destinataire (Client / Organisateur) *
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={recipientEmail}
-                  onChange={(e) => setRecipientEmail(e.target.value)}
-                  disabled={sending}
-                  placeholder="client@organisateur.fr"
-                  className="text-xs font-mono font-bold px-3 py-1.5 border border-stone-300 rounded bg-white"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-extrabold uppercase text-stone-700">
-                  Nom du Destinataire
-                </label>
-                <input
-                  type="text"
-                  value={recipientName}
-                  onChange={(e) => setRecipientName(e.target.value)}
-                  disabled={sending}
-                  placeholder="Ex: Mairie de Lille"
-                  className="text-xs font-bold px-3 py-1.5 border border-stone-300 rounded bg-white"
-                />
-              </div>
-            </div>
-
-            {/* Objet */}
-            <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-extrabold uppercase text-stone-700">
-                Objet du Message *
-              </label>
-              <input
-                type="text"
-                required
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                disabled={sending}
-                className="text-xs font-bold px-3 py-1.5 border border-stone-300 rounded bg-white"
-              />
-            </div>
-
-            {/* Message d'accompagnement */}
-            <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-extrabold uppercase text-stone-700">
-                Message d'accompagnement E-mail
-              </label>
-              <textarea
-                rows={5}
-                value={messageBody}
-                onChange={(e) => setMessageBody(e.target.value)}
-                disabled={sending}
-                className="text-xs p-3 border border-stone-300 rounded bg-white font-sans leading-relaxed resize-none"
-              />
-            </div>
-
-          </div>
-
-          {/* 3. Footer (Fixe en bas) */}
-          <div className="shrink-0 p-4 border-t border-dashed border-cordel-master-dark/20 flex flex-wrap items-center justify-between gap-2 bg-[var(--theme-bg)] pb-[max(env(safe-area-inset-bottom),1rem)]">
-            <button
-              type="button"
-              onClick={handleDownloadBackup}
-              className="text-[11px] font-bold text-stone-600 hover:text-stone-900 underline cursor-pointer shrink-0"
-            >
-              📥 Télécharger le Contrat PDF (Secours)
-            </button>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <CordelButton type="button" variant="default" onClick={onClose} disabled={sending} className="text-xs shrink-0">
-                Annuler
-              </CordelButton>
-              <CordelButton
-                type="submit"
-                variant="vert"
-                disabled={sending}
-                className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5 shrink-0"
-              >
-                <span>{sending ? '⏳ Envoi du contrat...' : '📧 Valider & Envoyer le Contrat par E-mail'}</span>
-              </CordelButton>
-            </div>
-          </div>
-        </form>
+        <button type="button" onClick={handleDownloadBackup} className="px-2.5 py-1 text-[10px] font-extrabold uppercase bg-purple-800 hover:bg-purple-900 text-white rounded cursor-pointer">
+          {t('diffusion.email.contractLocalCopy')}
+        </button>
       </div>
-    </div>
+      <EmailComposeFields values={form} onChange={setField} disabled={sending} />
+    </DiffusionModalShell>
   );
 }

@@ -35,7 +35,7 @@ export default function EventFormFields({
   eventTypeConfigs = {}, defaultLocationsByEventType = {}, lieuxImportants = [],
   associationEventTypes = ['prestation', 'repetition', 'stage', 'atelier', 'reunion'],
   adresseLocal = '', combinedCostumeOptions = [], customCategories = DEFAULT_CUSTOM_CATEGORIES,
-  createConfig = {}, groupId, defaultDropUrl = '', pupitresList = [], allUsers = [], t
+  createConfig = {}, groupId, defaultDropUrl = '', pupitresList = [], allUsers = [], isReunionOnly = false, onToast = null, t
 }) {
   const [isMapModalOpen, setIsMapModalOpen] = useState(false);
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
@@ -43,11 +43,8 @@ export default function EventFormFields({
   const tr = typeof t === 'function' ? t : contextT;
 
   const translate = (key, fallback) => {
-    if (typeof tr === 'function') {
-      const val = tr(key);
-      if (val && val !== key) return val;
-    }
-    return fallback;
+    const val = typeof tr === 'function' ? tr(key) : null;
+    return val && val !== key ? val : fallback;
   };
 
   // 1. Conservation de l'horaire type lors du changement de jour et synchronisation de dateFin
@@ -101,7 +98,7 @@ export default function EventFormFields({
 
   // 2. Gestion du changement de type avec protection du lieu en édition et injection des presets
   const handleTypeChange = (e) => {
-    const newType = e.target.value;
+    const newType = isReunionOnly ? 'reunion' : e.target.value;
     const defaultLieuId = defaultLocationsByEventType?.[newType];
 
     setFormData(prev => {
@@ -232,9 +229,9 @@ export default function EventFormFields({
         <div className="flex items-center justify-between border-b border-dashed border-cordel-master-dark/20 pb-2">
           <h4 className="text-xs font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
             <span>⚡</span>
-            <span>1. Saisie Express</span>
+            <span>{tr('agendaUi.step1QuickEntry')}</span>
           </h4>
-          <span className="text-[10px] text-stone-500 font-semibold">Indispensables</span>
+          <span className="text-[10px] text-stone-500 font-semibold">{tr('agendaUi.essentialsBadge')}</span>
         </div>
 
         {/* Titre */}
@@ -261,13 +258,14 @@ export default function EventFormFields({
           </label>
           <select
             name="type"
-            value={formData.type || 'prestation'}
+            value={isReunionOnly ? 'reunion' : (formData.type || 'prestation')}
             onChange={handleTypeChange}
             required
-            disabled={saving}
+            disabled={saving || isReunionOnly}
+            title={isReunionOnly ? tr('agendaToasts.reunionTypeLockedHint') : undefined}
             className="theme-input w-full font-bold bg-cordel-bg-light text-xs disabled:opacity-50 cursor-pointer"
           >
-            {associationEventTypes.map(type => (
+            {(isReunionOnly ? ['reunion'] : associationEventTypes).map(type => (
               <option key={type} value={type}>
                 {type === 'prestation' ? tr('agenda.typePrestation') :
                  type === 'repetition' ? tr('agenda.typeRepetition') :
@@ -322,7 +320,7 @@ export default function EventFormFields({
             <div className="flex flex-col gap-1">
               <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark flex items-center justify-between">
                 <span>{tr('agenda.fieldEndDate')}</span>
-                <span className="text-[8px] font-normal text-stone-500">(optionnel)</span>
+                <span className="text-[8px] font-normal text-stone-500">{tr('agendaUi.optionalTag')}</span>
               </label>
               <input
                 type="datetime-local"
@@ -352,13 +350,13 @@ export default function EventFormFields({
               <span>{tr('agenda.fieldLocation')}</span>
               {defaultLocationsByEventType?.[formData.type] && (
                 <span className="text-[8px] font-normal text-stone-500">
-                  Preset configuré pour "{formData.type}"
+                  {tr('agendaUi.presetConfiguredFor', { type: formData.type })}
                 </span>
               )}
             </label>
             <React.Suspense fallback={
               <div className="text-[10px] font-bold py-2 text-cordel-wood animate-pulse">
-                ⏳ {translate('widgetAgenda.loadingAddress', "Chargement du champ adresse...")}
+                ⏳ {tr('widgetAgenda.loadingAddress')}
               </div>
             }>
               <LocationSelector
@@ -397,12 +395,12 @@ export default function EventFormFields({
 
             {formData.latitude && formData.longitude && (
               <div className="flex items-center gap-2 text-[9px] font-bold bg-amber-50 dark:bg-amber-950/20 text-amber-800 dark:text-amber-300 px-2 py-1 rounded border border-amber-300/60 mt-1 select-none">
-                <span>📍 Coordonnées manuelles : {Number(formData.latitude).toFixed(5)}, {Number(formData.longitude).toFixed(5)}</span>
+                <span>📍 {tr('agendaUi.manualCoordsLabel')} {Number(formData.latitude).toFixed(5)}, {Number(formData.longitude).toFixed(5)}</span>
                 <button
                   type="button"
                   onClick={() => setFormData(prev => ({ ...prev, latitude: null, longitude: null }))}
                   className="text-red-600 hover:text-red-800 font-black cursor-pointer ml-auto"
-                  title="Effacer les coordonnées"
+                  title={tr('agendaUi.clearCoordsTitle')}
                 >
                   ✕
                 </button>
@@ -412,12 +410,11 @@ export default function EventFormFields({
             <ManualMapMarkerModal
               isOpen={isMapModalOpen}
               onClose={() => setIsMapModalOpen(false)}
-              onSave={({ latitude, longitude }) => {
-                setFormData(prev => ({ ...prev, latitude, longitude }));
-              }}
+              onSave={({ latitude, longitude }) => setFormData(prev => ({ ...prev, latitude, longitude }))}
               initialLat={formData.latitude}
               initialLng={formData.longitude}
               addressContext={formData.lieu}
+              onToast={onToast}
             />
           </div>
         )}
@@ -427,7 +424,7 @@ export default function EventFormFields({
           <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark flex items-center justify-between">
             <span>📝 {tr('agenda.fieldDescription')}</span>
             <span className="text-[8px] font-normal text-stone-500">
-              {tr('agenda.visiblePublicNotice') || "Visible sur la fiche & sur le site public si activé"}
+              {tr('agenda.visiblePublicNotice')}
             </span>
           </label>
           <textarea
@@ -557,6 +554,7 @@ export default function EventFormFields({
                 groupId={groupId || formData?.groupId}
                 savingEvent={saving}
                 translate={translate}
+                onToast={onToast}
                 tr={tr}
               />
             ) : (
@@ -582,7 +580,7 @@ export default function EventFormFields({
                 />
                 <span className="flex items-center gap-1.5">
                   <XiloMegaphone size={14} className="text-cordel-wood" />
-                  Envoyer une notification Push aux membres
+                  {tr('agendaUi.sendPushNotification')}
                 </span>
               </label>
             </div>

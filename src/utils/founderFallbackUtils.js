@@ -1,28 +1,24 @@
 import { canonicalizeGroupId, getLastKnownTenantId } from './tenantUtils.js';
 
-export const EMERGENCY_FOUNDER_UID = 'iA0SweEHyOPzAPGIDVZdeKAV2mk1';
-const EMERGENCY_FOUNDER_EMAIL = 'julian.bzh@gmail.com';
+export const EMERGENCY_FOUNDER_UID = null;
 
 /**
- * Vérifie si l'une des entités passées correspond au compte fondateur de secours (hors réseau / amorçage).
+ * Vérifie si l'une des entités passées correspond à une identité administrateur système.
  */
 export function isEmergencyFounderIdentity(...entities) {
   return entities.some((ent) => {
     if (!ent || typeof ent !== 'object') return false;
-    if (ent.uid === EMERGENCY_FOUNDER_UID || ent.id === EMERGENCY_FOUNDER_UID) return true;
-    const email = String(ent.email || '').trim().toLowerCase();
-    return Boolean(email && email === EMERGENCY_FOUNDER_EMAIL);
+    return ent.isSystemAdmin === true || String(ent.role || '').trim().toLowerCase() === 'super-admin';
   });
 }
 
 /**
  * Vérifie le statut Super-Administrateur système avec priorité stricte à `profileData?.isSystemAdmin === true`,
- * suivi du rôle `'super-admin'` puis du repli fondateur de secours.
+ * suivi du rôle `'super-admin'`.
  */
-export function isSystemSuperAdminIdentity(profileData = null, authUser = null) {
+export function isSystemSuperAdminIdentity(profileData = null, _authUser = null) {
   if (profileData?.isSystemAdmin === true) return true;
-  if (String(profileData?.role || '').trim().toLowerCase() === 'super-admin') return true;
-  return isEmergencyFounderIdentity(profileData, authUser);
+  return String(profileData?.role || '').trim().toLowerCase() === 'super-admin';
 }
 
 /**
@@ -54,11 +50,11 @@ export function buildFounderEmergencyProfile({
     uid,
     id: uid,
     email: currentUser?.email || profileDoc?.email || '',
-    firstName: profileDoc?.firstName || profileDoc?.prenom || 'Julian',
-    lastName: profileDoc?.lastName || profileDoc?.nom || 'Biblocq',
-    prenom: profileDoc?.prenom || 'Julian',
-    nom: profileDoc?.nom || 'Biblocq',
-    displayName: currentUser?.displayName || profileDoc?.displayName || 'Julian Biblocq',
+    firstName: profileDoc?.firstName || profileDoc?.prenom || 'Admin',
+    lastName: profileDoc?.lastName || profileDoc?.nom || 'Système',
+    prenom: profileDoc?.prenom || 'Admin',
+    nom: profileDoc?.nom || 'Système',
+    displayName: currentUser?.displayName || profileDoc?.displayName || 'Admin Système',
     groupId: resolvedGroupId,
     groupName: resolvedGroupName,
     role: profileDoc?.role || 'mestre',

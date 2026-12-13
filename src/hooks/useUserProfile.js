@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { doc, setDoc, collection, query, where, onSnapshot } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, collection, query, where, onSnapshot } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { db, auth } from '../firebase';
 import { useAvatarUpload } from './useAvatarUpload';
@@ -8,6 +8,12 @@ import useConfirm from './useConfirm';
 import { notifyMembersByTag } from '../utils/inAppNotificationService';
 import { sanitizeUserDocPayload } from '../utils/firestoreUtils';
 import { useProfilePushActions } from './useProfilePushActions';
+import {
+  getUniverseDefaultInstruments
+} from '../constants/universeDefaults';
+import {
+  buildProfileVehicleFields
+} from '../utils/carpoolBulkyUtils';
 
 export const DEFAULT_FIELDS_CONFIG = {
   telephone: { key: "telephone", label: "Téléphone", enabled: true, filledBy: "member", isRequired: false },
@@ -22,7 +28,7 @@ export const DEFAULT_FIELDS_CONFIG = {
   niveaux: { key: "niveaux", label: "Affichage des niveaux dans le trombinoscope", enabled: true, filledBy: "admin", isRequired: false }
 };
 
-export const DEFAULT_INSTRUMENTS = ["Alfaia", "Caixa", "Tarol", "Gonguê", "Agbê", "Mineiro", "Timbal", "Chant"];
+export const DEFAULT_INSTRUMENTS = getUniverseDefaultInstruments('maracatu');
 
 const getFullAddress = (pd) => {
   if (!pd) return '';
@@ -73,13 +79,7 @@ export function useUserProfile(user, profileData, t) {
     dietaryRestrictions: Array.isArray(profileData?.dietaryRestrictions) ? profileData.dietaryRestrictions : [],
     allergies: profileData?.allergies || '',
     niveauxParInstrument: profileData?.niveauxParInstrument || {},
-    hasVehicle: profileData?.hasVehicle || false,
-    vehicleType: profileData?.vehicleType || 'Berline',
-    defaultPassengerSeats: profileData?.defaultPassengerSeats !== undefined ? profileData.defaultPassengerSeats : 3,
-    defaultTrunkCapacity: profileData?.defaultTrunkCapacity !== undefined ? profileData.defaultTrunkCapacity : (profileData?.defaultTrunkBulkyCapacity !== undefined ? profileData.defaultTrunkBulkyCapacity : 1),
-    defaultTrunkBulkyCapacity: profileData?.defaultTrunkBulkyCapacity !== undefined ? profileData.defaultTrunkBulkyCapacity : (profileData?.defaultTrunkCapacity !== undefined ? profileData.defaultTrunkCapacity : 1),
-    hasRoofBars: profileData?.hasRoofBars || false,
-    hasTowHitch: profileData?.hasTowHitch || false,
+    ...buildProfileVehicleFields(profileData, profileData),
     iban: profileData?.iban || profileData?.ribIban || ''
   });
 
@@ -148,13 +148,7 @@ export function useUserProfile(user, profileData, t) {
       dietaryRestrictions: Array.isArray(profileData?.dietaryRestrictions) ? profileData.dietaryRestrictions : [],
       allergies: profileData?.allergies || '',
       niveauxParInstrument: profileData?.niveauxParInstrument || {},
-      hasVehicle: profileData?.hasVehicle || false,
-      vehicleType: profileData?.vehicleType || 'Berline',
-      defaultPassengerSeats: profileData?.defaultPassengerSeats !== undefined ? profileData.defaultPassengerSeats : 3,
-      defaultTrunkCapacity: profileData?.defaultTrunkCapacity !== undefined ? profileData.defaultTrunkCapacity : (profileData?.defaultTrunkBulkyCapacity !== undefined ? profileData.defaultTrunkBulkyCapacity : 1),
-      defaultTrunkBulkyCapacity: profileData?.defaultTrunkBulkyCapacity !== undefined ? profileData.defaultTrunkBulkyCapacity : (profileData?.defaultTrunkCapacity !== undefined ? profileData.defaultTrunkCapacity : 1),
-      hasRoofBars: profileData?.hasRoofBars || false,
-      hasTowHitch: profileData?.hasTowHitch || false,
+      ...buildProfileVehicleFields(profileData, profileData),
       iban: profileData?.iban || profileData?.ribIban || ''
     });
     setIsEditing(true);
@@ -185,7 +179,7 @@ export function useUserProfile(user, profileData, t) {
         if (Array.isArray(data.instrumentsDisponibles)) {
           setInstrumentsDisponibles(data.instrumentsDisponibles);
         } else {
-          setInstrumentsDisponibles(DEFAULT_INSTRUMENTS);
+          setInstrumentsDisponibles(getUniverseDefaultInstruments(data.universe || 'maracatu'));
         }
         if (Array.isArray(data.linkedInstruments)) {
           setLinkedInstruments(data.linkedInstruments);
@@ -406,13 +400,7 @@ export function useUserProfile(user, profileData, t) {
         dietaryRestrictions: Array.isArray(formData.dietaryRestrictions) ? formData.dietaryRestrictions : [],
         allergies: formData.allergies ? formData.allergies.trim() : '',
         niveauxParInstrument: formData.niveauxParInstrument || {},
-        hasVehicle: Boolean(formData.hasVehicle),
-        vehicleType: formData.hasVehicle ? (formData.vehicleType || 'Berline') : (profileData?.vehicleType || 'Berline'),
-        defaultPassengerSeats: formData.hasVehicle ? (parseInt(formData.defaultPassengerSeats, 10) || 0) : (profileData?.defaultPassengerSeats !== undefined ? profileData.defaultPassengerSeats : 3),
-        defaultTrunkCapacity: formData.hasVehicle ? (parseInt(formData.defaultTrunkCapacity ?? formData.defaultTrunkBulkyCapacity, 10) || 0) : (profileData?.defaultTrunkCapacity !== undefined ? profileData.defaultTrunkCapacity : (profileData?.defaultTrunkBulkyCapacity !== undefined ? profileData.defaultTrunkBulkyCapacity : 1)),
-        defaultTrunkBulkyCapacity: formData.hasVehicle ? (parseInt(formData.defaultTrunkBulkyCapacity ?? formData.defaultTrunkCapacity, 10) || 0) : (profileData?.defaultTrunkBulkyCapacity !== undefined ? profileData.defaultTrunkBulkyCapacity : (profileData?.defaultTrunkCapacity !== undefined ? profileData.defaultTrunkCapacity : 1)),
-        hasRoofBars: formData.hasVehicle ? Boolean(formData.hasRoofBars) : false,
-        hasTowHitch: formData.hasVehicle ? Boolean(formData.hasTowHitch) : false,
+        ...buildProfileVehicleFields(formData, profileData),
         iban: formData.iban ? formData.iban.trim().toUpperCase() : (profileData?.iban || '')
       };
 

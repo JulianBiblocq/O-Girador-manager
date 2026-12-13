@@ -16,6 +16,7 @@ import { notifyMembersByTag } from '../utils/inAppNotificationService';
 import { sanitizeUserDocPayload } from '../utils/firestoreUtils';
 import { reconcilePreExistingMember } from '../services/memberService';
 import { useOnboardingGroupGuard } from '../hooks/useOnboardingGroupGuard';
+import { fetchScopedPendingPayment } from '../utils/helloAssoUtils';
 
 // Configuration par défaut des champs du formulaire d'inscription.
 // Les champs non essentiels sont isRequired: false pour éviter qu'un champ masqué
@@ -104,10 +105,8 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
       if (!cleanEmail) return;
 
       try {
-        const pendingRef = doc(db, 'pending_payments', cleanEmail);
-        const pendingSnap = await getDoc(pendingRef);
-        if (pendingSnap.exists() && isMounted) {
-          const data = pendingSnap.data();
+        const data = await fetchScopedPendingPayment(db, { groupId: targetGroupId, email: cleanEmail });
+        if (data && !data.reconciled && isMounted) {
           setPendingPaymentInfo({
             detected: true,
             amountEuros: data.amountEuros || 0,
@@ -116,7 +115,6 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
             pratiqueDanse: Boolean(data.pratiqueDanse),
             pratiquePercussion: Boolean(data.pratiquePercussion)
           });
-          // Pré-cochage ergonomique des disciplines selon le paiement HelloAsso si non encore sélectionnées
           setFormData((prev) => ({
             ...prev,
             pratiqueDanse: prev.pratiqueDanse || Boolean(data.pratiqueDanse),
@@ -132,7 +130,7 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
     return () => {
       isMounted = false;
     };
-  }, [user?.email]);
+  }, [user?.email, targetGroupId]);
 
   // Callback de clôture de la visite guidée et passage au flux applicatif suivant
   const handleFinishTour = () => {

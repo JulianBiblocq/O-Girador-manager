@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import CordelCard from '../CordelCard';
-import CordelButton from '../CordelButton';
 import useConfirm from '../../hooks/useConfirm';
 import { useTranslation } from '../LanguageContext';
 import RgpdAndHealthDocumentsCard from './RgpdAndHealthDocumentsCard';
+import VaralCategoryAddForm from './VaralCategoryAddForm';
 
 export default function TabDocuments({
   formData,
@@ -26,26 +26,8 @@ export default function TabDocuments({
     varalCategories = []
   } = formData;
 
-  const [newCatName, setNewCatName] = useState('');
-  const [newCatUpload, setNewCatUpload] = useState(false);
-  const [newCatUploadUrl, setNewCatUploadUrl] = useState('');
-  const [newCatArchive, setNewCatArchive] = useState(false);
-
-  const handleAddCategory = () => {
-    if (!newCatName.trim()) return;
-    const newCat = {
-      id: `cat_${Date.now()}`,
-      nom: newCatName.trim(),
-      actif: true,
-      activerUploadPublic: newCatUpload,
-      lienUploadPublic: newCatUpload ? newCatUploadUrl.trim() : '',
-      activerOpaciteArchive: newCatArchive
-    };
+  const handleAddCategory = (newCat) => {
     handleChange('varalCategories', [...varalCategories, newCat]);
-    setNewCatName('');
-    setNewCatUpload(false);
-    setNewCatUploadUrl('');
-    setNewCatArchive(false);
   };
 
   const handleToggleCategoryActive = (id, newActiveState) => {
@@ -90,69 +72,7 @@ export default function TabDocuments({
           🔗 {t('settings.communication.tabDocuments.categoriesDuVaralFils')}
         </h3>
       
-        {/* Form to ajouter a new category */}
-        <div className="flex flex-col gap-3 pb-3 border-b border-dashed border-cordel-master-dark/15 text-xs text-left">
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-col gap-1">
-              <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                {t('settings.communication.tabDocuments.nomDeLaCategorieEx')}
-              </label>
-              <input 
-                type="text"
-                value={newCatName}
-                onChange={(e) => setNewCatName(e.target.value)}
-                placeholder={t('documents.varalSettingsNamePlaceholder')}
-                className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light w-full"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1 mt-1">
-              <label className="flex items-center gap-2 font-bold text-[10px] cursor-pointer">
-                <input 
-                  type="checkbox"
-                  checked={newCatUpload}
-                  onChange={(e) => setNewCatUpload(e.target.checked)}
-                  className="scale-95 cursor-pointer"
-                />
-                <span>{t('settings.communication.tabDocuments.activerLUploadPublicLien')}</span>
-              </label>
-              {newCatUpload && (
-                <input 
-                  type="url"
-                  value={newCatUploadUrl}
-                  onChange={(e) => setNewCatUploadUrl(e.target.value)}
-                  placeholder={t('documents.varalSettingsUploadUrlLabel')}
-                  className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light w-full mt-1.5"
-                />
-              )}
-            </div>
-
-            <div className="flex flex-col gap-1 mt-1">
-              <label className="flex items-center gap-2 font-bold text-[10px] cursor-pointer">
-                <input 
-                  type="checkbox"
-                  checked={newCatArchive}
-                  onChange={(e) => setNewCatArchive(e.target.checked)}
-                  className="scale-95 cursor-pointer"
-                />
-                <span>{t('settings.communication.tabDocuments.archiverVisuellementOpaciteReduiteSi')}</span>
-              </label>
-            </div>
-          </div>
-
-          <div className="flex justify-end mt-1">
-            <CordelButton 
-              type="button"
-              variant="ocre"
-              useExtremeBorder={true}
-              onClick={handleAddCategory}
-              disabled={saving || !newCatName.trim() || (newCatUpload && !newCatUploadUrl.trim())}
-              className="py-1.5 text-[10px] px-3 uppercase tracking-widest font-black shrink-0"
-            >
-              {t('settings.communication.tabDocuments.ajouter')}
-            </CordelButton>
-          </div>
-        </div>
+        <VaralCategoryAddForm onAddCategory={handleAddCategory} saving={saving} t={t} />
 
         {/* Display list of configured categories */}
         <div className="flex flex-col gap-2 mt-3 text-left">
@@ -202,7 +122,8 @@ export default function TabDocuments({
                     <button 
                       type="button"
                       onClick={() => handleRemoveCategory(cat.id)}
-                      className="text-xs hover:text-red-500 font-bold px-2 py-1 cursor-pointer select-none"
+                      disabled={saving}
+                      className="text-xs hover:text-red-500 font-bold px-2 py-1 cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed"
                       title={t('settings.communication.tabDocuments.supprimer')}
                     >
                       ✕

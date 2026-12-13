@@ -30,10 +30,7 @@ export default function EventFormAdvancedDrawer({
   return (
     <CordelAccordion
       title={tr('agenda.advancedOptionsTitle')}
-      subtitle={
-        tr('agenda.advancedOptionsDesc') ||
-        'Date limite, créneaux bénévoles, budget prévisionnel et sondage de dates'
-      }
+      subtitle={tr('agenda.advancedOptionsDesc')}
       icon="⚙️"
       isOpen={isAdvancedOpen}
       onToggle={setIsAdvancedOpen}
@@ -69,7 +66,7 @@ export default function EventFormAdvancedDrawer({
         {/* Lien externe / social */}
         <div className="flex flex-col gap-1">
           <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-            {translate('widgetAgenda.socialLinkLabel', 'Lien externe / Réseaux sociaux')}
+            {tr('widgetAgenda.socialLinkLabel')}
           </label>
           <input
             type="url"

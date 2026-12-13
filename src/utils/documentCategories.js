@@ -182,6 +182,8 @@ export function resolveVaralCategoryLabel(category, t = null, documents = [], ev
  * @param {string|Object} categoryKey - Identifiant ou objet catégorie
  * @param {string} [eventTitle] - Titre de l'événement associé
  */
+export { resolveDefaultVaralCategory } from './varalClassificationUtils.js';
+
 export const getCategoryLabel = (categoryKey, eventTitle = '') => {
   if (!categoryKey) return 'DOCUMENTS';
   const catStr = typeof categoryKey === 'object' ? (categoryKey.id || categoryKey.nom || categoryKey.title || '') : String(categoryKey);

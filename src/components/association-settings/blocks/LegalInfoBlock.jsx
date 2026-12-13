@@ -1,6 +1,7 @@
 import React from 'react';
 import CordelCard from '../../CordelCard';
 import { useTranslation } from '../../../hooks/useTranslation';
+import LegalContractFieldsBlock from './LegalContractFieldsBlock';
 
 export default function LegalInfoBlock({ formData = {}, handleChange, saving, signaturePresidentFile, setSignaturePresidentFile, signatureTresorierFile, setSignatureTresorierFile }) {
   const { t } = useTranslation();
@@ -111,6 +112,9 @@ export default function LegalInfoBlock({ formData = {}, handleChange, saving, si
             className="theme-input text-xs font-mono font-bold py-1.5 bg-cordel-bg-light w-full"
           />
         </div>
+
+        {/* Licence de spectacles et représentant légal (optionnels) */}
+        <LegalContractFieldsBlock formData={formData} handleChange={handleChange} saving={saving} />
 
         {/* Clause Spécifique / Avertissement Contrat (Textarea Optionnel) */}
         <div className="flex flex-col gap-1 border-t border-dashed border-cordel-master-dark/15 pt-3">

@@ -11,7 +11,7 @@ export async function updateContactLastDate(groupId, contactIdOrEmail) {
   try {
     const todayStr = new Date().toISOString().split('T')[0];
 
-    // Case 1: ID direct du contact
+    // Cas 1 : identifiant direct du contact CRM
     if (contactIdOrEmail.length > 15 && !contactIdOrEmail.includes('@')) {
       const contactRef = doc(db, 'associations', groupId, 'contacts_diffusion', contactIdOrEmail);
       await updateDoc(contactRef, {
@@ -21,19 +21,21 @@ export async function updateContactLastDate(groupId, contactIdOrEmail) {
       return;
     }
 
-    // Case 2: Recherche par E-mail du contact
+    // Cas 2 : recherche par adresse e-mail du contact
     if (contactIdOrEmail.includes('@')) {
       const contactsRef = collection(db, 'associations', groupId, 'contacts_diffusion');
       const q = query(contactsRef, where('email', '==', contactIdOrEmail.trim()));
       const snap = await getDocs(q);
 
       if (!snap.empty) {
-        snap.forEach(async (docSnap) => {
-          await updateDoc(docSnap.ref, {
-            date_dernier_contact: todayStr,
-            updatedAt: serverTimestamp()
-          });
-        });
+        await Promise.all(
+          snap.docs.map((docSnap) =>
+            updateDoc(docSnap.ref, {
+              date_dernier_contact: todayStr,
+              updatedAt: serverTimestamp()
+            })
+          )
+        );
       }
     }
   } catch (err) {

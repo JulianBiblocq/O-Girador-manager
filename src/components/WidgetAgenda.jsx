@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAgendaUrlSync, pushEventSelectionToUrl } from '../hooks/useAgendaUrlSync';
-import { collection, query, where, onSnapshot, addDoc, doc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import { createAgendaEvent, batchCreateAgendaEvents } from '../services/agendaEventService';
+import { useAgendaToast } from '../hooks/useAgendaToast';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
 import CordelButton from './CordelButton';
 import ErrorBoundary from './ErrorBoundary';
 const EventDetails = React.lazy(() => import('./EventDetails'));
@@ -25,8 +29,9 @@ import {
 import AgendaTemporalTabs from './agenda/AgendaTemporalTabs';
 import BatchRehearsalModal from './agenda/BatchRehearsalModal';
 import AgendaAddMenu from './agenda/AgendaAddMenu';
-import { canManageEvents } from '../utils/permissionUtils';
-import { resolveEffectiveUserTags, computePupitresList } from '../utils/tagUtils';
+import { getAgendaCreationAccess } from '../utils/permissionUtils';
+import { resolveEffectiveUserTags } from '../utils/tagUtils';
+import { resolveDynamicPupitresList } from '../utils/associationSectionsHelper';
 import { formatLocationShort } from '../utils/locationUtils';
 import useHardwareBack from '../hooks/useHardwareBack';
 import { useViewSimulator } from '../context/ViewSimulatorContext';
@@ -77,6 +82,8 @@ export default function WidgetAgenda({
   compact = false
 }) {
   const { t, locale } = useTranslation();
+  const { toast: agendaToast, showToast: showAgendaToast, clearToast: clearAgendaToast } = useAgendaToast(4000);
+  const canQueryPrivateData = Boolean(user?.uid) || isDemoMode();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
@@ -179,17 +186,14 @@ export default function WidgetAgenda({
   // Synchronisation des paramètres de l'association pour l'adresse locale et le tarif kilométrique par défaut
   const [permissionsMatrice, setPermissionsMatrice] = useState(null);
   const [tagsDisponibles, setTagsDisponibles] = useState([]);
-  const [instrumentsDisponibles, setInstrumentsDisponibles] = useState(["Alfaias", "Caixas", "Tarol", "Gonguê", "Agbê", "Mineiro", "Timbal", "Chant", "Danse"]);
+  const [instrumentsDisponibles, setInstrumentsDisponibles] = useState([]);
+  const [associationUniverseId, setAssociationUniverseId] = useState('maracatu');
   const [linkedInstruments, setLinkedInstruments] = useState([]);
 
-  const pupitresList = useMemo(() => {
-    const list = computePupitresList(instrumentsDisponibles, linkedInstruments);
-    if (!list.some((p) => p.toLowerCase() === 'danse')) list.push('Danse');
-    return list;
-  }, [instrumentsDisponibles, linkedInstruments]);
+  const pupitresList = useMemo(() => resolveDynamicPupitresList({ instrumentsDisponibles, linkedInstruments, universeId: associationUniverseId, includeDance: true }), [instrumentsDisponibles, linkedInstruments, associationUniverseId]);
 
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !canQueryPrivateData) return;
     const assocRef = doc(db, 'associations', groupId);
     const unsubscribe = onSnapshot(assocRef, (docSnap) => {
       if (docSnap.exists()) {
@@ -209,6 +213,7 @@ export default function WidgetAgenda({
         setLieuxImportants(Array.isArray(data.lieuxImportants) ? data.lieuxImportants : []);
         setDefaultLocationsByEventType(data.defaultLocationsByEventType && typeof data.defaultLocationsByEventType === 'object' ? data.defaultLocationsByEventType : {});
         setDefaultDropUrl(data.defaultDropUrl || '');
+        setAssociationUniverseId(data.universeId || data.universe || 'maracatu');
         if (Array.isArray(data.instrumentsDisponibles) && data.instrumentsDisponibles.length > 0) {
           setInstrumentsDisponibles(data.instrumentsDisponibles);
         }
@@ -223,12 +228,12 @@ export default function WidgetAgenda({
       console.error("WidgetAgenda - Erreur snapshot assocRef :", err);
     });
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canQueryPrivateData]);
 
   const [wardrobeCostumes, setWardrobeCostumes] = useState([]);
 
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !canQueryPrivateData) return;
 
     const qCostumes = query(collection(db, 'costumes'), where('groupId', '==', groupId));
     const qInventory = query(collection(db, 'wardrobeInventory'), where('groupId', '==', groupId));
@@ -246,7 +251,7 @@ export default function WidgetAgenda({
           merged.set(name, {
             id: c.id || name,
             name: name,
-            targetCategory: c.targetCategory || 'Toutes'
+            targetCategory: c.targetCategory || t('agendaFilter.allDisciplines')
           });
         }
       });
@@ -258,7 +263,7 @@ export default function WidgetAgenda({
           merged.set(name, {
             id: i.id || name,
             name: name,
-            targetCategory: i.category || 'Pièce'
+            targetCategory: i.category || t('agendaUi.wardrobeItemFallback')
           });
         }
       });
@@ -284,7 +289,7 @@ export default function WidgetAgenda({
       unsubCostumes();
       unsubInventory();
     };
-  }, [groupId]);
+  }, [groupId, canQueryPrivateData]);
 
   useEffect(() => {
     const handleResize = () => setWindowWidth(window.innerWidth);
@@ -309,9 +314,14 @@ export default function WidgetAgenda({
     return resolveEffectiveUserTags(currentProfile?.tags || [], tagsDisponibles);
   }, [isSimulating, simTags, currentProfile?.tags, tagsDisponibles]);
 
-  const isAuthorized = useMemo(() => {
-    return canManageEvents(currentProfile, permissionsMatrice, effectiveUserTags);
-  }, [currentProfile, permissionsMatrice, effectiveUserTags]);
+  const { canCreateEvent, isReunionOnly } = useMemo(() => {
+    return getAgendaCreationAccess(currentProfile, permissionsMatrice, effectiveUserTags, {
+      tagsDisponibles,
+      breakGlassActive,
+      eventGroupId: groupId
+    });
+  }, [currentProfile, permissionsMatrice, effectiveUserTags, tagsDisponibles, breakGlassActive, groupId]);
+  const hasFullAgendaAccess = canCreateEvent && !isReunionOnly;
 
   // Filtrage strict Huis Clos : exclure les réunions et sondages à guichet fermé pour les membres hors groupe cible
   const privacyFilteredEvents = useMemo(() => {
@@ -453,7 +463,7 @@ export default function WidgetAgenda({
 
   // Real-time synchronization with Firestore events collection
   useEffect(() => {
-    if (!groupId) {
+    if (!groupId || !canQueryPrivateData) {
       setEvents([]);
       setLoading(false);
       return;
@@ -484,7 +494,7 @@ export default function WidgetAgenda({
     });
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canQueryPrivateData]);
 
   // Synchronisation stabilisée de l'URL et de l'historique pour le routage des événements
   useAgendaUrlSync({
@@ -535,7 +545,7 @@ export default function WidgetAgenda({
   };
 
   const handleOpenForm = () => {
-    const defaultType = 'prestation';
+    const defaultType = isReunionOnly ? 'reunion' : 'prestation';
     const typeCfg = eventTypeConfigs[defaultType] || {};
     const defaultLieuId = defaultLocationsByEventType[defaultType];
     let initialLieu = '';
@@ -624,8 +634,9 @@ export default function WidgetAgenda({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!canQueryPrivateData) return;
     if (!groupId) {
-      alert("Erreur : Aucun groupe (groupId) n'est associé à votre compte. Veuillez utiliser un lien d'invitation de groupe.");
+      showAgendaToast(t('agendaToasts.missingGroupId'), 'error');
       return;
     }
     if (!formData.titre) return;
@@ -633,22 +644,23 @@ export default function WidgetAgenda({
     if (formData.isPoll) {
       const validDates = (formData.pollDates || []).filter(d => d && d.trim() !== '');
       if (validDates.length < 2) {
-        alert("Veuillez renseigner au moins 2 dates différentes pour le sondage.");
+        showAgendaToast(t('agendaToasts.pollMinTwoDates'), 'error');
         return;
       }
     } else if (!formData.date) {
-      alert("Veuillez spécifier la date de l'événement.");
+      showAgendaToast(t('agendaToasts.missingEventDate'), 'error');
       return;
     }
 
-    const activeType = formData.type || 'repetition';
+    const activeType = isReunionOnly ? 'reunion' : (formData.type || 'repetition');
+    const safeFormData = { ...formData, type: activeType };
     const rawConfig = eventTypeConfigs[activeType] || {};
     const activeConfig = {
       agendaRequireInstrument: rawConfig.agendaRequireInstrument || false,
       agendaEnableMaybeStatus: rawConfig.agendaEnableMaybeStatus !== false,
       agendaEnableStageLayout: rawConfig.agendaEnableStageLayout !== false,
       agendaEnableRevisionProgram: rawConfig.agendaEnableRevisionProgram !== false,
-      agendaEnableCarpool: (rawConfig.agendaEnableCarpool !== false) && (formData.enableCarpool !== false),
+      agendaEnableCarpool: (rawConfig.agendaEnableCarpool !== false) && (safeFormData.enableCarpool !== false),
       agendaEnableFinance: rawConfig.agendaEnableFinance !== undefined ? rawConfig.agendaEnableFinance : agendaEnableFinance,
       agendaEnableInscriptions: rawConfig.agendaEnableInscriptions !== false,
       agendaEnableImage: rawConfig.agendaEnableImage !== false,
@@ -659,94 +671,59 @@ export default function WidgetAgenda({
       activerRecolteMedias: rawConfig.activerRecolteMedias !== undefined ? rawConfig.activerRecolteMedias : (activeType === 'prestation' || activeType === 'concert' || activeType === 'spectacle' || activeType === 'festival')
     };
 
+    const isRecolteActiveForDoc = safeFormData.activerRecolteMedias !== undefined
+      ? Boolean(safeFormData.activerRecolteMedias)
+      : Boolean(activeConfig.activerRecolteMedias);
+    const buildPayload = (dateVal, isPollMode = false, pollGroupId = null, optionIndex = 1, totalOptions = 1) =>
+      buildEventCreationPayload({
+        formData: safeFormData, activeConfig, rawConfig, eventTypeConfigs, groupId,
+        dateVal, isPollMode, pollGroupId, optionIndex, totalOptions, isRecolteActiveForDoc
+      });
+
     setSaving(true);
     try {
-      const createSingleDoc = async (dateVal, isPollMode = false, pollGroupId = null, optionIndex = 1, totalOptions = 1) => {
-        const isRecolteActiveForDoc = formData.activerRecolteMedias !== undefined 
-          ? Boolean(formData.activerRecolteMedias) 
-          : Boolean(activeConfig.activerRecolteMedias);
-
-        const payload = buildEventCreationPayload({
-          formData,
-          activeConfig,
-          rawConfig,
-          eventTypeConfigs,
-          groupId,
-          dateVal,
-          isPollMode,
-          pollGroupId,
-          optionIndex,
-          totalOptions,
-          isRecolteActiveForDoc
-        });
-
-        const newDocRef = await addDoc(collection(db, 'events'), payload);
-
-        if (isRecolteActiveForDoc && newDocRef?.id && groupId) {
-          triggerFramaspaceEventProvisioning({
-            eventId: newDocRef.id,
-            groupId,
-            titre: formData.titre,
-            type: formData.type,
-            dateVal,
-            publierSurVaral: formData.publierSurVaral
+      const reunionPrivacy = activeType === 'reunion' ? resolveReunionPrivacyConfig(safeFormData) : null;
+      if (safeFormData.isPoll) {
+        const validDates = (safeFormData.pollDates || []).filter(d => d && d.trim() !== '');
+        const pollGroupId = `poll_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const slotPayloads = validDates.map((d, idx) => buildPayload(d, true, pollGroupId, idx + 1, validDates.length));
+        const res = await batchCreateAgendaEvents({ groupId, events: slotPayloads });
+        const createdIds = Array.isArray(res?.createdIds) ? res.createdIds : [];
+        if (isRecolteActiveForDoc) {
+          createdIds.forEach((eid, idx) => {
+            triggerFramaspaceEventProvisioning({ eventId: eid, groupId, titre: safeFormData.titre, type: activeType, dateVal: validDates[idx], publierSurVaral: safeFormData.publierSurVaral });
           });
         }
-        return newDocRef?.id || null;
-      };
-
-      if (formData.isPoll) {
-        const validDates = (formData.pollDates || []).filter(d => d && d.trim() !== '');
-        const pollGroupId = `poll_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-        let firstCreatedEventId = null;
-        for (let i = 0; i < validDates.length; i++) {
-          const createdId = await createSingleDoc(validDates[i], true, pollGroupId, i + 1, validDates.length);
-          if (i === 0) firstCreatedEventId = createdId;
-        }
-        if (firstCreatedEventId) {
-          const reunionPrivacy = formData.type === 'reunion' ? resolveReunionPrivacyConfig(formData) : null;
+        if (createdIds[0]) {
           await notifyNewAgendaEventOrPoll({
-            groupId,
-            creatorId: user?.uid,
-            titre: formData.titre,
-            description: formData.description,
-            isPoll: true,
-            validDatesCount: validDates.length,
-            firstCreatedEventId,
-            audience: reunionPrivacy?.audience,
-            targetGroup: reunionPrivacy?.targetGroup,
-            reunionPrivacyMode: reunionPrivacy?.reunionPrivacyMode,
-            hideAgendaFromNonTarget: reunionPrivacy?.hideAgendaFromNonTarget,
-            pollRestrictionType: formData.pollRestrictionType,
-            pollTarget: formData.pollTarget,
-            sendPush: formData.sendPushNotification !== false
+            groupId, creatorId: user?.uid, titre: safeFormData.titre, description: safeFormData.description,
+            isPoll: true, validDatesCount: validDates.length, firstCreatedEventId: createdIds[0],
+            audience: reunionPrivacy?.audience, targetGroup: reunionPrivacy?.targetGroup,
+            reunionPrivacyMode: reunionPrivacy?.reunionPrivacyMode, hideAgendaFromNonTarget: reunionPrivacy?.hideAgendaFromNonTarget,
+            pollRestrictionType: safeFormData.pollRestrictionType, pollTarget: safeFormData.pollTarget,
+            sendPush: safeFormData.sendPushNotification !== false
           });
         }
       } else {
-        const createdEventId = await createSingleDoc(formData.date, false);
+        const res = await createAgendaEvent({ groupId, eventData: buildPayload(safeFormData.date, false) });
+        const createdEventId = res?.id || null;
+        if (isRecolteActiveForDoc && createdEventId) {
+          triggerFramaspaceEventProvisioning({ eventId: createdEventId, groupId, titre: safeFormData.titre, type: activeType, dateVal: safeFormData.date, publierSurVaral: safeFormData.publierSurVaral });
+        }
         if (createdEventId) {
-          const reunionPrivacy = formData.type === 'reunion' ? resolveReunionPrivacyConfig(formData) : null;
           await notifyNewAgendaEventOrPoll({
-            groupId,
-            creatorId: user?.uid,
-            titre: formData.titre,
-            description: formData.description,
-            isPoll: false,
-            dateStr: formData.date,
-            firstCreatedEventId: createdEventId,
-            audience: reunionPrivacy?.audience,
-            targetGroup: reunionPrivacy?.targetGroup,
-            reunionPrivacyMode: reunionPrivacy?.reunionPrivacyMode,
-            hideAgendaFromNonTarget: reunionPrivacy?.hideAgendaFromNonTarget,
-            sendPush: formData.sendPushNotification !== false
+            groupId, creatorId: user?.uid, titre: safeFormData.titre, description: safeFormData.description,
+            isPoll: false, dateStr: safeFormData.date, firstCreatedEventId: createdEventId,
+            audience: reunionPrivacy?.audience, targetGroup: reunionPrivacy?.targetGroup,
+            reunionPrivacyMode: reunionPrivacy?.reunionPrivacyMode, hideAgendaFromNonTarget: reunionPrivacy?.hideAgendaFromNonTarget,
+            sendPush: safeFormData.sendPushNotification !== false
           });
         }
       }
-
       setIsAdding(false);
     } catch (error) {
-      console.error("WidgetAgenda - Erreur addDoc :", error);
-      alert("Erreur lors de la création de l'événement.");
+      console.error("WidgetAgenda - Erreur manageAgendaEvent :", error);
+      showAgendaToast(t('agendaToasts.createEventError'), 'error');
     } finally {
       setSaving(false);
     }
@@ -796,11 +773,11 @@ export default function WidgetAgenda({
         <div className="flex-1 flex flex-col justify-center items-center py-12">
           <div className="animate-spin text-4xl mb-4 select-none">⏳</div>
           <span className="font-bold text-xs uppercase tracking-widest text-cordel-master-dark opacity-75">
-            Chargement des détails...
+            {t('agendaUi.loadingDetails')}
           </span>
         </div>
       }>
-        <ErrorBoundary compact resetKey={activeEvent.id} title="Détails de l'événement">
+        <ErrorBoundary compact resetKey={activeEvent.id} title={t('agendaUi.eventDetailsTitle')}>
           <EventDetails 
             key={activeEvent.id}
             event={activeEvent}
@@ -896,10 +873,10 @@ export default function WidgetAgenda({
           )}
 
           {/* Menu contextuel unifié d'ajout [+ Ajouter ▾] */}
-          {!loading && isAuthorized && !isAdding && (
+          {!loading && canCreateEvent && !isAdding && (
             <AgendaAddMenu
               onAddSingle={handleOpenForm}
-              onAddBatch={() => setIsBatchModalOpen(true)}
+              onAddBatch={hasFullAgendaAccess ? () => setIsBatchModalOpen(true) : null}
               t={t}
             />
           )}
@@ -979,6 +956,8 @@ export default function WidgetAgenda({
           eventTypeConfigs={eventTypeConfigs}
           defaultDropUrl={defaultDropUrl}
           pupitresList={pupitresList}
+          isReunionOnly={isReunionOnly}
+          onToast={(msg, tone) => showAgendaToast(msg, tone || 'info')}
           t={t}
           groupId={groupId}
         />
@@ -991,16 +970,16 @@ export default function WidgetAgenda({
             icon={effectiveTemporalTab === 'upcoming' ? "📅" : "🏛️"}
             title={
               effectiveTemporalTab === 'upcoming'
-                ? (t('agenda.noUpcomingEvents') || t('widgetAgenda.noEvents') || "Aucun événement prévu pour le moment")
-                : (t('agenda.noPastEvents') || t('agendaTemporal.noPast') || "Aucun événement passé dans cette sélection")
+                ? t('agenda.noUpcomingEvents')
+                : t('agenda.noPastEvents')
             }
             description={
               effectiveTemporalTab === 'upcoming'
-                ? "L'agenda est vide pour cette période. Organisez une répétition, une prestation, un stage ou une réunion en un clic !"
-                : "Aucun événement archivé trouvé pour cette saison associative."
+                ? t('agendaUi.emptyUpcomingDesc')
+                : t('agendaUi.emptyPastDesc')
             }
-            actionLabel={effectiveTemporalTab === 'upcoming' && isAuthorized ? "+ Créer mon premier événement" : null}
-            onAction={effectiveTemporalTab === 'upcoming' && isAuthorized ? () => setIsAdding(true) : null}
+            actionLabel={effectiveTemporalTab === 'upcoming' && canCreateEvent ? t('agendaUi.createFirstEventBtn') : null}
+            onAction={effectiveTemporalTab === 'upcoming' && canCreateEvent ? handleOpenForm : null}
           />
         ) : activeViewMode === 'grid' ? (
           <CalendarGrid 
@@ -1094,10 +1073,10 @@ export default function WidgetAgenda({
                           if (event.enableInscriptions === false) return <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] uppercase font-bold bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"><XiloMegaphone size={11} className="text-cordel-wood" /> {t('widgetAgenda.informative', 'Informatif') || 'Informatif'}</span>;
                           if (userStatus === 'present') return <span className="inline-block px-1.5 py-0.5 rounded text-[9px] uppercase font-black badge-status-present">{t('agenda.present')} ({presentCount})</span>;
                           if (userStatus === 'absent') return <span className="inline-block px-1.5 py-0.5 rounded text-[9px] uppercase font-black badge-status-absent">{t('agenda.absent')} ({presentCount})</span>;
-                          if (userStatus === 'pending_reconfirm') return <span className="inline-block px-1.5 py-0.5 rounded text-[9px] uppercase font-black badge-status-confirm">🥁 À re-confirmer ({presentCount})</span>;
+                          if (userStatus === 'pending_reconfirm') return <span className="inline-block px-1.5 py-0.5 rounded text-[9px] uppercase font-black badge-status-confirm">🥁 {t('agendaUi.pendingReconfirmBadge')} ({presentCount})</span>;
                           if (userStatus === 'confirm') return <span className="inline-block px-1.5 py-0.5 rounded text-[9px] uppercase font-black badge-status-confirm">{t('agenda.confirm')} ({presentCount})</span>;
-                          if (userStatus === 'pending') return <span className="inline-block px-1.5 py-0.5 rounded text-[9px] uppercase font-bold badge-status-pending">{t('agenda.waitingResponse') || 'En attente'} ({presentCount})</span>;
-                          return <span className="text-neutral-500 font-bold">{t('agenda.waitingResponse') || t('widgetAgenda.noAnswer', 'Sans réponse') || 'Sans réponse'} ({presentCount})</span>;
+                          if (userStatus === 'pending') return <span className="inline-block px-1.5 py-0.5 rounded text-[9px] uppercase font-bold badge-status-pending">{t('agenda.waitingResponse')} ({presentCount})</span>;
+                          return <span className="text-neutral-500 font-bold">{t('agenda.waitingResponse')} ({presentCount})</span>;
                         })()}
                       </td>
                     </tr>
@@ -1144,7 +1123,7 @@ export default function WidgetAgenda({
       )}
 
       {/* Modale de planification de répétitions groupées */}
-      {isBatchModalOpen && (
+      {hasFullAgendaAccess && isBatchModalOpen && (
         <BatchRehearsalModal
           isOpen={isBatchModalOpen}
           onClose={() => setIsBatchModalOpen(false)}
@@ -1155,6 +1134,8 @@ export default function WidgetAgenda({
           saisonDebutMois={saisonDebutMois}
         />
       )}
+
+      <AgendaToastBanner toast={agendaToast} onClose={clearAgendaToast} floating={true} />
     </div>
   );
 }

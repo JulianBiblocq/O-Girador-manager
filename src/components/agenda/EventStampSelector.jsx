@@ -1,12 +1,14 @@
 import React from 'react';
 import EventStampSVG from './EventStampSVG';
 import { EVENT_STAMP_OPTIONS, resolveEventStampKey } from '../../utils/eventStampUtils';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Galerie de sélection rapide de « Tampon Cordel » à la création et à l'édition d'un événement.
  * Permet de laisser le mode « ✨ Auto (Recommandé) » ou de forcer un tampon xylogravure spécifique.
  */
 export default function EventStampSelector({ formData, setFormData, disabled = false }) {
+  const { t } = useTranslation();
   const activeSelection = formData?.stampIcon || 'auto';
   const resolvedStampKey = resolveEventStampKey(formData);
 
@@ -23,10 +25,10 @@ export default function EventStampSelector({ formData, setFormData, disabled = f
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col">
           <span className="text-[9px] uppercase font-black tracking-wider text-cordel-wood">
-            🪵 Tampon Cordel (Vignette sans affiche)
+            🪵 {t('agendaUi.stampTitle')}
           </span>
           <span className="text-[8.5px] font-semibold text-stone-600">
-            Affiché sur le billet d'Agenda lorsqu'aucune image personnalisée n'est définie.
+            {t('agendaUi.stampSubtitle')}
           </span>
         </div>
 
@@ -57,7 +59,7 @@ export default function EventStampSelector({ formData, setFormData, disabled = f
                   <EventStampSVG stampKey={opt.id} className="w-full h-full" />
                 </span>
               )}
-              <span>{opt.label}</span>
+              <span>{t(`agendaUi.stampOption_${opt.id}`) || opt.label}</span>
             </button>
           );
         })}

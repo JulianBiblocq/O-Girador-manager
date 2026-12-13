@@ -13,6 +13,7 @@ export function useAppDeepLinking({
   userUid,
   hasProfile,
   canUserAccessTresorerie,
+  canAccessTreasuryTab = null,
   initialDeepLinkRef,
   setCurrentPole,
   setCurrentTab,
@@ -22,9 +23,11 @@ export function useAppDeepLinking({
   setActivePrivateChatUserId
 }) {
   const canAccessTresorerieRef = useRef(canUserAccessTresorerie);
+  const canAccessTreasuryTabRef = useRef(canAccessTreasuryTab);
   useEffect(() => {
     canAccessTresorerieRef.current = canUserAccessTresorerie;
-  }, [canUserAccessTresorerie]);
+    canAccessTreasuryTabRef.current = canAccessTreasuryTab;
+  }, [canUserAccessTresorerie, canAccessTreasuryTab]);
 
   const hasProcessedInitialRef = useRef(false);
 
@@ -66,7 +69,8 @@ export function useAppDeepLinking({
       }
 
       const resolved = resolveInternalDestination(rawPath, {
-        hasAccessTresorerie: canAccessTresorerieRef.current
+        hasAccessTresorerie: canAccessTresorerieRef.current,
+        canAccessTreasuryTab: canAccessTreasuryTabRef.current
       });
       const eventId = resolved?.eventId || null;
       const threadId = resolved?.threadId || null;

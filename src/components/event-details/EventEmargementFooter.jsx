@@ -1,5 +1,6 @@
 import React from 'react';
 import TerracottaMegaphoneIcon from '../TerracottaMegaphoneIcon';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Pied de la feuille d'émargement d'un événement :
@@ -12,6 +13,7 @@ export default function EventEmargementFooter({
   totalParticipants = 0,
   handleInvitesChange
 }) {
+  const { t } = useTranslation();
   return (
     <>
       {/* Décompte optionnel des participants externes / public non adhérent */}
@@ -19,10 +21,10 @@ export default function EventEmargementFooter({
         <div className="flex flex-col">
           <span className="font-extrabold text-cordel-wood uppercase text-[10px] flex items-center gap-1">
             <TerracottaMegaphoneIcon size={13} />
-            <span>Participants invités ou public non-adhérent</span>
+            <span>{t('eventEmargementUi.externalGuestsTitle')}</span>
           </span>
           <span className="text-[10px] text-stone-600 italic">
-            Utile pour les réunions publiques ou assemblées ouvertes aux sympathisants
+            {t('eventEmargementUi.externalGuestsDesc')}
           </span>
         </div>
 
@@ -54,22 +56,22 @@ export default function EventEmargementFooter({
               +
             </button>
           )}
-          <span className="text-[10px] font-bold text-stone-700 ml-1">personne(s)</span>
+          <span className="text-[10px] font-bold text-stone-700 ml-1">{t('eventEmargementUi.personsUnit')}</span>
         </div>
       </div>
 
       {/* Résumé d'émargement */}
       <div className="flex items-center justify-between text-[10px] text-stone-600 border-t border-dashed border-neutral-300 pt-2 px-1">
         <span>
-          ✓ <strong>{presentsCount}</strong> adhérent(s) émargé(s)
+          ✓ <strong>{presentsCount}</strong> {t('eventEmargementUi.signedMembersLabel')}
         </span>
         {invitesCount > 0 && (
           <span>
-            + <strong>{invitesCount}</strong> non-adhérent(s)
+            + <strong>{invitesCount}</strong> {t('eventEmargementUi.nonMembersLabel')}
           </span>
         )}
         <span className="font-black text-cordel-wood uppercase tracking-wider">
-          = {totalParticipants} au total
+          = {t('eventEmargementUi.grandTotalLabel', { count: totalParticipants })}
         </span>
       </div>
     </>

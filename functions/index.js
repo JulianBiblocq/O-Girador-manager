@@ -5,7 +5,6 @@
  * Sécurise les clés API via Firebase Secrets.
  */
 
-const _functions = require("firebase-functions");
 const { onRequest, onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
@@ -21,6 +20,13 @@ const {
   findUserIdentifierFromCustomFields,
   formatHelloAssoSyntheticLabel
 } = require("./helloasso");
+const {
+  centsToEuros,
+  verifyHelloAssoWebhookSignature,
+  buildPendingPaymentDocId,
+  findPendingPaymentForUser,
+  matchActiveMemberByNameWithoutAmbiguity
+} = require("./helpers/helloAssoSecurityHelper");
 
 // Initialisation de Firebase Admin SDK s'il n'est pas déjà initialisé
 if (!getApps().length) {
@@ -29,6 +35,19 @@ if (!getApps().length) {
 
 // Canal Push serveur unique (destinataires/jetons dédupliqués, tag déterministe, pastille Terracotta)
 const { sendPushToUsers, claimPushSend } = require("./pushDispatch");
+const {
+  DEFAULT_SENDER_EMAIL,
+  resolveAssociationEmailIdentity,
+  sendBrevoTransactionalEmail
+} = require("./emails/brevoTransactional");
+const { validateQrSessionApproval } = require("./helpers/qrSessionGuardHelper");
+const {
+  escapeHtml,
+  sanitizeTextToHtml,
+  validateAttachmentsSize,
+  verifyBearerAuthHeader,
+  authorizeGroupEmailSender
+} = require("./helpers/associationEmailGuardHelper");
 
 /**
  * Trigger : onAnnouncementCreated
@@ -180,65 +199,12 @@ exports.onNotificationQueued = onDocumentCreated(
 const brevoApiKeySecret = defineSecret("BREVO_API_KEY");
 const newsletterApiKeySecret = defineSecret("NEWSLETTER_API_KEY");
 
-exports.sendBrevoEmail = onRequest(
-  { secrets: [brevoApiKeySecret], cors: true, invoker: 'public' },
-  async (req, res) => {
-    if (req.method !== "POST") {
-      return res.status(405).json({ error: "Méthode non autorisée. Utilisez POST." });
-    }
-
-    try {
-      const { sender, to, subject, htmlContent, attachment } = req.body;
-
-      if (!to || !subject || !htmlContent) {
-        return res.status(400).json({ error: "Paramètres 'to', 'subject' et 'htmlContent' requis." });
-      }
-
-      const apiKey = brevoApiKeySecret.value();
-
-      const payload = {
-        sender: {
-          name: (sender && sender.name) ? sender.name : "O GIRADOR",
-          email: "contact@o-girador.com"
-        },
-        to: to,
-        subject: subject,
-        htmlContent: htmlContent
-      };
-
-      // Brevo rejette la requête si 'attachment' est un tableau vide
-      if (Array.isArray(attachment) && attachment.length > 0) {
-        payload.attachment = attachment;
-      }
-
-      const brevoRes = await fetch("https://api.brevo.com/v3/smtp/email", {
-        method: "POST",
-        headers: {
-          "accept": "application/json",
-          "content-type": "application/json",
-          "api-key": apiKey
-        },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await brevoRes.json();
-
-      if (brevoRes.ok) {
-        return res.status(200).json({ success: true, messageId: data.messageId });
-      } else {
-        return res.status(brevoRes.status).json({ error: data.message || "Erreur Brevo" });
-      }
-    } catch (err) {
-      console.error("sendBrevoEmail Cloud Function Erreur :", err);
-      return res.status(500).json({ error: err.message || "Erreur serveur" });
-    }
-  }
-);
+// Relais public non authentifié `sendBrevoEmail` supprimé (Palier 4A — sécurité anti Open Mail Relay).
 
 /**
  * Cloud Function Routeur Backend : sendAssociationEmail (SaaS / Marque Blanche & Multi-Fournisseurs).
- * Lit dynamiquement les identifiants Firestore de l'association (associations/{groupId} et credentials).
- * Injecte le nom d'expéditeur (emailSenderName) et l'adresse de réponse (emailReplyTo) dans tous les e-mails système.
+ * Exige un Firebase ID Token valide (Bearer), vérifie l'appartenance active au groupId et les droits RBAC,
+ * contrôle le plafond de pièces jointes Base64 et échappe le contenu texte brut avant expédition.
  */
 exports.sendAssociationEmail = onRequest(
   { secrets: [brevoApiKeySecret], cors: true, invoker: 'public' },
@@ -248,75 +214,50 @@ exports.sendAssociationEmail = onRequest(
     }
 
     try {
-      const { groupId, sender, replyTo, to, subject, htmlContent, attachment, deliveryConfig } = req.body;
-
-      if (!to || !subject || !htmlContent) {
-        return res.status(400).json({ error: "Paramètres 'to', 'subject' et 'htmlContent' requis." });
+      const authCheck = await verifyBearerAuthHeader(getAuth(), req);
+      if (!authCheck.ok) {
+        return res.status(authCheck.status).json({ error: authCheck.error });
       }
 
-      let emailSenderName = sender ? sender.name : "O GIRADOR";
-      let emailReplyTo = replyTo ? replyTo.email : "contact@o-girador.com";
+      const { groupId, sender, replyTo, to, subject, htmlContent, messageBody, attachment, deliveryConfig } = req.body || {};
+      const finalHtmlContent = typeof messageBody === "string" && messageBody.trim()
+        ? sanitizeTextToHtml(messageBody)
+        : htmlContent;
 
-      // Valeurs par défaut du mode d'envoi
-      let finalDeliveryMode = deliveryConfig?.deliveryMode || 'ogirador';
-      let finalConnectionType = deliveryConfig?.connectionType || 'api';
-      let finalApiProvider = deliveryConfig?.apiProvider || 'brevo';
-      let smtpPassword = '';
-      let emailProviderApiKey = '';
+      if (!to || !subject || !finalHtmlContent) {
+        return res.status(400).json({ error: "Paramètres 'to', 'subject' et contenu requis." });
+      }
 
-      let smtpHost = deliveryConfig?.smtpHost || '';
-      let smtpPort = deliveryConfig?.smtpPort || 587;
-      let smtpUser = deliveryConfig?.smtpUser || '';
-      let smtpSecure = deliveryConfig?.smtpSecure || 'tls';
+      const attCheck = validateAttachmentsSize(attachment);
+      if (!attCheck.ok) {
+        return res.status(attCheck.status).json({ error: attCheck.error });
+      }
 
       const db = getFirestore();
-
-      // Récupération des paramètres Firestore de l'association si groupId fourni
-      if (groupId) {
-        try {
-          const assocDoc = await db.collection("associations").doc(groupId).get();
-          if (assocDoc.exists) {
-            const assocData = assocDoc.data();
-            if (assocData.emailSenderName) emailSenderName = assocData.emailSenderName;
-            else if (assocData.nom) emailSenderName = assocData.nom;
-
-            // On utilise prioritairement l'adresse Reply-To personnalisée ou l'e-mail officiel
-            if (assocData.emailReplyTo) emailReplyTo = assocData.emailReplyTo;
-            else if (assocData.email) emailReplyTo = assocData.email;
-
-            if (assocData.emailDeliveryMode) finalDeliveryMode = assocData.emailDeliveryMode;
-            if (assocData.emailConnectionType) finalConnectionType = assocData.emailConnectionType;
-            if (assocData.emailApiProvider) finalApiProvider = assocData.emailApiProvider;
-            if (assocData.smtpHost) smtpHost = assocData.smtpHost;
-            if (assocData.smtpPort) smtpPort = assocData.smtpPort;
-            if (assocData.smtpUser) smtpUser = assocData.smtpUser;
-            if (assocData.smtpSecure) smtpSecure = assocData.smtpSecure;
-          }
-
-          // Récupération des credentials secrets (mot de passe SMTP et clé API)
-          const credsDoc = await db.collection("associations").doc(groupId).collection("private_settings").doc("credentials").get();
-          if (credsDoc.exists) {
-            const credsData = credsDoc.data();
-            smtpPassword = credsData.smtpPassword || '';
-            emailProviderApiKey = credsData.emailProviderApiKey || '';
-          }
-        } catch (dbErr) {
-          console.warn("sendAssociationEmail - Erreur lecture Firestore association :", dbErr);
-        }
+      const authz = await authorizeGroupEmailSender({ db, uid: authCheck.uid, groupId });
+      if (!authz.ok) {
+        return res.status(authz.status).json({ error: authz.error });
       }
 
-      console.log("sendAssociationEmail Cloud Function - Configuration :", {
-        groupId,
+      const identity = await resolveAssociationEmailIdentity(db, groupId, {
+        sender,
+        replyTo,
+        deliveryConfig
+      });
+      const {
         emailSenderName,
         emailReplyTo,
-        finalDeliveryMode,
-        finalConnectionType,
-        finalApiProvider
-      });
+        deliveryMode: finalDeliveryMode,
+        connectionType: finalConnectionType,
+        apiProvider: finalApiProvider,
+        smtpHost,
+        smtpPort,
+        smtpUser,
+        smtpSecure,
+        smtpPassword,
+        emailProviderApiKey
+      } = identity;
 
-      // ==========================================
-      // OPTION B : SERVICE EXTERNE - SERVEUR SMTP
-      // ==========================================
       if (finalDeliveryMode === 'custom' && finalConnectionType === 'smtp') {
         if (!smtpHost || !smtpUser || !smtpPassword) {
           return res.status(400).json({ error: "Configuration SMTP incomplète (hôte, utilisateur ou mot de passe manquant)." });
@@ -332,32 +273,26 @@ exports.sendAssociationEmail = onRequest(
           auth: {
             user: smtpUser,
             pass: smtpPassword,
-          },
-          tls: {
-            rejectUnauthorized: false
           }
         });
 
-        const nodemailerAttachments = (attachment || []).map(att => {
-          return {
-            filename: att.name,
-            content: att.content,
-            encoding: 'base64'
-          };
-        });
+        const nodemailerAttachments = (attachment || []).map(att => ({
+          filename: att.name,
+          content: att.content,
+          encoding: 'base64'
+        }));
 
         const mailOptions = {
           from: `"${emailSenderName}" <${smtpUser}>`,
           replyTo: emailReplyTo,
           to: Array.isArray(to) ? to.map(t => t.email).join(', ') : to,
           subject: subject,
-          html: htmlContent,
+          html: finalHtmlContent,
           attachments: nodemailerAttachments
         };
 
         try {
           const info = await transporter.sendMail(mailOptions);
-          console.log("sendAssociationEmail - E-mail envoyé via SMTP :", info.messageId);
           return res.status(200).json({
             success: true,
             messageId: info.messageId,
@@ -371,72 +306,56 @@ exports.sendAssociationEmail = onRequest(
         }
       }
 
-      // ==========================================
-      // OPTION B : SERVICE EXTERNE - CLÉ API BREVO (CUSTOM)
-      // ==========================================
       let apiKeyToUse = brevoApiKeySecret.value();
-      let senderEmail = "contact@o-girador.com";
+      let senderEmail = DEFAULT_SENDER_EMAIL;
 
       if (finalDeliveryMode === 'custom' && finalConnectionType === 'api' && finalApiProvider === 'brevo' && emailProviderApiKey) {
         apiKeyToUse = emailProviderApiKey;
-        // Si l'asso utilise sa propre clé Brevo, on peut utiliser son e-mail officiel
-        senderEmail = emailReplyTo; 
+        senderEmail = emailReplyTo;
       }
 
-      // ==========================================
-      // OPTION A (OU FALLBACK API BREVO O GIRADOR)
-      // ==========================================
-      const payload = {
-        sender: {
-          name: emailSenderName,
-          email: senderEmail
-        },
-        replyTo: {
-          name: emailSenderName,
-          email: emailReplyTo
-        },
+      const result = await sendBrevoTransactionalEmail({
+        apiKey: apiKeyToUse,
+        sender: { name: emailSenderName, email: senderEmail },
+        replyTo: { name: emailSenderName, email: emailReplyTo },
         to: Array.isArray(to) ? to : [{ email: to }],
-        subject: subject,
-        htmlContent: htmlContent
-      };
-
-      // Brevo rejette la requête si 'attachment' est un tableau vide
-      if (Array.isArray(attachment) && attachment.length > 0) {
-        payload.attachment = attachment;
-      }
-
-      const brevoRes = await fetch("https://api.brevo.com/v3/smtp/email", {
-        method: "POST",
-        headers: {
-          "accept": "application/json",
-          "content-type": "application/json",
-          "api-key": apiKeyToUse
-        },
-        body: JSON.stringify(payload)
+        subject,
+        htmlContent: finalHtmlContent,
+        attachment
       });
 
-      const resData = await brevoRes.json();
-
-      if (brevoRes.ok) {
+      if (result.ok) {
         return res.status(200).json({
           success: true,
-          messageId: resData.messageId,
+          messageId: result.messageId,
           deliveryMode: finalDeliveryMode,
           senderName: emailSenderName,
           replyTo: emailReplyTo
         });
-      } else {
-        console.error("sendAssociationEmail Cloud Function - Erreur API Brevo :", brevoRes.status, resData);
-        return res.status(brevoRes.status).json({
-          error: resData.message || "Erreur lors de l'envoi de l'e-mail via le fournisseur."
-        });
       }
+      console.error("sendAssociationEmail Cloud Function - Erreur API Brevo :", result.status, result.raw);
+      return res.status(result.status).json({
+        error: result.raw?.message || "Erreur lors de l'envoi de l'e-mail via le fournisseur."
+      });
     } catch (err) {
       console.error("sendAssociationEmail Cloud Function Erreur globale :", err);
       return res.status(500).json({ error: err.message || "Erreur serveur interne lors du routage mail." });
     }
   }
 );
+
+/**
+ * Cloud Function Callable publique sécurisée : submitPublicBookingRequest (Vitrine Mostrador ➔ Diffusion).
+ */
+exports.submitPublicBookingRequest = require("./helpers/publicBookingHelper").createSubmitPublicBookingRequest();
+
+exports.requestPasswordResetBrevo = require("./auth/requestPasswordResetBrevo").createRequestPasswordResetBrevo(brevoApiKeySecret);
+exports.adminMemberAccessRescue = require("./auth/adminMemberAccessRescue").createAdminMemberAccessRescue(brevoApiKeySecret);
+exports.reconcileManualMemberOnLogin = require("./helpers/reconcileManualMemberHelper").createReconcileManualMemberOnLogin();
+exports.manageEventLogistics = require("./helpers/eventLogisticsActionHelper").createManageEventLogistics();
+exports.saveEventStageLayout = require("./helpers/eventStageLayoutActionHelper").createSaveEventStageLayout();
+exports.manageEventPoll = require("./helpers/eventPollActionHelper").createManageEventPoll();
+exports.manageAgendaEvent = require("./helpers/agendaEventActionHelper").createManageAgendaEvent();
 
 /**
  * Cloud Function neutre pour l'export de newsletter.
@@ -732,23 +651,16 @@ exports.approveQrSession = onCall(async (request) => {
 
   const db = getFirestore();
   const sessionRef = db.collection("qr_sessions").doc(sessionId);
-  const sessionDoc = await sessionRef.get();
-
-  if (!sessionDoc.exists) {
-    throw new HttpsError(
-      "not-found",
-      "La session QR Code spécifiée est introuvable."
-    );
-  }
-
-  const sessionData = sessionDoc.data();
-
-  // Vérification de l'expiration de la session (durée max 2 minutes)
-  if (sessionData.expiresAt && sessionData.expiresAt < Date.now()) {
-    throw new HttpsError(
-      "deadline-exceeded",
-      "La session QR Code a expiré. Veuillez en générer une nouvelle sur votre écran PC."
-    );
+  const [sessionDoc, approverDoc] = await Promise.all([
+    sessionRef.get(),
+    db.collection("users").doc(authData.uid).get()
+  ]);
+  const guard = validateQrSessionApproval({
+    sessionData: sessionDoc.exists ? sessionDoc.data() : null,
+    approverData: approverDoc.exists ? approverDoc.data() : null
+  });
+  if (!guard.ok) {
+    throw new HttpsError(guard.code, guard.message);
   }
 
   // Génération du Token Personnalisé avec Firebase Admin SDK
@@ -907,7 +819,7 @@ exports.helloAssoWebhook = onRequest(
         }, 0);
       }
 
-      const amountEuros = (!isNaN(rawAmount) && rawAmount > 0) ? (rawAmount / 100) : 0;
+      const amountEuros = centsToEuros(rawAmount);
       // Extraction robuste des identifiants HelloAsso (Order vs Payment)
       const orderId = (data.order && data.order.id) || (eventType === "Order" ? data.id : null) || data.orderId || null;
       const paymentId = (eventType === "Payment" ? data.id : null) || (data.payment && data.payment.id) || (Array.isArray(data.payments) && data.payments[0]?.id) || null;
@@ -924,39 +836,17 @@ exports.helloAssoWebhook = onRequest(
         itemsCount: items.length
       });
 
-      // Vérification sécurisée de la signature HelloAsso (directe ou HMAC-SHA256)
+      // Vérification stricte de la signature HelloAsso (401 absente, 403 invalide, 500 erreur technique)
       const db = getFirestore();
-      try {
-        const credsDoc = await db
-          .collection("associations").doc(groupId)
-          .collection("private_settings").doc("credentials")
-          .get();
-
-        if (credsDoc.exists) {
-          const storedKey = credsDoc.data().helloAssoSignatureKey || "";
-          const receivedKey = req.headers["x-ha-signature"] || req.headers["x-helloasso-signature"] || req.headers["x-helloasso-key"] || "";
-          if (storedKey && receivedKey) {
-            const isDirectMatch = storedKey === receivedKey;
-            let isHmacMatch = false;
-            try {
-              const hmac = crypto.createHmac("sha256", storedKey);
-              const computedHash = hmac.update(req.rawBody || JSON.stringify(req.body)).digest("hex");
-              isHmacMatch = computedHash.toLowerCase() === receivedKey.toLowerCase();
-            } catch (hmacErr) {
-              console.warn("helloAssoWebhook - Erreur calcul HMAC :", hmacErr.message);
-            }
-
-            if (!isDirectMatch && !isHmacMatch) {
-              console.warn("helloAssoWebhook - Signature invalide pour le groupe", groupId);
-              return res.status(403).json({
-                error: "Signature de notification invalide."
-              });
-            }
-          }
-        }
-      } catch (credErr) {
-        // En cas d'erreur de lecture des credentials, on consigne un avertissement et continue
-        console.warn("helloAssoWebhook - Impossible de lire les credentials :", credErr.message);
+      const sigResult = await verifyHelloAssoWebhookSignature({
+        db,
+        groupId,
+        headers: req.headers,
+        rawBody: req.rawBody,
+        body: req.body
+      });
+      if (!sigResult.ok) {
+        return res.status(sigResult.status).json({ error: sigResult.error });
       }
 
       // 0. Récupération des options de cotisation configurées de l'association
@@ -1054,45 +944,29 @@ exports.helloAssoWebhook = onRequest(
         }
       }
 
-      // Priorité 3 : réconciliation par Prénom et Nom (ex: Hélène, Yann, etc.)
+      // Priorité 3 : réconciliation par Prénom et Nom avec garde anti-homonymes sur membres actifs
+      let homonymAmbiguity = null;
       if (!matchedUserId && (payerFirstName || payerLastName)) {
         try {
-          const normalizeStrHelper = (str) => (str || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-          const cleanPayerFirst = normalizeStrHelper(payerFirstName);
-          const cleanPayerLast = normalizeStrHelper(payerLastName);
-          const cleanPayerFull = `${cleanPayerFirst} ${cleanPayerLast}`.trim();
-
           const groupUsersSnap = await db
             .collection("users")
             .where("groupId", "==", groupId)
             .get();
-
-          for (const uDoc of groupUsersSnap.docs) {
-            const uData = uDoc.data();
-            const uFirst = normalizeStrHelper(uData.prenom);
-            const uLast = normalizeStrHelper(uData.nom);
-            const uFull = normalizeStrHelper(uData.displayName || `${uData.prenom || ""} ${uData.nom || ""}`);
-
-            if (cleanPayerFirst && cleanPayerLast && uFirst === cleanPayerFirst && uLast === cleanPayerLast) {
-              matchedUserId = uDoc.id;
-              matchedUserDoc = uDoc;
-              matchedUserName = `${uData.prenom || ""} ${uData.nom || ""}`.trim();
-              break;
-            }
-
-            if (cleanPayerFull && (uFull === cleanPayerFull || `${uFirst} ${uLast}` === cleanPayerFull)) {
-              matchedUserId = uDoc.id;
-              matchedUserDoc = uDoc;
-              matchedUserName = `${uData.prenom || ""} ${uData.nom || ""}`.trim();
-              break;
-            }
-
-            if (cleanPayerLast && uLast === cleanPayerLast && cleanPayerFirst && (uFirst.includes(cleanPayerFirst) || cleanPayerFirst.includes(uFirst))) {
-              matchedUserId = uDoc.id;
-              matchedUserDoc = uDoc;
-              matchedUserName = `${uData.prenom || ""} ${uData.nom || ""}`.trim();
-              break;
-            }
+          const nameResult = matchActiveMemberByNameWithoutAmbiguity(groupUsersSnap.docs, {
+            payerFirstName,
+            payerLastName
+          });
+          if (nameResult.ambiguous) {
+            homonymAmbiguity = { count: nameResult.homonymsCount };
+            console.warn("helloAssoWebhook - Homonymes détectés, bascule en rapprochement manuel :", {
+              groupId,
+              homonymsCount: nameResult.homonymsCount
+            });
+          } else if (nameResult.matchedDoc) {
+            const uData = nameResult.matchedDoc.data();
+            matchedUserId = nameResult.matchedDoc.id;
+            matchedUserDoc = nameResult.matchedDoc;
+            matchedUserName = `${uData.prenom || ""} ${uData.nom || ""}`.trim();
           }
         } catch (nameMatchErr) {
           console.warn("helloAssoWebhook - Erreur recherche par nom/prénom :", nameMatchErr.message);
@@ -1249,10 +1123,12 @@ exports.helloAssoWebhook = onRequest(
         } catch (notifErr) {
           console.warn("helloAssoWebhook - Notification trésorier ignorée :", notifErr.message);
         }
-      } else if (payerEmail) {
-        console.warn("helloAssoWebhook - Aucun membre trouvé pour l'email :", payerEmail, "dans le groupe :", groupId, "- Enregistrement dans pending_payments");
-        // Sas pending_payments pour réconciliation automatique lors de l'onboarding futur ou via onUserCreate
-        await db.collection("pending_payments").doc(payerEmail).set({
+      } else if (payerEmail || homonymAmbiguity) {
+        const pendingKeyEmail = payerEmail || `homonyme_${helloAssoOrderId || Date.now()}`;
+        const pendingDocId = buildPendingPaymentDocId(groupId, pendingKeyEmail);
+        console.warn("helloAssoWebhook - Enregistrement en sas pending_payments :", pendingDocId);
+        // Sas multi-tenant `${groupId}__${email}` pour réconciliation différée ou arbitrage manuel
+        await db.collection("pending_payments").doc(pendingDocId).set({
           groupId,
           payerEmail,
           payerFirstName,
@@ -1270,9 +1146,12 @@ exports.helloAssoWebhook = onRequest(
           items: items.map(item => ({
             id: item.id || null,
             name: item.name || "",
-            amount: (typeof item.amount === "number" ? item.amount : (item.amount?.total || 0)) / 100,
+            amount: centsToEuros(item.amount),
             type: item.type || ""
           })),
+          manualReconciliationRequired: Boolean(homonymAmbiguity),
+          ambiguityReason: homonymAmbiguity ? "homonyms_detected" : null,
+          homonymsCount: homonymAmbiguity ? homonymAmbiguity.count : 0,
           reconciled: false,
           createdAt: FieldValue.serverTimestamp()
         }, { merge: true });
@@ -1299,8 +1178,7 @@ exports.helloAssoWebhook = onRequest(
             continue; // N'importer que les paiements réellement encaissés
           }
 
-          let pRawAmount = typeof p.amount === "number" ? p.amount : (p.amount?.total || 0);
-          const pAmountEuros = (pRawAmount > 0) ? (pRawAmount > 1000 ? pRawAmount / 100 : pRawAmount) : 0;
+          const pAmountEuros = centsToEuros(p.amount);
           if (pAmountEuros <= 0) continue;
 
           const pTxId = `ha_pay_${p.id}`;
@@ -1319,6 +1197,7 @@ exports.helloAssoWebhook = onRequest(
               helloAssoPaymentId: String(p.id),
               formule: optionsAnalysis.formulePrincipale,
               userId: matchedUserId || null,
+              payerEmail: payerEmail || null,
               source: "helloasso",
               updatedAt: FieldValue.serverTimestamp(),
               createdAt: FieldValue.serverTimestamp()
@@ -1446,15 +1325,17 @@ exports.onUserCreate = onDocumentCreated("users/{userId}", async (event) => {
   const db = getFirestore();
 
   try {
-    const pendingDocRef = db.collection("pending_payments").doc(cleanEmail);
-    const pendingSnap = await pendingDocRef.get();
-
-    if (!pendingSnap.exists) {
+    const pendingMatch = await findPendingPaymentForUser(db, {
+      groupId: userData?.groupId,
+      email: cleanEmail
+    });
+    if (!pendingMatch) {
       return;
     }
 
-    const pendingData = pendingSnap.data();
-    if (pendingData.reconciled === true) {
+    const pendingDocRef = pendingMatch.ref;
+    const pendingData = pendingMatch.data;
+    if (pendingData.reconciled === true || pendingData.manualReconciliationRequired === true) {
       return;
     }
 
@@ -1514,7 +1395,6 @@ exports.onUserCreate = onDocumentCreated("users/{userId}", async (event) => {
     console.error(`onUserCreate - Erreur réconciliation différée pour ${cleanEmail} :`, err);
   }
 });
-exports.onUserCreated = exports.onUserCreate;
 
 /**
  * Cloud Function Callable (v2) : provisionNewMestre
@@ -1586,6 +1466,7 @@ exports.provisionNewMestre = onCall(async (request) => {
         // On utilise 'failed-precondition' car Firebase masque les messages des erreurs 'internal' et 'unknown'
         throw new HttpsError(
             'failed-precondition',
+            `Impossible de provisionner l'espace Mestre : [${errorCode}] ${errorMessage}`
         );
     }
 });
@@ -1622,47 +1503,42 @@ exports.sendContractEmail = onCall(
     if (!recipientEmail) {
       throw new HttpsError('invalid-argument', 'L\'e-mail du destinataire est requis.');
     }
+    if (!groupId || typeof groupId !== 'string' || !groupId.trim()) {
+      throw new HttpsError('invalid-argument', 'Identifiant d\'association (groupId) requis.');
+    }
 
     try {
       const db = getFirestore();
-      
-      let emailSenderName = "O GIRADOR";
-      let emailSenderAddress = "contact@o-girador.com";
-      let emailReplyTo = "contact@o-girador.com";
-      let customApiKey = null;
-      let deliveryMode = "ogirador";
-
-      // Récupération des paramètres de l'association si un groupId est fourni
-      if (groupId) {
-        try {
-          const assocDoc = await db.collection("associations").doc(groupId).get();
-          if (assocDoc.exists) {
-            const assocData = assocDoc.data();
-            emailSenderName = assocData.emailSenderName || assocData.nom || emailSenderName;
-            emailSenderAddress = assocData.emailOfficiel || assocData.email || emailSenderAddress;
-            emailReplyTo = assocData.emailReplyTo || assocData.email || emailReplyTo;
-            deliveryMode = assocData.emailDeliveryMode || deliveryMode;
-          }
-
-          const credsDoc = await db.collection("associations").doc(groupId)
-            .collection("private_settings").doc("credentials").get();
-          
-          if (credsDoc.exists) {
-            const credsData = credsDoc.data();
-            if (credsData.emailProviderApiKey) {
-              customApiKey = credsData.emailProviderApiKey;
-            }
-          }
-        } catch (dbErr) {
-          console.warn("sendContractEmail - Erreur lecture Firestore :", dbErr);
-        }
+      const authz = await authorizeGroupEmailSender({
+        db,
+        uid: authData.uid,
+        groupId: groupId.trim(),
+        allowedPoles: ['diffusion', 'agenda']
+      });
+      if (!authz.ok) {
+        throw new HttpsError('permission-denied', authz.error);
       }
 
-      // Sélection de la clé API
-      const centralApiKey = brevoApiKeySecret.value();
-      const apiKeyToUse = (deliveryMode === "custom" && customApiKey) ? customApiKey : centralApiKey;
+      const assocData = authz.assocData || {};
+      const emailSenderName = assocData.emailSenderName || assocData.nom || "O GIRADOR";
+      const emailReplyTo = assocData.emailReplyTo || assocData.emailOfficiel || assocData.email || DEFAULT_SENDER_EMAIL;
+      const deliveryMode = assocData.emailDeliveryMode || "ogirador";
+      let customApiKey = null;
 
-      // Construction du payload pour Brevo
+      try {
+        const credsDoc = await db.collection("associations").doc(groupId.trim())
+          .collection("private_settings").doc("credentials").get();
+        if (credsDoc.exists && credsDoc.data()?.emailProviderApiKey) {
+          customApiKey = credsDoc.data().emailProviderApiKey;
+        }
+      } catch (dbErr) {
+        console.warn("sendContractEmail - Erreur lecture credentials :", dbErr);
+      }
+
+      const useCustomBrevo = deliveryMode === "custom" && Boolean(customApiKey);
+      const apiKeyToUse = useCustomBrevo ? customApiKey : brevoApiKeySecret.value();
+      const emailSenderAddress = useCustomBrevo ? emailReplyTo : DEFAULT_SENDER_EMAIL;
+
       const payload = {
         sender: {
           name: emailSenderName,
@@ -1681,7 +1557,6 @@ exports.sendContractEmail = onCall(
       };
 
       if (templateId && templateId.trim() !== '') {
-        // Utilisation d'un template transactionnel Brevo
         payload.templateId = parseInt(templateId, 10);
         payload.params = {
           eventName: eventName || "",
@@ -1692,41 +1567,29 @@ exports.sendContractEmail = onCall(
           recipientName: recipientName || ""
         };
       } else {
-        // Utilisation du modèle de texte par défaut
         payload.subject = `[Contrat] - ${eventName || "Prestation"}`;
-        
-        // Assemblage du message en HTML
+        const safeRecipient = escapeHtml(recipientName || 'à vous');
+        const safeEvent = eventName ? `<strong>${escapeHtml(eventName)}</strong>` : 'votre événement';
+        const safeDate = eventDate ? ` du <strong>${escapeHtml(eventDate)}</strong>` : '';
+        const safeCachet = cachet ? escapeHtml(cachet) : '';
+        const cleanUrl = typeof contractPdfUrl === 'string' && /^https?:\/\//i.test(contractPdfUrl.trim())
+          ? escapeHtml(contractPdfUrl.trim())
+          : '';
+        const safeNotes = customNotes ? sanitizeTextToHtml(customNotes) : '';
+        const safeSender = escapeHtml(emailSenderName);
+
         let htmlBody = `<div style="font-family: sans-serif; color: #333; line-height: 1.6;">`;
-        htmlBody += `<p>Bonjour ${recipientName || 'à vous'},</p>`;
-        
-        let evtString = eventName ? `<strong>${eventName}</strong>` : `votre événement`;
-        if (eventDate) evtString += ` du <strong>${eventDate}</strong>`;
-        
-        htmlBody += `<p>Veuillez trouver ci-joint ou ci-dessous notre contrat de prestation concernant ${evtString}.</p>`;
-        
-        if (cachet) {
-          htmlBody += `<p>Montant convenu : <strong>${cachet}</strong>.</p>`;
+        htmlBody += `<p>Bonjour ${safeRecipient},</p>`;
+        htmlBody += `<p>Veuillez trouver ci-joint ou ci-dessous notre contrat de prestation concernant ${safeEvent}${safeDate}.</p>`;
+        if (safeCachet) htmlBody += `<p>Montant convenu : <strong>${safeCachet}</strong>.</p>`;
+        if (cleanUrl) {
+          htmlBody += `<p style="margin: 20px 0;"><a href="${cleanUrl}" style="background-color: #2d6a4f; color: #fff; padding: 12px 20px; text-decoration: none; border-radius: 4px; display: inline-block; font-weight: bold;">📄 Télécharger et Consulter le Contrat</a></p>`;
         }
-        
-        if (contractPdfUrl) {
-           htmlBody += `<p style="margin: 20px 0;">
-             <a href="${contractPdfUrl}" style="background-color: #2d6a4f; color: #fff; padding: 12px 20px; text-decoration: none; border-radius: 4px; display: inline-block; font-weight: bold;">
-               📄 Télécharger et Consulter le Contrat
-             </a>
-           </p>`;
+        if (safeNotes) {
+          htmlBody += `<div style="margin-top: 20px; padding: 15px; border-left: 4px solid #c05621; background-color: #fdfaf2;"><p style="margin-top: 0; font-weight: bold; color: #c05621;">Note de notre équipe :</p><p style="margin-bottom: 0;">${safeNotes}</p></div>`;
         }
-        
-        if (customNotes) {
-           htmlBody += `<div style="margin-top: 20px; padding: 15px; border-left: 4px solid #c05621; background-color: #fdfaf2;">
-             <p style="margin-top: 0; font-weight: bold; color: #c05621;">Note de notre équipe :</p>
-             <p style="white-space: pre-line; margin-bottom: 0;">${customNotes}</p>
-           </div>`;
-        }
-        
         htmlBody += `<p style="margin-top: 30px;">Nous vous invitons à le consulter, le parapher et à nous le retourner signé avec la mention "Lu et approuvé - Bon pour accord".<br/>Nous restons à votre entière disposition pour tout échange logistique ou complémentaire.</p>`;
-        htmlBody += `<p>Cordialement,<br/><strong>L'équipe ${emailSenderName}</strong></p>`;
-        htmlBody += `</div>`;
-        
+        htmlBody += `<p>Cordialement,<br/><strong>L'équipe ${safeSender}</strong></p></div>`;
         payload.htmlContent = htmlBody;
       }
 

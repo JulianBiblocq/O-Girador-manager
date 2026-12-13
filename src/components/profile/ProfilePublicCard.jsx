@@ -21,16 +21,8 @@ export default function ProfilePublicCard({ profileData, t, translate }) {
             {translate('onboarding.pupitre', t('userProfile.pupitrePrincipal'))}
           </span>
           <span className="font-extrabold text-cordel-wood flex items-center gap-1.5 flex-wrap">
-            {profileData?.instrument || <span className="italic font-normal opacity-60">{t('userProfile.pendingValidation')}</span>}
-            {profileData?.sousInstrument && (
-              <span className="text-[10px] font-bold text-cordel-master-dark/80 bg-black/5 px-1.5 py-0.5 rounded border border-cordel-master-dark/15">
-                {t('userProfile.attribution')} : {profileData.sousInstrument}
-              </span>
-            )}
-            {profileData?.instrument?.toLowerCase().includes('alfaia') && Array.isArray(profileData?.competencesAlfaia) && profileData.competencesAlfaia.length > 0 && (
-              <span className="text-[10px] font-bold text-cordel-master-dark/80 bg-black/5 px-1.5 py-0.5 rounded border border-cordel-master-dark/15">
-                {t('userProfile.voix')} : {profileData.competencesAlfaia.join(', ')}
-              </span>
+            {profileData?.instrumentPrincipal || profileData?.instrument || (
+              <span className="italic font-normal opacity-60">{t('userProfile.pendingValidation')}</span>
             )}
           </span>
         </div>

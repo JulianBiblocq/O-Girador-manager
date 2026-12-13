@@ -23,7 +23,7 @@ export function getActiveAgendaFilterSummary({ disciplineFilter, selectedTypeFil
   if (selectedTypeFilter && selectedTypeFilter !== 'all' && selectedTypeFilter !== 'custom') {
     activeLabels.push(standardTypes[selectedTypeFilter] || selectedTypeFilter);
   } else if (Array.isArray(hiddenTypes) && hiddenTypes.length > 0) {
-    activeLabels.push(`${hiddenTypes.length} masqué${hiddenTypes.length > 1 ? 's' : ''}`);
+    activeLabels.push(t ? t('agendaUi.hiddenTypesCount', { count: hiddenTypes.length }) : String(hiddenTypes.length));
   }
 
   return {
@@ -57,8 +57,8 @@ export function AgendaMobileFilterTrigger({
       >
         <span>
           {hasActiveFilter
-            ? `🌪️ ${t ? t('dashboard.btnFilter') : 'Filtrer'} (${activeFilterCount})`
-            : `🌪️ ${t ? t('dashboard.btnFilter') : 'Filtrer'}`}
+            ? `🌪️ ${t('dashboard.btnFilter')} (${activeFilterCount})`
+            : `🌪️ ${t('dashboard.btnFilter')}`}
         </span>
         <span>{isMobileFiltersOpen ? '▴' : '▾'}</span>
       </button>
@@ -68,7 +68,7 @@ export function AgendaMobileFilterTrigger({
           type="button"
           onClick={onReset}
           className="px-2 py-1 rounded-[4px_6px_3px_5px] text-[9px] font-black uppercase tracking-wider bg-amber-100 hover:bg-amber-200 text-cordel-wood border border-cordel-wood/50 cursor-pointer transition-colors"
-          title="Réinitialiser tous les filtres"
+          title={t ? t('agendaUi.resetFiltersTitle') : ''}
         >
           ✕
         </button>
@@ -91,7 +91,7 @@ export default function AgendaFilterBar({
   setHiddenTypes,
   eventTypes,
   isMobileOpen = false,
-  t
+  t = (k) => k
 }) {
   return (
     <div
@@ -104,7 +104,7 @@ export default function AgendaFilterBar({
       {/* Étage 1 : Filtrage par Discipline (Percussion / Danse) */}
       <div className="flex items-center gap-1.5 flex-wrap">
         <span className="text-[9px] font-extrabold tracking-wider text-cordel-master-dark/60 mr-1 uppercase">
-          {t ? t('agendaFilter.disciplineLabel') : 'Discipline :'}
+          {t('agendaFilter.disciplineLabel')}
         </span>
 
         {/* Option Toutes */}
@@ -117,7 +117,7 @@ export default function AgendaFilterBar({
               : 'bg-white border-dashed border-cordel-master-dark/20 text-cordel-master-dark/70 hover:bg-neutral-100'
           }`}
         >
-          <span>{t ? t('agendaFilter.allDisciplines') : 'Toutes'}</span>
+          <span>{t('agendaFilter.allDisciplines')}</span>
         </button>
 
         {/* Option Percussion */}
@@ -130,8 +130,8 @@ export default function AgendaFilterBar({
               : 'bg-amber-50/90 border-dashed border-amber-300 text-amber-900 hover:bg-amber-100'
           }`}
         >
-          <img src="/icones/alfaia.svg" alt="Percussion" className={`w-3 h-3 object-contain inline-block shrink-0 ${disciplineFilter === 'percussion' ? 'invert' : ''}`} />
-          <span>{t ? t('agendaFilter.percussion') : 'Percussion'}</span>
+          <img src="/icones/alfaia.svg" alt={t('agendaFilter.percussion')} className={`w-3 h-3 object-contain inline-block shrink-0 ${disciplineFilter === 'percussion' ? 'invert' : ''}`} />
+          <span>{t('agendaFilter.percussion')}</span>
         </button>
 
         {/* Option Danse */}
@@ -145,14 +145,14 @@ export default function AgendaFilterBar({
           }`}
         >
           <span className="text-[11px]">💃</span>
-          <span>{t ? t('agendaFilter.dance') : 'Danse'}</span>
+          <span>{t('agendaFilter.dance')}</span>
         </button>
       </div>
 
       {/* Étage 2 : Filtrage par Type d'événement */}
       <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-dashed border-cordel-master-dark/15">
         <span className="text-[9px] font-extrabold tracking-wider text-cordel-master-dark/60 mr-1 uppercase">
-          {t ? t('agendaFilter.typeLabel') : 'Type :'}
+          {t('agendaFilter.typeLabel')}
         </span>
 
         {/* Type Filtrer "Tous" */}
@@ -168,17 +168,17 @@ export default function AgendaFilterBar({
               : 'bg-white border-dashed border-cordel-master-dark/20 text-cordel-master-dark/70 hover:bg-neutral-100'
           }`}
         >
-          {t ? t('common.all') : 'Tous'}
+          {t('common.all')}
         </button>
 
         {/* Boutons dynamiques par type d'événement */}
         {eventTypes.map(type => {
           const standardTypes = {
-            prestation: t ? t('widgetAgenda.typePrestation') : 'Prestation',
-            repetition: t ? t('widgetAgenda.typeRepetition') : 'Répétition',
-            stage: t ? t('widgetAgenda.typeStage') : 'Stage',
-            atelier: t ? t('widgetAgenda.typeAtelier') : 'Atelier',
-            reunion: t ? t('widgetAgenda.typeReunion') : 'Réunion'
+            prestation: t('widgetAgenda.typePrestation'),
+            repetition: t('widgetAgenda.typeRepetition'),
+            stage: t('widgetAgenda.typeStage'),
+            atelier: t('widgetAgenda.typeAtelier'),
+            reunion: t('widgetAgenda.typeReunion')
           };
           const labelRaw = standardTypes[type];
           const label = labelRaw || (type.charAt(0).toUpperCase() + type.slice(1));
@@ -231,7 +231,7 @@ export default function AgendaFilterBar({
               <button
                 type="button"
                 onClick={handleTextClick}
-                title={`Voir uniquement ${label}`}
+                title={t ? t('agendaUi.filterOnlyType', { label }) : label}
                 className="cursor-pointer font-extrabold hover:underline"
               >
                 {label}
@@ -240,7 +240,7 @@ export default function AgendaFilterBar({
               <button
                 type="button"
                 onClick={handleToggleHide}
-                title={isHidden ? `Afficher les ${label}s` : `Masquer les ${label}s`}
+                title={isHidden ? (t ? t('agendaUi.showTypeFilter', { label }) : label) : (t ? t('agendaUi.hideTypeFilter', { label }) : label)}
                 className="cursor-pointer ml-0.5 opacity-80 hover:opacity-100 hover:scale-110 transition-transform p-0.5 select-none flex items-center justify-center"
               >
                 {isHidden ? (

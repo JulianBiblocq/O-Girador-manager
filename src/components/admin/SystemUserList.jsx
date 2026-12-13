@@ -5,8 +5,12 @@ import { formatTagGender, getTagId, computePupitresList } from '../../utils/tagU
 import { getMigratedRoleAndTags, VALID_SYSTEM_ROLES } from '../../utils/roleMigration';
 import { DEFAULT_CUSTOM_CATEGORIES } from '../../utils/categoryUtils';
 import MemberProfileEditModal from './MemberProfileEditModal';
+import MemberAccessRescueModal from './MemberAccessRescueModal';
+import SystemUserFilterBar from './SystemUserFilterBar';
 import UserAppRightsToggles from './UserAppRightsToggles';
 import CordelAccordion, { CordelAccordionGroup } from '../CordelAccordion';
+import { useTranslation } from '../LanguageContext';
+import { canUserRescueMemberTarget } from '../../services/memberAccessService';
 import { isMemberArchived } from '../../utils/memberUtils';
 
 /**
@@ -17,6 +21,9 @@ import { isMemberArchived } from '../../utils/memberUtils';
  */
 export default function SystemUserList({
   usersList,
+  currentUserProfile = null,
+  permissionsMatrice = null,
+  effectiveCallerTags = null,
   draftRoles,
   draftTags,
   draftFields,
@@ -32,6 +39,7 @@ export default function SystemUserList({
   linkedInstruments = [],
   fieldsConfig,
   associationName,
+  associationSettings = null,
   handleRoleChange,
   handleTagToggle,
   handleLevelChange,
@@ -44,17 +52,16 @@ export default function SystemUserList({
   handleToggleArchive,
   handleDeleteUser
 }) {
+  const { t } = useTranslation();
   const [modalUser, setModalUser] = useState(null);
+  const [rescueUser, setRescueUser] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('active'); // 'active' | 'archived' | 'all'
   const [expandedUsers, setExpandedUsers] = useState({});
 
-  const activeCount = useMemo(() => {
-    return (usersList || []).filter(u => !isMemberArchived(u)).length;
-  }, [usersList]);
-
-  const archivedCount = useMemo(() => {
-    return (usersList || []).filter(u => isMemberArchived(u)).length;
+  const { activeCount, archivedCount } = useMemo(() => {
+    const archived = (usersList || []).filter((u) => isMemberArchived(u)).length;
+    return { activeCount: (usersList || []).length - archived, archivedCount: archived };
   }, [usersList]);
 
   const pupitresList = useMemo(() => {
@@ -63,14 +70,6 @@ export default function SystemUserList({
       : ["Alfaia", "Caixa", "Tarol", "Gonguê", "Agbê", "Mineiro", "Chant"];
     return computePupitresList(base, linkedInstruments);
   }, [instrumentsDisponibles, linkedInstruments]);
-
-  const handleOpenModal = (userItem) => {
-    setModalUser(userItem);
-  };
-
-  const handleCloseModal = () => {
-    setModalUser(null);
-  };
 
   const handleSaveFromModal = async (userId, payload) => {
     if (handleSaveFullModalProfile) {
@@ -109,99 +108,16 @@ export default function SystemUserList({
 
   return (
     <>
-      {/* Barre d'onglets de statut : Actifs / Archivés / Tous */}
-      <div className="flex items-center gap-2 mb-3 select-none flex-wrap">
-        <button
-          type="button"
-          onClick={() => setStatusFilter('active')}
-          className={`px-3 py-1.5 rounded text-xs font-black uppercase tracking-wider border transition-all cursor-pointer flex items-center gap-1.5 ${
-            statusFilter === 'active'
-              ? 'bg-[var(--color-cordel-vert)] text-white border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716]'
-              : 'bg-cordel-bg-light hover:bg-neutral-200 text-encre-noire border-cordel-master-dark/30'
-          }`}
-        >
-          <span>👥 Actifs</span>
-          <span className={`text-[9px] px-1.5 py-0.2 rounded-full font-black ${
-            statusFilter === 'active' ? 'bg-white/25 text-white' : 'bg-black/10 text-encre-noire'
-          }`}>
-            {activeCount}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStatusFilter('archived')}
-          className={`px-3 py-1.5 rounded text-xs font-black uppercase tracking-wider border transition-all cursor-pointer flex items-center gap-1.5 ${
-            statusFilter === 'archived'
-              ? 'bg-cordel-wood text-white border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716]'
-              : 'bg-cordel-bg-light hover:bg-neutral-200 text-encre-noire border-cordel-master-dark/30'
-          }`}
-        >
-          <span>🗄️ Archivés</span>
-          <span className={`text-[9px] px-1.5 py-0.2 rounded-full font-black ${
-            statusFilter === 'archived' ? 'bg-white/25 text-white' : 'bg-black/10 text-encre-noire'
-          }`}>
-            {archivedCount}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStatusFilter('all')}
-          className={`px-3 py-1.5 rounded text-xs font-black uppercase tracking-wider border transition-all cursor-pointer flex items-center gap-1.5 ${
-            statusFilter === 'all'
-              ? 'bg-cordel-master-dark text-white border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716]'
-              : 'bg-cordel-bg-light hover:bg-neutral-200 text-encre-noire border-cordel-master-dark/30'
-          }`}
-        >
-          <span>Tous</span>
-          <span className={`text-[9px] px-1.5 py-0.2 rounded-full font-black ${
-            statusFilter === 'all' ? 'bg-white/25 text-white' : 'bg-black/10 text-encre-noire'
-          }`}>
-            {usersList.length}
-          </span>
-        </button>
-      </div>
-
-      <div className="flex flex-col sm:flex-row justify-between items-center gap-3 mb-4 bg-cordel-bg-light p-3 rounded border border-cordel-master-dark/20">
-        <div className="flex-1 w-full relative">
-          <input 
-            type="text" 
-            placeholder="Rechercher un membre par nom ou email..." 
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            style={{ paddingLeft: '2.5rem', paddingRight: '2rem' }}
-            className="theme-input w-full text-sm font-bold py-2"
-          />
-          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm opacity-50 pointer-events-none select-none">🔍</span>
-          {searchTerm && (
-            <button
-              type="button"
-              onClick={() => setSearchTerm('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-stone-700 cursor-pointer font-bold"
-              title="Effacer la recherche"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-        <div className="flex gap-2 shrink-0">
-          <button 
-            type="button" 
-            onClick={() => toggleAll(true)}
-            className="text-[10px] font-black uppercase bg-cordel-bg border border-encre-noire px-3 py-1.5 rounded shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer hover:bg-neutral-200"
-          >
-            Tout déplier
-          </button>
-          <button 
-            type="button" 
-            onClick={() => toggleAll(false)}
-            className="text-[10px] font-black uppercase bg-cordel-bg border border-encre-noire px-3 py-1.5 rounded shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer hover:bg-neutral-200"
-          >
-            Tout replier
-          </button>
-        </div>
-      </div>
+      <SystemUserFilterBar
+        statusFilter={statusFilter}
+        setStatusFilter={setStatusFilter}
+        activeCount={activeCount}
+        archivedCount={archivedCount}
+        totalCount={usersList.length}
+        searchTerm={searchTerm}
+        setSearchTerm={setSearchTerm}
+        onToggleAll={toggleAll}
+      />
 
       <CordelAccordionGroup className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filteredUsers.map((userItem) => {
@@ -352,12 +268,23 @@ export default function SystemUserList({
                   {/* Bouton d'édition du profil complet par l'administrateur */}
                   <button
                     type="button"
-                    onClick={() => handleOpenModal(userItem)}
+                    onClick={() => setModalUser(userItem)}
                     className="text-[9px] font-black uppercase bg-cordel-bg hover:bg-neutral-200 text-encre-noire border border-encre-noire px-2.5 py-1 rounded shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer flex items-center gap-1"
                     title="Ouvrir la fiche complète et éditer tous les champs du profil"
                   >
                     ✏️ Profil complet
                   </button>
+                  {canUserRescueMemberTarget(currentUserProfile, userItem, permissionsMatrice, effectiveCallerTags) && Boolean(userItem.email) && (
+                    <button
+                      type="button"
+                      onClick={() => setRescueUser(userItem)}
+                      className="text-[9px] font-black bg-[var(--cordel-paper,#fef3c7)] hover:bg-[var(--color-cordel-ocre,#c05621)] text-encre-noire hover:text-white border border-encre-noire px-2 py-1 rounded shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer"
+                      title={t('accessRescue.btnTooltip') || 'Accès / Mot de passe'}
+                      aria-label={t('accessRescue.btnTooltip') || 'Accès / Mot de passe'}
+                    >
+                      🔑
+                    </button>
+                  )}
 
                   {/* Bouton de validation pour les nouveaux membres (vert sémantique) */}
                   {isNewMember && handleValidateNewMember && (
@@ -827,10 +754,17 @@ export default function SystemUserList({
           customCategories={customCategories}
           instrumentsDisponibles={instrumentsDisponibles}
           linkedInstruments={linkedInstruments}
-          onClose={handleCloseModal}
+          associationSettings={associationSettings}
+          onClose={() => setModalUser(null)}
           onSave={handleSaveFromModal}
           onValidateNewMember={handleValidateNewMember}
           saving={savingId === modalUser.id}
+        />
+      )}
+      {rescueUser && (
+        <MemberAccessRescueModal
+          member={rescueUser}
+          onClose={() => setRescueUser(null)}
         />
       )}
     </>

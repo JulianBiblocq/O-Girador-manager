@@ -1,6 +1,4 @@
-import React, { useState } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../../firebase';
+import React from 'react';
 import CordelCard from '../../CordelCard';
 import EventCarpoolSection from '../EventCarpoolSection';
 import EventRSVPSection from '../EventRSVPSection';
@@ -8,13 +6,14 @@ import EventWardrobeSummaryCard from '../EventWardrobeSummaryCard';
 import WorkshopAttendanceBreakdownBar from '../WorkshopAttendanceBreakdownBar';
 import { isEventStrictlyPassed } from '../../../utils/dateUtils';
 import { useTranslation } from '../../LanguageContext';
+import useManageEventLogistics from '../../../hooks/useManageEventLogistics';
 
 /**
  * Onglet 2 : Convoi, Véhicules & Présences (TabLogistics)
  * Regroupe la gestion du covoiturage et le tableau nominatif de présence par pupitre.
  */
 export default function TabLogistics({
-  event, user, profileData, isAuthorized, currentConfig,
+  event, user, profileData, isAuthorized, currentConfig, canManageEventCarpool, canManageEventWardrobe, onToast,
   enableCarpoolReimbursement, indemniteKilometrique, convoiDrivers, individualDrivers,
   submittingCovoit, joiningVoitureId, setJoiningVoitureId, joinForm, setJoinForm,
   demandeRemboursementKm, handleToggleRemboursement, handleRetirerVoiture,
@@ -40,19 +39,8 @@ export default function TabLogistics({
 }) {
   const { t: contextT } = useTranslation();
   const tr = typeof t === 'function' ? t : contextT;
-  const [activatingCarpool, setActivatingCarpool] = useState(false);
-
-  const handleEnableCarpool = async () => {
-    if (!event.id || activatingCarpool) return;
-    setActivatingCarpool(true);
-    try {
-      await updateDoc(doc(db, 'events', event.id), { enableCarpool: true });
-    } catch (err) {
-      console.error("Erreur lors de l'activation du covoiturage :", err);
-    } finally {
-      setActivatingCarpool(false);
-    }
-  };
+  const { pendingAction, runLogisticsAction } = useManageEventLogistics({ eventId: event.id, groupId: event.groupId, onToast });
+  const activatingCarpool = pendingAction === 'toggle_carpool';
 
   const presentsCount = ((event.inscriptions || []).filter((ins) => ins.status === 'present').length) + ((event.invitesExternes || []).length);
   const pendingCount = (event.inscriptions || []).filter((ins) => ins.status === 'pending' || ins.status === 'en_attente_tardive').length;
@@ -64,7 +52,7 @@ export default function TabLogistics({
   return (
     <div className="flex flex-col gap-4 text-left">
       {isEventPassed && hasCostumes && (
-        <EventWardrobeSummaryCard event={event} user={user} profileData={profileData} isAuthorized={isAuthorized} />
+        <EventWardrobeSummaryCard event={event} user={user} profileData={profileData} isAuthorized={canManageEventWardrobe} />
       )}
 
       {currentConfig?.agendaEnableCarpool && event.enableCarpool !== false ? (
@@ -88,13 +76,13 @@ export default function TabLogistics({
       ) : currentConfig?.agendaEnableCarpool && (
         <CordelCard variant="default" useExtremeBorder={false} className="py-4 px-5 text-center flex flex-col items-center gap-2">
           <span className="text-2xl">🚗</span>
-          <p className="text-xs font-semibold text-stone-600">Le covoiturage n&apos;est pas activé pour cet événement.</p>
-          {isAuthorized && (
+          <p className="text-xs font-semibold text-stone-600">{tr('eventDetailsUi.carpoolDisabledNotice')}</p>
+          {canManageEventCarpool && (
             <button
-              type="button" onClick={handleEnableCarpool} disabled={activatingCarpool}
+              type="button" onClick={() => runLogisticsAction('toggle_carpool', { enableCarpool: true })} disabled={activatingCarpool}
               className="mt-1 text-xs font-black uppercase tracking-wider px-3.5 py-1.5 rounded bg-emerald-700 text-white hover:bg-emerald-800 transition-colors shadow-xs cursor-pointer"
             >
-              {activatingCarpool ? 'Activation...' : '＋ Activer le covoiturage pour cet événement'}
+              {activatingCarpool ? tr('eventDetailsUi.activatingBtn') : tr('eventDetailsUi.enableCarpoolBtn')}
             </button>
           )}
         </CordelCard>
@@ -114,7 +102,7 @@ export default function TabLogistics({
                 </span>
               )}
               <span className="text-[10px] font-semibold text-encre-noire/70">
-                {tr('agenda.awaitingValidation') ? `${tr('agenda.awaitingValidation')} & Pupitres` : 'Répartition par pupitres & invités'}
+                {tr('eventDetailsUi.pupitresBreakdownLabel')}
               </span>
             </div>
           </div>
@@ -156,6 +144,7 @@ export default function TabLogistics({
             handleFamilyMemberInstrumentChange={handleFamilyMemberInstrumentChange}
             handleFamilySave={handleFamilySave} handleAddToGoogleCalendar={handleAddToGoogleCalendar}
             handleDownloadIcs={handleDownloadIcs} mode="attendance"
+            universeId={event?.universeId || event?.universe || currentConfig?.universe || 'maracatu'}
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 mt-3 border-t border-dashed border-cordel-master-dark/20">

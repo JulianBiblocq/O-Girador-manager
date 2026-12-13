@@ -7,6 +7,10 @@
  */
 
 import { canAccessPole, canAccessTabPermission } from '../src/utils/permissionUtils.js';
+import {
+  resolveCaFinancesAccess,
+  resolveCaPrestationsAccess
+} from '../src/utils/governanceBridgeUtils.js';
 
 let passed = 0;
 let failed = 0;
@@ -192,6 +196,35 @@ assert(simulateCheckTabAccess('ca-finances', 'gouvernance', CA_PUR_PROFILE, modu
 // 3.3 Module gouvernance par défaut (undefined)
 const modulesDefault = {};
 assert(simulateIsPoleEnabled('gouvernance', modulesDefault) === true, "Pôle Gouvernance actif par défaut si le champ Firestore est absent");
+
+console.log("\n=======================================================");
+console.log("🧪 TEST 4 : Contrat Lecture Seule des ponts CA (Palier 2A)");
+console.log("=======================================================");
+
+const caPurFinances = resolveCaFinancesAccess({
+  hasAccessTresorerie: canAccessPole('tresorerie', CA_PUR_PROFILE),
+  hasAccessGouvernance: canAccessTabPermission('ca-finances', 'gouvernance', CA_PUR_PROFILE)
+});
+assert(caPurFinances.canMount === true && caPurFinances.readOnly === true && caPurFinances.hasAccessTresorerie === false, "CA pur consulte ca-finances en lecture seule stricte (readOnly === true)");
+
+const caPurPrestations = resolveCaPrestationsAccess({
+  hasAccessDiffusion: canAccessPole('diffusion', CA_PUR_PROFILE),
+  hasAccessGouvernance: canAccessTabPermission('ca-prestations', 'gouvernance', CA_PUR_PROFILE)
+});
+assert(caPurPrestations.canMount === true && caPurPrestations.readOnly === true && caPurPrestations.hasAccessDiffusion === false, "CA pur consulte ca-prestations en lecture seule stricte (readOnly === true)");
+
+const tresoCaFinances = resolveCaFinancesAccess({
+  hasAccessTresorerie: canAccessPole('tresorerie', TRESORIER_CA_PROFILE),
+  hasAccessGouvernance: canAccessTabPermission('ca-finances', 'gouvernance', TRESORIER_CA_PROFILE)
+});
+assert(tresoCaFinances.canMount === true && tresoCaFinances.readOnly === false && tresoCaFinances.hasAccessTresorerie === true, "Cumul CA + Trésorier conserve readOnly === false et l'écriture complète");
+
+const DIFFUSION_CA_PROFILE = { uid: 'diff_ca_1', role: 'membre', isSystemAdmin: false, tags: ['Diffusion', 'CA'] };
+const diffCaPrestations = resolveCaPrestationsAccess({
+  hasAccessDiffusion: canAccessPole('diffusion', DIFFUSION_CA_PROFILE),
+  hasAccessGouvernance: canAccessTabPermission('ca-prestations', 'gouvernance', DIFFUSION_CA_PROFILE)
+});
+assert(diffCaPrestations.canMount === true && diffCaPrestations.readOnly === false && diffCaPrestations.hasAccessDiffusion === true, "Cumul CA + Diffusion conserve readOnly === false et l'écriture complète");
 
 console.log("\n=======================================================");
 console.log(`📊 RÉSULTAT GLOBAL : ${passed} PASS, ${failed} FAIL`);

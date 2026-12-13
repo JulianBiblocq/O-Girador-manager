@@ -1,5 +1,6 @@
 import React from 'react';
 import { extractPieceDisplayTitle } from '../../utils/repertoirePreviewHelpers';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Micro-pastille compteur compacte affichée sur les billets d'événement lorsqu'une setlist existe.
@@ -8,8 +9,10 @@ import { extractPieceDisplayTitle } from '../../utils/repertoirePreviewHelpers';
 export default function AgendaSetlistBadge({
   event,
   onOpenProgram = null,
-  t
+  t: propT
 }) {
+  const { t: contextT } = useTranslation();
+  const t = typeof propT === 'function' ? propT : contextT;
   const setlist = Array.isArray(event?.setlist) ? event.setlist : [];
   if (setlist.length === 0) return null;
 
@@ -17,9 +20,7 @@ export default function AgendaSetlistBadge({
     .map((item) => extractPieceDisplayTitle(item, ''))
     .filter(Boolean)
     .join(' • ');
-  const prefix = typeof t === 'function'
-    ? (t('agenda.ticketProgramTooltip', { count: setlist.length }) || `Programme (${setlist.length})`)
-    : `Programme (${setlist.length})`;
+  const prefix = t('agenda.ticketProgramTooltip', { count: setlist.length });
   const tooltip = titles ? `${prefix} : ${titles}` : prefix;
 
   return (

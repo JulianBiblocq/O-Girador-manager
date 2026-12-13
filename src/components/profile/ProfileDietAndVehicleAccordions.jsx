@@ -1,6 +1,11 @@
 import React from 'react';
 import CordelCard from '../CordelCard';
+import { useTranslation } from '../LanguageContext';
 import { getCarpoolBulkyTerminology } from '../../utils/carpoolCascadeUtils';
+import {
+  readProfileTrunkBulkyCapacity,
+  formatBulkyUnit
+} from '../../utils/carpoolBulkyUtils';
 
 /**
  * Accordéons pliables du profil : « Alimentation & Allergies » et « Véhicule associatif » (grille grid-cols-3).
@@ -14,6 +19,7 @@ export default function ProfileDietAndVehicleAccordions({
   openSections,
   toggleSection
 }) {
+  const { locale } = useTranslation();
   const dietSummary =
     formData.dietaryRestrictions && formData.dietaryRestrictions.length > 0
       ? formData.dietaryRestrictions.map((d) => translateDiet(d)).join(', ')
@@ -25,12 +31,9 @@ export default function ProfileDietAndVehicleAccordions({
 
   const passengerSeats =
     profileData?.defaultPassengerSeats !== undefined ? profileData.defaultPassengerSeats : 3;
-  const trunkCapacity =
-    profileData?.defaultTrunkBulkyCapacity !== undefined
-      ? profileData.defaultTrunkBulkyCapacity
-      : profileData?.defaultTrunkCapacity !== undefined
-        ? profileData.defaultTrunkCapacity
-        : 1;
+  const trunkCapacity = readProfileTrunkBulkyCapacity(profileData, 1);
+  const bulkyTerm = getCarpoolBulkyTerminology(universe, locale);
+  const bulkyUnit = formatBulkyUnit(bulkyTerm, trunkCapacity);
   const rawVehicleType = profileData?.vehicleType || 'Berline';
   const vehicleType = rawVehicleType === 'Break / Ludospace' ? t('userProfile.vehicleTypeBreak') : rawVehicleType;
 
@@ -88,7 +91,7 @@ export default function ProfileDietAndVehicleAccordions({
             <span className="text-[11px] sm:text-xs font-black text-encre-noire truncate">
               🚗 {t('userProfile.accordionVehiclePrefix')}{' '}
               <span className="font-bold text-cordel-wood">
-                {vehicleType} • {t('userProfile.seatsCount', { count: passengerSeats })} • {t('userProfile.barrelsCount', { count: trunkCapacity })}
+                {vehicleType} • {t('userProfile.seatsCount', { count: passengerSeats })} • {t('userProfile.vehicleTrunkCompactCount', { count: trunkCapacity, instrument: bulkyUnit })}
               </span>
             </span>
             <span className="text-xs font-black text-cordel-wood shrink-0">{openSections.vehicle ? '▴' : '▾'}</span>
@@ -113,10 +116,10 @@ export default function ProfileDietAndVehicleAccordions({
                 </div>
                 <div className="bg-cordel-bg-light/60 p-2 rounded border border-encre-noire/10 flex flex-col min-w-0">
                   <span className="text-[8.5px] uppercase font-bold text-cordel-master-dark/70 truncate">
-                    {getCarpoolBulkyTerminology(universe).trunkLabel || t('userProfile.vehicleTrunkAlfaias')}
+                    {bulkyTerm.trunkLabel}
                   </span>
                   <span className="font-extrabold text-cordel-wood mt-0.5 truncate">
-                    {t('userProfile.vehicleTrunkAlfaiasCount', { count: trunkCapacity })}
+                    {t('userProfile.vehicleTrunkBulkyCount', { count: trunkCapacity, instrument: bulkyUnit })}
                   </span>
                 </div>
               </div>

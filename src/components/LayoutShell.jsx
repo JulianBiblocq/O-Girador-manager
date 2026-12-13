@@ -25,7 +25,8 @@ import { useTranslation } from './LanguageContext';
 import { usePresence } from '../hooks/usePresence';
 import { PresenceProvider } from '../context/PresenceContext';
 import OnlineStatusWidget from './OnlineStatusWidget';
-import { canAccessPole, canAccessTabPermission } from '../utils/permissionUtils';
+import { canAccessTabPermission } from '../utils/permissionUtils';
+import { isPoleEnabled as isPoleEnabledShared, isModuleEnabled as isModuleEnabledShared } from '../utils/moduleAccessUtils';
 import { usePendingMembersNotification } from '../hooks/usePendingMembersNotification';
 import { resolveEffectiveUserTags } from '../utils/tagUtils'; // Utilitaire de résolution des étiquettes effectives
 import { isMemberArchived } from '../utils/memberUtils';
@@ -58,34 +59,49 @@ import GameLobbyModal from './games/GameLobbyModal';
 import HeaderBrandTitle from './common/HeaderBrandTitle';
 import { forceUpdateAndClearCache } from '../utils/pwaUtils';
 import { useAutoSyncPushToken } from '../hooks/useAutoSyncPushToken';
+import GuestLayoutShell from './navigation/GuestLayoutShell';
 
-export default function LayoutShell({ 
-  logoUrl, 
+export default function LayoutShell(props) {
+  if (!props.profileData) {
+    return (
+      <GuestLayoutShell
+        logoUrl={props.logoUrl}
+        associationName={props.associationName}
+        associationData={props.associationData}
+        forceLight={props.forceLight !== false}
+      >
+        {props.children}
+      </GuestLayoutShell>
+    );
+  }
+  return <AuthenticatedLayoutShell {...props} />;
+}
+
+function AuthenticatedLayoutShell({
+  logoUrl,
   associationName,
   associationData,
-  sequenceurUrl: _sequenceurUrl, 
-  currentPole, 
+  currentPole,
   onNavigateToPole,
   currentTab,
   onNavigateToTab,
   onOpenPrivateMessages,
   onNotificationNavigate,
   polesList = [],
-  profileData, 
-  onSignOut, 
+  profileData,
+  onSignOut,
   unreadPrivateMessagesCount = 0,
   forceLight = false,
   permissionsMatrice,
   enabledModules = {},
   activerPresenceEnLigne = true,
-  enableIndividualProgression: _enableIndividualProgression = false,
   breakGlassActive = false,
   onToggleBreakGlass,
   tagsDisponibles = [],
   isBirthdayMonth = false,
   onStartDirectChat = null,
   features = null,
-  children 
+  children
 }) {
   const { urls } = useTenantContext();
   const { t, locale } = useTranslation();
@@ -105,21 +121,14 @@ export default function LayoutShell({
     if (favicon && favicon.href && favicon.href.startsWith('data:image')) {
       setCombinedLogoUrl(favicon.href);
     }
-    
-    // Écoute l'événement pour récupérer le logo fraîchement généré
     const handleLogoReady = (e) => setCombinedLogoUrl(e.detail);
     window.addEventListener('combined-logo-ready', handleLogoReady);
     return () => window.removeEventListener('combined-logo-ready', handleLogoReady);
   }, []);
 
-
-
   const handleLogoClick = () => {
     setIsLogoTilting(true);
-    setTimeout(() => {
-      setIsLogoTilting(false);
-    }, 750);
-
+    setTimeout(() => setIsLogoTilting(false), 750);
     const searchParams = new URLSearchParams(window.location.search);
     if (searchParams.has('eventId') || searchParams.has('threadId')) {
       searchParams.delete('eventId');
@@ -127,71 +136,35 @@ export default function LayoutShell({
       const cleanUrl = window.location.pathname + (searchParams.toString() ? '?' + searchParams.toString() : '');
       window.history.replaceState({ ...window.history.state, eventId: null, threadId: null }, '', cleanUrl);
     }
-
     if (onNavigateToPole) onNavigateToPole('accueil');
     if (onNavigateToTab) onNavigateToTab('dashboard');
   };
-  
+
   // Consommation du simulateur de vue
-  const {
-    isSimulating,
-    simulationTarget,
-    effectiveProfile: simulatedProfile,
-    effectiveUserTags: simulatedTags
-  } = useViewSimulator();
-
-  // Profil actif pour le rendu et les permissions (adopte la vue simulée si active)
+  const { isSimulating, simulationTarget, effectiveProfile: simulatedProfile, effectiveUserTags: simulatedTags } = useViewSimulator();
   const currentProfile = isSimulating && simulatedProfile ? simulatedProfile : profileData;
-
-  // Garde-fou 1 : Isolation du Break-Glass (forcé à false en mode simulation pour ne pas fausser le test)
   const effectiveBreakGlassActive = isSimulating ? false : breakGlassActive;
-
-  // Droits réels de l'utilisateur pour l'accès aux outils de diagnostic et simulateur
   const realIsSuperAdmin = isSystemSuperAdminIdentity(profileData);
   const realIsSystemOrSuperAdminOrMestre = realIsSuperAdmin || (profileData?.role || '').toLowerCase() === 'mestre';
   const canUseViewSimulator = realIsSystemOrSuperAdminOrMestre || isSimulating;
-
-  // En simulation, les privilèges de Super-Administrateur racine sont neutralisés
-  const isSuperAdmin = Boolean(
-    !isSimulating && realIsSuperAdmin
-  );
+  const isSuperAdmin = Boolean(!isSimulating && realIsSuperAdmin);
   const isSystemOrSuperAdminOrMestre = isSuperAdmin || (currentProfile?.role || '').toLowerCase() === 'mestre';
-
   const isPresenceEnabled = activerPresenceEnLigne !== false;
   const currentUserId = currentProfile?.uid || currentProfile?.id;
   const currentGroupId = currentProfile?.groupId || associationData?.groupId || associationData?.id || null;
-
-  // Résolution robuste et permanente du nom de l'association pour la Sidebar et le Header
-  const effectiveAssocName = 
-    associationName || 
-    associationData?.nom || 
-    associationData?.name || 
-    associationData?.branding?.name || 
-    associationData?.branding?.nom || 
-    (currentGroupId ? canonicalizeGroupId(currentGroupId) : (isDemoMode() ? 'Maracatu Na Chuva' : 'O Girador'));
-
+  const effectiveAssocName = associationName || associationData?.nom || associationData?.name || associationData?.branding?.name || associationData?.branding?.nom || (currentGroupId ? canonicalizeGroupId(currentGroupId) : (isDemoMode() ? 'Maracatu Na Chuva' : 'O Girador'));
   const afficherEnLigne = currentProfile?.afficherEnLigne !== false;
   const { onlineMembers, onlineCount, presenceContextValue } = usePresence(currentUserId, currentGroupId, isPresenceEnabled, afficherEnLigne, isSystemOrSuperAdminOrMestre);
   const isMasterKeyActive = isSuperAdmin && effectiveBreakGlassActive;
-
-
-  // isPrivileged contrôle l'affichage des boutons inaccessibles avec un cadenas (🔒).
-  // Si le mode intervention est inactif ou en simulation, le super-admin subit le même masquage propre que les autres membres.
   const isPrivileged = isMasterKeyActive;
   const userTags = (isSimulating && simulatedTags && simulatedTags.length > 0)
     ? simulatedTags
     : resolveEffectiveUserTags(currentProfile?.tags || [], tagsDisponibles);
   const { hasPendingMembers, pendingCount } = usePendingMembersNotification(currentProfile);
-
-  // Condition stricte d'accès à la palette de commande (réservée aux porteurs de badges et rôles administratifs/mestre)
   const hasBadgeOrRole = Boolean(
-    (userTags && userTags.length > 0) ||
-    (currentProfile?.tags && currentProfile.tags.length > 0) ||
-    currentProfile?.role === 'mestre' ||
-    currentProfile?.role === 'admin' ||
-    currentProfile?.role === 'super-admin' ||
-    currentProfile?.isSystemAdmin === true ||
-    isMasterKeyActive
+    userTags?.length || currentProfile?.tags?.length ||
+    ['mestre', 'admin', 'super-admin'].includes(currentProfile?.role) ||
+    currentProfile?.isSystemAdmin === true || isMasterKeyActive
   );
 
   // Gestion des Défis multijoueurs (Roda Quiz & Cadavre Exquis)
@@ -241,161 +214,28 @@ export default function LayoutShell({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const memberTabsVisibility = associationData?.memberTabsVisibility || {};
+  const isPoleEnabled = (poleId) => isPoleEnabledShared(poleId, { enabledModules, associationData });
 
-  // Strict Feature Toggle check for the entire Pole (enabled globally for group)
-  const isPoleEnabled = (poleId) => {
-    if (poleId === 'accueil' || poleId === 'mon-espace') return true;
-
-    if (poleId === 'vitrine') {
-      const hasVitrineAccess = associationData?.appAccess?.vitrine ?? associationData?.appAccess?.mostrador;
-      if (hasVitrineAccess === false) return false;
-      if (enabledModules?.vitrine === false) return false;
-      return true;
-    }
-
-    if (poleId === 'config') {
-      if (enabledModules?.config === false) return false;
-      return true;
-    }
-
-    if (poleId === 'gouvernance' && enabledModules?.gouvernance === false) return false;
-    if (poleId === 'secretariat' && enabledModules?.secretariat === false) return false;
-    if (poleId === 'diffusion' && enabledModules?.diffusion === false) return false;
-    if (poleId === 'tresorerie' && enabledModules?.tresorerie === false) return false;
-    if (poleId === 'logistique' && enabledModules?.logistique === false && enabledModules?.commandes === false) return false;
-    if (poleId === 'lutherie' && enabledModules?.lutherie === false) return false;
-
-    // Costumerie : désactivé si costumerie === false OU (si costumerie non défini et vestiaire === false)
-    if (poleId === 'costumerie' || poleId === 'vestiaire') {
-      if (enabledModules?.costumerie === false) return false;
-      if (enabledModules?.costumerie === undefined && enabledModules?.vestiaire === false) return false;
-    }
-
-    if (poleId === 'studio' && enabledModules?.studioSocial === false) return false;
-
-    // Pédagogie : désactivé si pedagogie === false OU (si non défini, repli sur mestre + studioSocial)
-    if (poleId === 'pedagogie') {
-      if (enabledModules?.pedagogie === false) return false;
-      if (enabledModules?.pedagogie === undefined && (enabledModules?.mestre === false && enabledModules?.studioSocial === false)) return false;
-    }
-
-    if (poleId === 'mestre' && enabledModules?.mestre === false) return false;
-
-    return true;
-  };
-
-  const isModuleEnabled = (tabId, poleId) => {
-    if (!enabledModules) return true;
-
-    // Vitrine : vérifier l'accès appAccess (vitrine ou mostrador) et le toggle module
-    if (poleId === 'vitrine' || (tabId && tabId.startsWith('vitrine-'))) {
-      const hasVitrineAccess = associationData?.appAccess?.vitrine ?? associationData?.appAccess?.mostrador;
-      if (hasVitrineAccess === false) return false;
-      if (enabledModules?.vitrine === false) return false;
-      return true;
-    }
-
-    // Config : toujours actif au niveau module si pas explicitement désactivé
-    if (poleId === 'config' || (tabId && tabId.startsWith('config-'))) {
-      if (enabledModules?.config === false) return false;
-      return true;
-    }
-
-    // Pôles d'administration complets
-    if (poleId && poleId !== 'mon-espace' && !isPoleEnabled(poleId)) return false;
-
-    // --- RÈGLES À 2 NIVEAUX POUR L'ESPACE MEMBRE ('mon-espace') ---
-    if (poleId === 'mon-espace' || !poleId) {
-      if (tabId === 'materiel') {
-        const hasParent = enabledModules.logistique !== false || enabledModules.lutherie !== false;
-        if (!hasParent || memberTabsVisibility.materiel === false) return false;
-        return true;
-      }
-
-      if (tabId === 'vestiaire') {
-        if (!isPoleEnabled('costumerie')) return false;
-        if (associationData?.wardrobeMemberMode === 'disabled') {
-          const hasCostumerieAdmin = isMasterKeyActive || canAccessPole('costumerie', currentProfile, permissionsMatrice, userTags, effectiveBreakGlassActive);
-          if (!hasCostumerieAdmin) return false;
-        }
-        if (memberTabsVisibility.vestiaire === false) return false;
-        return true;
-      }
-
-      if (tabId === 'atelier') {
-        const hasParent = isPoleEnabled('lutherie') || isPoleEnabled('costumerie');
-        if (!hasParent || memberTabsVisibility.atelier === false) return false;
-        return true;
-      }
-
-      if (tabId === 'mon-parcours') {
-        if (!isPoleEnabled('pedagogie')) return false;
-        if (enabledModules.monParcoursGlobal === false) return false;
-        if (memberTabsVisibility.monParcours === false) return false;
-        return true;
-      }
-
-      if (tabId === 'repertoire') {
-        const hasParent = isPoleEnabled('pedagogie') || isPoleEnabled('mestre');
-        if (!hasParent) return false;
-        const effectiveFeatures = features || associationData?.features;
-        const role = (currentProfile?.role || '').toLowerCase();
-        const isMestreOrAdmin = role === 'mestre' || role === 'super-admin' || role === 'admin' || currentProfile?.isSystemAdmin === true;
-        const hasAccessMestreLocal = !isSimulating && (isMasterKeyActive || isMestreOrAdmin);
-        const isRepertoireAllowed = memberTabsVisibility.repertoire === true || effectiveFeatures?.repertoireEleves === true || hasAccessMestreLocal;
-        if (!isRepertoireAllowed) return false;
-        return true;
-      }
-
-      if (tabId === 'trombinoscope') {
-        if (memberTabsVisibility.trombinoscope === false) return false;
-        return true;
-      }
-
-      if (tabId === 'varal') {
-        if (enabledModules.studioSocial === false) return false;
-        if (memberTabsVisibility.varal === false) return false;
-        return true;
-      }
-
-      if (tabId === 'covoiturage') {
-        if (enabledModules.covoiturage === false || memberTabsVisibility.covoiturage === false) return false;
-        return true;
-      }
-
-      if (tabId === 'forum' && enabledModules.forum === false) return false;
-    }
-
-    // Tab-level checks pour les pôles métiers d'administration
-    if (tabId === 'gigs-pipeline' && enabledModules.diffusion === false) return false;
-    if (['dashboard-finance', 'cotisations', 'events-finances', 'operations-diverses', 'frais-km', 'reports-exports', 'ca-finances'].includes(tabId) && enabledModules.tresorerie === false) return false;
-    if (['inventory', 'logistics-kits', 'logistics-carpool'].includes(tabId) && enabledModules.logistique === false) return false;
-    if (['orders', 'orders-manager'].includes(tabId) && enabledModules.commandes === false) return false;
-    if (['inventory-projects', 'instrument-models', 'inventory-parts', 'inventory-supplies', 'workshop-tools', 'varal-lutherie'].includes(tabId) && enabledModules.lutherie === false) return false;
-    if (['wardrobe-inventory', 'wardrobe-couture', 'wardrobe-sizes', 'wardrobe-projects', 'wardrobe-models', 'wardrobe-pieces', 'wardrobe-supplies', 'wardrobe-tools', 'varal-costumerie'].includes(tabId)) {
-      if (enabledModules.costumerie === false) return false;
-      if (enabledModules.costumerie === undefined && enabledModules.vestiaire === false) return false;
-    }
-    if (['export-annu', 'studio-events', 'varal-secretariat', 'secretariat-documents'].includes(tabId) && enabledModules.secretariat === false) return false;
-    if (['studio-social', 'studio-lexique', 'varal-manager', 'newsletter', 'varal-photos', 'studio-communication'].includes(tabId) && enabledModules.studioSocial === false) return false;
-    if (['reunion-manager', 'ca-reunions'].includes(tabId) && enabledModules.reunions === false) return false;
-    if (tabId === 'forum' && enabledModules.forum === false) return false;
-    if (['mestre-repertoire', 'mestre-sante-troupe', 'mestre-pedagogy-manager', 'mestre-orientation', 'mestre-events', 'mestre-stage-layout', 'mestre-mot-mestre'].includes(tabId) && enabledModules.mestre === false) return false;
-
-    return true;
-  };
+  const isModuleEnabled = (tabId, poleId) => isModuleEnabledShared(tabId, poleId, {
+    enabledModules,
+    associationData,
+    features,
+    profileData: currentProfile,
+    permissionsMatrice,
+    userTags,
+    isMasterKeyActive,
+    isSimulating,
+    breakGlassActive: effectiveBreakGlassActive
+  });
 
   const isPoleUnlocked = (poleId) => {
     if (!isPoleEnabled(poleId)) return false;
     if (poleId === 'accueil' || poleId === 'mon-espace') return true;
     if (isMasterKeyActive) return true;
 
-    if (canAccessPole(poleId, currentProfile, permissionsMatrice, userTags, effectiveBreakGlassActive)) return true;
-
     const activePoleObj = polesList.find(p => p.id === poleId);
-    if (activePoleObj && activePoleObj.tabs) {
-      return activePoleObj.tabs.some(tab => canAccessTabPermission(tab.id, poleId, currentProfile, permissionsMatrice, userTags, effectiveBreakGlassActive));
+    if (activePoleObj && Array.isArray(activePoleObj.tabs) && activePoleObj.tabs.length > 0) {
+      return activePoleObj.tabs.some(tab => checkTabAccess(tab.id, poleId));
     }
 
     return false;
@@ -619,14 +459,6 @@ export default function LayoutShell({
   const visibleTabs = activePoleObj 
     ? activePoleObj.tabs.filter(tab => isModuleEnabled(tab.id, activePoleObj.id))
     : [];
-
-  const _ecosystemAccess = associationData?.ecosystemAccess || {
-    vitrine: true,
-    sequenciador: true,
-    dancador: true,
-    hub: true,
-    cantador: true
-  };
 
   const isAccueil = currentPole === 'accueil' || !currentPole;
 
@@ -907,7 +739,7 @@ export default function LayoutShell({
 
           {/* Desktop Footer compact */}
           <DesktopSidebarFooter
-            isSystemOrSuperAdminOrMestre={isSystemOrSuperAdminOrMestre}
+            isSystemOrSuperAdminOrMestre={isSuperAdmin}
             isSuperAdmin={isSuperAdmin}
             currentTab={currentTab}
             hasPendingMembers={hasPendingMembers}
@@ -1043,6 +875,7 @@ export default function LayoutShell({
                 visibleTabs={visibleTabs}
                 checkTabAccess={checkTabAccess}
                 onNavigateToTab={onNavigateToTab}
+                isPrivileged={isPrivileged}
                 t={t}
               />
             )}
@@ -1255,7 +1088,7 @@ export default function LayoutShell({
 
               {/* Drawer Footer */}
               <div className="flex flex-col gap-2.5 pt-4 border-t border-dashed border-cordel-master-dark/20 mt-auto select-none shrink-0">
-                {isSystemOrSuperAdminOrMestre && (
+                {isSuperAdmin && (
                   <button
                     type="button"
                     onClick={() => {

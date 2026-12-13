@@ -1,14 +1,18 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { executeEventOrPollDeletion } from '../utils/eventDeletionUtils';
+import { useTranslation } from '../components/LanguageContext';
 
 /**
  * Hook personnalisé pour contrôler l'état, la synchronisation Firestore
  * et la modale Cordel de suppression (silencieuse ou notifiée) d'un événement ou sondage.
  * Utilise une ref stable pour onClose afin de ne jamais réabonner onSnapshot lors d'un re-render parent.
  */
-export function useEventDetailsController(event, onClose, _t, currentUserId = null) {
+export function useEventDetailsController(event, onClose, propT, currentUserId = null) {
+  const { t: contextT } = useTranslation();
+  const tr = typeof propT === 'function' ? propT : contextT;
   const [liveEventData, setLiveEventData] = useState(null);
   const [isEditingEvent, setIsEditingEvent] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
@@ -16,6 +20,7 @@ export function useEventDetailsController(event, onClose, _t, currentUserId = nu
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deletingEvent, setDeletingEvent] = useState(false);
   const toastTimerRef = useRef(null);
+  const scrollTimerRef = useRef(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -26,13 +31,17 @@ export function useEventDetailsController(event, onClose, _t, currentUserId = nu
       if (toastTimerRef.current) {
         clearTimeout(toastTimerRef.current);
       }
+      if (scrollTimerRef.current) {
+        clearTimeout(scrollTimerRef.current);
+      }
     };
   }, []);
 
-  // Synchronisation en temps réel du document d'événement spécifique (dépendance scalaire unique : event.id)
+  // Synchronisation en temps réel du document d'événement spécifique (garde auth/démo incluse)
   const eventId = event?.id || null;
+  const canQueryLive = Boolean(currentUserId || auth?.currentUser?.uid) || isDemoMode();
   useEffect(() => {
-    if (!eventId) return undefined;
+    if (!eventId || !canQueryLive) return undefined;
 
     const eventRef = doc(db, 'events', eventId);
     const unsubscribe = onSnapshot(
@@ -53,7 +62,7 @@ export function useEventDetailsController(event, onClose, _t, currentUserId = nu
       }
     );
     return () => unsubscribe();
-  }, [eventId]);
+  }, [eventId, canQueryLive]);
 
   const activeEvent = useMemo(() => {
     if (liveEventData && liveEventData.id === event?.id) {
@@ -62,10 +71,19 @@ export function useEventDetailsController(event, onClose, _t, currentUserId = nu
     return event;
   }, [event, liveEventData]);
 
-  const showToast = useCallback((message) => {
+  // Bandeau de feedback non bloquant : timer suivi et nettoyé au démontage
+  const showToast = useCallback((message, durationMs = 3000) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToastMessage(message);
-    toastTimerRef.current = setTimeout(() => setToastMessage(null), 3000);
+    toastTimerRef.current = setTimeout(() => setToastMessage(null), durationMs);
+  }, []);
+
+  // Défilement différé vers le plan de scène, timer suivi et nettoyé au démontage
+  const scrollToStageLayout = useCallback(() => {
+    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = setTimeout(() => {
+      document.getElementById('event-stage-layout')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
   }, []);
 
   // Ouvre la modale Cordel à 3 choix (remplace l'ancienne confirmation générique)
@@ -90,12 +108,12 @@ export function useEventDetailsController(event, onClose, _t, currentUserId = nu
         if (onCloseRef.current) onCloseRef.current();
       } catch (err) {
         console.error('useEventDetailsController - Erreur lors de la suppression :', err);
-        alert("Erreur lors de la suppression de l'événement.");
+        showToast(tr('eventAgendaExtraUi.deleteEventError'));
       } finally {
         setDeletingEvent(false);
       }
     },
-    [activeEvent, currentUserId, deletingEvent]
+    [activeEvent, currentUserId, deletingEvent, showToast, tr]
   );
 
   const toggleEditing = useCallback(() => setIsEditingEvent((prev) => !prev), []);
@@ -108,6 +126,7 @@ export function useEventDetailsController(event, onClose, _t, currentUserId = nu
     toastMessage,
     setToastMessage,
     showToast,
+    scrollToStageLayout,
     savingEvent,
     setSavingEvent,
     handleDeleteEvent,

@@ -22,11 +22,11 @@ export default function EventDisciplineDressCodeFields({
       {formData.includesPercussion !== false && (
         <div className="flex flex-col gap-2 p-2.5 bg-amber-50/50 dark:bg-amber-950/10 rounded border border-amber-300/40">
           <span className="text-[10px] font-black uppercase text-amber-900 dark:text-amber-300 flex items-center gap-1">
-            🥁 {tr('agenda.percussionSectionTitle') || 'Pupitre Percussion'}
+            🥁 {tr('agenda.percussionSectionTitle')}
           </span>
           <div className="flex flex-col gap-1">
             <label className="text-[8px] uppercase font-bold text-stone-600">
-              {tr('agenda.requiredLevel') || 'Niveau requis'}
+              {tr('agenda.requiredLevel')}
             </label>
             <select
               name="niveauRequis"
@@ -35,8 +35,8 @@ export default function EventDisciplineDressCodeFields({
               disabled={saving}
               className="theme-input text-xs font-bold py-1 bg-white"
             >
-              <option value="tous">👥 Tous les niveaux</option>
-              <option value="aucun">Aucun</option>
+              <option value="tous">👥 {tr('agendaUi.allLevelsOption')}</option>
+              <option value="aucun">{tr('agendaUi.noneOption')}</option>
               {customCategories.map((cat) => (
                 <option key={cat} value={cat}>{cat}</option>
               ))}
@@ -44,7 +44,7 @@ export default function EventDisciplineDressCodeFields({
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-[8px] uppercase font-bold text-stone-600">
-              {tr('agenda.percussionOutfit') || 'Tenue Percussion'}
+              {tr('agenda.percussionOutfit')}
             </label>
             <select
               name="dressCodePercussion"
@@ -53,7 +53,7 @@ export default function EventDisciplineDressCodeFields({
               disabled={saving}
               className="theme-input text-xs font-bold py-1 bg-white"
             >
-              <option value="">{tr('agenda.outfitFreeOption') || '-- Libre / Non spécifiée --'}</option>
+              <option value="">{tr('agenda.outfitFreeOption')}</option>
               {combinedCostumeOptions.map((opt) => (
                 <option key={`perc-${opt.id}`} value={opt.name}>{opt.displayName || opt.name}</option>
               ))}
@@ -79,8 +79,8 @@ export default function EventDisciplineDressCodeFields({
               disabled={saving}
               className="theme-input text-xs font-bold py-1 bg-white"
             >
-              <option value="aucun">Aucun</option>
-              <option value="tous">👥 Tous les niveaux</option>
+              <option value="aucun">{tr('agendaUi.noneOption')}</option>
+              <option value="tous">👥 {tr('agendaUi.allLevelsOption')}</option>
               {customCategories.map((cat) => (
                 <option key={cat} value={cat}>{cat}</option>
               ))}
@@ -88,7 +88,7 @@ export default function EventDisciplineDressCodeFields({
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-[8px] uppercase font-bold text-stone-600">
-              {tr('agenda.danceOutfit') || 'Tenue Danse'}
+              {tr('agenda.danceOutfit')}
             </label>
             <select
               name="dressCodeDanse"
@@ -97,7 +97,7 @@ export default function EventDisciplineDressCodeFields({
               disabled={saving}
               className="theme-input text-xs font-bold py-1 bg-white"
             >
-              <option value="">{tr('agenda.outfitFreeOption') || '-- Libre / Non spécifiée --'}</option>
+              <option value="">{tr('agenda.outfitFreeOption')}</option>
               {combinedCostumeOptions.map((opt) => (
                 <option key={`danse-${opt.id}`} value={opt.name}>{opt.displayName || opt.name}</option>
               ))}

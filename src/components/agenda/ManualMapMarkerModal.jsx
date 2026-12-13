@@ -1,18 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import CordelButton from '../CordelButton';
 import { loadGoogleMaps } from '../../utils/googleMaps';
+import { geocodeAddressFallback, mountDraggableMapMarker } from '../../utils/manualMapMarkerHelper';
+import { useTranslation } from '../LanguageContext';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from './AgendaToastBanner';
 
 /**
- * ManualMapMarkerModal component allows admins to position a draggable pin
- * on a Google Map when an address lookup is imprecise or for specific lieu-dit locations.
- * 
- * @param {Object} props
- * @param {boolean} props.isOpen Whether modal is visible
- * @param {Function} props.onClose Modal close handler
- * @param {Function} props.onSave Callback receiving { latitude, longitude }
- * @param {number|null} props.initialLat Initial latitude
- * @param {number|null} props.initialLng Initial longitude
- * @param {string} props.addressContext Text address to geocode as fallback center
+ * Modale de placement manuel d'un marqueur déplaçable sur Google Maps
+ * lorsqu'une adresse est imprécise ou correspond à un lieu-dit.
  */
 export default function ManualMapMarkerModal({
   isOpen,
@@ -20,8 +16,11 @@ export default function ManualMapMarkerModal({
   onSave,
   initialLat,
   initialLng,
-  addressContext = ''
+  addressContext = '',
+  onToast = null
 }) {
+  const { t } = useTranslation();
+  const { toast: localToast, showToast: showLocalToast, clearToast } = useAgendaToast(3500);
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markerInstanceRef = useRef(null);
@@ -40,47 +39,22 @@ export default function ManualMapMarkerModal({
     setLoading(true);
     setError('');
 
-    // Default center fallback (France center)
     const defaultCenter = { lat: 46.603354, lng: 1.888334 };
-    let startCenter = defaultCenter;
-    let startZoom = 6;
-
-    if (initialLat && initialLng) {
-      startCenter = { lat: Number(initialLat), lng: Number(initialLng) };
-      startZoom = 16;
-    }
+    let startCenter = initialLat && initialLng
+      ? { lat: Number(initialLat), lng: Number(initialLng) }
+      : defaultCenter;
+    let startZoom = initialLat && initialLng ? 16 : 6;
 
     loadGoogleMaps()
       .then(async (maps) => {
         if (!active || !mapRef.current) return;
 
-        // Try geocoding addressContext if no coordinates provided
         if ((!initialLat || !initialLng) && addressContext.trim()) {
-          try {
-            const geocoder = new maps.Geocoder();
-            const result = await new Promise((resolve) => {
-              geocoder.geocode({ address: addressContext }, (results, status) => {
-                if (status === 'OK' && results && results[0]?.geometry?.location) {
-                  const loc = results[0].geometry.location;
-                  resolve({
-                    lat: loc.lat(),
-                    lng: loc.lng()
-                  });
-                } else {
-                  resolve(null);
-                }
-              });
-            });
-
-            if (result) {
-              startCenter = result;
-              startZoom = 15;
-              if (active && (!coords.lat || !coords.lng)) {
-                setCoords(result);
-              }
-            }
-          } catch (geoErr) {
-            console.warn("Geocoding address context failed:", geoErr);
+          const result = await geocodeAddressFallback(maps, addressContext);
+          if (result) {
+            startCenter = result;
+            startZoom = 15;
+            if (active && (!coords.lat || !coords.lng)) setCoords(result);
           }
         }
 
@@ -93,76 +67,25 @@ export default function ManualMapMarkerModal({
           streetViewControl: false,
           fullscreenControl: false,
           zoomControl: true,
-          mapId: 'DEMO_MAP_ID',
+          mapId: 'DEMO_MAP_ID'
         });
         mapInstanceRef.current = map;
-
-        const markerPos = (initialLat && initialLng) || (startCenter.lat !== defaultCenter.lat)
-          ? startCenter
-          : startCenter;
-
-        let marker;
-        if (maps.marker && maps.marker.AdvancedMarkerElement) {
-          marker = new maps.marker.AdvancedMarkerElement({
-            position: markerPos,
-            map: map,
-            gmpDraggable: true,
-            title: "Glissez ce marqueur jusqu'à la position exacte"
-          });
-
-          marker.addListener('dragend', () => {
-            const pos = marker.position;
-            if (pos) {
-              const lat = typeof pos.lat === 'function' ? pos.lat() : (pos.lat !== undefined ? pos.lat : pos[0]);
-              const lng = typeof pos.lng === 'function' ? pos.lng() : (pos.lng !== undefined ? pos.lng : pos[1]);
-              setCoords({ lat, lng });
-            }
-          });
-
-          map.addListener('click', (e) => {
-            if (e.latLng) {
-              const clickLat = e.latLng.lat();
-              const clickLng = e.latLng.lng();
-              marker.position = e.latLng;
-              setCoords({ lat: clickLat, lng: clickLng });
-            }
-          });
-        } else {
-          marker = new maps.Marker({
-            position: markerPos,
-            map: map,
-            draggable: true,
-            title: "Glissez ce marqueur jusqu'à la position exacte"
-          });
-
-          marker.addListener('dragend', () => {
-            const pos = marker.getPosition();
-            if (pos) {
-              setCoords({ lat: pos.lat(), lng: pos.lng() });
-            }
-          });
-
-          map.addListener('click', (e) => {
-            if (e.latLng) {
-              const clickLat = e.latLng.lat();
-              const clickLng = e.latLng.lng();
-              marker.setPosition(e.latLng);
-              setCoords({ lat: clickLat, lng: clickLng });
-            }
-          });
-        }
-        markerInstanceRef.current = marker;
+        markerInstanceRef.current = mountDraggableMapMarker({
+          maps,
+          map,
+          position: startCenter,
+          onCoordsChange: setCoords
+        });
 
         if (!coords.lat || !coords.lng) {
-          setCoords(markerPos);
+          setCoords(startCenter);
         }
-
         setLoading(false);
       })
       .catch((err) => {
-        console.error("ManualMapMarkerModal - Failed to load Google Maps SDK:", err);
+        console.error('ManualMapMarkerModal - Échec chargement Google Maps :', err);
         if (active) {
-          setError("Impossible de charger la carte Google Maps.");
+          setError(t('agendaUi.mapLoadError'));
           setLoading(false);
         }
       });
@@ -184,7 +107,9 @@ export default function ManualMapMarkerModal({
       });
       onClose();
     } else {
-      alert("Veuillez positionner un marqueur sur la carte.");
+      const msg = t('agendaToasts.mapMarkerRequired');
+      if (typeof onToast === 'function') onToast(msg, 'error');
+      else showLocalToast(msg, 'error');
     }
   };
 
@@ -195,12 +120,12 @@ export default function ManualMapMarkerModal({
       className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 select-none outline-none animate-fade-in"
     >
       <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-lg bg-cordel-bg shadow-2xl border-2 border-cordel-master-dark/40 overflow-hidden text-left">
-        {/* 1. Header (Fixe) */}
+        {/* 1. En-tête fixe */}
         <div className="flex-shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/20 flex justify-between items-center bg-cordel-bg">
           <h3 className="font-extrabold text-sm uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
-            📌 Placer le Marqueur sur la Carte
+            📌 {t('agendaUi.mapModalTitle')}
           </h3>
-          <button 
+          <button
             type="button"
             onClick={onClose}
             className="text-xs font-black px-2 py-0.5 rounded bg-cordel-bg border border-encre-noire hover:bg-red-100 text-red-700 cursor-pointer"
@@ -209,18 +134,18 @@ export default function ManualMapMarkerModal({
           </button>
         </div>
 
-        {/* 2. Body (Défilable verticalement) */}
+        {/* 2. Corps défilable */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           <p className="text-[11px] font-semibold text-encre-noire opacity-80 text-left leading-relaxed">
-            💡 <strong>Instruction</strong> : Faites glisser le marqueur rouge ou cliquez directement n'importe où sur la carte pour définir l'emplacement exact de l'événement.
+            💡 <strong>{t('agendaUi.mapInstructionPrefix')}</strong> : {t('agendaUi.mapInstructionBody')}
           </p>
+          <AgendaToastBanner toast={localToast} onClose={clearToast} />
 
-          {/* Map Container */}
           <div className="relative w-full h-[320px] sm:h-[360px] rounded-[6px] border-2 border-encre-noire overflow-hidden bg-cordel-master-light/20">
             {loading && (
               <div className="absolute inset-0 flex items-center justify-center bg-white/70 dark:bg-black/70 z-10">
                 <span className="text-xs font-black uppercase tracking-wider animate-pulse text-cordel-wood">
-                  ⏳ Chargement de la carte interactive...
+                  ⏳ {t('agendaUi.mapLoading')}
                 </span>
               </div>
             )}
@@ -234,24 +159,23 @@ export default function ManualMapMarkerModal({
             )}
           </div>
 
-          {/* Coordinates status */}
           <div className="flex justify-between items-center text-xs bg-cordel-bg p-2 rounded border border-dashed border-encre-noire/20 font-bold">
-            <span>Coordonnées sélectionnées :</span>
+            <span>{t('agendaUi.mapSelectedCoords')}</span>
             <span className="font-mono text-cordel-wood text-xs">
-              {coords.lat !== null && coords.lng !== null 
+              {coords.lat !== null && coords.lng !== null
                 ? `Lat: ${coords.lat.toFixed(5)} | Lng: ${coords.lng.toFixed(5)}`
-                : "Aucune position"}
+                : t('agendaUi.mapNoPosition')}
             </span>
           </div>
         </div>
 
-        {/* 3. Footer (Fixe en bas) */}
+        {/* 3. Pied fixe */}
         <div className="flex-shrink-0 p-4 border-t-2 border-dashed border-cordel-master-dark/20 flex justify-end gap-3 bg-cordel-bg">
           <CordelButton variant="default" type="button" onClick={onClose} className="text-xs py-2 px-4">
-            Annuler
+            {t('common.cancel')}
           </CordelButton>
           <CordelButton variant="ocre" type="button" onClick={handleConfirm} className="text-xs py-2 px-4 font-black">
-            ✅ Valider cette position
+            ✅ {t('agendaUi.mapConfirmBtn')}
           </CordelButton>
         </div>
       </div>

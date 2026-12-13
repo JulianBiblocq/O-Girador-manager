@@ -24,6 +24,7 @@ export default function ReunionCreationFormCard({
   hideAgendaFromNonTarget = false,
   setHideAgendaFromNonTarget,
   tagsDisponibles = [],
+  availableSections = [],
   lieu,
   setLieu,
   setLieuId,
@@ -57,9 +58,17 @@ export default function ReunionCreationFormCard({
 }) {
   const { t } = useTranslation();
 
+  const handlePrivacyChange = (updates) => {
+    setTargetGroup?.(updates.targetGroup);
+    setReunionPrivacyMode?.(updates.reunionPrivacyMode);
+    setHideAgendaFromNonTarget?.(Boolean(updates.hideAgendaFromNonTarget));
+    setAudience?.(updates.audience || 'publique');
+    if (updates.pollRestrictionType !== undefined) setPollRestrictionType?.(updates.pollRestrictionType);
+    if (updates.pollTarget !== undefined) setPollTarget?.(updates.pollTarget);
+  };
+
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="w-full max-w-full min-w-0 overflow-hidden p-3.5 sm:p-4 flex flex-col gap-2.5 bg-cordel-bg">
-      {/* En-tête + Sélecteur Date Fixe vs Sondage sur la même zone compacte */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-encre-noire/15 pb-2 w-full min-w-0">
         <h3 className="text-xs font-black uppercase tracking-wider text-cordel-wood">
           ➕ {t('governance.formCreateMeetingTitle')}
@@ -87,10 +96,9 @@ export default function ReunionCreationFormCard({
       </div>
 
       <form onSubmit={onSubmit} className="flex flex-col gap-2.5 text-xs w-full max-w-full min-w-0">
-        {/* Titre de la réunion */}
         <div className="flex flex-col gap-0.5">
           <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-            {t('common.title') || "Titre de la réunion"} *
+            {t('common.title')} *
           </label>
           <input
             type="text"
@@ -102,28 +110,15 @@ export default function ReunionCreationFormCard({
           />
         </div>
 
-        {/* Sélecteur Participants & Confidentialité avec pré-sélection automatique */}
         <ReunionPrivacySelector
           targetGroup={targetGroup || (audience === 'ca' ? 'ca' : 'all')}
           reunionPrivacyMode={reunionPrivacyMode}
           hideAgendaFromNonTarget={hideAgendaFromNonTarget}
           tagsDisponibles={tagsDisponibles}
           disabled={isSubmitting}
-          onChange={(updates) => {
-            if (setTargetGroup) setTargetGroup(updates.targetGroup);
-            if (setReunionPrivacyMode) setReunionPrivacyMode(updates.reunionPrivacyMode);
-            if (setHideAgendaFromNonTarget) setHideAgendaFromNonTarget(Boolean(updates.hideAgendaFromNonTarget));
-            if (setAudience) setAudience(updates.audience || 'publique');
-            if (setPollRestrictionType && updates.pollRestrictionType !== undefined) {
-              setPollRestrictionType(updates.pollRestrictionType);
-            }
-            if (setPollTarget && updates.pollTarget !== undefined) {
-              setPollTarget(updates.pollTarget);
-            }
-          }}
+          onChange={handlePrivacyChange}
         />
 
-        {/* Lieu de la réunion */}
         <div className="flex flex-col gap-0.5">
           <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
             {t('governance.meetingLocationLabel')}
@@ -139,43 +134,25 @@ export default function ReunionCreationFormCard({
           />
         </div>
 
-        {/* Mode Date Fixe : Jour + Heure début + Heure fin sur une seule ligne à 3 colonnes */}
         {creationMode === 'date' ? (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="flex flex-col gap-0.5">
               <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark truncate">
                 {t('governance.fieldDayRequired')}
               </label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                required
-                className="theme-input bg-white w-full py-1 text-xs"
-              />
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required className="theme-input bg-white w-full py-1 text-xs" />
             </div>
             <div className="flex flex-col gap-0.5">
               <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark truncate">
                 {t('governance.startTime')} *
               </label>
-              <input
-                type="time"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                required
-                className="theme-input bg-white w-full py-1 text-xs"
-              />
+              <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required className="theme-input bg-white w-full py-1 text-xs" />
             </div>
             <div className="flex flex-col gap-0.5">
               <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark truncate">
                 {t('governance.endTime')}
               </label>
-              <input
-                type="time"
-                value={timeEnd}
-                onChange={(e) => setTimeEnd(e.target.value)}
-                className="theme-input bg-white w-full py-1 text-xs"
-              />
+              <input type="time" value={timeEnd} onChange={(e) => setTimeEnd(e.target.value)} className="theme-input bg-white w-full py-1 text-xs" />
             </div>
           </div>
         ) : (
@@ -188,10 +165,10 @@ export default function ReunionCreationFormCard({
             setPollRestrictionType={setPollRestrictionType}
             pollTarget={pollTarget}
             setPollTarget={setPollTarget}
+            availableSections={availableSections}
           />
         )}
 
-        {/* Section Rédactrice de l'Ordre du Jour */}
         <div className="border-t border-dashed border-cordel-master-dark/20 pt-2 flex flex-col gap-1.5">
           <div className="flex items-center justify-between flex-wrap gap-1">
             <label className="text-[9.5px] uppercase font-black text-cordel-wood">
@@ -252,7 +229,6 @@ export default function ReunionCreationFormCard({
           />
         </div>
 
-        {/* Alerte Push + Validation */}
         <div className="flex flex-col gap-2 pt-1.5 border-t border-dashed border-cordel-master-dark/15">
           <label className="flex items-center gap-2 text-[11px] font-bold text-cordel-wood cursor-pointer select-none">
             <input
@@ -262,9 +238,8 @@ export default function ReunionCreationFormCard({
               disabled={isSubmitting}
               className="w-3.5 h-3.5 rounded accent-cordel-wood cursor-pointer"
             />
-            <span>🔔 Envoyer une notification Push aux membres</span>
+            <span>🔔 {t('lot2.batchRehearsal.pushLabel')}</span>
           </label>
-
           <CordelButton
             variant="ocre"
             type="submit"
@@ -272,11 +247,10 @@ export default function ReunionCreationFormCard({
             useExtremeBorder={true}
             className="text-xs py-2 font-extrabold uppercase tracking-wider w-full"
           >
-            {isSubmitting ? "Création en cours..." : (creationMode === 'poll' ? "🚀 Lancer le Sondage" : `📅 ${t('governance.btnScheduleMeeting')}`)}
+            {isSubmitting ? t('lot2.batchRehearsal.creating') : (creationMode === 'poll' ? `🚀 ${t('governance.tabMultiDatePoll')}` : `📅 ${t('governance.btnScheduleMeeting')}`)}
           </CordelButton>
         </div>
       </form>
     </CordelCard>
   );
 }
-

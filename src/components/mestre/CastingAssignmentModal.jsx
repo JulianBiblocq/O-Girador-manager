@@ -11,6 +11,12 @@ import XiloAvatar from '../XiloAvatar';
 import { XiloClose } from '../XiloIcons';
 import { useTranslation } from '../LanguageContext';
 import { sanitizeCastingCategories, normalizeCastingLevelValue } from '../../utils/categoryUtils';
+import {
+  resolvePupitreSpecialtiesMap,
+  readMemberPupitreRoles,
+  getInitialRolesOnMemberValidation
+} from '../../utils/pupitreSpecialtiesUtils';
+import MemberInstrumentSpecialtiesBlock from '../admin/MemberInstrumentSpecialtiesBlock';
 
 /**
  * CastingAssignmentModal
@@ -33,7 +39,9 @@ export default function CastingAssignmentModal({
   customCategories = [],
   onSave,
   saving = false,
-  resolvePupitreForInstrument = (i) => i
+  resolvePupitreForInstrument = (i) => i,
+  specialtiesMap = null,
+  associationSettings = null
 }) {
   const { t: _t } = useTranslation();
 
@@ -68,63 +76,71 @@ export default function CastingAssignmentModal({
   const [selectedPupitre, setSelectedPupitre] = useState('');
   const [selectedLevel, setSelectedLevel] = useState('aucun');
   const [isDispoSecours, setIsDispoSecours] = useState(false);
-  const [selectedAlfaiaVoices, setSelectedAlfaiaVoices] = useState(['marcante']);
-  const [selectedCaixasAttribution, setSelectedCaixasAttribution] = useState('caixa');
+  const [primaryRoles, setPrimaryRoles] = useState([]);
+  const [secondaryRoles, setSecondaryRoles] = useState([]);
   const [selectedSecInst, setSelectedSecInst] = useState('');
   const [selectedSecLevel, setSelectedSecLevel] = useState('aucun');
   const [isDispoSecoursSec, setIsDispoSecoursSec] = useState(false);
 
   const officialCategories = useMemo(() => sanitizeCastingCategories(customCategories), [customCategories]);
+  const effectiveSpecialtiesMap = useMemo(() => {
+    if (specialtiesMap && Object.keys(specialtiesMap).length > 0) return specialtiesMap;
+    return resolvePupitreSpecialtiesMap(associationSettings || {});
+  }, [specialtiesMap, associationSettings]);
+
+  const computeRolesForNewPrimary = (targetPupitre) => {
+    const existing = readMemberPupitreRoles(member, targetPupitre, effectiveSpecialtiesMap);
+    return existing.length > 0
+      ? existing
+      : getInitialRolesOnMemberValidation(targetPupitre, effectiveSpecialtiesMap);
+  };
 
   // Synchronisation des valeurs initiales au montage / ouverture
   useEffect(() => {
     if (member && isOpen) {
       const initMain = resolvePupitreForInstrument(member.instrumentPrincipal || member.instrument) || '';
-      setSelectedPupitre(initMain === 'En attente' ? '' : initMain);
+      const cleanMain = initMain === 'En attente' ? '' : initMain;
+      setSelectedPupitre(cleanMain);
       setSelectedLevel(normalizeCastingLevelValue(member.niveauMusique || member.niveau || 'aucun', officialCategories, false));
 
       const secoursList = member.dispoSecoursInstruments || [];
       const legacySecours = member.disponibleSecours && !member.dispoSecoursInstruments;
       setIsDispoSecours(secoursList.includes(initMain) || legacySecours);
 
-      // Compétences Alfaia
-      let voices = member.competencesAlfaia;
-      if (!Array.isArray(voices) || voices.length === 0) {
-        voices = ['marcante'];
-      }
-      setSelectedAlfaiaVoices(voices);
-
-      // Attribution Caixas
-      setSelectedCaixasAttribution(member.attributionCaixas || 'caixa');
+      const storedMainRoles = readMemberPupitreRoles(member, cleanMain, effectiveSpecialtiesMap);
+      setPrimaryRoles(storedMainRoles.length > 0
+        ? storedMainRoles
+        : (member.isNew ? getInitialRolesOnMemberValidation(cleanMain, effectiveSpecialtiesMap) : []));
 
       // Second instrument
       const initSec = resolvePupitreForInstrument(member.instrumentSecondaire) || '';
-      setSelectedSecInst(initSec === 'En attente' ? '' : initSec);
+      const cleanSec = initSec === 'En attente' ? '' : initSec;
+      setSelectedSecInst(cleanSec);
+      setSecondaryRoles(readMemberPupitreRoles(member, cleanSec, effectiveSpecialtiesMap));
       setSelectedSecLevel(normalizeCastingLevelValue(member.niveauxParInstrument?.[initSec] || 'aucun', officialCategories, false));
       setIsDispoSecoursSec(secoursList.includes(initSec));
     }
-  }, [member, isOpen, resolvePupitreForInstrument, officialCategories]);
+  }, [member, isOpen, resolvePupitreForInstrument, officialCategories, effectiveSpecialtiesMap]);
 
   if (!isOpen || !member) return null;
 
   const memberName = `${member.prenom || ''} ${member.nom || ''}`.trim() || 'Sans Nom';
 
+  const handlePrimaryPupitreChange = (nextPupitre) => {
+    setSelectedPupitre(nextPupitre);
+    setPrimaryRoles(computeRolesForNewPrimary(nextPupitre));
+  };
+
+  const handleSecondaryPupitreChange = (nextSec) => {
+    setSelectedSecInst(nextSec);
+    setSecondaryRoles(readMemberPupitreRoles(member, nextSec, effectiveSpecialtiesMap));
+  };
+
   // Application en 1 clic d'une suggestion de vœu ou de reconduction
   const handleSelectQuickSuggestion = (targetInst) => {
     if (!targetInst) return;
     const resolved = resolvePupitreForInstrument(targetInst) || targetInst;
-    setSelectedPupitre(resolved);
-  };
-
-  const handleToggleVoice = (voice) => {
-    const lower = voice.toLowerCase();
-    setSelectedAlfaiaVoices(prev => {
-      if (prev.includes(lower)) {
-        const next = prev.filter(v => v !== lower);
-        return next.length > 0 ? next : ['marcante'];
-      }
-      return [...prev, lower];
-    });
+    handlePrimaryPupitreChange(resolved);
   };
 
   const handleSubmit = (e) => {
@@ -133,8 +149,8 @@ export default function CastingAssignmentModal({
       instrumentPrincipal: selectedPupitre,
       niveauMusique: selectedLevel,
       dispoSecours: isDispoSecours,
-      competencesAlfaia: selectedAlfaiaVoices,
-      attributionCaixas: selectedCaixasAttribution,
+      primaryRoles,
+      secondaryRoles,
       instrumentSecondaire: selectedSecInst,
       niveauSecondaire: selectedSecLevel,
       dispoSecoursSec: isDispoSecoursSec
@@ -305,7 +321,7 @@ export default function CastingAssignmentModal({
               </label>
               <select
                 value={selectedPupitre}
-                onChange={(e) => setSelectedPupitre(e.target.value)}
+                onChange={(e) => handlePrimaryPupitreChange(e.target.value)}
                 className="theme-input text-xs py-1.5 bg-white dark:bg-black/50 font-bold border-encre-noire/40 w-full"
               >
                 <option value="">-- Aucun / En attente d'orientation --</option>
@@ -356,60 +372,17 @@ export default function CastingAssignmentModal({
             </label>
           )}
 
-          {/* Déclinaison sous-voix Alfaia */}
-          {selectedPupitre.toLowerCase().includes('alfaia') && (
-            <div className="p-2.5 rounded bg-cordel-bg-light/60 dark:bg-white/5 border border-dashed border-cordel-master-dark/20 flex flex-col gap-1.5">
-              <span className="text-[9.5px] font-black uppercase text-cordel-master-dark opacity-80">
-                Voix d'Alfaia maîtrisées :
-              </span>
-              <div className="flex flex-wrap gap-3">
-                {['marcante', 'meião', 'repique'].map(voice => (
-                  <label key={`modal-voice-${voice}`} className="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-cordel-wood">
-                    <input
-                      type="checkbox"
-                      checked={selectedAlfaiaVoices.includes(voice)}
-                      onChange={() => handleToggleVoice(voice)}
-                      className="accent-cordel-wood cursor-pointer"
-                    />
-                    <span className="capitalize">{voice}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Déclinaison Attribution Caixas / Tarol */}
-          {(selectedPupitre.toLowerCase().includes('caixa') || selectedPupitre.toLowerCase().includes('tarol')) && (
-            <div className="p-2.5 rounded bg-cordel-bg-light/60 dark:bg-white/5 border border-dashed border-cordel-master-dark/20 flex flex-col gap-1.5">
-              <span className="text-[9.5px] font-black uppercase text-cordel-master-dark opacity-80">
-                Attribution Caixas :
-              </span>
-              <div className="flex items-center gap-4 text-xs font-bold text-cordel-wood">
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="modalCaixaAttribution"
-                    value="caixa"
-                    checked={selectedCaixasAttribution === 'caixa'}
-                    onChange={() => setSelectedCaixasAttribution('caixa')}
-                    className="accent-cordel-wood cursor-pointer"
-                  />
-                  <span>Caixa</span>
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="modalCaixaAttribution"
-                    value="tarol"
-                    checked={selectedCaixasAttribution === 'tarol'}
-                    onChange={() => setSelectedCaixasAttribution('tarol')}
-                    className="accent-cordel-wood cursor-pointer"
-                  />
-                  <span>Tarol</span>
-                </label>
-              </div>
-            </div>
-          )}
+          {/* Cases à cocher indépendantes dynamiques des sous-rôles (principal + secondaire) */}
+          <MemberInstrumentSpecialtiesBlock
+            primaryPupitre={selectedPupitre}
+            secondaryPupitre={selectedSecInst}
+            specialtiesMap={effectiveSpecialtiesMap}
+            primaryRoles={primaryRoles}
+            secondaryRoles={secondaryRoles}
+            onChangePrimaryRoles={setPrimaryRoles}
+            onChangeSecondaryRoles={setSecondaryRoles}
+            disabled={saving}
+          />
         </div>
 
         {/* 4. Second instrument historique ou d'appoint */}
@@ -423,7 +396,7 @@ export default function CastingAssignmentModal({
             <div className="sm:col-span-2">
               <select
                 value={selectedSecInst}
-                onChange={(e) => setSelectedSecInst(e.target.value)}
+                onChange={(e) => handleSecondaryPupitreChange(e.target.value)}
                 className="theme-input text-xs py-1 bg-white dark:bg-black/50 border-encre-noire/30 w-full"
               >
                 <option value="">-- Aucun second instrument --</option>

@@ -45,7 +45,7 @@ const reunionManagerContent = fs.readFileSync(reunionManagerPath, 'utf-8');
 
 assert(reunionManagerContent.includes('setAudience'), 'ReunionManager doit gérer l\'état audience');
 assert(reunionManagerContent.includes('audience: audience'), 'ReunionManager doit sauvegarder audience lors de la création');
-assert(reunionManagerContent.includes('🔒 CA'), 'ReunionManager doit afficher le badge CA dans la liste des réunions');
+assert(reunionManagerContent.includes('ReunionPrivacyBadge') || reunionManagerContent.includes('🔒 CA'), 'ReunionManager doit afficher le badge de confidentialité / CA dans la liste des réunions');
 
 const useVaralDataPath = path.join(rootDir, 'src/hooks/useVaralData.js');
 assert(fs.existsSync(useVaralDataPath), 'useVaralData.js doit exister');
@@ -54,14 +54,16 @@ const useVaralDataContent = fs.readFileSync(useVaralDataPath, 'utf-8');
 assert(useVaralDataContent.includes('canAccessCa'), 'useVaralData doit calculer canAccessCa pour la restriction de portée');
 assert(useVaralDataContent.includes('isMemberCaOrBureau'), 'useVaralData doit utiliser isMemberCaOrBureau');
 assert(useVaralDataContent.includes('isDocCa && !canAccessCa'), 'Les documents de CA doivent être filtrés au Varal pour les non-membres CA');
-assert(useVaralDataContent.includes('isReunionCa && !canAccessCa'), 'Les réunions virtuelles de CA doivent être filtrées au Varal pour les non-membres CA');
+assert(useVaralDataContent.includes('canUserSeeReunionReportAndAgenda') || useVaralDataContent.includes('isReunionCa && !canAccessCa'), 'Les réunions virtuelles de CA doivent être filtrées au Varal pour les non-membres CA');
 console.log('  ✅ [PASS] Portée CA vs Publique et restrictions d\'audience Varal validées.');
 
 // 4. Vérification de la Compilation et Archivage Varal
 console.log('\n▶️ Test 4 : Compilation et Archivage Varal');
-assert(eventReportContent.includes('audienceLabel'), 'La compilation doit inclure la mention du type de réunion (CA ou Publique)');
-assert(eventReportContent.includes('invitesOuPublicCount: invites'), 'La publication doit enregistrer invitesOuPublicCount dans le document Varal');
-assert(eventReportContent.includes('totalParticipants: totalParticipants'), 'La publication doit enregistrer totalParticipants');
+const reportPublicationPath = path.join(rootDir, 'src/utils/reportPublicationUtils.js');
+const reportPublicationContent = fs.readFileSync(reportPublicationPath, 'utf-8');
+assert(eventReportContent.includes('publishReportDefinitive') && reportPublicationContent.includes('audienceLabel'), 'La compilation doit inclure la mention du type de réunion (CA ou Publique)');
+assert(reportPublicationContent.includes('invitesOuPublicCount: invites'), 'La publication doit enregistrer invitesOuPublicCount dans le document Varal');
+assert(reportPublicationContent.includes('totalParticipants: totalParticipants'), 'La publication doit enregistrer totalParticipants');
 
 const pdfGeneratorPath = path.join(rootDir, 'src/utils/pdfGenerator.js');
 const pdfGeneratorContent = fs.readFileSync(pdfGeneratorPath, 'utf-8');

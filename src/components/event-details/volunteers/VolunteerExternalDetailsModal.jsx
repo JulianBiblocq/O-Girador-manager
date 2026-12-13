@@ -40,7 +40,7 @@ export default function VolunteerExternalDetailsModal({
 
         <div className="p-4 flex flex-col gap-3 max-h-[78vh] overflow-y-auto text-xs">
           {applications.map((app) => {
-            const fullName = `${app.prenom || ''} ${app.nom || ''}`.trim() || 'Bénévole';
+            const fullName = `${app.prenom || ''} ${app.nom || ''}`.trim() || t('eventCommissionsUi.volunteerFallback');
             return (
               <div key={app.id} className="p-3 rounded-lg bg-[var(--cordel-bg)] border border-[var(--theme-border)]/35 flex flex-col gap-2">
                 <div className="flex items-start justify-between gap-2 flex-wrap">

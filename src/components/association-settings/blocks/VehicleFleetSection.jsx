@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import { useTranslation } from '../../LanguageContext';
+import { getCarpoolBulkyTerminology } from '../../../utils/carpoolCascadeUtils';
+import {
+  readProfileTrunkBulkyCapacity,
+  formatBulkyUnit
+} from '../../../utils/carpoolBulkyUtils';
 
 /**
  * Composant : VehicleFleetSection
@@ -13,8 +18,9 @@ import { useTranslation } from '../../LanguageContext';
  * @param {Object} props Propriétés du composant
  * @param {string} props.groupId Identifiant de l'association
  */
-export default function VehicleFleetSection({ groupId }) {
-  const { t } = useTranslation();
+export default function VehicleFleetSection({ groupId, universeId = 'maracatu' }) {
+  const { t, locale } = useTranslation();
+  const bulkyTerm = getCarpoolBulkyTerminology(universeId, locale);
   const [vehiclesList, setVehiclesList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterQuery, setFilterQuery] = useState('');
@@ -59,8 +65,8 @@ export default function VehicleFleetSection({ groupId }) {
     (sum, v) => sum + (Number(v.defaultPassengerSeats) || 0),
     0
   );
-  const totalCapaciteAlfaias = vehiclesList.reduce(
-    (sum, v) => sum + (Number(v.defaultTrunkCapacity) || 0),
+  const totalCapaciteCoffre = vehiclesList.reduce(
+    (sum, v) => sum + readProfileTrunkBulkyCapacity(v, 0),
     0
   );
   const totalAttelages = vehiclesList.filter((v) => v.hasTowHitch === true).length;
@@ -124,10 +130,10 @@ export default function VehicleFleetSection({ groupId }) {
         <div className="bg-cordel-bg-light p-2.5 rounded border border-encre-noire/15 flex flex-col items-center text-center shadow-xs">
           <span className="text-base">🥁</span>
           <span className="text-xs sm:text-sm font-black text-cordel-wood mt-0.5">
-            {loading ? "..." : totalCapaciteAlfaias}
+            {loading ? "..." : totalCapaciteCoffre}
           </span>
           <span className="text-[9px] uppercase font-bold text-cordel-master-dark/70 tracking-wider">
-            {loading ? "..." : t('logistics.kpiCargoVolume', { count: totalCapaciteAlfaias })}
+            {loading ? "..." : t('logistics.kpiCargoVolume', { count: totalCapaciteCoffre, instrument: bulkyTerm.instrumentName.toLowerCase() })}
           </span>
         </div>
 
@@ -159,6 +165,7 @@ export default function VehicleFleetSection({ groupId }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {filteredVehicles.map((member) => {
             const fullName = `${member.prenom || ''} ${member.nom || ''}`.trim() || 'Adhérent';
+            const memberTrunkCap = readProfileTrunkBulkyCapacity(member, 1);
             return (
               <div
                 key={member.id}
@@ -181,7 +188,7 @@ export default function VehicleFleetSection({ groupId }) {
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="text-cordel-wood">🥁</span>
-                      <span>{t('logistics.labelTrunkFuts', { count: member.defaultTrunkCapacity !== undefined ? member.defaultTrunkCapacity : 1 })}</span>
+                      <span>{t('logistics.labelTrunkFuts', { count: memberTrunkCap, instrument: formatBulkyUnit(bulkyTerm, memberTrunkCap) })}</span>
                     </div>
                   </div>
 

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { collection, doc, getDoc, onSnapshot, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import {
   calculateCommissionProgress,
   calculateGlobalCommissionStats,
@@ -11,16 +12,19 @@ import { notifyBudgetApprovalRequest, notifyBudgetVerdict } from '../utils/commi
 import { syncCommissionToVaral } from '../utils/commissionVaralAdapter';
 import { getOrCreateCommissionForumThread } from '../utils/commissionForumAdapter';
 import { syncEventPublicCommissionShifts } from '../services/publicCommissionShiftsSync';
+import { useTranslation } from '../components/LanguageContext';
 
 /** Hook gérant la sous-collection `events/{eventId}/commissions/{commissionId}` et son miroir public. */
-export function useEventCommissions(eventId, eventData = null) {
+export function useEventCommissions(eventId, eventData = null, user = null) {
+  const { t } = useTranslation();
   const [commissions, setCommissions] = useState([]);
   const [loading, setLoading] = useState(Boolean(eventId));
   const [error, setError] = useState(null);
+  const hasAuthOrDemo = () => Boolean(user?.uid || auth?.currentUser?.uid) || isDemoMode();
 
-  // 1. Abonnement temps réel à la sous-collection
+  // 1. Abonnement temps réel à la sous-collection (protégé par garde auth/démo)
   useEffect(() => {
-    if (!eventId) {
+    if (!eventId || !hasAuthOrDemo()) {
       setCommissions([]);
       setLoading(false);
       return;
@@ -41,29 +45,46 @@ export function useEventCommissions(eventId, eventData = null) {
     });
 
     return () => unsubscribe();
-  }, [eventId]);
+  }, [eventId, user?.uid]);
 
   // 2. Progression & statistiques mémoïsées
   const getCommissionProgress = useCallback((comm) => calculateCommissionProgress(comm), []);
   const stats = useMemo(() => calculateGlobalCommissionStats(commissions), [commissions]);
 
-  // 3. Méthodes CRUD + synchronisation automatique du miroir public `publicCommissionShifts`
+  // 3. Méthodes CRUD multi-tenant (`groupId` obligatoire) + miroir public `publicCommissionShifts`
   const addCommission = useCallback(async (targetEventId, commissionData) => {
-    const eid = targetEventId || eventId; if (!eid) throw new Error("ID d'événement manquant");
-    const docRef = await addDoc(collection(db, 'events', eid, 'commissions'), prepareCommissionData(commissionData));
-    await syncEventPublicCommissionShifts(eid); return docRef.id;
-  }, [eventId]);
+    if (!hasAuthOrDemo()) throw new Error('COMMISSION_AUTH_REQUIRED');
+    const eid = targetEventId || eventId;
+    const effectiveGroupId = String(commissionData?.groupId || eventData?.groupId || '').trim();
+    if (!eid) throw new Error(t('eventCommissionsUi.errMissingEventId'));
+    if (!effectiveGroupId) throw new Error('COMMISSION_GROUP_ID_REQUIRED');
+    const payload = prepareCommissionData(commissionData, effectiveGroupId, t);
+    const docRef = await addDoc(collection(db, 'events', eid, 'commissions'), payload);
+    await syncEventPublicCommissionShifts(eid);
+    return docRef.id;
+  }, [eventId, eventData?.groupId, user?.uid]);
 
   const updateCommission = useCallback(async (targetEventId, commissionId, partialData) => {
-    const eid = targetEventId || eventId; if (!eid || !commissionId) throw new Error("Identifiants manquants");
-    await updateDoc(doc(db, 'events', eid, 'commissions', commissionId), { ...partialData, derniereModif: new Date().toISOString() });
+    if (!hasAuthOrDemo()) throw new Error('COMMISSION_AUTH_REQUIRED');
+    const eid = targetEventId || eventId;
+    const effectiveGroupId = String(partialData?.groupId || eventData?.groupId || '').trim();
+    if (!eid || !commissionId) throw new Error(t('eventCommissionsUi.errMissingIds'));
+    if (!effectiveGroupId) throw new Error('COMMISSION_GROUP_ID_REQUIRED');
+    await updateDoc(doc(db, 'events', eid, 'commissions', commissionId), {
+      ...partialData,
+      groupId: effectiveGroupId,
+      derniereModif: new Date().toISOString()
+    });
     await syncEventPublicCommissionShifts(eid);
-  }, [eventId]);
+  }, [eventId, eventData?.groupId, user?.uid]);
 
   const deleteCommission = useCallback(async (targetEventId, commissionId) => {
-    const eid = targetEventId || eventId; if (!eid || !commissionId) throw new Error("Identifiants manquants");
-    await deleteDoc(doc(db, 'events', eid, 'commissions', commissionId)); await syncEventPublicCommissionShifts(eid);
-  }, [eventId]);
+    if (!hasAuthOrDemo()) throw new Error('COMMISSION_AUTH_REQUIRED');
+    const eid = targetEventId || eventId;
+    if (!eid || !commissionId) throw new Error(t('eventCommissionsUi.errMissingIds'));
+    await deleteDoc(doc(db, 'events', eid, 'commissions', commissionId));
+    await syncEventPublicCommissionShifts(eid);
+  }, [eventId, user?.uid]);
 
   const toggleJalonStatus = useCallback(async (targetEventId, commissionId, jalonId) => {
     const eid = targetEventId || eventId;
@@ -81,7 +102,7 @@ export function useEventCommissions(eventId, eventData = null) {
     await updateCommission(eid, commissionId, { budget: updatedBudget });
 
     const effGroupId = meta.groupId || eventData?.groupId;
-    const effEventTitle = meta.eventTitle || eventData?.titre || eventData?.title || 'Événement';
+    const effEventTitle = meta.eventTitle || eventData?.titre || eventData?.title || t('eventCommissionsUi.eventFallback');
     if (effGroupId) {
       notifyBudgetApprovalRequest({ eventId: eid, eventTitle: effEventTitle, commission: { ...comm, budget: updatedBudget }, montantDemande, groupId: effGroupId }).catch((e) => console.warn('Notification arbitrage :', e));
     }
@@ -105,23 +126,23 @@ export function useEventCommissions(eventId, eventData = null) {
     let eid = typeof targetEventId === 'string' && typeof commissionId === 'string' ? targetEventId : eventId;
     let cid = typeof targetEventId === 'string' && typeof commissionId === 'string' ? commissionId : targetEventId;
     let opts = typeof commissionId === 'object' && commissionId !== null ? commissionId : options;
-    if (!eid || !cid) throw new Error("Identifiants eventId et commissionId requis pour publier au Varal");
+    if (!eid || !cid) throw new Error(t('eventCommissionsUi.errVaralMissingIds'));
 
     let comm = commissions.find((c) => c.id === cid);
     if (!comm) {
       const snap = await getDoc(doc(db, 'events', eid, 'commissions', cid));
       if (snap.exists()) comm = { id: snap.id, ...snap.data() };
     }
-    if (!comm) throw new Error(`Commission introuvable : ${cid}`);
+    if (!comm) throw new Error(t('eventCommissionsUi.errCommissionNotFound', { id: cid }));
 
     let ev = eventData;
     if (!ev || !ev.id) {
       const evSnap = await getDoc(doc(db, 'events', eid));
-      ev = evSnap.exists() ? { id: evSnap.id, ...evSnap.data() } : { id: eid, titre: 'Événement' };
+      ev = evSnap.exists() ? { id: evSnap.id, ...evSnap.data() } : { id: eid, titre: t('eventCommissionsUi.eventFallback') };
     }
 
     const effGroupId = String(opts.groupId || ev?.groupId || comm?.groupId || '').trim();
-    if (!effGroupId) throw new Error("Identifiant d'association manquant pour publier au Varal");
+    if (!effGroupId) throw new Error(t('eventCommissionsUi.errVaralMissingGroupId'));
     return await syncCommissionToVaral({ event: ev, commission: comm, referentsNames: opts.referentsNames || [], usersMap: opts.usersMap || {}, groupId: effGroupId });
   }, [eventId, eventData, commissions]);
 
@@ -161,7 +182,7 @@ export function useEventCommissions(eventId, eventData = null) {
     }
 
     const cleanEid = String(targetEid || targetComm.eventId || eventId || '').trim();
-    const cleanTitle = String(targetTitle || eventData?.titre || eventData?.title || 'Événement').trim();
+    const cleanTitle = String(targetTitle || eventData?.titre || eventData?.title || t('eventCommissionsUi.eventFallback')).trim();
     const cleanGroupId = String(opts.groupId || eventData?.groupId || targetComm.groupId || '').trim();
     const channelId = String(opts.channelId || eventData?.forumChannelId || '').trim();
 

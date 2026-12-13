@@ -12,8 +12,6 @@ import { getCarpoolBulkyTerminology } from '../../utils/carpoolCascadeUtils';
 /**
  * Section principale de covoiturage pour un événement.
  * Intègre la jauge proportionnelle, les cartes de véhicules, le retour direct et le fil d'équipage.
- *
- * @param {Object} props
  */
 export default function EventCarpoolSection({
   event, user, profileData: _profileData, isAuthorized,
@@ -25,66 +23,65 @@ export default function EventCarpoolSection({
   showProposerForm, setShowProposerForm, voitureForm, setVoitureForm,
   handleProposerVoiture, reimbursementRule, handleAssignPassenger, handleRemovePassenger, handleSendCarMessage
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [discussionVoitureId, setDiscussionVoitureId] = useState(null);
   const [doitRentrerDirectSearch, setDoitRentrerDirectSearch] = useState(false);
 
   const currentUniverse = (universeId || event?.universeId || event?.universe || _profileData?.universe || 'maracatu').toLowerCase().trim();
-  const terminology = getCarpoolBulkyTerminology(currentUniverse);
+  const terminology = getCarpoolBulkyTerminology(currentUniverse, locale);
 
   const voituresList = event.covoiturage?.voitures || [];
   const gauge = calculateCarpoolGauge(event, voituresList);
-  const isUserChauffeurAnyCar = voituresList.some(v => v.chauffeurId === user?.uid);
+  const isUserChauffeurAnyCar = voituresList.some((v) => v.chauffeurId === user?.uid);
   const isProposerDisabled = !isUserChauffeurAnyCar && !isAuthorized && gauge.isCapacitySufficient;
-  const activeDiscussionVoiture = voituresList.find(v => v.id === discussionVoitureId);
+  const activeDiscussionVoiture = voituresList.find((v) => v.id === discussionVoitureId);
 
   return (
     <>
-      {/* 🚗 Frais de déplacement / Convoi (uniquement pour les administrateurs) */}
       {isAuthorized && (
         <CarpoolAdminRefundPanel
           enableCarpoolReimbursement={enableCarpoolReimbursement}
           distanceKm={event.distanceAllerRetourKm || 0}
           indemniteKm={indemniteKilometrique}
           convoiDrivers={convoiDrivers}
+          groupId={event.groupId || null}
         />
       )}
 
-      {/* 🚗 Convoi & Covoiturage */}
       {event.enableCarpool !== false && (
         <CordelCard variant="default" useExtremeBorder={true} className="py-4 px-5">
           <h4 className="font-bold text-xs uppercase tracking-wider text-cordel-wood border-b border-dashed border-cordel-master-dark/15 pb-1 mb-3">
-            🚗 {t('agenda.carpoolSectionTitle') || "Offres de covoiturage pour ce trajet"} ({t('agenda.departure') || "Départ"} du local)
+            🚗 {t('agenda.carpoolSectionTitle')} ({t('eventCarpoolUi.departureFromLocal', { label: t('agenda.departure') })})
           </h4>
 
-          {/* 📊 Bandeau Jauge Convoi (Demande vs Offre) */}
+          {/* Bandeau Jauge Convoi (Demande vs Offre) */}
           <div className="mb-4 p-2.5 rounded theme-inner-panel flex flex-col sm:flex-row items-center justify-between gap-2 text-xs border border-dashed border-cordel-master-dark/20 text-left">
             <div className="flex items-center gap-2">
               <span className="text-base">📊</span>
               <div>
                 <span className="font-bold text-encre-noire block">
-                  {gauge.offreTransport > 1 
+                  {gauge.offreTransport > 1
                     ? t('agenda.convoyGaugePlural', { offered: gauge.offreTransport, requested: gauge.demandeTransport })
-                    : t('agenda.convoyGauge', { offered: gauge.offreTransport, requested: gauge.demandeTransport })
-                    || `Jauge convoi : ${gauge.offreTransport} place${gauge.offreTransport > 1 ? 's' : ''} offerte${gauge.offreTransport > 1 ? 's' : ''} / ${gauge.demandeTransport} demandée${gauge.demandeTransport > 1 ? 's' : ''}`
-                  }
+                    : t('agenda.convoyGauge', { offered: gauge.offreTransport, requested: gauge.demandeTransport })}
                 </span>
                 <span className="text-[10px] text-encre-noire/70">
                   {gauge.isCapacitySufficient
-                    ? "Capacité suffisante pour les besoins actuels"
+                    ? t('eventCarpoolUi.capacitySufficientShort')
                     : gauge.demandeTransport > gauge.offreTransport
-                      ? (t('agenda.convoyNeedSeats', { count: gauge.demandeTransport - gauge.offreTransport }) || `Besoin d'au moins ${gauge.demandeTransport - gauge.offreTransport} place(s) supplémentaire(s)`)
-                      : "Véhicules prêts"}
+                      ? t('agenda.convoyNeedSeats', { count: gauge.demandeTransport - gauge.offreTransport })
+                      : t('eventCarpoolUi.vehiclesReadyShort')}
                 </span>
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${
                 gauge.isCapacitySufficient
-                  ? "bg-green-100 border-green-400 text-green-800"
-                  : "bg-amber-100 border-amber-400 text-amber-800"
+                  ? 'bg-green-100 border-green-400 text-green-800'
+                  : 'bg-amber-100 border-amber-400 text-amber-800'
               }`}>
-                {gauge.isCapacitySufficient ? "✅ Équilibré" : `⏳ ${t('agenda.badgeSeatsSearched') || "Places recherchées"}`}
+                {gauge.isCapacitySufficient
+                  ? t('eventCarpoolUi.balancedBadge')
+                  : `⏳ ${t('agenda.badgeSeatsSearched')}`}
               </span>
             </div>
           </div>
@@ -92,7 +89,7 @@ export default function EventCarpoolSection({
           {/* Grille des véhicules */}
           <div className="flex flex-col gap-3">
             {voituresList.length === 0 ? (
-              <p className="text-[11px] italic opacity-60 text-left">{t('agenda.carpoolNoOffers') || "Aucune proposition de covoiturage pour le moment."}</p>
+              <p className="text-[11px] italic opacity-60 text-left">{t('agenda.carpoolNoOffers')}</p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {voituresList.map((voiture) => (
@@ -125,7 +122,7 @@ export default function EventCarpoolSection({
             )}
           </div>
 
-          {/* File d'attente "Membres en recherche de place" */}
+          {/* File d'attente des membres en recherche de place */}
           <CarpoolSearchersQueue
             searchers={event.covoiturage?.recherchePlace || []}
             currentUser={user}
@@ -136,7 +133,7 @@ export default function EventCarpoolSection({
             handleAnnulerCherchePlace={handleAnnulerCherchePlace}
           />
 
-          {/* Formulaire "Proposer mon véhicule" */}
+          {/* Formulaire Proposer mon véhicule */}
           <div className="mt-4 pt-4 border-t border-dashed border-cordel-master-dark/15 text-left flex flex-col gap-2">
             {!showProposerForm ? (
               <>
@@ -149,13 +146,13 @@ export default function EventCarpoolSection({
                       ? 'bg-neutral-200 text-neutral-500 border border-neutral-300 opacity-60 cursor-not-allowed shadow-none'
                       : 'theme-bg-ocre text-encre-noire hover:brightness-105 cursor-pointer'
                   }`}
-                  title={isProposerDisabled ? "Capacité de convoi suffisante pour les inscrits actuels." : (t('agenda.carpoolProposeVehicle') || "Proposer mon véhicule")}
+                  title={isProposerDisabled ? t('eventCarpoolUi.capacitySufficientTooltip') : t('agenda.carpoolProposeVehicle')}
                 >
-                  🚗 {t('agenda.carpoolProposeVehicle') || "Je propose mon véhicule"}
+                  🚗 {t('agenda.carpoolProposeVehicle')}
                 </button>
                 {isProposerDisabled && (
                   <p className="text-[10px] italic font-bold text-amber-900 bg-amber-50 border border-dashed border-amber-300 p-2 rounded text-center">
-                    ℹ️ Capacité suffisante ({gauge.offreTransport} places offertes pour {gauge.demandeTransport} demandées). Veuillez compléter les véhicules existants avant d'en ouvrir un nouveau.
+                    ℹ️ {t('eventCarpoolUi.capacitySufficientNotice', { offered: gauge.offreTransport, requested: gauge.demandeTransport })}
                   </p>
                 )}
               </>
@@ -174,7 +171,6 @@ export default function EventCarpoolSection({
         </CordelCard>
       )}
 
-      {/* Modale de discussion d'équipage */}
       {Boolean(activeDiscussionVoiture) && (
         <CarDiscussionModal
           isOpen={Boolean(activeDiscussionVoiture)}

@@ -1,4 +1,6 @@
 import React from 'react';
+import { useTranslation } from '../../LanguageContext';
+import { useTerminologyContext } from '../../TerminologyContext';
 import XiloAvatar from '../../XiloAvatar';
 import StageInstrumentBadges from './StageInstrumentBadges';
 import StageRowToggleButton from './StageRowToggleButton';
@@ -8,22 +10,21 @@ import {
   formatCompactMemberName,
   isRowStaggered
 } from './stageLayoutUtils';
-import { getVoiceLabel } from '../../../constants/nomenclature';
+import { resolveStageTileRoleLabel } from './stageSpecialtyStatsUtils';
 
 /**
- * Composant de rendu de la grille visuelle de la scène
- * Gère l'affichage responsive, le format rectangulaire dense côté adhérent,
- * le nettoyage conditionnel des colonnes vides et de l'avant-scène,
- * l'agencement des rangées en quinconce,
- * et la mise en valeur contrastée du profil connecté.
+ * Composant de rendu de la grille visuelle de la scène.
+ * Gère l'affichage responsive multi-univers, le masquage des colonnes vides côté adhérent,
+ * l'agencement en quinconce et l'affichage dynamique des abréviations de sous-rôles.
  */
 export default function StageVisualGrid({
   layout,
   activePlacements,
   presentMembers,
   currentUserId,
-  groupNomenclature,
-  groupNomenclatureAbbr,
+  specialtiesMap = {},
+  associationPupitres = [],
+  groupId,
   getColorForInstrument,
   isEditingMode,
   readOnly,
@@ -37,22 +38,23 @@ export default function StageVisualGrid({
   onDrop,
   onUnplaceMember,
   onToggleStaggerRow,
-  t,
+  t: externalT,
   onOpenFullscreen,
   isFullscreen = false
 }) {
-  // Détection des danseurs sur scène
+  const { t: ctxT } = useTranslation();
+  const tr = typeof externalT === 'function' ? externalT : ctxT;
+  const { leaderLabel } = useTerminologyContext();
+
   const hasDancers = hasDancersOnStage(activePlacements);
   const showDanceSection = isEditingMode || hasDancers;
 
-  // Calcul des colonnes de percussion visibles (masquage automatique des colonnes vides en mode adhérent)
   const visibleCols = getVisibleStageColumns({
     totalCols: layout.cols || 5,
     activePlacements,
     isEditingMode
   });
 
-  // Calcul des colonnes de danse visibles si l'avant-scène est affichée
   const totalDanceCols = layout.danceCols || 5;
   const occupiedDanceCols = Array.from({ length: totalDanceCols }, (_, i) => i + 1).filter((c) =>
     Object.values(activePlacements).some((pos) => pos.row < 0 && pos.col === c)
@@ -60,65 +62,56 @@ export default function StageVisualGrid({
   const visibleDanceCols = isEditingMode
     ? Array.from({ length: totalDanceCols }, (_, i) => i + 1)
     : occupiedDanceCols.length > 0
-    ? occupiedDanceCols
-    : [1];
+      ? occupiedDanceCols
+      : [1];
 
-  // Formatage du rôle / nuance affiché sur la tuile
-  const getRoleSnippet = (member, pos) => {
-    if (!member) return '';
-    const instLower = (member.instrument || '').toLowerCase();
-    const isAlf = instLower.includes('alfaia');
-    const isCx = instLower.includes('caixa') || instLower.includes('tarol');
-    const assignedVoice = pos?.voice;
+  const getRoleSnippet = (member, pos) =>
+    resolveStageTileRoleLabel({ member, placement: pos, specialtiesMap });
 
-    if (isAlf && assignedVoice) {
-      return `${member.instrument.split(' ')[0]} (${getVoiceLabel(assignedVoice, groupNomenclature, true, groupNomenclatureAbbr)})`;
-    }
-    if (isCx && assignedVoice) {
-      return assignedVoice.toLowerCase() === 'tarol' ? 'Tarol' : 'Caixa';
-    }
-    return member.instrument.split(' ')[0];
-  };
+  const danceLabel = tr('mestre.stageLayout.danceLabel');
+  const youBadge = tr('mestre.stageLayout.youBadge');
 
   return (
     <div
       data-tour="mestre-stage-grid"
       className={`w-full flex flex-col items-center ${isEditingMode ? 'min-w-[500px] max-w-[560px] mx-auto overflow-x-auto pb-4' : 'max-w-[560px] mx-auto'}`}
     >
-      {/* 1. En-tête des pupitres compacts */}
+      {/* 1. Compteurs dynamiques de tous les pupitres placés */}
       <StageInstrumentBadges
         activePlacements={activePlacements}
         presentMembers={presentMembers}
-        groupNomenclature={groupNomenclature}
+        specialtiesMap={specialtiesMap}
+        associationPupitres={associationPupitres}
+        groupId={groupId}
+        getColorForInstrument={getColorForInstrument}
       />
 
       {/* Barre supérieure : repère Avant-scène & Bouton Plein écran */}
       <div className="w-full flex items-center justify-between gap-2 mb-2 px-1">
         <div className="text-[9px] uppercase tracking-wider font-extrabold text-cordel-wood/80 flex items-center gap-1">
           <span>▲</span>
-          <span>{t?.('eventDetails.stageFront') || 'AVANT DE LA SCÈNE (PUBLIC)'}</span>
+          <span>{tr('eventDetails.stageFront')}</span>
           <span>▲</span>
         </div>
 
-        {/* Bouton de zoom / plein écran (affiché uniquement hors modale plein écran) */}
         {!isFullscreen && onOpenFullscreen && (
           <button
             type="button"
             onClick={onOpenFullscreen}
             className="text-[9px] sm:text-[10px] font-black uppercase px-2 py-0.5 rounded border border-encre-noire/30 bg-white/70 dark:bg-black/30 hover:bg-white text-encre-noire shadow-[1px_1px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer flex items-center gap-1 transition-all"
-            title="Ouvrir le plan de scène en plein écran"
+            title={tr('mestre.stageLayout.openFullscreenTitle')}
           >
             <span>🔍</span>
-            <span>{t ? (t('agenda.btnEnlarge') || 'Agrandir') : 'Agrandir'}</span>
+            <span>{tr('agenda.btnEnlarge')}</span>
           </button>
         )}
       </div>
 
-      {/* 2. Zone Avant-scène / Danse (masquée en vue adhérent si aucun danseur placé) */}
+      {/* 2. Zone Avant-scène / Danse */}
       {showDanceSection && (
         <div className="w-full flex flex-col items-center mb-3 select-none bg-cordel-bg-light/20 dark:bg-black/20 p-2 sm:p-2.5 rounded border border-dashed border-cordel-wood/30">
           <span className="text-[8px] uppercase tracking-widest font-black text-cordel-wood mb-1.5 opacity-80">
-            💃 {t ? (t('mestre.stageAreaFrontDance') || 'Avant-scène / Danse') : 'Avant-scène / Danse'}
+            💃 {tr('mestre.stageAreaFrontDance')}
           </span>
           <div className="flex flex-col gap-1.5 w-full items-center">
             {(() => {
@@ -140,7 +133,7 @@ export default function StageVisualGrid({
                         rowIndex={rowVal}
                         isStaggered={isStaggered}
                         onToggle={onToggleStaggerRow}
-                        label={`Danse ${Math.abs(rowVal)}`}
+                        label={tr('mestre.stageLayout.danceRowLabel', { index: Math.abs(rowVal) })}
                       />
                     )}
                     <div
@@ -189,20 +182,20 @@ export default function StageVisualGrid({
                                       ? 'border-2 border-[var(--color-cordel-rouge,#8b2a1a)] ring-2 ring-[var(--color-cordel-rouge,#8b2a1a)]/50 shadow-md font-black z-20 scale-[1.02]'
                                       : 'border-2 border-encre-noire/30 text-encre-noire'
                                     : isEditingMode
-                                    ? 'border border-dashed border-cordel-wood/30 bg-orange-50/10 hover:bg-orange-100/20'
-                                    : 'border border-dashed border-cordel-wood/15 bg-orange-50/5'
+                                      ? 'border border-dashed border-cordel-wood/30 bg-orange-50/10 hover:bg-orange-100/20'
+                                      : 'border border-dashed border-cordel-wood/15 bg-orange-50/5'
                                 }
                                 ${isSelected ? 'ring-2 ring-cordel-wood scale-[1.03] outline-none z-10' : ''}
                                 ${isDragOver ? 'ring-3 ring-[#2d6a4f] bg-emerald-100/70 scale-105 z-20' : ''}
                               `}
                               style={member ? { backgroundColor: getColorForInstrument(member.instrument, 'pastel') } : undefined}
-                              title={member ? `Danse : ${member.name}` : undefined}
+                              title={member ? `${danceLabel} : ${member.name}` : undefined}
                             >
                               {member ? (
                                 <>
                                   {isCurrentUser && (
                                     <span className="absolute -top-1.5 -right-1 px-1 py-0.2 bg-[var(--color-cordel-rouge,#8b2a1a)] text-white text-[7px] font-black rounded-full uppercase tracking-tighter shadow z-30">
-                                      Toi
+                                      {youBadge}
                                     </span>
                                   )}
                                   <XiloAvatar
@@ -215,16 +208,15 @@ export default function StageVisualGrid({
                                     {formatCompactMemberName(member.name)}
                                   </span>
                                   <span className="text-[6px] opacity-75 font-semibold leading-none mt-0.5 uppercase truncate max-w-full">
-                                    Danse
+                                    {danceLabel}
                                   </span>
 
-                                  {/* Bouton de retrait en mode édition */}
                                   {isEditingMode && (
                                     <button
                                       type="button"
                                       onClick={(e) => onUnplaceMember?.(e, member.id)}
                                       className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-red-600 text-white text-[7px] font-black flex items-center justify-center border border-encre-noire shadow hover:bg-red-800 transition-colors cursor-pointer"
-                                      title="Retirer"
+                                      title={tr('mestre.stageLayout.removeMemberTitle')}
                                     >
                                       ✕
                                     </button>
@@ -232,7 +224,7 @@ export default function StageVisualGrid({
                                 </>
                               ) : isEditingMode ? (
                                 <span className="text-cordel-wood/40 text-[9px] font-black leading-none">
-                                  {t ? (t('mestre.btnPlaceCell') || '+ Placer') : '+ Placer'}
+                                  {tr('mestre.btnPlaceCell')}
                                 </span>
                               ) : null}
                             </div>
@@ -248,89 +240,91 @@ export default function StageVisualGrid({
         </div>
       )}
 
-      {/* 3. Case Mestre dédiée, centrée devant la grille */}
+      {/* 3. Case Chef / Direction dédiée, centrée devant la grille */}
       <div className="flex flex-col items-center mb-3 mt-0.5 select-none w-full">
         <span className="text-[8px] uppercase tracking-widest font-black text-cordel-wood mb-1 opacity-80">
-          👑 {t ? (t('agenda.conductorMestre') || "Chef d'orchestre (Mestre)") : "Chef d'orchestre (Mestre)"}
+          👑 {tr('mestre.stageLayout.conductorLabel', { leader: leaderLabel })}
         </span>
         {(() => {
           const cellKey = 'mestre-0-0';
-          const mestreMemberId = Object.keys(activePlacements).find(
+          const leaderMemberId = Object.keys(activePlacements).find(
             (uid) => activePlacements[uid]?.row === 0 && activePlacements[uid]?.col === 0
           );
-          const mestreMember = mestreMemberId ? presentMembers.find((m) => m.id === mestreMemberId) : null;
-          const isSelected = selectedMemberId && selectedMemberId === mestreMemberId;
+          const leaderMember = leaderMemberId ? presentMembers.find((m) => m.id === leaderMemberId) : null;
+          const isSelected = selectedMemberId && selectedMemberId === leaderMemberId;
           const isDragOver = dragOverCellKey === cellKey;
-          const isCurrentUser = Boolean(currentUserId && mestreMemberId === currentUserId);
+          const isCurrentUser = Boolean(currentUserId && leaderMemberId === currentUserId);
 
           return (
             <div
-              draggable={isEditingMode && !!mestreMember}
-              onDragStart={(e) => mestreMember && onDragStart?.(e, mestreMember.id)}
+              draggable={isEditingMode && !!leaderMember}
+              onDragStart={(e) => leaderMember && onDragStart?.(e, leaderMember.id)}
               onDragEnd={onDragEnd}
               onDragOver={(e) => onDragOver?.(e, cellKey)}
               onDragLeave={(e) => onDragLeave?.(e, cellKey)}
               onDrop={(e) => onDrop?.(e, 0, 0)}
-              onClick={() => onCellClick?.(0, 0)}
+              onClick={() => !readOnly && onCellClick?.(0, 0)}
               className={`
                 relative flex flex-col items-center justify-center p-1.5 rounded transition-all text-center
                 ${isEditingMode ? 'w-20 h-20 shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:scale-[1.03]' : 'w-24 h-14 sm:h-16 shadow-sm'}
-                ${mestreMember ? (isEditingMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-default') : isEditingMode ? 'cursor-pointer' : 'cursor-default'}
+                ${leaderMember ? (isEditingMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-default') : isEditingMode ? 'cursor-pointer' : 'cursor-default'}
                 ${
-                  mestreMember
+                  leaderMember
                     ? isCurrentUser
                       ? 'border-2 border-[var(--color-cordel-rouge,#8b2a1a)] ring-2 ring-[var(--color-cordel-rouge,#8b2a1a)]/50 shadow-md font-black z-20'
                       : 'border-double border-4 border-encre-noire/40 text-encre-noire'
                     : isEditingMode
-                    ? 'border-2 border-dashed border-cordel-wood/40 bg-amber-50/20 hover:bg-amber-100/30'
-                    : 'border border-dashed border-cordel-wood/20 bg-amber-50/5'
+                      ? 'border-2 border-dashed border-cordel-wood/40 bg-amber-50/20 hover:bg-amber-100/30'
+                      : 'border border-dashed border-cordel-wood/20 bg-amber-50/5'
                 }
                 ${isSelected ? 'ring-2 ring-cordel-wood scale-[1.03] outline-none z-10' : ''}
                 ${isDragOver ? 'ring-3 ring-[#2d6a4f] bg-emerald-100/70 scale-105 z-20' : ''}
               `}
-              style={mestreMember ? { backgroundColor: getColorForInstrument(mestreMember.instrument, 'pastel') } : undefined}
-              title={mestreMember ? `Mestre : ${mestreMember.name} (${mestreMember.instrument})` : undefined}
+              style={leaderMember ? { backgroundColor: getColorForInstrument(leaderMember.instrument, 'pastel') } : undefined}
+              title={leaderMember ? `${leaderLabel} : ${leaderMember.name} (${leaderMember.instrument})` : undefined}
             >
-              {mestreMember ? (
+              {leaderMember ? (
                 <>
                   {isCurrentUser && (
                     <span className="absolute -top-1.5 -right-1 px-1 py-0.2 bg-[var(--color-cordel-rouge,#8b2a1a)] text-white text-[7px] font-black rounded-full uppercase tracking-tighter shadow z-30">
-                      Toi
+                      {youBadge}
                     </span>
                   )}
                   <XiloAvatar
-                    src={mestreMember.photoURL}
-                    name={mestreMember.name}
+                    src={leaderMember.photoURL}
+                    name={leaderMember.name}
                     size={20}
                     className="pointer-events-none mb-0.5 border border-encre-noire/10"
                   />
                   <span className="text-[8.5px] sm:text-[9.5px] font-black leading-none truncate max-w-full">
-                    {formatCompactMemberName(mestreMember.name)}
+                    {formatCompactMemberName(leaderMember.name)}
                   </span>
                   <span className="text-[6.5px] sm:text-[7.5px] opacity-75 font-semibold leading-none mt-0.5 uppercase truncate max-w-full">
-                    {getRoleSnippet(mestreMember, activePlacements[mestreMember.id])}
+                    {getRoleSnippet(leaderMember, activePlacements[leaderMember.id])}
                   </span>
 
                   {isEditingMode && (
                     <button
                       type="button"
-                      onClick={(e) => onUnplaceMember?.(e, mestreMember.id)}
+                      onClick={(e) => onUnplaceMember?.(e, leaderMember.id)}
                       className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-600 text-white text-[8px] font-black flex items-center justify-center border border-encre-noire shadow hover:bg-red-800 transition-colors cursor-pointer"
-                      title="Retirer le Mestre"
+                      title={tr('mestre.stageLayout.removeLeaderTitle', { leader: leaderLabel })}
                     >
                       ✕
                     </button>
                   )}
                 </>
               ) : isEditingMode ? (
-                <span className="text-cordel-wood/40 text-[10px] font-black leading-none">+ Mestre</span>
+                <span className="text-cordel-wood/40 text-[10px] font-black leading-none">
+                  {tr('mestre.stageLayout.addLeader', { leader: leaderLabel })}
+                </span>
               ) : null}
             </div>
           );
         })()}
       </div>
 
-      {/* 4. Grille des Percussions (adaptée à 100% largeur mobile sans débordement) */}
+      {/* 4. Grille des Percussions */}
       {(() => {
         const rowsCount = layout.rows || 5;
         const percuRowsList = Array.from({ length: rowsCount }, (_, i) => i + 1);
@@ -342,10 +336,7 @@ export default function StageVisualGrid({
         return (
           <div
             className="p-2 sm:p-3.5 border-2 border-encre-noire bg-cordel-bg-light/10 dark:bg-black/15 rounded-[8px_12px_9px_11px] shadow-[inset_2px_2px_5px_rgba(0,0,0,0.15)] relative select-none w-full flex flex-col gap-1.5 sm:gap-2"
-            style={{
-              width: '100%',
-              maxWidth: '560px'
-            }}
+            style={{ width: '100%', maxWidth: '560px' }}
           >
             {percuRowsList.map((row) => {
               const isStaggered = isRowStaggered(row, layout?.staggeredRows);
@@ -356,7 +347,7 @@ export default function StageVisualGrid({
                       rowIndex={row}
                       isStaggered={isStaggered}
                       onToggle={onToggleStaggerRow}
-                      label={`Rang ${row}`}
+                      label={tr('mestre.stageLayout.percussionRowLabel', { index: row })}
                     />
                   )}
                   <div
@@ -400,8 +391,8 @@ export default function StageVisualGrid({
                                   ? 'border-2 border-[var(--color-cordel-rouge,#8b2a1a)] ring-2 ring-[var(--color-cordel-rouge,#8b2a1a)]/50 shadow-md font-black z-20 scale-[1.02]'
                                   : 'border-2 border-encre-noire/30 shadow-[1px_1px_0px_0px_#181716] text-encre-noire'
                                 : isEditingMode
-                                ? 'border-dashed border-encre-noire/15 bg-white/20 dark:bg-black/10 hover:bg-white/40 dark:hover:bg-black/20 hover:scale-[1.01]'
-                                : 'border border-dashed border-encre-noire/10 bg-white/10 dark:bg-black/5'
+                                  ? 'border-dashed border-encre-noire/15 bg-white/20 dark:bg-black/10 hover:bg-white/40 dark:hover:bg-black/20 hover:scale-[1.01]'
+                                  : 'border border-dashed border-encre-noire/10 bg-white/10 dark:bg-black/5'
                             }
                             ${isSelected ? 'ring-2 ring-cordel-wood scale-[1.03] outline-none z-10' : ''}
                             ${isDragOver ? 'ring-3 ring-[#2d6a4f] bg-emerald-100/70 scale-105 z-20' : ''}
@@ -413,7 +404,7 @@ export default function StageVisualGrid({
                             <>
                               {isCurrentUser && (
                                 <span className="absolute -top-1.5 -right-1 px-1 py-0.2 bg-[var(--color-cordel-rouge,#8b2a1a)] text-white text-[7px] font-black rounded-full uppercase tracking-tighter shadow z-30">
-                                  Toi
+                                  {youBadge}
                                 </span>
                               )}
                               <XiloAvatar
@@ -434,7 +425,7 @@ export default function StageVisualGrid({
                                   type="button"
                                   onClick={(e) => onUnplaceMember?.(e, member.id)}
                                   className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-600 text-white text-[8px] font-black flex items-center justify-center border border-encre-noire shadow hover:bg-red-800 transition-colors cursor-pointer"
-                                  title="Retirer ce musicien"
+                                  title={tr('mestre.stageLayout.removeMusicianTitle')}
                                 >
                                   ✕
                                 </button>
@@ -455,7 +446,7 @@ export default function StageVisualGrid({
       })()}
 
       <div className="text-[9px] uppercase tracking-wider font-extrabold text-cordel-wood/80 mt-2">
-        {t?.('eventDetails.stageBack') || '▼ FOND DE LA SCÈNE ▼'}
+        {tr('eventDetails.stageBack')}
       </div>
     </div>
   );

@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../../firebase';
+import { updateAgendaEvent } from '../../../services/agendaEventService';
 import CordelCard from '../../CordelCard';
 import { XiloMegaphone } from '../../XiloIcons';
 import EventBudgetSection from '../EventBudgetSection';
 import ReunionAgendaManager from '../../ReunionAgendaManager';
 import EventReportSection from '../EventReportSection';
-import EventWardrobeSummaryCard from '../EventWardrobeSummaryCard';
 import WorkshopSanctuaryMestreCard from '../WorkshopSanctuaryMestreCard';
-import { isEventStrictlyPassed } from '../../../utils/dateUtils';
 import { useTranslation } from '../../LanguageContext';
 
 export default function TabAdmin({
@@ -24,42 +21,27 @@ export default function TabAdmin({
   const [updatingPublic, setUpdatingPublic] = useState(false);
   const [updatingField, setUpdatingField] = useState(null);
 
-  // Calcul fiable du franchissement de l'événement avec reconstitution du timestamp exact
-  const isEventPassed = isEventStrictlyPassed(event);
-
-  // L'événement comporte des tenues de scène ou est une sortie/prestation
-  const hasCostumes = Boolean(
-    event.tenueRequise ||
-    event.dressCodePercussion ||
-    event.dressCodeDanse ||
-    event.costumeId ||
-    ['prestation', 'concert', 'sortie'].includes(event.type)
-  );
-
   const handleToggleEventField = async (fieldName, currentValue) => {
     if (!event.id || updatingField) return;
     setUpdatingField(fieldName);
     try {
-      const eventRef = doc(db, 'events', event.id);
-      await updateDoc(eventRef, { [fieldName]: !currentValue });
+      await updateAgendaEvent({ eventId: event.id, groupId: event.groupId || profileData?.groupId || '', updates: { [fieldName]: !currentValue } });
     } catch (err) {
       console.error(`TabAdmin - Erreur mise à jour ${fieldName} :`, err);
-      alert("Erreur lors de la mise à jour.");
+      if (typeof onToast === 'function') onToast(tr('agendaToasts.eventUpdateError'));
     } finally {
       setUpdatingField(null);
     }
   };
 
-
   const handleTogglePublic = async () => {
     if (!event.id || updatingPublic) return;
     setUpdatingPublic(true);
     try {
-      const eventRef = doc(db, 'events', event.id);
-      await updateDoc(eventRef, { isPublic: !event.isPublic });
+      await updateAgendaEvent({ eventId: event.id, groupId: event.groupId || profileData?.groupId || '', updates: { isPublic: !event.isPublic } });
     } catch (err) {
       console.error("TabAdmin - Erreur mise à jour visibilité publique :", err);
-      alert("Erreur lors de la mise à jour de la visibilité publique.");
+      if (typeof onToast === 'function') onToast(tr('agendaToasts.publicVisibilityError'));
     } finally {
       setUpdatingPublic(false);
     }
@@ -184,8 +166,8 @@ export default function TabAdmin({
             </span>
             <span className="text-[10px] text-encre-noire/70">
               {event.isPublic 
-                ? (tr('agenda.publicVitrineNotice') || "Cet événement est actuellement visible de tous sur le site vitrine.") 
-                : "Cet événement est interne et réservé aux membres de la troupe."}
+                ? tr('agenda.publicVitrineNotice')
+                : tr('eventDetailsUi.internalEventNotice')}
             </span>
           </div>
           <button
@@ -262,10 +244,10 @@ export default function TabAdmin({
                       ? 'bg-amber-100 text-amber-950 border-amber-500 shadow-xs'
                       : 'bg-neutral-100 text-neutral-400 border-neutral-300'
                   }`}
-                  title="Activer ou désactiver la boîte à photos et le QR Code pour cet événement"
+                  title={tr('eventDetailsUi.togglePhotoBoxTooltip')}
                 >
                   {/* 📸 Boîte Photos */}
-                  <span className="flex items-center gap-1.5">📸 {t('agenda.modulePhotos', 'Boîte Photos')}</span>
+                  <span className="flex items-center gap-1.5">📸 {t('agenda.modulePhotos')}</span>
                   <span className="text-[10px] font-black">{isRecolteActive ? 'ON' : 'OFF'}</span>
                 </button>
               );
@@ -301,7 +283,7 @@ export default function TabAdmin({
               type="button"
               onClick={onOpenQrCodeModal}
               className="text-[10px] font-black uppercase bg-amber-200 text-amber-950 border border-encre-noire px-3 py-1.5 rounded shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] hover:bg-amber-300 cursor-pointer flex items-center gap-1"
-              title="Afficher et imprimer le QR Code de récolte de photos et vidéos"
+              title={tr('eventDetailsUi.printMediaQrTooltip')}
             >
               <span>📷</span>
               <span>{tr('agenda.btnQrMediaPoster') || "QR Code médias & affiche"}</span>
@@ -326,20 +308,20 @@ export default function TabAdmin({
             if (!isRecolteActive) {
               return (
                 <span className="theme-stamp-badge theme-stamp-badge-rouge text-[9px] uppercase tracking-wider font-bold">
-                  ✕ Récolte Désactivée
+                  ✕ {tr('eventDetailsUi.collectionDisabledBadge')}
                 </span>
               );
             }
             if (event.lienDepotMedias) {
               return (
                 <span className="theme-stamp-badge theme-stamp-badge-vert text-[9px] uppercase tracking-wider font-black">
-                  ✓ {tr('agenda.cloudFolderActive') || "Dossier Cloud actif"}
+                  ✓ {tr('agenda.cloudFolderActive')}
                 </span>
               );
             }
             return (
               <span className="theme-stamp-badge theme-stamp-badge-ocre text-[9px] uppercase tracking-wider font-bold">
-                En attente de liaison
+                {tr('eventDetailsUi.pendingLinkBadge')}
               </span>
             );
           })()}
@@ -349,12 +331,12 @@ export default function TabAdmin({
           <div className="flex flex-col gap-1 text-xs">
             <span className="font-extrabold text-encre-noire flex items-center gap-1.5">
               <span>{event.lienDepotMedias ? '📂' : '📁'}</span>
-              <span>{tr('agenda.publicDropFolder') || "Lien de dépôt Cloud (Framaspace, Drive, Dropbox…)"}</span>
+              <span>{tr('agenda.publicDropFolder')}</span>
             </span>
             <p className="text-[11px] text-encre-noire/70">
               {event.lienDepotMedias 
-                ? (tr('agenda.publicDropNotice') || "Ce lien alimente automatiquement le QR-Code et permet aux spectateurs de déposer leurs souvenirs.") 
-                : "Aucun dossier Framaspace créé pour le moment. Vous pouvez le déclencher depuis le Studio Photos."}
+                ? tr('agenda.publicDropNotice')
+                : tr('eventDetailsUi.noFramaspaceFolderHint')}
             </p>
             {event.lienDepotMedias && (
               <span className="text-[10px] font-mono text-cordel-wood break-all">
@@ -369,10 +351,10 @@ export default function TabAdmin({
                 type="button"
                 onClick={onOpenQrCodeModal}
                 className="text-[10px] font-black uppercase bg-amber-300 hover:bg-amber-200 text-encre-noire border border-encre-noire px-3 py-1.5 rounded shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer flex items-center gap-1"
-                title="Afficher et imprimer le QR-Code pour la scène"
+                title={tr('eventDetailsUi.stageQrTooltip')}
               >
                 <span>📱</span>
-                <span>{tr('agenda.btnQrCard') || "Fiche QR Code"}</span>
+                <span>{tr('agenda.btnQrCard')}</span>
               </button>
             )}
 
@@ -381,25 +363,15 @@ export default function TabAdmin({
                 type="button"
                 onClick={() => window.open(event.lienDepotMedias, '_blank', 'noopener,noreferrer')}
                 className="text-[10px] font-black uppercase bg-cordel-bg hover:bg-neutral-100 text-encre-noire border border-encre-noire px-2.5 py-1.5 rounded shadow-[1px_1px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer flex items-center gap-1"
-                title="Ouvrir le dossier Cloud dans un nouvel onglet"
+                title={tr('eventDetailsUi.openCloudNewTabTooltip')}
               >
                 <span>↗</span>
-                <span>{tr('agenda.btnOpenUrl') || "Ouvrir"}</span>
+                <span>{tr('agenda.btnOpenUrl')}</span>
               </button>
             )}
           </div>
         </div>
       </CordelCard>
-
-      {/* 1b. Cockpit Bilan du Vestiaire Post-Événement */}
-      {isEventPassed && hasCostumes && (
-        <EventWardrobeSummaryCard
-          event={event}
-          user={user}
-          profileData={profileData}
-          isAuthorized={isAuthorized}
-        />
-      )}
 
       {/* 2. Trésorerie & Bilan Financier de l'Événement */}
       {(isAuthorized || hasFinanceAccess) && (
@@ -421,7 +393,7 @@ export default function TabAdmin({
         <CordelCard variant="default" useExtremeBorder={true} className="py-4 px-5">
           <h4 className="font-bold text-xs uppercase tracking-wider text-cordel-wood border-b border-dashed border-cordel-master-dark/20 pb-1.5 mb-3 flex items-center gap-1.5">
             <span>📝</span>
-            <span>Ordre du jour & Procès-verbal de réunion</span>
+            <span>{tr('eventDetailsUi.meetingAgendaMinutesTitle')}</span>
           </h4>
           <ReunionAgendaManager 
             event={event}

@@ -14,6 +14,7 @@ import CordelButton from '../CordelButton';
 export function LoginModeToggleTabs({
   isSignUpMode,
   isQrLoginMode,
+  isResetPasswordMode = false,
   onSelectSignIn,
   onSelectSignUp
 }) {
@@ -23,7 +24,7 @@ export function LoginModeToggleTabs({
         type="button"
         onClick={onSelectSignIn}
         className={`flex-1 py-2.5 px-2 text-[11px] sm:text-xs font-black uppercase tracking-wider rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-          !isSignUpMode && !isQrLoginMode
+          !isSignUpMode && !isQrLoginMode && !isResetPasswordMode
             ? 'bg-[var(--color-cordel-rouge,#8b2a1a)] text-white shadow-[1px_1px_0px_0px_var(--theme-shadow-color,#181716)]'
             : 'text-[var(--color-cordel-rouge,#8b2a1a)]/85 hover:text-[var(--color-cordel-rouge,#8b2a1a)] hover:bg-[var(--cordel-paper,#fef3c7)]'
         }`}
@@ -35,7 +36,7 @@ export function LoginModeToggleTabs({
         type="button"
         onClick={onSelectSignUp}
         className={`flex-1 py-2.5 px-2 text-[11px] sm:text-xs font-black uppercase tracking-wider rounded transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-          isSignUpMode && !isQrLoginMode
+          isSignUpMode && !isQrLoginMode && !isResetPasswordMode
             ? 'bg-[var(--color-cordel-vert,#2d6a4f)] text-white shadow-[1px_1px_0px_0px_var(--theme-shadow-color,#181716)]'
             : 'text-[var(--color-cordel-rouge,#8b2a1a)]/85 hover:text-[var(--color-cordel-rouge,#8b2a1a)] hover:bg-[var(--cordel-paper,#fef3c7)]'
         }`}

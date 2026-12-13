@@ -1,9 +1,8 @@
-import React, { useState, useMemo } from 'react';
-import { signInWithPopup, signInWithRedirect, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
+import React, { useState, useMemo, useEffect } from 'react';
+import { signInWithPopup, signInWithRedirect, getRedirectResult, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { auth, db, googleProvider } from '../firebase';
 import LayoutShell from './LayoutShell';
 import CordelCard from './CordelCard';
-import CordelButton from './CordelButton';
 import { useTranslation } from './LanguageContext';
 import { XiloCaixa } from './XiloIcons';
 import QrCodeLogin from './auth/QrCodeLogin';
@@ -12,11 +11,13 @@ import { canonicalizeGroupId, resolveCanonicalGroupFromFirestore } from '../util
 import GroupSelectorStep from './auth/GroupSelectorStep';
 import LoginActiveTenantBadge from './auth/LoginActiveTenantBadge';
 import RegisterForm from './auth/RegisterForm';
-import { InAppBrowserHelpBanner, AuthAssistanceBannerCard } from './auth/LoginAssistanceBanners';
+import PasswordResetPanel from './auth/PasswordResetPanel';
+import { InAppBrowserHelpBanner } from './auth/LoginAssistanceBanners';
 import { LoginModeToggleTabs, LoginGoogleSection, LoginQrCodeActionButton } from './auth/LoginModeHeaderAndActions';
 import { formatFirebaseAuthError } from '../utils/authErrorUtils';
-
-const syncAuthLocale = (authInstance, lang) => { if (authInstance) authInstance.languageCode = lang || 'fr'; };
+import { requestPasswordResetViaBrevo } from '../services/memberAccessService';
+import { buildLoginBrandingStyle, LoginErrorBanner } from './auth/LoginErrorBanner';
+import LoginEmailForm from './auth/LoginEmailForm';
 
 export default function Login({ branding, associationName = '', onSuccess, onGroupChange }) {
   const { t, locale } = useTranslation();
@@ -51,7 +52,8 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
+    const url = new URL(window.location.href);
+    const params = url.searchParams;
     const rawGroup = params.get('groupe') || params.get('group') || params.get('assoc') || params.get('tenant');
     if (rawGroup && rawGroup.trim()) {
       resolveCanonicalGroupFromFirestore(db, rawGroup.trim()).then((res) => {
@@ -61,6 +63,14 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
         if (onGroupChange) onGroupChange(target);
       }).catch(() => {});
     }
+
+    // Nettoyage des paramètres d'activation (?email, ?mode, ?signup, ?inscription) tout en conservant ?groupe=...
+    const keysToStrip = ['email', 'mode', 'signup', 'inscription'];
+    if (keysToStrip.some((k) => params.has(k))) {
+      keysToStrip.forEach((k) => params.delete(k));
+      const nextSearch = params.toString();
+      window.history.replaceState({}, document.title, url.pathname + (nextSearch ? `?${nextSearch}` : '') + url.hash);
+    }
   }, [setManualGroupId, onGroupChange]);
 
   const searchParams = useMemo(() => (typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams()), []);
@@ -68,6 +78,7 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
     const m = searchParams.get('mode'), s = searchParams.get('signup'), i = searchParams.get('inscription');
     return m === 'signup' || m === 'register' || s === '1' || s === 'true' || i === '1' || i === 'true';
   }, [searchParams]);
+  const initialEmailParam = useMemo(() => (searchParams.get('email') || '').trim().toLowerCase(), [searchParams]);
 
   const isInAppBrowser = useMemo(() => {
     if (typeof window === 'undefined') return false;
@@ -76,24 +87,47 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
       || /GSA\/|Gmail/i.test(ua) || (/Android/i.test(ua) && /wv/i.test(ua)) || (/iPhone|iPod|iPad/i.test(ua) && !/Safari/i.test(ua));
   }, []);
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmailParam);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSignUpMode, setIsSignUpMode] = useState(initialSignUpMode);
   const [isResetPasswordMode, setIsResetPasswordMode] = useState(false);
   const [isQrLoginMode, setIsQrLoginMode] = useState(false);
-  const [resetSent, setResetSent] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [inAppDismissed, setInAppDismissed] = useState(false);
   const [googleNotice, setGoogleNotice] = useState(null);
   const [authAssistanceBanner, setAuthAssistanceBanner] = useState(null);
   const [resetConfirmationEmail, setResetConfirmationEmail] = useState(null);
+  const [resetError, setResetError] = useState('');
+  const [authErrorMessage, setAuthErrorMessage] = useState('');
+
+  // Résolution du retour OAuth après signInWithRedirect (Google)
+  useEffect(() => {
+    let cancelled = false;
+    getRedirectResult(auth)
+      .then((result) => {
+        if (!cancelled && result?.user && onSuccess) {
+          onSuccess();
+        }
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.warn("Login - Erreur retour signInWithRedirect Google :", error?.code, error?.message);
+        const msg = formatFirebaseAuthError(error, t, false);
+        if (msg) setAuthErrorMessage(msg);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [onSuccess, t]);
 
   const handleSwitchToLogin = (targetEmail, assistanceData = null) => {
     if (targetEmail) setEmail(targetEmail);
     setIsSignUpMode(false);
     setGoogleNotice(null);
     setResetConfirmationEmail(null);
+    setResetError('');
+    setAuthErrorMessage('');
     if (assistanceData) setAuthAssistanceBanner(assistanceData);
   };
 
@@ -102,13 +136,20 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
     if (!cleanEmail) return;
 
     setAuthLoading(true);
+    setResetError('');
     try {
-      syncAuthLocale(auth, locale);
-      await sendPasswordResetEmail(auth, cleanEmail);
+      await requestPasswordResetViaBrevo({
+        email: cleanEmail,
+        groupId: activeGroupId || '',
+        locale: locale || 'fr'
+      });
       setResetConfirmationEmail(cleanEmail);
     } catch (err) {
-      console.error("Login - Erreur réinitialisation rapide :", err);
-      alert(getAuthErrorMessage(err));
+      console.error("Login - Erreur réinitialisation rapide Brevo :", err);
+      setResetError(
+        t('login.resetRequestError') ||
+          "Impossible de contacter le serveur pour le moment. Vérifiez votre connexion et réessayez."
+      );
     } finally {
       setAuthLoading(false);
     }
@@ -142,7 +183,7 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
         setIsSignUpMode(true);
         setAuthAssistanceBanner(null);
       } else {
-        alert(getAuthErrorMessage(createErr));
+        setAuthErrorMessage(getAuthErrorMessage(createErr));
       }
     } finally {
       setAuthLoading(false);
@@ -153,10 +194,12 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
 
   const handleGoogleRedirectLogin = async () => {
     setAuthLoading(true);
+    setAuthErrorMessage('');
     try {
       await signInWithRedirect(auth, googleProvider);
     } catch (err) {
       console.warn("Login - Erreur signInWithRedirect Google :", err);
+      setAuthErrorMessage(getAuthErrorMessage(err));
       setAuthLoading(false);
     }
   };
@@ -164,6 +207,7 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
   const handleLogin = async () => {
     setAuthLoading(true);
     setGoogleNotice(null);
+    setAuthErrorMessage('');
     try {
       // Connect purely via popup to bypass sessionStorage partitioning on modern mobile browsers/PWAs
       await signInWithPopup(auth, googleProvider);
@@ -194,7 +238,7 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
       }
       console.error("Erreur de connexion :", error);
       const msg = getAuthErrorMessage(error);
-      if (msg) alert(msg);
+      if (msg) setAuthErrorMessage(msg);
     } finally {
       setAuthLoading(false);
     }
@@ -208,6 +252,7 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
     setAuthLoading(true);
     setAuthAssistanceBanner(null);
     setResetConfirmationEmail(null);
+    setAuthErrorMessage('');
 
     try {
       if (isSignUpMode) {
@@ -233,53 +278,18 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
           isGoogleCandidate: cleanEmail.endsWith('@gmail.com') || cleanEmail.endsWith('@googlemail.com')
         });
       } else {
-        alert(getAuthErrorMessage(error));
+        setAuthErrorMessage(getAuthErrorMessage(error));
       }
     } finally {
       setAuthLoading(false);
     }
   };
 
-  const handlePasswordReset = async (e) => {
-    e.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail) return;
-
-    setAuthLoading(true);
-    setResetSent(false);
-    try {
-      auth.languageCode = locale || 'fr';
-      await sendPasswordResetEmail(auth, cleanEmail);
-      setResetSent(true);
-    } catch (error) {
-      console.error("Erreur de réinitialisation du mot de passe :", error);
-      alert(getAuthErrorMessage(error));
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
-  const brandingStyle = branding?.colors ? {
-    '--cordel-bg': branding.colors.background,
-    '--cordel-bg-light-color': branding.colors.background,
-    '--color-cordel-bg-light': branding.colors.background,
-
-    '--cordel-text': branding.colors.text,
-    '--color-encre-noire': branding.colors.text,
-    '--encre-noire': branding.colors.text,
-    '--cordel-border': branding.colors.text,
-
-    '--color-cordel-ocre': branding.colors.primary,
-    '--cordel-ocre': branding.colors.primary,
-    '--cordel-wood': branding.colors.primary,
-
-    '--color-cordel-vert': branding.colors.secondary,
-    '--cordel-vert': branding.colors.secondary
-  } : {};
+  const brandingStyle = buildLoginBrandingStyle(branding);
 
   return (
     <div style={brandingStyle} className="min-h-screen flex flex-col w-full force-light-theme">
-      <LayoutShell forceLight={true}>
+      <LayoutShell logoUrl={branding?.logoUrl} associationName={associationName} forceLight={true}>
         <div className="flex-1 flex flex-col justify-center items-center py-12">
           <CordelCard variant="default" useExtremeBorder={true} className="w-full text-center py-8">
             {/* Handcrafted circular print logo container */}
@@ -313,61 +323,22 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
             <LoginModeToggleTabs
               isSignUpMode={isSignUpMode}
               isQrLoginMode={isQrLoginMode}
-              onSelectSignIn={() => { setIsSignUpMode(false); setIsQrLoginMode(false); setIsResetPasswordMode(false); setGoogleNotice(null); setAuthAssistanceBanner(null); setResetConfirmationEmail(null); }}
-              onSelectSignUp={() => { setIsSignUpMode(true); setIsQrLoginMode(false); setIsResetPasswordMode(false); setGoogleNotice(null); setAuthAssistanceBanner(null); setResetConfirmationEmail(null); }}
+              isResetPasswordMode={isResetPasswordMode}
+              onSelectSignIn={() => { setIsSignUpMode(false); setIsQrLoginMode(false); setIsResetPasswordMode(false); setGoogleNotice(null); setAuthAssistanceBanner(null); setResetConfirmationEmail(null); setResetError(''); setAuthErrorMessage(''); }}
+              onSelectSignUp={() => { setIsSignUpMode(true); setIsQrLoginMode(false); setIsResetPasswordMode(false); setGoogleNotice(null); setAuthAssistanceBanner(null); setResetConfirmationEmail(null); setResetError(''); setAuthErrorMessage(''); }}
             />
 
+            <LoginErrorBanner message={authErrorMessage} onDismiss={() => setAuthErrorMessage('')} />
+
             {isResetPasswordMode ? (
-              <div className="flex flex-col gap-4 text-left">
-                <p className="text-sm leading-relaxed text-cordel-master-dark/80 px-2 text-center">
-                  {t('login.resetPasswordDesc')}
-                </p>
-
-                {resetSent ? (
-                  <div className="p-3 bg-cordel-bg-light border-2 border-encre-noire rounded text-xs font-bold text-cordel-wood text-center my-2 shadow-[2px_2px_0px_0px_#181716]">
-                    ✓ {t('login.resetEmailSent')}
-                  </div>
-                ) : (
-                  <form onSubmit={handlePasswordReset} className="flex flex-col gap-3">
-                    <div className="flex flex-col gap-1">
-                      <label className="text-[9px] uppercase font-extrabold tracking-wider text-cordel-master-dark">
-                        {t('login.email')}
-                      </label>
-                      <input 
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        disabled={authLoading}
-                        className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light"
-                        placeholder="nom@exemple.com"
-                      />
-                    </div>
-
-                    <CordelButton 
-                      variant="ocre" 
-                      useExtremeBorder={true} 
-                      disabled={authLoading || !email.trim()}
-                      className="w-full py-2.5 mt-2 font-bold uppercase text-xs tracking-wider"
-                    >
-                      {authLoading ? t('common.loading') : t('login.sendResetLink')}
-                    </CordelButton>
-                  </form>
-                )}
-
-                <div className="text-center mt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsResetPasswordMode(false);
-                      setResetSent(false);
-                    }}
-                    className="text-[10px] font-bold text-cordel-wood hover:underline cursor-pointer"
-                  >
-                    ← {t('login.backToLogin')}
-                  </button>
-                </div>
-              </div>
+              <PasswordResetPanel
+                email={email}
+                onEmailChange={setEmail}
+                groupId={activeGroupId || ''}
+                locale={locale || 'fr'}
+                onBackToLogin={() => setIsResetPasswordMode(false)}
+                onGoogleLogin={handleLogin}
+              />
             ) : isQrLoginMode ? (
               <div className="flex flex-col items-center">
                 <QrCodeLogin onSuccess={onSuccess} />
@@ -436,95 +407,34 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
                         />
                       </>
                     ) : (
-                      /* Formulaire de connexion classique */
-                      <form onSubmit={handleEmailAuth} className="flex flex-col gap-3 text-left">
-                        <div className="flex flex-col gap-1">
-                          <label className="text-[9px] uppercase font-extrabold tracking-wider text-cordel-master-dark">
-                            {t('login.email')} <span className="text-red-600">*</span>
-                          </label>
-                          <input 
-                            type="email"
-                            required
-                            value={email}
-                            onChange={(e) => {
-                              setEmail(e.target.value);
-                              if (authAssistanceBanner) setAuthAssistanceBanner(null);
-                            }}
-                            disabled={authLoading}
-                            className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light"
-                            placeholder="nom@exemple.com"
-                            autoComplete="email"
-                          />
-                        </div>
-
-                        <div className="flex flex-col gap-1">
-                          <div className="flex justify-between items-center">
-                            <label className="text-[9px] uppercase font-extrabold tracking-wider text-cordel-master-dark">
-                              {t('login.password')} <span className="text-red-600">*</span>
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setIsResetPasswordMode(true);
-                                setResetSent(false);
-                              }}
-                              className="text-[9px] font-bold text-cordel-master-dark/70 hover:text-cordel-wood hover:underline cursor-pointer"
-                            >
-                              {t('login.forgotPassword') || "Mot de passe oublié ?"}
-                            </button>
-                          </div>
-                          <div className="relative flex items-center">
-                            <input 
-                              type={showPassword ? "text" : "password"}
-                              required
-                              value={password}
-                              onChange={(e) => {
-                                setPassword(e.target.value);
-                                if (authAssistanceBanner) setAuthAssistanceBanner(null);
-                              }}
-                              disabled={authLoading}
-                              className="theme-input text-xs font-bold py-1.5 pr-10 bg-cordel-bg-light w-full"
-                              placeholder="******"
-                              autoComplete="current-password"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowPassword(!showPassword)}
-                              className="absolute right-2 text-stone-600 hover:text-black p-1 cursor-pointer select-none text-sm transition-transform active:scale-90"
-                              title={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-                              aria-label="Afficher ou masquer le mot de passe"
-                            >
-                              {showPassword ? "🙈" : "👁️"}
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Encart d'assistance intelligente zéro-friction */}
-                        <AuthAssistanceBannerCard
-                          banner={authAssistanceBanner}
-                          password={password}
-                          authLoading={authLoading}
-                          resetConfirmationEmail={resetConfirmationEmail}
-                          onClose={() => setAuthAssistanceBanner(null)}
-                          onQuickActivation={handleQuickAccountActivation}
-                          onInstantReset={handleInstantPasswordReset}
-                          onGoogleLogin={handleLogin}
-                        />
-
-                        <CordelButton 
-                          variant="default" 
-                          useExtremeBorder={true} 
-                          disabled={authLoading || !email.trim() || !password.trim()}
-                          className="w-full py-3 mt-2 font-black uppercase text-xs tracking-wider shadow-sm"
-                        >
-                          {authLoading 
-                            ? (t('common.loading') || "Chargement...") 
-                            : (t('login.loginBtn') || "🔑 SE CONNECTER")}
-                        </CordelButton>
-
-                        {/* Accès permanent en 1 clic à la connexion par QR Code */}
-                        <LoginQrCodeActionButton onOpenQrLogin={() => setIsQrLoginMode(true)} />
-                      </form>
+                      <LoginEmailForm
+                        t={t}
+                        email={email}
+                        password={password}
+                        showPassword={showPassword}
+                        authLoading={authLoading}
+                        authAssistanceBanner={authAssistanceBanner}
+                        resetConfirmationEmail={resetConfirmationEmail}
+                        resetError={resetError}
+                        onEmailChange={(val) => {
+                          setEmail(val);
+                          if (authAssistanceBanner) setAuthAssistanceBanner(null);
+                          if (authErrorMessage) setAuthErrorMessage('');
+                        }}
+                        onPasswordChange={(val) => {
+                          setPassword(val);
+                          if (authAssistanceBanner) setAuthAssistanceBanner(null);
+                          if (authErrorMessage) setAuthErrorMessage('');
+                        }}
+                        onToggleShowPassword={() => setShowPassword(!showPassword)}
+                        onOpenResetMode={() => { setIsResetPasswordMode(true); setResetError(''); setAuthErrorMessage(''); }}
+                        onCloseAssistanceBanner={() => setAuthAssistanceBanner(null)}
+                        onQuickActivation={handleQuickAccountActivation}
+                        onInstantReset={handleInstantPasswordReset}
+                        onGoogleLogin={handleLogin}
+                        onOpenQrLogin={() => setIsQrLoginMode(true)}
+                        onSubmit={handleEmailAuth}
+                      />
                     )}
                   </>
                 )}

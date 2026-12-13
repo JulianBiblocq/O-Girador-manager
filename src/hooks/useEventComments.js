@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { collection, onSnapshot, addDoc, deleteDoc, doc, serverTimestamp, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { sendEventDiscussionNotifications } from '../services/notificationService';
+import { useTranslation } from '../components/LanguageContext';
 
 /**
  * Hook useEventComments
@@ -9,12 +11,16 @@ import { sendEventDiscussionNotifications } from '../services/notificationServic
  * l'ajout de nouveaux commentaires et le déclenchement des notifications (Cloche 🔔 + Push).
  */
 export function useEventComments(eventId, user, profileData, event) {
+  const { t } = useTranslation();
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(Boolean(eventId));
   const [sending, setSending] = useState(false);
 
+  const canQueryComments = Boolean(user?.uid || auth?.currentUser?.uid) || isDemoMode();
+
   useEffect(() => {
-    if (!eventId) {
+    if (!eventId || !canQueryComments) {
+      setLoading(false);
       return;
     }
 
@@ -55,24 +61,24 @@ export function useEventComments(eventId, user, profileData, event) {
     );
 
     return () => unsubscribe();
-  }, [eventId]);
+  }, [eventId, canQueryComments]);
 
   const addComment = async (texte) => {
-    if (!eventId || !texte || !texte.trim() || !user) return;
+    if (!eventId || !texte || !texte.trim() || !user || !canQueryComments) return;
 
     setSending(true);
     const cleanText = texte.trim();
     const authorName =
       `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() ||
       profileData?.surnom ||
-      'Membre';
+      t('eventCarpoolUi.memberFallback');
     const authorPhoto = profileData?.photoURL || user.photoURL || null;
     const nowIso = new Date().toISOString();
 
     try {
       const rawGroupId = profileData?.groupId || user?.groupId || event?.groupId;
       if (!rawGroupId || typeof rawGroupId !== 'string' || !rawGroupId.trim()) {
-        throw new Error("Impossible d'ajouter un commentaire : groupId introuvable dans le profil utilisateur.");
+        throw new Error(t('eventAgendaExtraUi.commentGroupIdMissingError'));
       }
       const effectiveGroupId = rawGroupId.trim().toLowerCase();
 
@@ -105,7 +111,7 @@ export function useEventComments(eventId, user, profileData, event) {
           }
         }
         await sendEventDiscussionNotifications({
-          event: fullEvent || { id: eventId, titre: event?.titre || 'Événement', groupId: effectiveGroupId },
+          event: fullEvent || { id: eventId, titre: event?.titre || t('eventCommissionsUi.eventFallback'), groupId: effectiveGroupId },
           authorName,
           text: cleanText,
           currentUserId: user.uid,
@@ -123,7 +129,7 @@ export function useEventComments(eventId, user, profileData, event) {
   };
 
   const deleteComment = async (commentId) => {
-    if (!eventId || !commentId) return;
+    if (!eventId || !commentId || !canQueryComments) return;
     try {
       const commentRef = doc(db, 'events', eventId, 'comments', commentId);
       await deleteDoc(commentRef);

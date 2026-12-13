@@ -3,7 +3,7 @@ import CordelCard from '../CordelCard';
 import { useTranslation } from '../LanguageContext';
 
 /**
- * Volet 2 : Tableau des procès-verbaux et comptes-rendus de réunions classés par date décroissante
+ * Volet 2 : Tableau des procès-verbaux et comptes-rendus de réunions classés par date décroissante.
  */
 export default function ReunionsPvTable({
   reunions = [],
@@ -17,7 +17,7 @@ export default function ReunionsPvTable({
     <CordelCard variant="default" useExtremeBorder={false} className="p-4 flex flex-col gap-3">
       {reunions.length === 0 ? (
         <div className="text-center py-8 text-xs font-bold text-cordel-master-dark/60">
-          Aucun compte-rendu ou procès-verbal enregistré.
+          {t('lot2.secretariatUi.noReunionsPv')}
         </div>
       ) : (
         <div className="w-full overflow-x-auto">
@@ -38,19 +38,21 @@ export default function ReunionsPvTable({
                 return (
                   <tr key={reunion.id} className="hover:bg-cordel-bg/40 transition-colors">
                     <td className="px-3 py-2 text-encre-noire">
-                      <span className="font-bold">{reunion.titre || "Réunion sans titre"}</span>
+                      <span className="font-bold">{reunion.titre || t('lot2.secretariatUi.untitledMeeting')}</span>
                       {reunion.lieu && <span className="text-[10px] text-encre-noire/60 block">📍 {reunion.lieu}</span>}
                     </td>
                     <td className="px-3 py-2 font-bold text-encre-noire whitespace-nowrap">
-                      {reunion.date ? new Date(reunion.date).toLocaleDateString('fr-FR') : "Date inconnue"}
+                      {reunion.date ? new Date(reunion.date).toLocaleDateString('fr-FR') : t('lot2.secretariatUi.unknownDate')}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
-                      <span className={`px-2 py-0.5 text-[8.5px] font-black uppercase rounded-full border ${
-                        isPublished
-                          ? 'bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border-[var(--color-cordel-vert)]/40'
-                          : 'bg-amber-100 text-amber-900 border-amber-800/40'
-                      }`}>
-                        {isPublished ? "✓ Validé" : "📝 En rédaction"}
+                      <span
+                        className={`px-2 py-0.5 text-[8.5px] font-black uppercase rounded-full border ${
+                          isPublished
+                            ? 'bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border-[var(--color-cordel-vert)]/40'
+                            : 'bg-amber-100 text-amber-900 border-amber-800/40'
+                        }`}
+                      >
+                        {isPublished ? t('lot2.secretariatUi.statusValidated') : t('lot2.secretariatUi.statusDrafting')}
                       </span>
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap space-x-1.5">
@@ -58,7 +60,7 @@ export default function ReunionsPvTable({
                         type="button"
                         onClick={() => onOpenPv(reunion)}
                         className="px-2 py-0.5 text-[9px] font-black uppercase rounded bg-cordel-bg border border-encre-noire shadow-2xs hover:bg-white cursor-pointer"
-                        title="Ouvrir le compte-rendu dans Organizador"
+                        title={t('lot2.secretariatUi.openInAppTitle')}
                       >
                         📜 {t('secretariatDocs.btnPreview')}
                       </button>
@@ -67,17 +69,17 @@ export default function ReunionsPvTable({
                           type="button"
                           onClick={() => window.open(reunion.compteRenduPdfUrl || reunion.fileUrl, '_blank', 'noopener,noreferrer')}
                           className="px-2 py-0.5 text-[9px] font-black uppercase rounded bg-amber-100 text-amber-950 border border-amber-800/50 shadow-2xs hover:bg-amber-200 cursor-pointer"
-                          title="Télécharger le fichier PDF du PV"
+                          title={t('lot2.secretariatUi.downloadPdfTitle')}
                         >
                           ⬇️ {t('secretariatDocs.btnPdf')}
                         </button>
                       )}
-                      {canDelete && onDeleteReunion && (
+                      {canDelete && onDeleteReunion && Boolean(reunion.rawDoc) && (
                         <button
                           type="button"
                           onClick={() => onDeleteReunion(reunion)}
                           className="px-2 py-0.5 text-[9px] font-black uppercase rounded bg-red-100 text-red-900 border border-red-900 shadow-2xs hover:bg-red-200 cursor-pointer"
-                          title="Supprimer ce compte-rendu"
+                          title={t('lot2.secretariatUi.deletePvTitle')}
                         >
                           🗑️
                         </button>

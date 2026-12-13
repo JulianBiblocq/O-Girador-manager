@@ -63,6 +63,7 @@ export default function useVaralData({
   const [instrumentModels, setInstrumentModels] = useState([]);
   const [allEventsMap, setAllEventsMap] = useState({});
   const [pinnedWeeklyDocId, setPinnedWeeklyDocId] = useState(null);
+  const [varalNotice, setVaralNotice] = useState(null);
 
   // Consommation réactive du Simulateur de Vue
   const { isSimulating, effectiveProfile, effectiveUserTags, breakGlassActive } = useViewSimulator();
@@ -693,8 +694,7 @@ export default function useVaralData({
       const batch = writeBatch(db);
       newOrderedList.forEach((docItem, idx) => {
         if (docItem.id && !docItem.isVirtualEventMedia && docItem.typeDoc !== 'reunion') {
-          const docRef = doc(db, 'documents', docItem.id);
-          batch.update(docRef, { order: idx });
+          batch.update(doc(db, 'documents', docItem.id), { order: idx });
         }
       });
       await batch.commit();
@@ -787,23 +787,23 @@ export default function useVaralData({
 
       // Si c'est un document physique dans Firestore (non virtuel 'event-media-...')
       if (docItem.id && !docItem.id.startsWith('event-media-') && !docItem.isVirtualEventMedia) {
-        const docRef = doc(db, 'documents', docItem.id);
-        await deleteDoc(docRef);
+
+        await deleteDoc(doc(db, 'documents', docItem.id));
       }
     } catch (error) {
       console.error("useVaralData - Erreur de suppression document :", error);
-      alert(t('documents.deleteError') || "Erreur lors de la suppression du document.");
+      setVaralNotice({ type: 'error', text: t('documents.deleteError') || "Erreur lors de la suppression du document." });
     }
   };
 
   // 12. Sauvegarde des réglages d'une catégorie (nom, upload public)
   const saveCategory = async (editingCategory) => {
     if (!editingCategory || !editingCategory.nom?.trim()) {
-      alert("Le nom de la catégorie ne peut pas être vide !");
+      setVaralNotice({ type: 'error', text: t('documents.emptyCategoryName') || "Le nom de la catégorie ne peut pas être vide !" });
       return;
     }
     try {
-      const assocRef = doc(db, 'associations', groupId);
+
       const updatedCategories = varalCategories.map(c => 
         c.id === editingCategory.id 
           ? { 
@@ -814,10 +814,10 @@ export default function useVaralData({
             } 
           : c
       );
-      await updateDoc(assocRef, { varalCategories: updatedCategories });
+      await updateDoc(doc(db, 'associations', groupId), { varalCategories: updatedCategories });
     } catch (err) {
       console.error("useVaralData - Erreur lors de la mise à jour de la catégorie :", err);
-      alert("Erreur lors de l'enregistrement.");
+      setVaralNotice({ type: 'error', text: t('common.saveError') || "Erreur lors de l'enregistrement." });
     }
   };
 
@@ -835,12 +835,12 @@ export default function useVaralData({
     if (!isOk) return;
 
     try {
-      const assocRef = doc(db, 'associations', groupId);
+
       const updatedCategories = varalCategories.filter(c => c.id !== categoryId);
-      await updateDoc(assocRef, { varalCategories: updatedCategories });
+      await updateDoc(doc(db, 'associations', groupId), { varalCategories: updatedCategories });
     } catch (err) {
       console.error("useVaralData - Erreur suppression catégorie :", err);
-      alert("Erreur lors de la suppression de la catégorie.");
+      setVaralNotice({ type: 'error', text: t('documents.deleteError') || "Erreur lors de la suppression de la catégorie." });
     }
   };
 
@@ -848,7 +848,6 @@ export default function useVaralData({
   const handleSetDocStatus = async (docItem, status) => {
     if (!docItem?.id || docItem.isVirtualEventMedia || isWorkshopVirtualDoc(docItem)) return;
     try {
-      const docRef = doc(db, 'documents', docItem.id);
       let updatePayload = {};
       if (status === 'visible') {
         updatePayload = { isHidden: false, isArchived: false };
@@ -857,10 +856,10 @@ export default function useVaralData({
       } else if (status === 'archived') {
         updatePayload = { isArchived: true, isHidden: false };
       }
-      await updateDoc(docRef, updatePayload);
+      await updateDoc(doc(db, 'documents', docItem.id), updatePayload);
     } catch (err) {
       console.error("useVaralData - Erreur lors de la modification du statut :", err);
-      alert(t('documents.updateError') || "Erreur lors de la modification du statut.");
+      setVaralNotice({ type: 'error', text: t('documents.updateError') || "Erreur lors de la modification du statut." });
     }
   };
 
@@ -880,9 +879,9 @@ export default function useVaralData({
   const handleTogglePinWeeklyCultureDoc = async (docItem) => {
     if (!groupId || !isAuthorized || !docItem?.id) return;
     try {
-      const assocRef = doc(db, 'associations', groupId);
+
       const nextPinnedId = pinnedWeeklyDocId === docItem.id ? null : docItem.id;
-      await updateDoc(assocRef, { pinnedWeeklyDocId: nextPinnedId });
+      await updateDoc(doc(db, 'associations', groupId), { pinnedWeeklyDocId: nextPinnedId });
     } catch (err) {
       console.error('useVaralData - Erreur lors de l\'épinglage de la Fiche de la semaine :', err);
     }
@@ -919,6 +918,8 @@ export default function useVaralData({
     getDocType,
     isReportDoc,
     isAdministrativeDoc,
-    allEventsMap
+    allEventsMap,
+    varalNotice,
+    clearVaralNotice: () => setVaralNotice(null)
   };
 }

@@ -125,7 +125,8 @@ export default defineConfig({
     alias: {
       'firebase/firestore': fileURLToPath(new URL('./src/demo/firestoreDemoAdapter.js', import.meta.url)),
       'firebase/auth': fileURLToPath(new URL('./src/demo/authDemoAdapter.js', import.meta.url)),
-      'firebase/storage': fileURLToPath(new URL('./src/demo/storageDemoAdapter.js', import.meta.url))
+      'firebase/storage': fileURLToPath(new URL('./src/demo/storageDemoAdapter.js', import.meta.url)),
+      'firebase/functions': fileURLToPath(new URL('./src/demo/functionsDemoAdapter.js', import.meta.url))
     }
   },
   define: {

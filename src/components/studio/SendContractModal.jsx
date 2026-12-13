@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../LanguageContext';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import CordelButton from '../CordelButton';
 import useModalEscape from '../../hooks/useModalEscape';
 
@@ -18,43 +19,32 @@ import useModalEscape from '../../hooks/useModalEscape';
  */
 export default function SendContractModal({ isOpen, onClose, event, groupId }) {
   const { t } = useTranslation();
-  // Initialisation des champs du formulaire avec les valeurs de l'événement s'il existe
-  const [recipientEmail, setRecipientEmail] = useState(event?.contactEmail || event?.organisateurEmail || '');
-  const [recipientName, setRecipientName] = useState(event?.organisateurNom || event?.organisateur || '');
-  const [eventName, setEventName] = useState(event?.titre || event?.nom || '');
-  const [eventDate, setEventDate] = useState(event?.date || '');
-  const [cachet, setCachet] = useState(event?.cachet || event?.prix || '');
-  const [contractPdfUrl, setContractPdfUrl] = useState(event?.contractPdfUrl || event?.devisUrl || '');
-  const [customNotes, setCustomNotes] = useState('');
-  const [templateId, setTemplateId] = useState('');
-
-  // États de l'envoi
+  // État unifié des champs du formulaire (évite la duplication de 8 setters)
+  const buildInitialForm = (ev) => ({
+    recipientEmail: ev?.contactEmail || ev?.organisateurEmail || '',
+    recipientName: ev?.organisateurNom || ev?.organisateur || '',
+    eventName: ev?.titre || ev?.nom || '',
+    eventDate: ev?.date || '',
+    cachet: ev?.cachet || ev?.prix || '',
+    contractPdfUrl: ev?.contractPdfUrl || ev?.devisUrl || '',
+    customNotes: '',
+    templateId: ''
+  });
+  const [form, setForm] = useState(() => buildInitialForm(event));
   const [sending, setSending] = useState(false);
-  const [statusMessage, setStatusMessage] = useState(null); // { type: 'success' | 'error', text: '' }
+  const [statusMessage, setStatusMessage] = useState(null);
+  const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
-  // Réinitialisation des états au changement d'événement
   useEffect(() => {
-    if (event) {
-      setRecipientEmail(event.contactEmail || event.organisateurEmail || '');
-      setRecipientName(event.organisateurNom || event.organisateur || '');
-      setEventName(event.titre || event.nom || '');
-      setEventDate(event.date || '');
-      setCachet(event.cachet || event.prix || '');
-      setContractPdfUrl(event.contractPdfUrl || event.devisUrl || '');
-    }
+    if (event) setForm(buildInitialForm(event));
   }, [event]);
 
-  // Écoute de la touche Échap pour la fermeture accessible
   useModalEscape(isOpen, onClose, sending);
-
-  // Clause de garde placée impérativement après tous les hooks (Rules of Hooks)
   if (!isOpen) return null;
 
-  // Déclenchement de l'envoi du contrat via la Cloud Function Firebase
   const handleSubmitSend = async (e) => {
     e.preventDefault();
-
-    if (!recipientEmail || !recipientEmail.trim()) {
+    if (!form.recipientEmail.trim()) {
       setStatusMessage({ type: 'error', text: t('studio.communication.veuillezRenseignerEmailDestinataire', { defaultValue: "Veuillez renseigner une adresse e-mail valide pour le destinataire." }) });
       return;
     }
@@ -63,36 +53,32 @@ export default function SendContractModal({ isOpen, onClose, event, groupId }) {
     setStatusMessage(null);
 
     try {
-      const sendContractEmailFn = httpsCallable(functions, 'sendContractEmail');
+      if (isDemoMode()) {
+        setStatusMessage({ type: 'success', text: `✓ Envoi simulé en Mode Démo pour ${form.recipientEmail} (aucun e-mail réel envoyé).` });
+        setTimeout(() => { onClose(); setStatusMessage(null); }, 1800);
+        return;
+      }
 
+      const sendContractEmailFn = httpsCallable(functions, 'sendContractEmail');
       const response = await sendContractEmailFn({
-        recipientEmail: recipientEmail.trim(),
-        recipientName: recipientName.trim(),
-        eventName: eventName.trim(),
-        eventDate: eventDate.trim(),
-        cachet: cachet.trim(),
-        contractPdfUrl: contractPdfUrl.trim(),
-        customNotes: customNotes.trim(),
-        templateId: templateId.trim() || null,
-        groupId: groupId
+        recipientEmail: form.recipientEmail.trim(),
+        recipientName: form.recipientName.trim(),
+        eventName: form.eventName.trim(),
+        eventDate: form.eventDate.trim(),
+        cachet: form.cachet.trim(),
+        contractPdfUrl: form.contractPdfUrl.trim(),
+        customNotes: form.customNotes.trim(),
+        templateId: form.templateId.trim() || null,
+        groupId: groupId || event?.groupId || ''
       });
 
-      if (response.data && response.data.success) {
-        setStatusMessage({
-          type: 'success',
-          text: response.data.message || `✓ Contrat envoyé avec succès à ${recipientEmail} !`
-        });
-        setTimeout(() => {
-          onClose();
-          setStatusMessage(null);
-        }, 2500);
+      if (response.data?.success) {
+        setStatusMessage({ type: 'success', text: response.data.message || `✓ Contrat envoyé avec succès à ${form.recipientEmail} !` });
+        setTimeout(() => { onClose(); setStatusMessage(null); }, 2500);
       }
     } catch (err) {
       console.error("SendContractModal - Erreur d'envoi du contrat Brevo :", err);
-      setStatusMessage({
-        type: 'error',
-        text: err.message || "Erreur lors de l'envoi de l'email transactionnel Brevo."
-      });
+      setStatusMessage({ type: 'error', text: err.message || "Erreur lors de l'envoi de l'email transactionnel Brevo." });
     } finally {
       setSending(false);
     }
@@ -148,8 +134,8 @@ export default function SendContractModal({ isOpen, onClose, event, groupId }) {
                 <input
                   type="email"
                   required
-                  value={recipientEmail}
-                  onChange={(e) => setRecipientEmail(e.target.value)}
+                  value={form.recipientEmail}
+                  onChange={(e) => setField('recipientEmail', e.target.value)}
                   disabled={sending}
                   placeholder="organisateur@festival.com"
                   className="text-xs px-3 py-2 border border-encre-noire/30 rounded bg-white font-mono"
@@ -162,8 +148,8 @@ export default function SendContractModal({ isOpen, onClose, event, groupId }) {
                 </label>
                 <input
                   type="text"
-                  value={recipientName}
-                  onChange={(e) => setRecipientName(e.target.value)}
+                  value={form.recipientName}
+                  onChange={(e) => setField('recipientName', e.target.value)}
                   disabled={sending}
                   placeholder={t('studio.communication.mairieDeMaracatuFestivalX')}
                   className="text-xs px-3 py-2 border border-encre-noire/30 rounded bg-white"
@@ -179,8 +165,8 @@ export default function SendContractModal({ isOpen, onClose, event, groupId }) {
                 </label>
                 <input
                   type="text"
-                  value={eventName}
-                  onChange={(e) => setEventName(e.target.value)}
+                  value={form.eventName}
+                  onChange={(e) => setField('eventName', e.target.value)}
                   disabled={sending}
                   placeholder={t('studio.communication.prestationCarnaval2026')}
                   className="text-xs px-3 py-2 border border-encre-noire/30 rounded bg-white"
@@ -193,8 +179,8 @@ export default function SendContractModal({ isOpen, onClose, event, groupId }) {
                 </label>
                 <input
                   type="text"
-                  value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
+                  value={form.eventDate}
+                  onChange={(e) => setField('eventDate', e.target.value)}
                   disabled={sending}
                   placeholder={t('studio.communication.samedi15Aout2026')}
                   className="text-xs px-3 py-2 border border-encre-noire/30 rounded bg-white"
@@ -210,8 +196,8 @@ export default function SendContractModal({ isOpen, onClose, event, groupId }) {
                 </label>
                 <input
                   type="text"
-                  value={cachet}
-                  onChange={(e) => setCachet(e.target.value)}
+                  value={form.cachet}
+                  onChange={(e) => setField('cachet', e.target.value)}
                   disabled={sending}
                   placeholder={t('studio.communication.1200Net')}
                   className="text-xs px-3 py-2 border border-encre-noire/30 rounded bg-white"
@@ -224,8 +210,8 @@ export default function SendContractModal({ isOpen, onClose, event, groupId }) {
                 </label>
                 <input
                   type="url"
-                  value={contractPdfUrl}
-                  onChange={(e) => setContractPdfUrl(e.target.value)}
+                  value={form.contractPdfUrl}
+                  onChange={(e) => setField('contractPdfUrl', e.target.value)}
                   disabled={sending}
                   placeholder="https://.../contrat-signe.pdf"
                   className="text-xs px-3 py-2 border border-encre-noire/30 rounded bg-white font-mono"
@@ -241,8 +227,8 @@ export default function SendContractModal({ isOpen, onClose, event, groupId }) {
               </label>
               <input
                 type="text"
-                value={templateId}
-                onChange={(e) => setTemplateId(e.target.value)}
+                value={form.templateId}
+                onChange={(e) => setField('templateId', e.target.value)}
                 disabled={sending}
                 placeholder={t('studio.communication.ex12IdDuTemplate')}
                 className="text-xs px-3 py-2 border border-encre-noire/30 rounded bg-white font-mono"
@@ -256,8 +242,8 @@ export default function SendContractModal({ isOpen, onClose, event, groupId }) {
               </label>
               <textarea
                 rows={3}
-                value={customNotes}
-                onChange={(e) => setCustomNotes(e.target.value)}
+                value={form.customNotes}
+                onChange={(e) => setField('customNotes', e.target.value)}
                 disabled={sending}
                 placeholder={t('studio.communication.merciDeNousRetournerUn')}
                 className="text-xs px-3 py-2 border border-encre-noire/30 rounded bg-white leading-relaxed resize-none"

@@ -1,66 +1,86 @@
 import React from 'react';
-import { getCompactInstrumentStats } from './stageLayoutUtils';
+import { useTranslation } from '../../LanguageContext';
+import { useInstrumentColor } from '../../../hooks/useInstrumentColor';
+import { resolveSectionBadgeIcon } from '../../../utils/associationSectionsHelper';
+import { computeDynamicStagePupitreStats } from './stageSpecialtyStatsUtils';
 
 /**
- * En-tête compact des pupitres d'instruments
- * Affiche des cartouches d'étiquettes abrégées (ex: "4 Marc. | 1 Meio. | 1 Rep.")
- * avec flex-wrap pour s'adapter parfaitement à l'écran mobile sans déborder.
+ * En-tête dynamique des compteurs d'équilibre par pupitre sur le Plan de scène.
+ * Compte automatiquement tous les pupitres réellement placés (multi-univers),
+ * avec détail compact des abréviations de sous-rôles si attribués et couleurs configurées.
  *
  * @param {object} props
  * @param {object} props.activePlacements Placements actifs sur la scène
- * @param {Array} props.presentMembers Membres présents
- * @param {object} props.groupNomenclature Nomenclature personnalisée
+ * @param {Array} props.presentMembers Membres et invités présents
+ * @param {Record<string, object>} [props.specialtiesMap={}] Carte des spécialités par pupitre
+ * @param {string[]} [props.associationPupitres=[]] Ordre configuré des pupitres de l'association
+ * @param {string} [props.groupId] Identifiant du groupe pour la palette de couleurs
+ * @param {Function} [props.getColorForInstrument] Fonction couleur déjà résolue par le parent
  */
 export default function StageInstrumentBadges({
   activePlacements,
   presentMembers,
-  groupNomenclature
+  specialtiesMap = {},
+  associationPupitres = [],
+  groupId,
+  getColorForInstrument: externalGetColor
 }) {
-  const stats = getCompactInstrumentStats({
+  const { t } = useTranslation();
+  const { getColorForInstrument: hookGetColor } = useInstrumentColor(externalGetColor ? null : groupId);
+  const getColor = externalGetColor || hookGetColor;
+
+  const stats = computeDynamicStagePupitreStats({
     activePlacements,
     presentMembers,
-    groupNomenclature
+    specialtiesMap,
+    associationPupitres
   });
 
-  const hasAnyBadge = stats.alfaiasBadge || stats.caixasBadge || stats.danceBadge;
-  if (!hasAnyBadge) {
+  if (stats.pupitres.length === 0 && stats.danceCount === 0) {
     return null;
   }
 
   return (
     <div className="w-full flex flex-wrap justify-center items-center gap-1.5 mb-2.5 select-none">
-      {/* Badge compact Alfaias */}
-      {stats.alfaiasBadge && (
-        <div
-          title={`Alfaias : ${stats.alfaiasBadge} (Total : ${stats.totalAlfaias})`}
-          className="bg-cordel-wood/10 border border-cordel-wood text-cordel-wood text-[9px] sm:text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1.5"
-        >
-          <span>🥁</span>
-          <span className="font-extrabold">{stats.alfaiasBadge}</span>
-          <span className="opacity-50 text-[8px]">({stats.totalAlfaias})</span>
-        </div>
-      )}
+      {stats.pupitres.map((item) => {
+        const solidColor = getColor(item.pupitreName, 'solid');
+        const pastelColor = getColor(item.pupitreName, 'pastel');
+        const icon = resolveSectionBadgeIcon(item.pupitreName);
 
-      {/* Badge compact Caixas */}
-      {stats.caixasBadge && (
-        <div
-          title={`Caixas : ${stats.caixasBadge} (Total : ${stats.totalCaixas})`}
-          className="bg-[#2d6a4f]/10 border border-[#2d6a4f] text-[#2d6a4f] text-[9px] sm:text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1.5"
-        >
-          <span>🥁</span>
-          <span className="font-extrabold">{stats.caixasBadge}</span>
-          <span className="opacity-50 text-[8px]">({stats.totalCaixas})</span>
-        </div>
-      )}
+        return (
+          <div
+            key={item.pupitreKey}
+            title={t('mestre.stageLayout.pupitreBadgeTooltip', {
+              pupitre: item.pupitreName,
+              count: item.total
+            })}
+            className="text-[9px] sm:text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1.5 border"
+            style={{
+              backgroundColor: pastelColor,
+              borderColor: solidColor,
+              color: solidColor
+            }}
+          >
+            <span aria-hidden="true">{icon}</span>
+            <span className="font-extrabold">{item.compactLabel}</span>
+          </div>
+        );
+      })}
 
-      {/* Badge Danse si présente */}
-      {stats.danceBadge && (
+      {stats.danceCount > 0 && (
         <div
-          title={`Danse : ${stats.totalDance} participant(s)`}
-          className="bg-amber-500/10 border border-amber-600 text-amber-800 dark:text-amber-300 text-[9px] sm:text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1.5"
+          title={t('mestre.stageLayout.danceBadgeTooltip', { count: stats.danceCount })}
+          className="text-[9px] sm:text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-sm flex items-center gap-1.5 border"
+          style={{
+            backgroundColor: getColor(t('mestre.stageLayout.danceLabel'), 'pastel'),
+            borderColor: getColor(t('mestre.stageLayout.danceLabel'), 'solid'),
+            color: getColor(t('mestre.stageLayout.danceLabel'), 'solid')
+          }}
         >
-          <span>💃</span>
-          <span className="font-extrabold">{stats.danceBadge}</span>
+          <span aria-hidden="true">{resolveSectionBadgeIcon('Danse')}</span>
+          <span className="font-extrabold">
+            {t('mestre.stageLayout.danceBadgeLabel', { count: stats.danceCount })}
+          </span>
         </div>
       )}
     </div>

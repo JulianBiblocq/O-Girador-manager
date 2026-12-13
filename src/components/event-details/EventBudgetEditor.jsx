@@ -1,6 +1,7 @@
 import React from 'react';
 import CordelButton from '../CordelButton';
 import { useTranslation } from '../LanguageContext';
+import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
 
 /**
  * Composant d'édition du budget d'un événement.
@@ -24,9 +25,12 @@ export default function EventBudgetEditor({
   totalRecettes = 0,
   documentStatusLabel = '',
   disabled = false,
+  groupId = null,
+  currency = null,
   t
 }) {
   const { t: contextT } = useTranslation();
+  const { formatAmount } = useAssociationCurrency(groupId, currency);
   const tr = typeof t === 'function' ? t : contextT;
   // Ajouter une ligne de dépense manuelle (frais annexes)
   const addDepense = () => {
@@ -69,21 +73,21 @@ export default function EventBudgetEditor({
         <div className="flex flex-col gap-2 p-3 bg-[var(--color-cordel-vert)]/5 border border-dashed border-[#2d6a4f]/30 rounded-[var(--theme-border-radius,6px)]">
           <div className="flex justify-between items-center mb-1">
             <span className="text-[11px] uppercase font-bold text-[var(--color-cordel-vert)] dark:text-emerald-400">
-              📈 Revenus {hasLinkedInvoice ? '(Lecture seule)' : ''}
+              📈 {tr('eventDetailsUi.budgetRevenuesTitle')} {hasLinkedInvoice ? tr('eventDetailsUi.budgetReadOnlySuffix') : ''}
             </span>
           </div>
 
           <div className="p-3 bg-white dark:bg-stone-800 rounded border border-stone-200 dark:border-stone-700 text-xs space-y-1">
             <span className="font-medium text-stone-600 dark:text-stone-400 block">
-              {documentStatusLabel || 'Aucun devis / facture rattaché(e)'}
+              {documentStatusLabel || tr('eventDetailsUi.budgetNoQuoteAttached')}
             </span>
             {hasLinkedInvoice ? (
               <>
                 <span className="text-base font-extrabold text-[var(--color-cordel-vert)] dark:text-emerald-400 block">
-                  {totalRecettes.toFixed(2)} €
+                  {formatAmount(totalRecettes)}
                 </span>
                 <p className="text-[10px] text-stone-500 italic mt-1">
-                  Les rentrées sont synchronisées depuis le module de facturation pour éviter toute double saisie.
+                  {tr('eventDetailsUi.budgetRevenueSyncHint')}
                 </p>
               </>
             ) : (
@@ -118,7 +122,7 @@ export default function EventBudgetEditor({
               disabled={disabled}
               className="text-[10px] font-bold uppercase bg-[var(--color-cordel-vert)] hover:bg-[#23533e] text-white px-2.5 py-1 rounded cursor-pointer disabled:opacity-50"
             >
-              ➕ Ajouter un frais annexe
+              ➕ {tr('eventDetailsUi.budgetAddExtraExpenseBtn')}
             </CordelButton>
           </div>
 
@@ -126,17 +130,17 @@ export default function EventBudgetEditor({
             {/* Ligne Automatique : Frais kilométriques de covoiturage */}
             <div className="flex items-center justify-between p-2 rounded bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs">
               <span className="font-semibold text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
-                <span>🚗</span> Frais kilométriques (Covoiturage auto)
+                <span>🚗</span> {tr('eventDetailsUi.budgetKmAutoLabel')}
               </span>
               <span className="font-bold text-[var(--theme-primary)] dark:text-rose-400">
-                {covoiturageAmount.toFixed(2)} €
+                {formatAmount(covoiturageAmount)}
               </span>
             </div>
 
             {/* Saisie manuelle des frais annexes */}
             {budgetDepenses.length === 0 ? (
               <span className="text-[11px] italic opacity-60 text-center py-2">
-                Aucun frais annexe manuel.
+                {tr('eventDetailsUi.budgetNoManualExpense')}
               </span>
             ) : (
               budgetDepenses.map((item, idx) => (
@@ -144,7 +148,7 @@ export default function EventBudgetEditor({
                   <input
                     type="text"
                     value={item.intitule}
-                    placeholder="Ex : Repas techniciens, Location matériel"
+                    placeholder={tr('eventDetailsUi.budgetExpenseNamePlaceholder')}
                     onChange={(e) => updateDepense(item.id, 'intitule', e.target.value)}
                     disabled={disabled}
                     className="w-full px-2.5 py-1.5 text-xs rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 flex-1 focus:outline-none focus:ring-1 focus:ring-[#2d6a4f]"
@@ -152,7 +156,7 @@ export default function EventBudgetEditor({
                   <input
                     type="number"
                     value={item.montant}
-                    placeholder="Montant"
+                    placeholder={tr('eventDetailsUi.budgetAmountPlaceholder')}
                     onChange={(e) => updateDepense(item.id, 'montant', e.target.value)}
                     disabled={disabled}
                     className="w-24 px-2.5 py-1.5 text-xs rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-900 dark:text-stone-100 text-right focus:outline-none focus:ring-1 focus:ring-[#2d6a4f]"
@@ -164,7 +168,7 @@ export default function EventBudgetEditor({
                     onClick={() => removeDepense(item.id)}
                     disabled={disabled}
                     className="text-[10px] font-bold uppercase bg-[var(--theme-primary)] text-white p-1.5 rounded cursor-pointer hover:bg-rose-800 disabled:opacity-50"
-                    title="Supprimer cette dépense"
+                    title={tr('eventDetailsUi.budgetDeleteExpenseTitle')}
                   >
                     ✕
                   </button>
@@ -179,21 +183,21 @@ export default function EventBudgetEditor({
       <div className="border border-stone-300 dark:border-stone-700 p-3.5 rounded-[var(--theme-border-radius,6px)] bg-stone-50 dark:bg-stone-800/60 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs">
         <div className="flex flex-wrap gap-5 font-bold">
           <div>
-            <span className="text-stone-500">Total Revenus : </span>
+            <span className="text-stone-500">{tr('eventDetailsUi.budgetTotalRevenues')} </span>
             <span className="text-[var(--color-cordel-vert)] dark:text-emerald-400 font-extrabold">
-              {totalRecettes.toFixed(2)} €
+              {formatAmount(totalRecettes)}
             </span>
           </div>
           <div>
-            <span className="text-stone-500">Total Sorties (Auto + Manuel) : </span>
+            <span className="text-stone-500">{tr('eventDetailsUi.budgetTotalExpenses')} </span>
             <span className="text-[var(--theme-primary)] dark:text-rose-400 font-extrabold">
-              {totalDepenses.toFixed(2)} €
+              {formatAmount(totalDepenses)}
             </span>
           </div>
         </div>
 
         <div className="font-bold flex items-center gap-2">
-          <span className="text-stone-600 dark:text-stone-400">Solde Net :</span>
+          <span className="text-stone-600 dark:text-stone-400">{tr('eventDetailsUi.budgetNetBalance')}</span>
           <span
             className={`font-black px-2.5 py-1 rounded text-xs border ${
               soldeNet >= 0
@@ -201,7 +205,7 @@ export default function EventBudgetEditor({
                 : 'bg-[var(--theme-primary)]/15 border-[var(--theme-primary)] text-[var(--theme-primary)] dark:text-rose-400'
             }`}
           >
-            {soldeNet >= 0 ? '+' : ''}{soldeNet.toFixed(2)} €
+            {formatAmount(soldeNet, { signed: true })}
           </span>
         </div>
       </div>

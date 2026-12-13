@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { doc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { updateAgendaEvent } from '../../services/agendaEventService';
 import CordelCard from '../CordelCard';
 import { isMemberCaOrBureau } from '../../utils/memberUtils';
 import {
@@ -9,6 +11,8 @@ import {
   getTargetGroupDisplayName
 } from '../../utils/reunionPrivacyUtils';
 import EventEmargementFooter from './EventEmargementFooter';
+import EventEmargementToolbar from './EventEmargementToolbar';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Sous-composant dédié à l'émargement manuel des participants lors des réunions.
@@ -21,6 +25,7 @@ export default function EventEmargementSection({
   isAdmin = false,
   onInscriptionsChanged
 }) {
+  const { t } = useTranslation();
   const privacyCfg = useMemo(() => resolveReunionPrivacyConfig(event), [event]);
   const isRestrictedTarget = privacyCfg.targetGroup !== 'all' && privacyCfg.reunionPrivacyMode !== 'public';
   const targetGroupLabel = getTargetGroupDisplayName(privacyCfg.targetGroup, [], false);
@@ -52,7 +57,7 @@ export default function EventEmargementSection({
   // Récupération de la liste des membres de l'association
   useEffect(() => {
     const targetGroupId = event?.groupId || groupId;
-    if (!targetGroupId) return;
+    if (!targetGroupId || (!auth?.currentUser?.uid && !isDemoMode())) return;
 
     let isMounted = true;
     setLoadingMembers(true);
@@ -135,7 +140,7 @@ export default function EventEmargementSection({
     if (!isAdmin || !event?.id) return;
 
     const memberId = member.id || member.uid;
-    const memberName = `${member.prenom || ''} ${member.nom || ''}`.trim() || member.displayName || 'Adhérent';
+    const memberName = `${member.prenom || ''} ${member.nom || ''}`.trim() || member.displayName || t('eventEmargementUi.memberFallback');
     const isCurrentlyPresent = presentUserIds.has(memberId);
 
     let updatedInscriptions;
@@ -169,8 +174,7 @@ export default function EventEmargementSection({
     }
 
     try {
-      const eventRef = doc(db, 'events', event.id);
-      await updateDoc(eventRef, { inscriptions: updatedInscriptions });
+      await updateAgendaEvent({ eventId: event.id, groupId: event.groupId || groupId || '', updates: { inscriptions: updatedInscriptions } });
     } catch (err) {
       console.error("EventEmargementSection - Erreur mise à jour présence :", err);
     }
@@ -183,7 +187,7 @@ export default function EventEmargementSection({
     const updatedInscriptions = [...currentInscriptions];
     filteredMembers.forEach((m) => {
       const memberId = m.id || m.uid;
-      const memberName = `${m.prenom || ''} ${m.nom || ''}`.trim() || m.displayName || 'Adhérent';
+      const memberName = `${m.prenom || ''} ${m.nom || ''}`.trim() || m.displayName || t('eventEmargementUi.memberFallback');
       const idx = updatedInscriptions.findIndex((ins) => ins.userId === memberId);
       if (idx >= 0) {
         updatedInscriptions[idx] = { ...updatedInscriptions[idx], status: 'present', userName: memberName };
@@ -201,8 +205,7 @@ export default function EventEmargementSection({
     if (onInscriptionsChanged) onInscriptionsChanged(updatedInscriptions);
 
     try {
-      const eventRef = doc(db, 'events', event.id);
-      await updateDoc(eventRef, { inscriptions: updatedInscriptions });
+      await updateAgendaEvent({ eventId: event.id, groupId: event.groupId || groupId || '', updates: { inscriptions: updatedInscriptions } });
     } catch (err) {
       console.error("EventEmargementSection - Erreur émargement collectif :", err);
     }
@@ -224,8 +227,7 @@ export default function EventEmargementSection({
     if (onInscriptionsChanged) onInscriptionsChanged(updatedInscriptions);
 
     try {
-      const eventRef = doc(db, 'events', event.id);
-      await updateDoc(eventRef, { inscriptions: updatedInscriptions });
+      await updateAgendaEvent({ eventId: event.id, groupId: event.groupId || groupId || '', updates: { inscriptions: updatedInscriptions } });
     } catch (err) {
       console.error("EventEmargementSection - Erreur réinitialisation émargement :", err);
     }
@@ -236,10 +238,9 @@ export default function EventEmargementSection({
     const count = Math.max(0, parseInt(newVal, 10) || 0);
     setInvitesCount(count);
 
-    if (!isAdmin || !event?.id) return;
+    if (!isAdmin || !event?.id || (!auth?.currentUser?.uid && !isDemoMode())) return;
     try {
-      const eventRef = doc(db, 'events', event.id);
-      await updateDoc(eventRef, { invitesOuPublicCount: count });
+      await updateAgendaEvent({ eventId: event.id, groupId: event.groupId || groupId || '', updates: { invitesOuPublicCount: count } });
     } catch (err) {
       console.error("EventEmargementSection - Erreur sauvegarde invités :", err);
     }
@@ -256,18 +257,18 @@ export default function EventEmargementSection({
           <span className="text-sm">{isOpen ? '▼' : '▶'}</span>
           <span className="text-xs font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
             <span>👥</span>
-            <span>Émargement des présents</span>
+            <span>{t('eventEmargementUi.sectionTitle')}</span>
           </span>
           <span className="theme-stamp-badge text-[8.5px] font-black tracking-wider bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]/40 rounded px-1.5 py-0.5">
-            {presentsCount} adhérent(s)
-            {invitesCount > 0 && ` + ${invitesCount} invité(s)`}
+            {t('eventEmargementUi.membersCountBadge', { count: presentsCount })}
+            {invitesCount > 0 && ` ${t('eventEmargementUi.guestsCountBadge', { count: invitesCount })}`}
           </span>
         </div>
 
         <div className="text-[10px] text-stone-600 font-bold">
-          Total : <strong className="text-encre-noire">{totalParticipants}</strong> participant(s)
+          {t('eventEmargementUi.totalParticipantsPrefix')} <strong className="text-encre-noire">{totalParticipants}</strong> {t('eventEmargementUi.participantsUnit')}
           <span className="ml-1 text-[9px] text-[var(--color-cordel-ocre)] hover:underline">
-            {isOpen ? "(replier)" : "(pointer les présents)"}
+            {isOpen ? t('eventEmargementUi.collapseHint') : t('eventEmargementUi.checkPresentsHint')}
           </span>
         </div>
       </div>
@@ -275,84 +276,37 @@ export default function EventEmargementSection({
       {/* Corps dépliable */}
       {isOpen && (
         <div className="mt-3 pt-3 border-t border-dashed border-cordel-master-dark/20 flex flex-col gap-3.5">
-          {/* Barre de contrôle : Recherche et filtres */}
-          <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center justify-between">
-            <div className="flex-1 relative">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Rechercher un adhérent par nom, prénom..."
-                className="theme-input text-xs w-full py-1 px-2.5 bg-white"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-1.5 text-stone-400 hover:text-stone-700 text-xs font-bold"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Filtre Groupe convoqué (CA / Bureau / Badge) */}
-              <button
-                type="button"
-                onClick={() => setCaOnlyFilter(!caOnlyFilter)}
-                className={`text-[9.5px] font-extrabold uppercase px-2 py-1 rounded border transition-all cursor-pointer ${
-                  caOnlyFilter
-                    ? 'bg-cordel-wood text-white border-encre-noire shadow-2xs'
-                    : 'bg-white text-stone-700 border-neutral-300 hover:bg-neutral-50'
-                }`}
-                title="Filtrer uniquement les membres du groupe convoqué"
-              >
-                🔒 Membres {privacyCfg.targetGroup !== 'all' ? targetGroupLabel : 'CA / Bureau'}
-              </button>
-
-              {isAdmin && (
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    onClick={handleCheckAllVisible}
-                    className="text-[9px] font-bold px-2 py-1 bg-green-50 text-green-800 border border-green-300 rounded hover:bg-green-100 cursor-pointer"
-                    title="Cocher tous les membres visibles"
-                  >
-                    ✓ Tous
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleUncheckAllVisible}
-                    className="text-[9px] font-bold px-2 py-1 bg-neutral-100 text-stone-700 border border-neutral-300 rounded hover:bg-neutral-200 cursor-pointer"
-                    title="Décocher les membres visibles"
-                  >
-                    ✕ Aucun
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+          <EventEmargementToolbar
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            caOnlyFilter={caOnlyFilter}
+            setCaOnlyFilter={setCaOnlyFilter}
+            isTargetGroupSpecific={privacyCfg.targetGroup !== 'all'}
+            targetGroupLabel={targetGroupLabel}
+            isAdmin={isAdmin}
+            onCheckAllVisible={handleCheckAllVisible}
+            onUncheckAllVisible={handleUncheckAllVisible}
+            t={t}
+          />
 
           {/* Grille des membres éligibles */}
           {loadingMembers ? (
             <div className="text-center py-4 text-xs italic text-stone-500">
-              Chargement des adhérents...
+              {t('eventEmargementUi.loadingMembers')}
             </div>
           ) : filteredMembers.length === 0 ? (
             <div className="text-center py-4 text-xs italic text-stone-500 bg-white/40 rounded border border-dashed border-neutral-300">
               {searchQuery
-                ? "Aucun membre ne correspond à cette recherche."
+                ? t('eventEmargementUi.noSearchMatch')
                 : caOnlyFilter
-                ? "Aucun membre porteur du badge CA/Bureau trouvé."
-                : "Aucun membre trouvé dans l'association."}
+                  ? t('eventEmargementUi.noCaBureauFound')
+                  : t('eventEmargementUi.noMembersFound')}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 max-h-60 overflow-y-auto pr-1 p-1 bg-white/40 rounded border border-cordel-master-dark/15 varal-scrollbar">
               {filteredMembers.map((member) => {
                 const memberId = member.id || member.uid;
                 const isChecked = presentUserIds.has(memberId);
-                const _effectiveTags = getEffectiveMemberTags(member);
                 const isCaMember = isMemberCaOrBureau(member);
 
                 return (

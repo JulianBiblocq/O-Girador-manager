@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../../firebase';
+import { updateAgendaEvent } from '../../../services/agendaEventService';
 import VolunteerApplicationsInbox from './VolunteerApplicationsInbox';
 import VolunteerPublicCallConfigCard from '../../agenda/VolunteerPublicCallConfigCard';
 import { normalizePublicVolunteerConfig } from '../../../utils/volunteerApplicationUtils';
@@ -48,9 +47,13 @@ export default function VolunteerApplicationsPanel({
     if (!canManageEvents || !event?.id || savingCfg) return;
     setSavingCfg(true);
     try {
-      await updateDoc(doc(db, 'events', event.id), {
-        publicVolunteerConfig: normalizePublicVolunteerConfig(nextCfg),
-        ...(nextCfg?.enabled ? { enableVolunteers: true } : {})
+      await updateAgendaEvent({
+        eventId: event.id,
+        groupId: event.groupId || '',
+        updates: {
+          publicVolunteerConfig: normalizePublicVolunteerConfig(nextCfg),
+          ...(nextCfg?.enabled ? { enableVolunteers: true } : {})
+        }
       });
     } catch (err) {
       console.error('Erreur mise à jour appel public bénévoles :', err);

@@ -1,14 +1,36 @@
-import React, { useState, useEffect } from 'react';
-import { collection, addDoc, doc, updateDoc, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
+import React, { useState, useEffect, useRef } from 'react';
+import { collection, addDoc, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../firebase';
 import CordelButton from '../CordelButton';
 import { downloadInvoicePDF, generateInvoicePDF } from '../../utils/invoicePdfGenerator';
+import {
+  allocateNextBillingNumber,
+  previewNextBillingNumberLabel,
+  computeBillingTotalsCents,
+  normalizeBillingLines
+} from '../../utils/billingSequenceService';
+import { formatGigDate } from '../../utils/diffusionUtils';
+import { useDiffusionMoney } from '../../hooks/useDiffusionMoney';
+import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
+import { useTranslation } from '../LanguageContext';
+import DiffusionModalShell from './DiffusionModalShell';
+import BillingLinesEditor from './BillingLinesEditor';
+import BillingClientFields from './BillingClientFields';
+import BillingMetaFields from './BillingMetaFields';
+import BillingTotalsBox from './BillingTotalsBox';
+import EmailStatusBanner from './EmailStatusBanner';
 import GigSendEmailModal from './GigSendEmailModal';
-import { useModalEscape } from '../../hooks/useModalEscape';
+import { DIFFUSION_INPUT_CLASS, DIFFUSION_LABEL_CLASS } from './diffusionUiTokens';
+
+const LINE_TEMPLATES = {
+  km: ['diffusion.quote.lineTravel', 1, 120],
+  repas: ['diffusion.quote.lineMeals', 10, 15],
+  hebergement: ['diffusion.quote.lineLodging', 1, 200]
+};
 
 /**
  * Modale de génération de Devis commercial pour le Pôle Diffusion.
- * Croise les données du dossier de prestation (gig) et de l'événement Agenda lié.
+ * Numéro `DEV-YYYY-0001` alloué atomiquement une seule fois par session ; ré-enregistrement idempotent du document.
  */
 export default function GigQuoteGeneratorModal({
   isOpen,
@@ -18,442 +40,195 @@ export default function GigQuoteGeneratorModal({
   associationSettings = {},
   onSuccess
 }) {
-  const [clientForm, setClientForm] = useState({
-    nom: '',
-    email: '',
-    adresse: '',
-    siret: ''
-  });
-
-  const [isSendEmailModalOpen, setIsSendEmailModalOpen] = useState(false);
-  const [generatedPdfBase64, setGeneratedPdfBase64] = useState('');
-  const [generatedPdfFilename, setGeneratedPdfFilename] = useState('');
-  const [preparedInvoicePayload, setPreparedInvoicePayload] = useState(null);
-
-  const [devisMeta, setDevisMeta] = useState({
-    numero: '',
-    dateEmission: '',
-    dateEcheance: '',
-    notes: ''
-  });
-
-  const [lignes, setLignes] = useState([
-    { id: '1', description: 'Prestation musicale Maracatu', quantite: 1, prixUnitaire: 0 }
-  ]);
-
-  const [_linkedEvent, setLinkedEvent] = useState(null);
+  const { t, locale } = useTranslation();
+  const money = useDiffusionMoney(associationSettings);
+  const { feedback, showFeedback } = useFeedbackBanner(7000);
+  const [clientForm, setClientForm] = useState({ nom: '', email: '', adresse: '', siret: '' });
+  const [meta, setMeta] = useState({ numero: '', dateEmission: '', dateEcheance: '', acomptePct: 0, notes: '' });
+  const [lignes, setLignes] = useState([{ id: '1', description: '', quantite: 1, prixUnitaire: 0 }]);
+  const [savedInvoiceDocId, setSavedInvoiceDocId] = useState(null);
+  const [allocatedNumero, setAllocatedNumero] = useState('');
   const [saving, setSaving] = useState(false);
+  const [emailDraft, setEmailDraft] = useState({ open: false, pdfBase64: '', filename: '', payload: null });
+  const hydratedSessionRef = useRef('');
 
-  // Génération du numéro de devis auto DEV-YYYYMM-XXX
-  const generateAutoDevisNumber = () => {
-    const d = new Date();
-    const yearMonth = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const randomSuffix = String(Math.floor(Math.random() * 900) + 100);
-    return `DEV-${yearMonth}-${randomSuffix}`;
-  };
-
-  // Chargement et croisement des données à l'ouverture de la modale
+  // Verrouillage de l'hydratation sur `${isOpen}:${gig?.id}` : un onSnapshot ne réinitialise jamais la saisie en cours
   useEffect(() => {
-    if (!gig || !isOpen) return;
+    if (!isOpen || !gig?.id) {
+      hydratedSessionRef.current = '';
+      return;
+    }
+    const sessionKey = `${isOpen}:${gig.id}`;
+    if (hydratedSessionRef.current === sessionKey) return;
+    hydratedSessionRef.current = sessionKey;
 
-    // 1. Données du client issues du dossier de prestation
-    setClientForm({
-      nom: gig.organizer || gig.eventName || 'Organisateur',
-      email: gig.contactEmail || '',
-      adresse: gig.location || '',
-      siret: ''
-    });
-
-    // 2. Dates et numéro
     const today = new Date().toISOString().split('T')[0];
     const inThirtyDays = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-
-    setDevisMeta({
-      numero: generateAutoDevisNumber(),
+    const eventName = gig.eventName || '';
+    setClientForm({ nom: gig.organizer || eventName || t('diffusion.email.defaultOrganizer'), email: gig.contactEmail || '', adresse: gig.location || '', siret: '' });
+    setMeta({
+      numero: previewNextBillingNumberLabel('devis'),
       dateEmission: today,
       dateEcheance: inThirtyDays,
-      notes: `Devis établi pour la prestation "${gig.eventName}" du ${gig.date || today} à ${gig.location || 'Lieu à définir'}.`
+      acomptePct: 0,
+      notes: t('diffusion.quote.defaultNotes', {
+        event: eventName,
+        date: formatGigDate(gig.date, locale) || formatGigDate(today, locale),
+        location: gig.location || t('diffusion.quote.locationTbd')
+      })
     });
-
-    // 3. Initialisation des lignes tarifaires avec le montant du gig
-    const baseAmount = parseFloat(gig.amount) || 0;
-    setLignes([
-      { id: '1', description: `Prestation artistique Maracatu - ${gig.eventName || ''}`, quantite: 1, prixUnitaire: baseAmount }
-    ]);
-
-    // 4. Recherche croisée de l'événement lié dans Firestore `events`
-    const fetchLinkedEvent = async () => {
-      try {
-        const eventsRef = collection(db, 'events');
-        const q = query(eventsRef, where('createdFromGigId', '==', gig.id));
-        const snap = await getDocs(q);
-        if (!snap.empty) {
-          const evtData = snap.docs[0].data();
-          setLinkedEvent({ id: snap.docs[0].id, ...evtData });
-        }
-      } catch (err) {
-        console.warn("GigQuoteGeneratorModal - Erreur récupération événement lié :", err);
-      }
-    };
-    fetchLinkedEvent();
+    setLignes([{ id: '1', description: t('diffusion.quote.defaultLine', { event: eventName }), quantite: 1, prixUnitaire: parseFloat(gig.amount) || 0 }]);
+    setSavedInvoiceDocId(null);
+    setAllocatedNumero('');
   }, [gig, isOpen]);
-
-  // Fermeture accessible avec la touche Échap
-  useModalEscape(isOpen, onClose, saving);
 
   if (!isOpen || !gig) return null;
 
-  // Calculs financiers dynamiques
-  const totalHT = lignes.reduce((sum, item) => sum + ((item.quantite || 1) * (parseFloat(item.prixUnitaire) || 0)), 0);
-  const totalTTC = totalHT; // TVA non applicable pour les associations (Art. 261-7-1° du CGI)
+  const normalized = normalizeBillingLines(lignes);
+  const totals = computeBillingTotalsCents(normalized, { acomptePct: meta.acomptePct });
+  const effectiveGroupId = String(gig.groupId || groupId || associationSettings?.groupId || associationSettings?.id || '').trim();
 
-  // Gestion des lignes tarifaires
   const handleLineChange = (id, field, value) => {
-    setLignes(prev => prev.map(line => {
-      if (line.id === id) {
-        return {
-          ...line,
-          [field]: field === 'quantite' ? (parseInt(value, 10) || 1) : field === 'prixUnitaire' ? (parseFloat(value) || 0) : value
-        };
-      }
-      return line;
-    }));
+    setLignes((prev) => prev.map((line) => (line.id === id ? { ...line, [field]: value } : line)));
   };
 
   const handleAddLine = (template = null) => {
-    const newId = String(Date.now());
-    if (template === 'km') {
-      setLignes(prev => [...prev, { id: newId, description: 'Frais de déplacement / Kilométriques (Aller-Retour)', quantite: 1, prixUnitaire: 120 }]);
-    } else if (template === 'repas') {
-      setLignes(prev => [...prev, { id: newId, description: 'Défraiement restauration / Repas musiciens', quantite: 10, prixUnitaire: 15 }]);
-    } else if (template === 'hebergement') {
-      setLignes(prev => [...prev, { id: newId, description: 'Forfait hébergement / Logistique équipe', quantite: 1, prixUnitaire: 200 }]);
-    } else {
-      setLignes(prev => [...prev, { id: newId, description: 'Prestation / Option complémentaire', quantite: 1, prixUnitaire: 0 }]);
-    }
+    const [labelKey, quantite, prixUnitaire] = LINE_TEMPLATES[template] || ['diffusion.quote.lineExtra', 1, 0];
+    setLignes((prev) => [...prev, { id: String(Date.now()), description: t(labelKey), quantite, prixUnitaire }]);
   };
 
   const handleRemoveLine = (id) => {
-    if (lignes.length <= 1) return;
-    setLignes(prev => prev.filter(line => line.id !== id));
+    if (lignes.length > 1) setLignes((prev) => prev.filter((line) => line.id !== id));
   };
 
-  // Formatage de la structure Devis pour le générateur PDF
-  const buildInvoicePayload = () => {
-    return {
-      type: 'devis',
-      numero: devisMeta.numero,
-      client: {
-        nom: clientForm.nom,
-        email: clientForm.email,
-        adresse: clientForm.adresse,
-        siret: clientForm.siret
-      },
-      dateEmission: devisMeta.dateEmission,
-      dateEcheance: devisMeta.dateEcheance,
-      statut: 'envoye',
-      lignes: lignes,
-      montantHT: totalHT,
-      montantTTC: totalTTC,
-      notes: devisMeta.notes
-    };
-  };
+  const buildPayload = (numero) => ({
+    type: 'devis',
+    numero: numero || allocatedNumero || meta.numero,
+    client: { ...clientForm },
+    dateEmission: meta.dateEmission,
+    dateEcheance: meta.dateEcheance,
+    statut: 'envoye',
+    lignes: normalized,
+    montantHT: totals.totalHT,
+    montantTTC: totals.totalTTC,
+    acomptePct: Number(meta.acomptePct) || 0,
+    acompteMontant: totals.acompteMontant,
+    soldeMontant: totals.soldeMontant,
+    notes: meta.notes
+  });
 
-  // Téléchargement direct du Devis PDF
-  const handleDownloadPDF = async () => {
-    const invoicePayload = buildInvoicePayload();
-    await downloadInvoicePDF(invoicePayload, associationSettings);
-  };
-
-  // Enregistrement dans Firestore (collection `invoices`) et mise à jour du gig vers 3_devis_envoye
+  // Enregistrement idempotent dans `invoices` : un seul numéro alloué, mise à jour du même document ensuite
   const handleSaveAndRegister = async () => {
     setSaving(true);
     try {
-      const invoicePayload = buildInvoicePayload();
+      let finalNumero = allocatedNumero;
+      if (!finalNumero) {
+        const alloc = await allocateNextBillingNumber(db, {
+          groupId: effectiveGroupId,
+          type: 'devis',
+          year: Number(String(meta.dateEmission || '').slice(0, 4)) || new Date().getFullYear()
+        });
+        finalNumero = alloc.numero;
+        setAllocatedNumero(finalNumero);
+        setMeta((prev) => ({ ...prev, numero: finalNumero }));
+      }
 
-      // 1. Inscription dans la collection `invoices`
-      const newInvoiceDoc = {
-        groupId: gig.groupId || groupId,
-        type: 'devis',
-        numero: devisMeta.numero,
-        gigId: gig.id,
-        client: invoicePayload.client,
-        dateEmission: devisMeta.dateEmission,
-        dateEcheance: devisMeta.dateEcheance,
-        statut: 'envoye',
-        lignes: lignes,
-        montantHT: totalHT,
-        montantTTC: totalTTC,
-        notes: devisMeta.notes,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
+      const payload = buildPayload(finalNumero);
+      const { client, dateEmission, dateEcheance, statut, lignes: payloadLines, montantHT, montantTTC, acomptePct, acompteMontant, soldeMontant, notes } = payload;
+      const invoiceDocData = {
+        groupId: effectiveGroupId, type: 'devis', numero: finalNumero, gigId: gig.id, client, dateEmission, dateEcheance,
+        statut, lignes: payloadLines, montantHT, montantTTC, acomptePct, acompteMontant, soldeMontant, notes, updatedAt: serverTimestamp()
       };
 
-      await addDoc(collection(db, 'invoices'), newInvoiceDoc);
+      let docId = savedInvoiceDocId;
+      if (docId) {
+        await updateDoc(doc(db, 'invoices', docId), invoiceDocData);
+      } else {
+        docId = (await addDoc(collection(db, 'invoices'), { ...invoiceDocData, createdAt: serverTimestamp() })).id;
+        setSavedInvoiceDocId(docId);
+      }
+      payload.id = docId;
 
-      // 2. Mise à jour du dossier de prestation (gig) vers le statut '3_devis' ("Devis transmis")
-      const gigRef = doc(db, 'gigs_pipeline', gig.id);
-      await updateDoc(gigRef, {
-        status: '3_devis',
-        amount: totalTTC,
-        updatedAt: serverTimestamp()
+      await updateDoc(doc(db, 'gigs_pipeline', gig.id), {
+        status: '3_devis', quoteId: docId, quoteNumber: finalNumero, amount: totals.totalTTC, updatedAt: serverTimestamp()
       });
 
-      // 3. Génération du PDF en mémoire en Base64 pure pour l'attachement Brevo
-      const pdfDoc = await generateInvoicePDF(invoicePayload, associationSettings);
-      const base64Data = pdfDoc.output('base64');
-      const filename = `Devis_${devisMeta.numero}_${(clientForm.nom || 'Client').replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
-
-      setGeneratedPdfBase64(base64Data);
-      setGeneratedPdfFilename(filename);
-      setPreparedInvoicePayload(invoicePayload);
-
-      // 4. Ouverture de la modale d'envoi d'email Brevo
-      setIsSendEmailModalOpen(true);
+      const pdfDoc = await generateInvoicePDF(payload, associationSettings);
+      const safeClient = (clientForm.nom || 'Client').replace(/[^a-zA-Z0-9]/g, '_');
+      setEmailDraft({ open: true, pdfBase64: pdfDoc.output('base64'), filename: `Devis_${finalNumero}_${safeClient}.pdf`, payload });
     } catch (err) {
-      console.error("GigQuoteGeneratorModal - Erreur enregistrement devis :", err);
-      alert("Erreur lors de la génération du devis.");
+      console.error('GigQuoteGeneratorModal - Erreur enregistrement devis :', err);
+      showFeedback(t('diffusion.quote.errorSave', { message: err.message || '' }), 'error');
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div
-      tabIndex={-1}
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 select-none outline-none animate-fade-in"
-    >
-      <div className="relative w-full max-w-3xl max-h-[90dvh] flex flex-col rounded-lg bg-white shadow-2xl border-2 border-cordel-master-dark/40 overflow-hidden text-left">
-        {/* 1. Header (Fixe) */}
-        <div className="shrink-0 p-4 border-b border-dashed border-cordel-master-dark/20 flex items-center justify-between bg-white">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl">📋</span>
-            <div>
-              <h3 className="text-base font-extrabold uppercase text-cordel-wood">
-                Génération de Devis Commercial
-              </h3>
-              <p className="text-[10px] text-stone-500 font-bold">
-                Dossier : {gig.eventName} ({gig.date || 'Date non fixée'})
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-stone-400 hover:text-stone-800 font-bold text-lg cursor-pointer"
-            title="Fermer (Échap)"
-          >
-            ✕
+    <>
+      <DiffusionModalShell
+        icon="📋"
+        title={t('diffusion.quote.modalTitle')}
+        subtitle={`${t('diffusion.quote.dossier')} : ${gig.eventName} (${formatGigDate(gig.date, locale) || t('diffusion.quote.dateNotSet')})`}
+        maxWidth="max-w-3xl"
+        onClose={onClose}
+        closeDisabled={saving}
+        footerStart={(
+          <button type="button" onClick={() => downloadInvoicePDF(buildPayload(), associationSettings)} className="text-[11px] font-bold text-stone-600 hover:text-stone-900 underline cursor-pointer" title={t('diffusion.quote.downloadHint')}>
+            {t('diffusion.quote.download')}
           </button>
-        </div>
-
-        {/* 2. Body (Défilable verticalement) */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4">
-          {/* Bloc Informations Client & Métadonnées Devis */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-stone-50 p-3 rounded border border-stone-200">
-            {/* Informations Destinataire / Organisateur */}
-            <div className="flex flex-col gap-2">
-              <span className="text-[10px] font-extrabold uppercase text-cordel-wood">
-                👤 Destinataire (Organisateur / Client) :
-              </span>
-              <div className="flex flex-col gap-1">
-                <input
-                  type="text"
-                  value={clientForm.nom}
-                  onChange={(e) => setClientForm(prev => ({ ...prev, nom: e.target.value }))}
-                  placeholder="Raison sociale / Nom du client"
-                  className="p-1.5 border border-stone-300 rounded font-bold bg-white"
-                />
-                <input
-                  type="text"
-                  value={clientForm.adresse}
-                  onChange={(e) => setClientForm(prev => ({ ...prev, adresse: e.target.value }))}
-                  placeholder="Adresse complète du client"
-                  className="p-1.5 border border-stone-300 rounded bg-white text-[11px]"
-                />
-                <div className="grid grid-cols-2 gap-1">
-                  <input
-                    type="email"
-                    value={clientForm.email}
-                    onChange={(e) => setClientForm(prev => ({ ...prev, email: e.target.value }))}
-                    placeholder="E-mail de contact"
-                    className="p-1.5 border border-stone-300 rounded bg-white text-[11px]"
-                  />
-                  <input
-                    type="text"
-                    value={clientForm.siret}
-                    onChange={(e) => setClientForm(prev => ({ ...prev, siret: e.target.value }))}
-                    placeholder="N° SIRET (Optionnel)"
-                    className="p-1.5 border border-stone-300 rounded bg-white text-[11px] font-mono"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Méta-informations Devis */}
-            <div className="flex flex-col gap-2 border-t sm:border-t-0 sm:border-l border-stone-200 pt-2 sm:pt-0 sm:pl-3">
-              <span className="text-[10px] font-extrabold uppercase text-cordel-wood">
-                ⚙️ Paramètres du Devis :
-              </span>
-              <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-stone-600">N° Devis :</span>
-                  <input
-                    type="text"
-                    value={devisMeta.numero}
-                    onChange={(e) => setDevisMeta(prev => ({ ...prev, numero: e.target.value }))}
-                    className="p-1 border border-stone-300 rounded font-mono font-bold w-36 text-right bg-white"
-                  />
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-stone-600">Émission :</span>
-                  <input
-                    type="date"
-                    value={devisMeta.dateEmission}
-                    onChange={(e) => setDevisMeta(prev => ({ ...prev, dateEmission: e.target.value }))}
-                    className="p-1 border border-stone-300 rounded text-[11px] w-36 bg-white"
-                  />
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-stone-600">Validité jusqu'au :</span>
-                  <input
-                    type="date"
-                    value={devisMeta.dateEcheance}
-                    onChange={(e) => setDevisMeta(prev => ({ ...prev, dateEcheance: e.target.value }))}
-                    className="p-1 border border-stone-300 rounded text-[11px] w-36 bg-white"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Tableau des Lignes de Prestations */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-stone-700">
-                📊 Lignes de Tarification & Prestations
-              </span>
-              <button
-                type="button"
-                onClick={handleAddLine}
-                className="text-[10px] font-extrabold text-emerald-800 hover:text-emerald-950 underline cursor-pointer"
-              >
-                + Ajouter une ligne
-              </button>
-            </div>
-
-            <div className="flex flex-col gap-1 border border-stone-200 rounded overflow-hidden">
-              <div className="grid grid-cols-12 gap-1 bg-stone-100 p-2 text-[9px] font-extrabold uppercase text-stone-600 border-b">
-                <div className="col-span-6">Description</div>
-                <div className="col-span-2 text-center">Quantité</div>
-                <div className="col-span-3 text-right">Prix Unit. HT (€)</div>
-                <div className="col-span-1"></div>
-              </div>
-
-              {lignes.map((line) => (
-                <div key={line.id} className="grid grid-cols-12 gap-1 p-1.5 text-xs border-b last:border-0 bg-white items-center">
-                  <input
-                    type="text"
-                    value={line.description}
-                    onChange={(e) => handleLineChange(line.id, 'description', e.target.value)}
-                    placeholder="Libellé prestation..."
-                    className="col-span-6 p-1 border border-stone-300 rounded text-xs font-semibold"
-                  />
-                  <input
-                    type="number"
-                    min="1"
-                    value={line.quantite}
-                    onChange={(e) => handleLineChange(line.id, 'quantite', e.target.value)}
-                    className="col-span-2 p-1 border border-stone-300 rounded text-center text-xs font-bold"
-                  />
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={line.prixUnitaire}
-                    onChange={(e) => handleLineChange(line.id, 'prixUnitaire', e.target.value)}
-                    className="col-span-3 p-1 border border-stone-300 rounded text-right font-mono text-xs font-bold"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveLine(line.id)}
-                    disabled={lignes.length <= 1}
-                    className="col-span-1 text-center text-red-600 hover:text-red-800 disabled:opacity-30 font-bold cursor-pointer"
-                    title="Supprimer la ligne"
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            {/* Totalisation TTC */}
-            <div className="flex justify-end items-center gap-3 p-2.5 bg-amber-50 border border-amber-300 rounded font-bold text-xs mt-1">
-              <span>Total Net Estimé du Devis :</span>
-              <span className="text-base font-black text-cordel-wood font-mono">
-                {totalTTC.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €
-              </span>
-            </div>
-          </div>
-
-          {/* Notes & Conditions Particulières */}
-          <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-bold uppercase text-stone-600">
-              Conditions particulières & Mentions légales :
-            </label>
-            <textarea
-              rows={2}
-              value={devisMeta.notes}
-              onChange={(e) => setDevisMeta(prev => ({ ...prev, notes: e.target.value }))}
-              placeholder="Ex: Devis valable 30 jours. Acompte de 30% à la commande. TVA non applicable..."
-              className="p-2 border border-stone-300 rounded text-xs leading-relaxed bg-white resize-none"
-            />
-          </div>
-        </div>
-
-        {/* 3. Footer (Fixe en bas) */}
-        <div className="shrink-0 p-4 border-t border-dashed border-cordel-master-dark/20 flex flex-wrap items-center justify-between gap-2 bg-[var(--theme-bg)] pb-[max(env(safe-area-inset-bottom),1rem)]">
-          <button
-            type="button"
-            onClick={handleDownloadPDF}
-            className="text-[11px] font-bold text-stone-600 hover:text-stone-900 underline cursor-pointer flex items-center gap-1 shrink-0"
-            title="Télécharger directement le PDF sans envoyer d'e-mail"
-          >
-            <span>📥 Télécharger PDF</span>
-          </button>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <CordelButton type="button" variant="default" onClick={onClose} className="text-xs shrink-0">
-              Annuler
+        )}
+        footerEnd={(
+          <>
+            <CordelButton type="button" variant="default" onClick={onClose} className="text-xs">{t('diffusion.common.cancel')}</CordelButton>
+            <CordelButton type="button" variant="vert" onClick={handleSaveAndRegister} disabled={saving} className="text-xs font-extrabold">
+              {saving ? t('diffusion.quote.preparing') : t('diffusion.quote.validate')}
             </CordelButton>
-            <CordelButton
-              type="button"
-              variant="vert"
-              onClick={handleSaveAndRegister}
-              disabled={saving}
-              className="text-xs font-extrabold flex items-center gap-1.5 shrink-0"
-            >
-              <span>{saving ? 'Préparation...' : '✉️ Valider & Émettre par E-mail (Brevo)'}</span>
-            </CordelButton>
-          </div>
+          </>
+        )}
+      >
+        <EmailStatusBanner feedback={feedback} />
+        <BillingClientFields client={clientForm} onChange={(key, value) => setClientForm((prev) => ({ ...prev, [key]: value }))} />
+        <BillingMetaFields
+          meta={meta}
+          onChange={(key, value) => setMeta((prev) => ({ ...prev, [key]: value }))}
+          numberLabel={t('diffusion.quote.numberLabel')}
+          dueLabel={t('diffusion.quote.validUntil')}
+        />
+        <BillingLinesEditor lignes={lignes} onLineChange={handleLineChange} onAddLine={handleAddLine} onRemoveLine={handleRemoveLine} showTemplates currencySymbol={money.symbol} />
+        <BillingTotalsBox
+          totals={totals}
+          acomptePct={meta.acomptePct}
+          onAcomptePctChange={(value) => setMeta((prev) => ({ ...prev, acomptePct: value }))}
+          formatMoney={money.format}
+          totalLabel={t('diffusion.quote.totalLabel')}
+        />
+        <div className="flex flex-col gap-1">
+          <label className={DIFFUSION_LABEL_CLASS}>{t('diffusion.quote.notesLabel')}</label>
+          <textarea
+            rows={2}
+            value={meta.notes}
+            onChange={(e) => setMeta((prev) => ({ ...prev, notes: e.target.value }))}
+            placeholder={t('diffusion.quote.notesPlaceholder')}
+            className={`${DIFFUSION_INPUT_CLASS} leading-relaxed resize-none`}
+          />
         </div>
-      </div>
+      </DiffusionModalShell>
 
-      {/* Modale d'envoi du devis PDF par email via Brevo */}
       <GigSendEmailModal
-        isOpen={isSendEmailModalOpen}
-        onClose={() => setIsSendEmailModalOpen(false)}
+        isOpen={emailDraft.open}
+        onClose={() => setEmailDraft((prev) => ({ ...prev, open: false }))}
         gig={gig}
-        invoicePayload={preparedInvoicePayload}
+        groupId={effectiveGroupId}
+        invoicePayload={emailDraft.payload}
         associationSettings={associationSettings}
-        pdfBase64={generatedPdfBase64}
-        pdfFilename={generatedPdfFilename}
+        pdfBase64={emailDraft.pdfBase64}
+        pdfFilename={emailDraft.filename}
         onSendSuccess={() => {
-          if (onSuccess) {
-            onSuccess(devisMeta.numero);
-          }
+          if (onSuccess) onSuccess(allocatedNumero || meta.numero);
           onClose();
         }}
       />
-    </div>
+    </>
   );
 }

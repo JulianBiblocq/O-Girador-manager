@@ -1,10 +1,11 @@
 import React from 'react';
 import {
   getDefaultPrivacyForTargetGroup,
-  getReunionPrivacySummaryText,
   getTargetGroupDisplayName
 } from '../../utils/reunionPrivacyUtils';
 import { getCanonicalTagKey } from '../../utils/memberUtils';
+import { useTranslation } from '../LanguageContext';
+import ReunionPrivacyModeOptions from './ReunionPrivacyModeOptions';
 
 /**
  * Sélecteur simplifié "🎯 Participants & Confidentialité" pour les réunions et sondages de réunion.
@@ -19,6 +20,7 @@ export default function ReunionPrivacySelector({
   disabled = false,
   onChange
 }) {
+  const { t } = useTranslation();
   const normalizedTarget = (!targetGroup || targetGroup === 'publique') ? 'all' : targetGroup;
 
   // Filtrer les badges personnalisés (hors CA / Bureau déjà affichés en pastilles principales)
@@ -77,12 +79,14 @@ export default function ReunionPrivacySelector({
     });
   };
 
-  const summaryText = getReunionPrivacySummaryText({
-    targetGroup: normalizedTarget,
-    reunionPrivacyMode,
-    hideAgendaFromNonTarget,
-    tagsDisponibles
-  });
+  const rawGroupLabel = getTargetGroupDisplayName(normalizedTarget, tagsDisponibles, false);
+  const groupDisplayLabel = normalizedTarget === 'all'
+    ? t('agendaUi.privacyGroupAll')
+    : normalizedTarget === 'ca'
+      ? t('agendaUi.privacyGroupCaShort')
+      : normalizedTarget === 'bureau'
+        ? t('agendaUi.privacyGroupBureauShort')
+        : rawGroupLabel;
 
   const isCustomSelected = !['all', 'ca', 'bureau'].includes(normalizedTarget);
 
@@ -91,17 +95,17 @@ export default function ReunionPrivacySelector({
       <div className="flex items-center justify-between gap-2 border-b border-dashed border-encre-noire/15 pb-1.5 w-full min-w-0">
         <span className="text-[10.5px] font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1.5 min-w-0 truncate">
           <span className="shrink-0">🎯</span>
-          <span className="truncate">Participants & Confidentialité</span>
+          <span className="truncate">{t('agendaUi.privacyTitle')}</span>
         </span>
         <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded bg-white/80 border border-encre-noire/20 text-encre-noire shrink-0">
-          {getTargetGroupDisplayName(normalizedTarget, tagsDisponibles, false)}
+          {groupDisplayLabel}
         </span>
       </div>
 
       {/* Étape 1 — Groupe convoqué */}
       <div className="flex flex-col gap-1.5 w-full min-w-0">
         <label className="text-[9.5px] font-extrabold uppercase tracking-wider text-cordel-master-dark">
-          1. Groupe convoqué :
+          {t('agendaUi.privacyStep1Label')}
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 w-full min-w-0">
           <button
@@ -115,7 +119,7 @@ export default function ReunionPrivacySelector({
             }`}
           >
             <span className="shrink-0">👥</span>
-            <span className="truncate">Toute l&apos;association</span>
+            <span className="truncate">{t('agendaUi.privacyGroupAll')}</span>
           </button>
 
           <button
@@ -129,7 +133,7 @@ export default function ReunionPrivacySelector({
             }`}
           >
             <span className="shrink-0">🏛️</span>
-            <span className="truncate">Conseil d&apos;Administration</span>
+            <span className="truncate">{t('agendaUi.privacyGroupCa')}</span>
           </button>
 
           <button
@@ -143,13 +147,13 @@ export default function ReunionPrivacySelector({
             }`}
           >
             <span className="shrink-0">🔒</span>
-            <span className="truncate">Bureau uniquement</span>
+            <span className="truncate">{t('agendaUi.privacyGroupBureauOnly')}</span>
           </button>
         </div>
 
         {customBadges.length > 0 && (
           <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 w-full min-w-0 mt-0.5">
-            <span className="text-[9px] font-bold text-encre-noire/70 shrink-0">Autre badge :</span>
+            <span className="text-[9px] font-bold text-encre-noire/70 shrink-0">{t('agendaUi.privacyOtherBadge')}</span>
             <select
               value={isCustomSelected ? normalizedTarget : ''}
               disabled={disabled}
@@ -158,7 +162,7 @@ export default function ReunionPrivacySelector({
               }}
               className="theme-input w-full sm:flex-1 min-w-0 max-w-full truncate text-sm px-3 py-2 bg-white"
             >
-              <option value="">— Choisir une commission / étiquette spécifique —</option>
+              <option value="">{t('agendaUi.privacySelectCustomBadge')}</option>
               {customBadges.map((b) => (
                 <option key={b.id} value={b.id}>🏷️ {b.label}</option>
               ))}
@@ -167,118 +171,16 @@ export default function ReunionPrivacySelector({
         )}
       </div>
 
-      {/* Étape 2 — Mode de visibilité */}
-      <div className="flex flex-col gap-1.5">
-        <label className="text-[9.5px] font-extrabold uppercase tracking-wider text-cordel-master-dark">
-          2. Mode de visibilité dans l&apos;Agenda & le Varal :
-        </label>
-        <div className="grid grid-cols-1 gap-1.5">
-          {/* Option A : Ouverte à tous */}
-          <div
-            onClick={() => handleSelectPrivacyMode('public')}
-            className={`p-2 rounded border transition-all cursor-pointer flex items-start gap-2 ${
-              reunionPrivacyMode === 'public'
-                ? 'bg-[var(--color-cordel-vert)]/12 border-[var(--color-cordel-vert)] shadow-2xs'
-                : 'bg-white/80 border-encre-noire/20 hover:bg-white'
-            }`}
-          >
-            <input
-              type="radio"
-              checked={reunionPrivacyMode === 'public'}
-              onChange={() => handleSelectPrivacyMode('public')}
-              disabled={disabled}
-              className="mt-0.5 accent-[var(--color-cordel-vert)] cursor-pointer"
-            />
-            <div className="flex flex-col text-[10.5px] leading-snug">
-              <span className="font-black text-encre-noire">🌍 Ouverte à tous</span>
-              <span className="text-[9.5px] text-encre-noire/75">
-                Visible par tous, ordre du jour, boîte à idées et participations ouverts à toute l&apos;association.
-              </span>
-            </div>
-          </div>
-
-          {/* Option B : Transparente + sous-option masquage ODJ/CR */}
-          <div
-            onClick={() => handleSelectPrivacyMode('transparent')}
-            className={`p-2 rounded border transition-all cursor-pointer flex flex-col gap-1.5 ${
-              reunionPrivacyMode === 'transparent'
-                ? 'bg-[var(--color-cordel-ocre)]/12 border-[var(--color-cordel-ocre)] shadow-2xs'
-                : 'bg-white/80 border-encre-noire/20 hover:bg-white'
-            }`}
-          >
-            <div className="flex items-start gap-2">
-              <input
-                type="radio"
-                checked={reunionPrivacyMode === 'transparent'}
-                onChange={() => handleSelectPrivacyMode('transparent')}
-                disabled={disabled}
-                className="mt-0.5 accent-[var(--color-cordel-ocre)] cursor-pointer"
-              />
-              <div className="flex flex-col text-[10.5px] leading-snug">
-                <span className="font-black text-encre-noire">🏛️ Transparente (Date visible par tous)</span>
-                <span className="text-[9.5px] text-encre-noire/75">
-                  Seul le groupe convoqué peut voter au sondage de dates et émarger, mais tous les adhérents voient la réunion dans l&apos;agenda.
-                </span>
-              </div>
-            </div>
-
-            {reunionPrivacyMode === 'transparent' && (
-              <label
-                onClick={(e) => e.stopPropagation()}
-                className="ml-5 mt-0.5 p-1.5 rounded bg-white/90 border border-dashed border-[var(--color-cordel-ocre)]/50 flex items-start gap-2 cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={Boolean(hideAgendaFromNonTarget)}
-                  onChange={(e) => handleToggleHideAgenda(e.target.checked)}
-                  disabled={disabled}
-                  className="mt-0.5 w-3.5 h-3.5 rounded accent-cordel-wood cursor-pointer"
-                />
-                <span className="text-[9.5px] font-bold text-encre-noire leading-snug">
-                  🔒 Masquer les sujets de l&apos;ordre du jour et le compte-rendu aux membres hors du groupe convoqué
-                </span>
-              </label>
-            )}
-          </div>
-
-          {/* Option C : Huis clos / Guichet fermé */}
-          <div
-            onClick={() => handleSelectPrivacyMode('huis_clos')}
-            className={`p-2 rounded border transition-all cursor-pointer flex items-start gap-2 ${
-              reunionPrivacyMode === 'huis_clos'
-                ? 'bg-cordel-wood/12 border-cordel-wood shadow-2xs'
-                : 'bg-white/80 border-encre-noire/20 hover:bg-white'
-            }`}
-          >
-            <input
-              type="radio"
-              checked={reunionPrivacyMode === 'huis_clos'}
-              onChange={() => handleSelectPrivacyMode('huis_clos')}
-              disabled={disabled}
-              className="mt-0.5 accent-cordel-wood cursor-pointer"
-            />
-            <div className="flex flex-col text-[10.5px] leading-snug">
-              <span className="font-black text-cordel-wood">🕵️ Huis clos / Guichet fermé</span>
-              <span className="text-[9.5px] text-encre-noire/75">
-                L&apos;événement (sondage de dates inclus), l&apos;ordre du jour et le compte-rendu sont totalement invisibles pour tout membre hors du groupe convoqué.
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Bandeau récapitulatif rassurant */}
-      <div
-        className={`p-2 rounded border text-[10px] font-bold leading-snug ${
-          reunionPrivacyMode === 'huis_clos'
-            ? 'bg-red-50/90 text-cordel-wood border-cordel-wood/40'
-            : reunionPrivacyMode === 'transparent'
-            ? 'bg-amber-50/90 text-amber-950 border-amber-500/40'
-            : 'bg-emerald-50/90 text-[var(--color-cordel-vert)] border-[var(--color-cordel-vert)]/40'
-        }`}
-      >
-        {summaryText}
-      </div>
+      {/* Étape 2 — Mode de visibilité & bandeau récapitulatif */}
+      <ReunionPrivacyModeOptions
+        reunionPrivacyMode={reunionPrivacyMode}
+        hideAgendaFromNonTarget={hideAgendaFromNonTarget}
+        groupDisplayLabel={groupDisplayLabel}
+        disabled={disabled}
+        onSelectPrivacyMode={handleSelectPrivacyMode}
+        onToggleHideAgenda={handleToggleHideAgenda}
+        t={t}
+      />
     </div>
   );
 }

@@ -48,7 +48,7 @@ assert.strictEqual(canPublishAnnonces(modObjMember, matriceObj), true, 'Prise en
 // 6. Mode d'urgence Break-Glass
 const superAdminNoBreakGlass = { role: 'super-admin', tags: [] };
 assert.strictEqual(canPublishAnnonces(superAdminNoBreakGlass, matriceCA, [], false), true, 'Super-admin sans break-glass passe car rôle directeur');
-const breakGlassUser = { uid: 'iA0SweEHyOPzAPGIDVZdeKAV2mk1', role: 'membre', tags: [] };
+const breakGlassUser = { uid: 'sysadmin_1', isSystemAdmin: true, role: 'membre', tags: [] };
 assert.strictEqual(canPublishAnnonces(breakGlassUser, matriceCA, [], true), true, 'Super-admin avec break-glass actif passe d\'office');
 
 console.log('✅ Tous les tests canPublishAnnonces ont réussi avec succès !');

@@ -80,7 +80,7 @@ export default function EventMediaFields({
           <span>{t('agenda.photoCaptationsTitle') || "Boîte à photos & captations"}</span>
         </h5>
         <span className="text-[9px] font-semibold text-cordel-master-dark/60 italic">
-          Cloud & Varal
+          {t('agendaUi.cloudAndVaralTag')}
         </span>
       </div>
 
@@ -155,7 +155,7 @@ export default function EventMediaFields({
           {defaultDropUrl && !(formData.dropUrl || formData.lienDepotMedias) && (
             <div className="flex items-center gap-1.5 p-1.5 bg-emerald-50 border border-emerald-300 rounded text-[9.5px] text-emerald-900 font-semibold">
               <span>✅</span>
-              <span>Dossier général actif : les fichiers iront par défaut dans le dossier de l'association.</span>
+              <span>{t('agendaUi.generalFolderActive')}</span>
             </div>
           )}
 
@@ -173,7 +173,7 @@ export default function EventMediaFields({
             value={formData.dropUrl !== undefined ? formData.dropUrl : (formData.lienDepotMedias || '')}
             onChange={handleDropUrlChange}
             disabled={saving || provisioning}
-            placeholder={defaultDropUrl ? `Par défaut : ${defaultDropUrl}` : "https://… (Framaspace, Drive, Dropbox…)"}
+            placeholder={defaultDropUrl ? t('agendaUi.defaultDropUrlPlaceholder', { url: defaultDropUrl }) : "https://… (Framaspace, Drive, Dropbox…)"}
             className="theme-input w-full text-xs bg-white"
           />
           <p className="text-[9px] text-cordel-master-dark/70 font-medium leading-tight">
@@ -196,7 +196,7 @@ export default function EventMediaFields({
           <div className="flex items-center gap-2">
             {youtubeAnalysis && (
               <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
-                {youtubeAnalysis.isPlaylistOnly ? '📑 Playlist YouTube' : '🎬 Vidéo YouTube'}
+                {youtubeAnalysis.isPlaylistOnly ? t('agendaUi.youtubePlaylistBadge') : t('agendaUi.youtubeVideoBadge')}
               </span>
             )}
             <button
@@ -204,7 +204,7 @@ export default function EventMediaFields({
               onClick={() => setIsPickerOpen(true)}
               disabled={saving}
               className="px-2 py-0.5 bg-[var(--color-cordel-ocre,#c05621)] text-white text-[8.5px] font-black uppercase rounded hover:brightness-110 active:scale-95 transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
-              title="Choisir une vidéo parmi les playlists de l'association"
+              title={t('agendaUi.chooseVideoTooltip')}
             >
               <span>🎬 {t('agenda.btnChooseVideo') || "Choisir une vidéo"}</span>
             </button>
@@ -216,12 +216,12 @@ export default function EventMediaFields({
           value={formData.videoUrl || ''}
           onChange={handleChange}
           disabled={saving}
-          placeholder="https://www.youtube.com/watch?v=... ou https://www.youtube.com/playlist?list=..."
+          placeholder={t('agendaUi.youtubeUrlPlaceholder')}
           className="theme-input w-full text-xs bg-white"
         />
         {isVideoUrlInvalid && (
           <p className="text-[9px] text-red-700 font-bold">
-            ⚠️ Le format du lien YouTube semble incomplet ou invalide.
+            ⚠️ {t('agendaUi.youtubeUrlInvalid')}
           </p>
         )}
         <p className="text-[9px] text-cordel-master-dark/70 font-medium leading-tight">

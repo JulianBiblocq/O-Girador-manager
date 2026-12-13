@@ -344,29 +344,13 @@ export const resolveMemberPrimaryPupitre = (member) => {
 };
 
 /**
- * Extrait les badges légers pour les sous-voix et instruments secondaires
+ * Extrait les badges légers des familles de pupitres secondaires (Option 3 :
+ * aucun sous-rôle interne tel que Marcante/Meião/Repique/Caixa/Tarol n'est exposé).
  */
 export const extractMemberBadges = (member, primaryPupitreId) => {
   const badges = [];
-  const fullPrimary = String(member.instrumentPrincipal || member.instrument || '').toLowerCase();
 
-  // 1. Sous-voix d'Alfaia (Marcante, Meião, Repique)
-  if (primaryPupitreId === 'alfaias') {
-    if (fullPrimary.includes('marcante') || String(member.sousVoix || '').toLowerCase().includes('marcante')) {
-      badges.push('Marcante');
-    } else if (
-      fullPrimary.includes('meião') ||
-      fullPrimary.includes('meiao') ||
-      String(member.sousVoix || '').toLowerCase().includes('meiao') ||
-      String(member.sousVoix || '').toLowerCase().includes('meião')
-    ) {
-      badges.push('Meião');
-    } else if (fullPrimary.includes('repique') || String(member.sousVoix || '').toLowerCase().includes('repique')) {
-      badges.push('Repique');
-    }
-  }
-
-  // 2. Instruments secondaires déclarés (hors Sementes/Caixas unifiés et hors chant)
+  // 1. Instruments secondaires déclarés (unifiés par famille de pupitre, hors chant)
   const allOtherInsts = [
     member.instrumentSecondaire,
     ...(Array.isArray(member.instrumentsJoues) ? member.instrumentsJoues : [])
@@ -389,28 +373,40 @@ export const extractMemberBadges = (member, primaryPupitreId) => {
       if (lower.includes('caixa') || lower.includes('tarol')) return;
     }
 
+    // Unification stricte : pour le pupitre Alfaias, aucun sous-rôle Marcante / Meião / Repique
+    if (primaryPupitreId === 'alfaias') {
+      if (
+        lower.includes('alfaia')
+        || lower.includes('marcante')
+        || lower.includes('meião')
+        || lower.includes('meiao')
+        || lower.includes('repique')
+      ) return;
+    }
+
     let label = clean;
     if (lower.includes('tarol') || lower.includes('caixa')) label = 'Caixas';
     else if (lower.includes('mineiro') || lower.includes('agbe') || lower.includes('agbê') || lower.includes('semente')) label = 'Sementes';
-    else if (lower.includes('alfaia')) {
-      if (lower.includes('marcante')) label = 'Marcante';
-      else if (lower.includes('meião') || lower.includes('meiao')) label = 'Meião';
-      else if (lower.includes('repique')) label = 'Repique';
-      else label = 'Alfaia';
-    } else if (lower.includes('gongue') || lower.includes('gonguê')) label = 'Gonguê';
+    else if (
+      lower.includes('alfaia')
+      || lower.includes('marcante')
+      || lower.includes('meião')
+      || lower.includes('meiao')
+      || lower.includes('repique')
+    ) label = 'Alfaias';
+    else if (lower.includes('gongue') || lower.includes('gonguê')) label = 'Gonguê';
     else if (lower.includes('danse')) label = 'Danse';
 
     // Ne pas dupliquer le nom du pupitre principal
     const currentPupitreLabel = FIVE_PUPITRES.find((p) => p.id === primaryPupitreId)?.label;
     if (label.toLowerCase() === currentPupitreLabel?.toLowerCase()) return;
-    if (primaryPupitreId === 'alfaias' && label === 'Alfaia') return;
 
     if (!badges.includes(label)) {
       badges.push(label);
     }
   });
 
-  // 3. Danse en pratique secondaire
+  // 2. Danse en pratique secondaire
   if (isDanseMember(member) && primaryPupitreId !== 'danse' && !badges.includes('Danse')) {
     badges.push('Danse');
   }

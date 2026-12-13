@@ -59,10 +59,10 @@ export default function SecretariatReportsView({ groupId }) {
 
       <div className="print-only print-header">
         <h1 className="text-xl font-black uppercase tracking-wider text-encre-noire mb-1">
-          {assocInfo?.nom || 'Association O Girador'} — Rapport d'Activité & Bilan de Saison
+          {t('lot2.secretariatUi.printReportTitle', { name: assocInfo?.nom || 'O Girador' })}
         </h1>
         <p className="text-xs text-encre-noire/80">
-          Période de référence : du <strong>{startDate}</strong> au <strong>{endDate}</strong> | Édité le {new Date().toLocaleDateString('fr-FR')}
+          {t('lot2.secretariatUi.printReportPeriod', { start: startDate, end: endDate, today: new Date().toLocaleDateString('fr-FR') })}
         </p>
       </div>
 

@@ -50,7 +50,7 @@ export default function EventDeadlineModeField({
     <div className="flex flex-col gap-2 p-2.5 rounded border border-cordel-master-dark/20 bg-cordel-bg-light/50">
       <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark flex items-center gap-1.5">
         <span>⏳</span>
-        <span>{tr('agenda.deadlineRsvp') || "Date limite d'inscription"}</span>
+        <span>{tr('agenda.deadlineRsvp')}</span>
       </label>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 select-none">
@@ -64,7 +64,7 @@ export default function EventDeadlineModeField({
               : 'bg-white text-encre-noire border-encre-noire/30 hover:bg-amber-50'
           }`}
         >
-          🔓 Aucune limite
+          🔓 {tr('agendaUi.deadlineNone')}
         </button>
 
         <button
@@ -77,7 +77,7 @@ export default function EventDeadlineModeField({
               : 'bg-white text-encre-noire border-encre-noire/30 hover:bg-amber-50'
           }`}
         >
-          🗓️ Délai avant chaque date
+          🗓️ {tr('agendaUi.deadlineRelative')}
         </button>
 
         <button
@@ -90,14 +90,14 @@ export default function EventDeadlineModeField({
               : 'bg-white text-encre-noire border-encre-noire/30 hover:bg-amber-50'
           }`}
         >
-          📌 Date fixe précise
+          📌 {tr('agendaUi.deadlineFixed')}
         </button>
       </div>
 
       {mode === 'relative' && (
         <div className="flex flex-col gap-1.5 pt-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] font-bold text-stone-700">Clôturer :</span>
+            <span className="text-[10px] font-bold text-stone-700">{tr('agendaUi.deadlineClosePrefix')}</span>
             <select
               value={daysBefore}
               onChange={(e) => handleDaysBeforeChange(e.target.value)}
@@ -106,16 +106,18 @@ export default function EventDeadlineModeField({
             >
               {RELATIVE_DAY_OPTIONS.map((d) => (
                 <option key={d} value={d}>
-                  {d} {d > 1 ? 'jours avant' : 'jour avant'}
+                  {d > 1
+                    ? tr('agendaUi.deadlineDaysBeforePlural', { count: d })
+                    : tr('agendaUi.deadlineDaysBeforeSingular', { count: d })}
                 </option>
               ))}
             </select>
-            <span className="text-[10px] font-semibold text-stone-600">chaque créneau</span>
+            <span className="text-[10px] font-semibold text-stone-600">{tr('agendaUi.deadlineEachSlot')}</span>
           </div>
           <p className="text-[9.5px] font-semibold text-amber-900 bg-amber-50/80 px-2 py-1 rounded border border-amber-300/60">
             {isPollMode
-              ? `🔄 Clôture glissante : chaque date du sondage sera verrouillée individuellement à J-${daysBefore} (les dates suivantes restent ouvertes).`
-              : `🔒 Clôture automatique calculée à J-${daysBefore} avant la date de l'événement.`}
+              ? tr('agendaUi.deadlineSlidingInfo', { days: daysBefore })
+              : tr('agendaUi.deadlineAutoInfo', { days: daysBefore })}
           </p>
         </div>
       )}

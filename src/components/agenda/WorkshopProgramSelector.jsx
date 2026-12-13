@@ -4,14 +4,10 @@ import React, { useMemo } from 'react';
 import CordelButton from '../CordelButton';
 import { useInventoryProjects } from '../../hooks/useInventoryProjects';
 import { useInstrumentModels } from '../../hooks/useInstrumentModels';
+import { useTranslation } from '../LanguageContext';
+import WorkshopFabricationDetailsFields from './WorkshopFabricationDetailsFields';
 
-const SPECIALITES_OPTIONS = [
-  { id: 'fabrication', label: '🛠️ Lutherie & Fabrication d\'instruments', desc: 'Usinage, montage, cordage et réglages d\'instruments' },
-  { id: 'couture', label: '🧵 Vestiaire, Costumes & Couture', desc: 'Confection des tenues de scène, fitas et chapeaux' },
-  { id: 'chant', label: '🎤 Chant & Toadas', desc: 'Apprentissage et répétition vocale des toadas' },
-  { id: 'rythme', label: '🥁 Rythme & Percussion', desc: 'Technique de frappe, baques et variations rythmiques' },
-  { id: 'general', label: '🌀 Atelier Général / Polyvalent', desc: 'Session transversale sans outillage spécifique' }
-];
+const SPECIALITES_IDS = ['fabrication', 'couture', 'chant', 'rythme', 'general'];
 
 export default function WorkshopProgramSelector({
   specialiteAtelier = 'general',
@@ -21,6 +17,7 @@ export default function WorkshopProgramSelector({
   groupId,
   disabled = false
 }) {
+  const { t } = useTranslation();
   // Chargement des projets d'assemblage et modèles de l'association
   const { projects = [], loading: loadingProjects } = useInventoryProjects(groupId);
   const { models = [] } = useInstrumentModels(groupId);
@@ -88,7 +85,7 @@ export default function WorkshopProgramSelector({
     if (!currentSelectedProject || !currentSelectedPart) return;
 
     const stepObj = availableSteps[selectedStepIndex] || null;
-    const stepTitle = stepObj?.titre || `Étape ${Number(selectedStepIndex) + 1}`;
+    const stepTitle = stepObj?.titre || t('agendaUi.workshopStepNumber', { num: Number(selectedStepIndex) + 1 });
     const stepConsigne = stepObj?.texte || '';
 
     const newTarget = {
@@ -165,7 +162,7 @@ export default function WorkshopProgramSelector({
       {/* 1. Sélecteur de Spécialité */}
       <div className="flex flex-col gap-1">
         <label className="text-[10px] font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
-          <span>🎯 Thématique de l'atelier / stage</span>
+          <span>🎯 {t('agendaUi.workshopThemeLabel')}</span>
           <span className="text-red-700">*</span>
         </label>
         <select
@@ -178,21 +175,21 @@ export default function WorkshopProgramSelector({
                 piecesCibles: [],
                 outilsRequis: [],
                 materiauxRequis: [],
-                consignesSecurite: 'Prévoir vêtements d\'atelier et vos équipements de protection (EPI).'
+                consignesSecurite: t('agendaUi.workshopDefaultSafety')
               });
             }
           }}
           disabled={disabled}
           className="theme-input font-bold bg-white border border-stone-300 py-1.5 text-xs rounded cursor-pointer"
         >
-          {SPECIALITES_OPTIONS.map(opt => (
-            <option key={opt.id} value={opt.id}>
-              {opt.label}
+          {SPECIALITES_IDS.map((specId) => (
+            <option key={specId} value={specId}>
+              {t(`agendaUi.workshopSpec_${specId}_label`)}
             </option>
           ))}
         </select>
         <p className="text-[10px] text-stone-600 italic">
-          {SPECIALITES_OPTIONS.find(o => o.id === specialiteAtelier)?.desc}
+          {t(`agendaUi.workshopSpec_${specialiteAtelier}_desc`)}
         </p>
       </div>
 
@@ -201,30 +198,32 @@ export default function WorkshopProgramSelector({
         <div className="flex flex-col gap-4 mt-2 pt-3 border-t border-dashed border-cordel-wood/40">
           <div className="flex items-center justify-between">
             <h5 className="text-xs font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
-              <span>🛠️</span> Programme Lutherie & Chantiers de Fabrication
+              <span>🛠️</span> {t('agendaUi.workshopLuthierProgramTitle')}
             </h5>
             <span className="text-[9px] bg-[var(--color-cordel-vert)] text-white px-2 py-0.5 rounded font-bold">
-              {currentProgramme.piecesCibles?.length || 0} chantier{(currentProgramme.piecesCibles?.length || 0) > 1 ? 's' : ''} ciblé{((currentProgramme.piecesCibles?.length || 0) > 1 ? 's' : '')}
+              {(currentProgramme.piecesCibles?.length || 0) > 1
+                ? t('agendaUi.workshopTargetedPlural', { count: currentProgramme.piecesCibles?.length || 0 })
+                : t('agendaUi.workshopTargetedSingular', { count: currentProgramme.piecesCibles?.length || 0 })}
             </span>
           </div>
 
           {/* Formulaire d'ajout d'une pièce d'un projet */}
           <div className="bg-white/80 p-2.5 rounded border border-stone-200 flex flex-col gap-2">
             <p className="text-[10px] font-bold text-encre-noire">
-              Sélectionnez un instrument en cours et l'étape visée pour la séance :
+              {t('agendaUi.workshopSelectInstrumentHint')}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {/* Choix du projet */}
               <div className="flex flex-col gap-0.5">
-                <label className="text-[9px] font-bold text-stone-600">Instrument / Projet :</label>
+                <label className="text-[9px] font-bold text-stone-600">{t('agendaUi.workshopProjectLabel')}</label>
                 <select
                   value={selectedProjectId}
                   onChange={(e) => handleProjectChange(e.target.value)}
                   disabled={disabled || loadingProjects}
                   className="theme-input text-[10px] p-1 bg-white border rounded"
                 >
-                  <option value="">-- Choisir un projet ({projects.length}) --</option>
+                  <option value="">{t('agendaUi.workshopChooseProjectOption', { count: projects.length })}</option>
                   {projects.map(p => (
                     <option key={p.id} value={p.id}>
                       {p.nom} {p.artisanNom ? `(${p.artisanNom})` : ''}
@@ -235,14 +234,14 @@ export default function WorkshopProgramSelector({
 
               {/* Choix de la pièce */}
               <div className="flex flex-col gap-0.5">
-                <label className="text-[9px] font-bold text-stone-600">Composant / Pièce :</label>
+                <label className="text-[9px] font-bold text-stone-600">{t('agendaUi.workshopPartLabel')}</label>
                 <select
                   value={selectedPartId}
                   onChange={(e) => handlePartChange(e.target.value)}
                   disabled={disabled || !selectedProjectId || availableParts.length === 0}
                   className="theme-input text-[10px] p-1 bg-white border rounded"
                 >
-                  <option value="">-- Composant ({availableParts.length}) --</option>
+                  <option value="">{t('agendaUi.workshopChoosePartOption', { count: availableParts.length })}</option>
                   {availableParts.map(p => (
                     <option key={p.id} value={p.id}>
                       {p.nom}
@@ -253,7 +252,7 @@ export default function WorkshopProgramSelector({
 
               {/* Choix de l'étape visée */}
               <div className="flex flex-col gap-0.5">
-                <label className="text-[9px] font-bold text-stone-600">Étape visée :</label>
+                <label className="text-[9px] font-bold text-stone-600">{t('agendaUi.workshopTargetStepLabel')}</label>
                 <select
                   value={selectedStepIndex}
                   onChange={(e) => setSelectedStepIndex(e.target.value)}
@@ -262,7 +261,7 @@ export default function WorkshopProgramSelector({
                 >
                   {availableSteps.map((step, idx) => (
                     <option key={step.id || idx} value={idx}>
-                      #{idx + 1} : {step.titre || `Étape ${idx + 1}`}
+                      #{idx + 1} : {step.titre || t('agendaUi.workshopStepNumber', { num: idx + 1 })}
                     </option>
                   ))}
                 </select>
@@ -278,100 +277,21 @@ export default function WorkshopProgramSelector({
                 disabled={disabled || !selectedProjectId || !selectedPartId}
                 className="text-[10px] py-1 px-3 font-bold cursor-pointer"
               >
-                + Ajouter ce chantier à l'ordre du jour
+                {t('agendaUi.workshopAddProjectBtn')}
               </CordelButton>
             </div>
           </div>
 
-          {/* Liste des chantiers actuellement ajoutés au programme */}
-          {currentProgramme.piecesCibles && currentProgramme.piecesCibles.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-stone-700">
-                Chantiers prévus pour cette séance :
-              </p>
-              <div className="flex flex-col gap-1.5">
-                {currentProgramme.piecesCibles.map((item, idx) => (
-                  <div
-                    key={`${item.projetId}-${item.partId}-${idx}`}
-                    className="flex items-center justify-between bg-white p-2 rounded border border-stone-200 shadow-2xs"
-                  >
-                    <div className="flex flex-col text-left">
-                      <span className="text-xs font-black text-cordel-wood">
-                        🥁 {item.nomProjet} — <span className="text-encre-noire font-bold">{item.nomPiece}</span>
-                      </span>
-                      <span className="text-[10px] text-[var(--color-cordel-vert)] font-bold">
-                        Étape {item.etapeCibleIndex + 1}/{item.totalEtapes} : {item.titreEtape}
-                      </span>
-                      {item.consigneEtape && (
-                        <span className="text-[9px] text-stone-500 line-clamp-1 italic">
-                          Consigne : {item.consigneEtape}
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemovePieceCible(idx)}
-                      disabled={disabled}
-                      className="text-[10px] text-[var(--color-cordel-rouge)] hover:underline font-bold px-2 py-1 cursor-pointer"
-                      title="Retirer ce chantier du programme"
-                    >
-                      Retirer ✕
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 3. Boîte à Outils et Matériaux agrégés automatiquement */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-stone-200">
-            {/* Outils requis */}
-            <div className="flex flex-col gap-1">
-              <label className="text-[9px] font-black uppercase text-stone-700 flex items-center gap-1">
-                <span>🔧 Boîte à outils requise</span>
-                <span className="text-[8px] font-normal text-stone-500">(Séparés par virgule)</span>
-              </label>
-              <input
-                type="text"
-                value={(currentProgramme.outilsRequis || []).join(', ')}
-                onChange={(e) => handleOutilsChange(e.target.value)}
-                disabled={disabled}
-                placeholder="Ex : Ciseaux, Scie japonaise, Papier de verre 120"
-                className="theme-input text-[10px] p-1.5 bg-white border rounded"
-              />
-            </div>
-
-            {/* Matériaux requis */}
-            <div className="flex flex-col gap-1">
-              <label className="text-[9px] font-black uppercase text-stone-700 flex items-center gap-1">
-                <span>📦 Matériaux & Fournitures</span>
-                <span className="text-[8px] font-normal text-stone-500">(Séparés par virgule)</span>
-              </label>
-              <input
-                type="text"
-                value={(currentProgramme.materiauxRequis || []).join(', ')}
-                onChange={(e) => handleMateriauxChange(e.target.value)}
-                disabled={disabled}
-                placeholder="Ex : Fil nylon 1mm, Colle PVA, Cire d'abeille"
-                className="theme-input text-[10px] p-1.5 bg-white border rounded"
-              />
-            </div>
-          </div>
-
-          {/* 4. Consignes de Sécurité & EPI */}
-          <div className="flex flex-col gap-1">
-            <label className="text-[9px] font-black uppercase text-stone-700 flex items-center gap-1">
-              <span>⚠️ Consignes de sécurité & Équipements recommandés (EPI)</span>
-            </label>
-            <input
-              type="text"
-              value={currentProgramme.consignesSecurite || ''}
-              onChange={(e) => handleSecuriteChange(e.target.value)}
-              disabled={disabled}
-              placeholder="Ex : Prévoir vêtements d'atelier, gants de protection et masque anti-poussière."
-              className="theme-input text-[10px] p-1.5 bg-white border rounded"
-            />
-          </div>
+          {/* Liste des chantiers, outils, matériaux et consignes de sécurité */}
+          <WorkshopFabricationDetailsFields
+            currentProgramme={currentProgramme}
+            disabled={disabled}
+            onRemovePieceCible={handleRemovePieceCible}
+            onOutilsChange={handleOutilsChange}
+            onMateriauxChange={handleMateriauxChange}
+            onSecuriteChange={handleSecuriteChange}
+            t={t}
+          />
         </div>
       )}
     </div>

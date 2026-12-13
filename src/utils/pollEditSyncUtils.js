@@ -1,9 +1,22 @@
-import { collection, doc, getDocs, query, where, writeBatch } from 'firebase/firestore';
-import { resolveSlotRegistrationDeadline, extractDayPart, extractTimePart } from './eventScheduleUtils';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { resolveSlotRegistrationDeadline, extractDayPart, extractTimePart } from './eventScheduleUtils.js';
+import { syncAgendaPollEdit } from '../services/agendaEventService.js';
+import { isDemoMode } from '../demo/demoManager.js';
 
-/**
- * Normalise et trie les documents frères d'un sondage par optionIndex ou par date.
- */
+/** Vérifie l'authentification (ou Mode Démo) et le cloisonnement multi-tenant avant toute requête de synchronisation. */
+function assertPollSyncContext(user, event, fallbackGroupId = '') {
+  const uid = String(user?.uid || '').trim();
+  if (!uid && !isDemoMode()) {
+    throw new Error('POLL_SYNC_AUTH_REQUIRED');
+  }
+  const effectiveGroupId = String(event?.groupId || fallbackGroupId || '').trim();
+  if (!effectiveGroupId) {
+    throw new Error('POLL_SYNC_GROUP_REQUIRED');
+  }
+  return { uid, effectiveGroupId };
+}
+
+/** Normalise et trie les documents frères d'un sondage par optionIndex ou par date. */
 export function normalizePollSlotsFromDocs(siblingDocs = []) {
   const sorted = [...siblingDocs].sort((a, b) => {
     const idxA = Number(a?.optionIndex);
@@ -22,19 +35,31 @@ export function normalizePollSlotsFromDocs(siblingDocs = []) {
 }
 
 /**
- * Charge depuis Firestore toutes les dates existantes d'un sondage (pollGroupId) pour l'édition.
+ * Charge depuis Firestore toutes les dates existantes d'un sondage (`pollGroupId`) pour l'édition.
+ * Exige un `user.uid` authentifié (ou Mode Démo) et un `effectiveGroupId` non vide.
  */
-export async function fetchPollSiblingsForEdit(db, event) {
+export async function fetchPollSiblingsForEdit(db, event, { user = null, resolvedGroupId = '' } = {}) {
   if (!db || !event?.pollGroupId) return null;
-  const constraints = [where('pollGroupId', '==', event.pollGroupId)];
-  if (event.groupId) {
-    constraints.push(where('groupId', '==', event.groupId));
-  }
-  const snap = await getDocs(query(collection(db, 'events'), ...constraints));
+  const { effectiveGroupId } = assertPollSyncContext(user, event, resolvedGroupId);
+
+  const snap = await getDocs(
+    query(
+      collection(db, 'events'),
+      where('pollGroupId', '==', event.pollGroupId),
+      where('groupId', '==', effectiveGroupId)
+    )
+  );
   if (snap.empty) return null;
 
   const rawDocs = [];
-  snap.forEach((docSnap) => rawDocs.push({ id: docSnap.id, ...docSnap.data() }));
+  snap.forEach((docSnap) => {
+    const data = docSnap.data() || {};
+    if (String(data.groupId || '').trim().toLowerCase() === effectiveGroupId.toLowerCase()) {
+      rawDocs.push({ id: docSnap.id, ...data });
+    }
+  });
+  if (rawDocs.length === 0) return null;
+
   const { sortedDocs, pollOptionIds, pollDates } = normalizePollSlotsFromDocs(rawDocs);
   const firstWithPupitres = sortedDocs.find((d) => Array.isArray(d.pollTargetPupitres) && d.pollTargetPupitres.length > 0);
 
@@ -48,104 +73,66 @@ export async function fetchPollSiblingsForEdit(db, event) {
 }
 
 /**
- * Synchronise en writeBatch les créneaux modifiés, ajoutés ou supprimés d'un sondage sans écraser les votes.
+ * Synchronise atomiquement via la callable `manageAgendaEvent` (`sync_poll_edit`) les créneaux
+ * modifiés, ajoutés ou supprimés d'un sondage sans écraser les votes.
  */
-export async function syncPollGroupOnSave({ db, event, editForm, sharedUpdates, resolvedGroupId }) {
+export async function syncPollGroupOnSave({
+  event,
+  editForm,
+  sharedUpdates,
+  resolvedGroupId,
+  user,
+  callManageAgendaEvent = null
+}) {
+  const { effectiveGroupId } = assertPollSyncContext(user, event, resolvedGroupId);
   const rawDates = Array.isArray(editForm.pollDates) ? editForm.pollDates : [];
   const rawIds = Array.isArray(editForm.pollOptionIds) ? editForm.pollOptionIds : [];
+  const slotEndTime = extractTimePart(editForm.dateFin) || '22:00';
   const validEntries = [];
 
   rawDates.forEach((d, idx) => {
     const trimmed = String(d || '').trim();
-    if (trimmed) {
-      validEntries.push({ date: trimmed, docId: rawIds[idx] || null });
-    }
+    if (!trimmed) return;
+    validEntries.push({
+      date: trimmed,
+      docId: rawIds[idx] || null,
+      dateFin: `${extractDayPart(trimmed)}T${slotEndTime}`,
+      dateLimiteInscription: resolveSlotRegistrationDeadline(trimmed, editForm)
+    });
   });
 
   if (validEntries.length < 2) {
     throw new Error('POLL_MIN_TWO_DATES');
   }
 
-  const constraints = [where('pollGroupId', '==', event.pollGroupId)];
-  if (event.groupId) constraints.push(where('groupId', '==', event.groupId));
-  const pollSnapshot = await getDocs(query(collection(db, 'events'), ...constraints));
-  const existingIdsInDb = new Set();
-  pollSnapshot.forEach((docSnap) => existingIdsInDb.add(docSnap.id));
+  const deletedPollOptionIds = Array.isArray(editForm.deletedPollOptionIds)
+    ? editForm.deletedPollOptionIds.filter(Boolean)
+    : [];
 
-  const batch = writeBatch(db);
-  const totalOptions = validEntries.length;
-  const keptIds = new Set();
-  const finalSlotIds = [];
-
-  const slotEndTime = extractTimePart(editForm.dateFin) || '22:00';
-
-  validEntries.forEach((entry, idx) => {
-    const optionIndex = idx + 1;
-    const slotDeadline = resolveSlotRegistrationDeadline(entry.date, editForm);
-    const slotDateFin = entry.date ? `${extractDayPart(entry.date)}T${slotEndTime}` : (sharedUpdates.dateFin || '');
-
-    if (entry.docId && existingIdsInDb.has(entry.docId)) {
-      keptIds.add(entry.docId);
-      finalSlotIds.push(entry.docId);
-      batch.update(doc(db, 'events', entry.docId), {
-        ...sharedUpdates,
-        date: entry.date,
-        dateDebut: entry.date,
-        dateFin: slotDateFin,
-        dateLimiteInscription: slotDeadline,
-        status: 'sondage',
-        isPoll: true,
-        pollGroupId: event.pollGroupId,
-        optionIndex,
-        totalOptions
-      });
-    } else {
-      const newSlotRef = doc(collection(db, 'events'));
-      finalSlotIds.push(newSlotRef.id);
-      batch.set(newSlotRef, {
-        ...sharedUpdates,
-        groupId: event.groupId || resolvedGroupId,
-        date: entry.date,
-        dateDebut: entry.date,
-        dateFin: slotDateFin,
-        dateLimiteInscription: slotDeadline,
-        status: 'sondage',
-        isPoll: true,
-        pollGroupId: event.pollGroupId,
-        optionIndex,
-        totalOptions,
-        pollRestrictionType: event.pollRestrictionType || 'aucun',
-        pollTarget: event.pollTarget || '',
-        votes: {}, inscriptions: [],
-        covoiturage: { voitures: [], cherchePlace: [] },
-        createdAt: event.createdAt || new Date().toISOString(),
-        sendPushNotification: false, clientNotified: true // Nouveau créneau d'édition : jamais de Push parasite
-      });
-    }
+  const result = await syncAgendaPollEdit({
+    groupId: effectiveGroupId,
+    pollGroupId: event.pollGroupId,
+    currentEventId: event.id,
+    validEntries,
+    sharedUpdates,
+    deletedPollOptionIds,
+    pollRestrictionType: event.pollRestrictionType || 'aucun',
+    pollTarget: event.pollTarget || '',
+    invoker: callManageAgendaEvent
   });
 
-  const explicitDeleted = Array.isArray(editForm.deletedPollOptionIds) ? editForm.deletedPollOptionIds.filter(Boolean) : [];
-  const deletedSet = new Set(explicitDeleted);
-  existingIdsInDb.forEach((existingId) => {
-    if (!keptIds.has(existingId)) deletedSet.add(existingId);
-  });
-
-  const deletedIds = [];
-  deletedSet.forEach((delId) => {
-    if (!keptIds.has(delId)) {
-      deletedIds.push(delId);
-      batch.delete(doc(db, 'events', delId));
-    }
-  });
-
-  const currentEventWasDeleted = deletedIds.includes(event.id);
-  const firstRemainingId = finalSlotIds[0] || null;
+  const currentEventWasDeleted = Boolean(result?.currentEventWasDeleted);
+  const firstRemainingId = result?.firstRemainingId || null;
   if (currentEventWasDeleted && firstRemainingId && typeof window !== 'undefined') {
     const url = new URL(window.location);
     url.searchParams.set('eventId', firstRemainingId);
     window.history.replaceState({ ...window.history.state, eventId: firstRemainingId }, '', url.toString());
   }
 
-  await batch.commit();
-  return { currentEventWasDeleted, firstRemainingId, finalSlotIds, validDates: validEntries.map((e) => e.date) };
+  return {
+    currentEventWasDeleted,
+    firstRemainingId,
+    finalSlotIds: Array.isArray(result?.finalSlotIds) ? result.finalSlotIds : [],
+    validDates: Array.isArray(result?.validDates) ? result.validDates : validEntries.map((e) => e.date)
+  };
 }

@@ -2,6 +2,7 @@ import React from 'react';
 import CordelButton from '../CordelButton';
 import { useEventFinance } from '../../hooks/useEventFinance';
 import { useTranslation } from '../LanguageContext';
+import { formatCurrencyAmount } from '../../utils/treasuryMathUtils';
 
 /**
  * Composant de présentation du Bilan Financier d'un événement.
@@ -14,7 +15,7 @@ import { useTranslation } from '../LanguageContext';
  * @param {Function} onCreateQuote - Callback pour ouvrir la création de devis
  */
 export default function EventBudgetSection({ event, groupId, onCreateQuote }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const {
     linkedInvoice,
     hasLinkedInvoice,
@@ -25,13 +26,15 @@ export default function EventBudgetSection({ event, groupId, onCreateQuote }) {
     manualDepensesAmount: _manualDepensesAmount,
     totalDepenses,
     soldeNet,
+    currency,
     loading
   } = useEventFinance(event, groupId);
+  const fmt = (val, signed = false) => formatCurrencyAmount(val, { currency, locale, signed });
 
   if (loading) {
     return (
       <div className="p-4 text-center text-xs text-stone-500 animate-pulse">
-        Chargement du bilan financier...
+        {t('eventDetailsUi.budgetLoading')}
       </div>
     );
   }
@@ -57,7 +60,7 @@ export default function EventBudgetSection({ event, groupId, onCreateQuote }) {
               </span>
               {hasLinkedInvoice && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] dark:text-emerald-300">
-                  {linkedInvoice.type === 'facture' ? 'Facturé' : 'Devisé'}
+                  {linkedInvoice.type === 'facture' ? t('eventDetailsUi.budgetInvoicedBadge') : t('eventDetailsUi.budgetQuotedBadge')}
                 </span>
               )}
             </div>
@@ -68,12 +71,12 @@ export default function EventBudgetSection({ event, groupId, onCreateQuote }) {
                 <div className="flex items-center justify-between text-xs font-semibold">
                   <span className="text-stone-700 dark:text-stone-300">{documentStatusLabel}</span>
                   <span className="font-bold text-[var(--color-cordel-vert)] dark:text-emerald-400 text-sm">
-                    {totalRecettes.toFixed(2)} €
+                    {fmt(totalRecettes)}
                   </span>
                 </div>
                 {linkedInvoice.client?.nom && (
                   <p className="text-[11px] text-stone-500">
-                    Client : {linkedInvoice.client.nom}
+                    {t('eventDetailsUi.budgetClientPrefix')} {linkedInvoice.client.nom}
                   </p>
                 )}
               </div>
@@ -84,21 +87,21 @@ export default function EventBudgetSection({ event, groupId, onCreateQuote }) {
                   {documentStatusLabel}
                 </span>
                 <span className="font-bold text-[var(--color-cordel-vert)] dark:text-emerald-400 text-sm block">
-                  {totalRecettes.toFixed(2)} €
+                  {fmt(totalRecettes)}
                 </span>
               </div>
             ) : (
               /* Absence de document : Bouton de création de devis */
               <div className="p-4 text-center rounded bg-white/50 dark:bg-stone-800/50 border border-dashed border-stone-300 dark:border-stone-700 space-y-3">
                 <p className="text-xs text-stone-600 dark:text-stone-400">
-                  Aucun devis ni facture n'est actuellement rattaché(e) à cet événement.
+                  {t('eventDetailsUi.budgetNoQuoteLinkedDesc')}
                 </p>
                 {onCreateQuote && (
                   <CordelButton
                     onClick={() => onCreateQuote(event)}
                     className="bg-[var(--color-cordel-vert)] hover:bg-[#23533e] text-white px-4 py-2 text-xs font-bold rounded-[var(--theme-border-radius,6px)] flex items-center justify-center gap-2 mx-auto cursor-pointer shadow-sm"
                   >
-                    <span>📜</span> Créer un devis pour cet événement
+                    <span>📜</span> {t('eventDetailsUi.budgetCreateQuoteBtn')}
                   </CordelButton>
                 )}
               </div>
@@ -108,7 +111,7 @@ export default function EventBudgetSection({ event, groupId, onCreateQuote }) {
           <div className="mt-4 pt-3 border-t border-dashed border-[#2d6a4f]/20 flex justify-between items-center text-xs font-bold">
             <span className="text-stone-600 dark:text-stone-400">{t('agenda.estimatedIncome') || "Total Revenus"} :</span>
             <span className="text-[var(--color-cordel-vert)] dark:text-emerald-400 font-extrabold text-sm">
-              {totalRecettes.toFixed(2)} €
+              {fmt(totalRecettes)}
             </span>
           </div>
         </div>
@@ -121,7 +124,7 @@ export default function EventBudgetSection({ event, groupId, onCreateQuote }) {
                 <span>📉</span> {t('agenda.estimatedTravelExpenses') || "Dépenses déplacement estimées"}
               </span>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--theme-primary)]/15 text-[var(--theme-primary)] dark:text-rose-300">
-                Automatique + Manuel
+                {t('eventDetailsUi.budgetAutoManualBadge')}
               </span>
             </div>
 
@@ -138,7 +141,7 @@ export default function EventBudgetSection({ event, groupId, onCreateQuote }) {
                   </div>
                 </div>
                 <span className="font-bold text-[var(--theme-primary)] dark:text-rose-400">
-                  {covoiturageAmount.toFixed(2)} €
+                  {fmt(covoiturageAmount)}
                 </span>
               </div>
 
@@ -148,16 +151,16 @@ export default function EventBudgetSection({ event, groupId, onCreateQuote }) {
                   {t('agenda.manualExtraExpenses') || "Frais annexes manuels"} ({manualItems.length}) :
                 </span>
                 {manualItems.length === 0 ? (
-                  <p className="text-[11px] italic text-stone-400 pl-2">Aucun frais annexe.</p>
+                  <p className="text-[11px] italic text-stone-400 pl-2">{t('eventDetailsUi.budgetNoExtraExpense')}</p>
                 ) : (
                   manualItems.map((item, idx) => (
                     <div
                       key={item.id || idx}
                       className="p-2 rounded bg-white/50 dark:bg-stone-800/50 flex justify-between items-center text-xs"
                     >
-                      <span className="text-stone-700 dark:text-stone-300">{item.intitule || t('agenda.expenseItemDefault') || 'Dépense'}</span>
+                      <span className="text-stone-700 dark:text-stone-300">{item.intitule || t('agenda.expenseItemDefault')}</span>
                       <span className="font-semibold text-[var(--theme-primary)] dark:text-rose-400">
-                        {(parseFloat(item.montant) || 0).toFixed(2)} €
+                        {fmt(parseFloat(item.montant) || 0)}
                       </span>
                     </div>
                   ))
@@ -169,7 +172,7 @@ export default function EventBudgetSection({ event, groupId, onCreateQuote }) {
           <div className="mt-4 pt-3 border-t border-dashed border-[var(--theme-primary)]/20 flex justify-between items-center text-xs font-bold">
             <span className="text-stone-600 dark:text-stone-400">{t('agenda.estimatedTravelExpenses') || "Total Sorties"} :</span>
             <span className="text-[var(--theme-primary)] dark:text-rose-400 font-extrabold text-sm">
-              {totalDepenses.toFixed(2)} €
+              {fmt(totalDepenses)}
             </span>
           </div>
         </div>
@@ -181,14 +184,14 @@ export default function EventBudgetSection({ event, groupId, onCreateQuote }) {
           <div>
             <span className="text-stone-500 uppercase tracking-wider block text-[10px]">{t('agenda.estimatedIncome') || "Total Rentrées"}</span>
             <span className="text-[var(--color-cordel-vert)] dark:text-emerald-400 text-base font-extrabold">
-              {totalRecettes.toFixed(2)} €
+              {fmt(totalRecettes)}
             </span>
           </div>
 
           <div>
             <span className="text-stone-500 uppercase tracking-wider block text-[10px]">{t('agenda.estimatedTravelExpenses') || "Total Sorties"}</span>
             <span className="text-[var(--theme-primary)] dark:text-rose-400 text-base font-extrabold">
-              {totalDepenses.toFixed(2)} €
+              {fmt(totalDepenses)}
             </span>
           </div>
         </div>
@@ -204,7 +207,7 @@ export default function EventBudgetSection({ event, groupId, onCreateQuote }) {
                 : 'bg-[var(--theme-primary)]/15 border-[var(--theme-primary)] text-[var(--theme-primary)] dark:text-rose-400'
             }`}
           >
-            {soldeNet >= 0 ? '+' : ''}{soldeNet.toFixed(2)} €
+            {fmt(soldeNet, true)}
           </span>
         </div>
       </div>

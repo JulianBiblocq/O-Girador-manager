@@ -35,9 +35,13 @@ export function hasActiveVolunteerModule(event = {}, commissions = []) {
 }
 
 export function isEventVolunteerCoordinator({
-  user = null, profileData = null, userUid = '', event = {}, commissions = [], canManageEvents = false
+  user = null, profileData = null, userUid = '', event = {}, commissions = [],
+  canManageEvents = false, permissionsMatrice = null, effectiveUserTags = [], tagsDisponibles = []
 } = {}) {
-  if (Boolean(canManageEvents)) return true;
+  const canManageResolved = typeof canManageEvents === 'function'
+    ? Boolean(canManageEvents(profileData, permissionsMatrice, effectiveUserTags, { eventType: event?.type, tagsDisponibles }))
+    : Boolean(canManageEvents);
+  if (canManageResolved) return true;
   const role = String(profileData?.role || user?.role || '').toLowerCase();
   if (role === 'admin' || role === 'mestre' || profileData?.isMestre === true || user?.isMestre === true) return true;
   const uid = String(userUid || user?.uid || user?.id || profileData?.uid || profileData?.id || '').trim();

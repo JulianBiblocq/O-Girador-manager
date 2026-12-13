@@ -9,6 +9,11 @@ import { TerminologyProvider } from './components/TerminologyContext';
 import { useTranslation } from './components/LanguageContext';
 import { LicenseProvider } from './context/LicenseContext';
 import { ViewSimulatorProvider } from './context/ViewSimulatorContext';
+import { cleanUrlParams } from './utils/urlCleanupUtils';
+import {
+  resolveCaFinancesAccess,
+  resolveCaPrestationsAccess
+} from './utils/governanceBridgeUtils';
 import ReloadPrompt from './components/ReloadPrompt';
 import ErrorBoundary from './components/ErrorBoundary';
 import VitrineRouteShell from './components/public/VitrineRouteShell';
@@ -34,10 +39,13 @@ import { useTenantContext } from './context/TenantContext';
 import DemoTopBanner from './components/demo/DemoTopBanner';
 import { canonicalizeGroupId, isSameGroupCaseInsensitive, isCustomDomainHost, registerCanonicalGroupId, saveLastKnownTenantId, getLastKnownTenantId, getCachedDomainGroupId, resolveCanonicalGroupFromFirestore } from './utils/tenantUtils';
 import { isLockedVitrineHost, sanitizeLockedVitrinePathname, resolveIsVitrineMode, isPublicVolunteerRoute } from './utils/vitrineLockUtils';
-import { buildFounderEmergencyProfile, resolveAdminFallbackGroupId, isSystemSuperAdminIdentity, isEmergencyFounderIdentity, EMERGENCY_FOUNDER_UID } from './utils/founderFallbackUtils';
+import { buildFounderEmergencyProfile, resolveAdminFallbackGroupId, isSystemSuperAdminIdentity, isEmergencyFounderIdentity } from './utils/founderFallbackUtils';
 import { reconcilePreExistingMember } from './services/memberService';
 import { isDemoMode, initDemoSession, getDemoAuthUser, getDemoProfileData } from './demo/demoManager';
 import { resolveInternalDestination, extractDeepLinkTarget, INTERNAL_APP_ROUTE_PREFIXES, isExternalActionLink } from './utils/megaphoneNavigationUtils';
+import { DEFAULT_VARAL_CATEGORIES } from './hooks/useAssociationSettings';
+import { isPoleEnabled as checkPoleEnabled, isModuleEnabled as checkModuleEnabled, LEGACY_VIEW_TO_CANONICAL } from './utils/moduleAccessUtils';
+import { TREASURY_SUB_TABS } from './utils/treasuryAccessUtils';
 
 const Onboarding = lazyWithRetry(() => import('./components/Onboarding'));
 const OnboardingWizard = lazyWithRetry(() => import('./components/onboarding/OnboardingWizard'));
@@ -309,10 +317,11 @@ export default function App() {
   const { appMode, groupId: urlGroupId, isTenantLoading, tenantError } = useTenantContext();
   const { t } = useTranslation();
 
-  // Initialisation automatique du mode démo local si la route /demo ou ?demo=true est présente
-  if (typeof window !== 'undefined' && isDemoMode()) {
-    initDemoSession();
-  }
+  useEffect(() => {
+    if (isDemoMode()) {
+      initDemoSession();
+    }
+  }, []);
 
   const [user, setUser] = useState(() => (isDemoMode() ? getDemoAuthUser() : null));
   const [loading, setLoading] = useState(() => (isDemoMode() ? false : true));
@@ -341,12 +350,13 @@ export default function App() {
     return false;
   });
 
+  const isPlatformSuperAdmin = isSystemSuperAdminIdentity(profileData, user);
   const isSystemOrSuperAdminOrMestre = Boolean(
-    isSystemSuperAdminIdentity(profileData, user) ||
+    isPlatformSuperAdmin ||
     profileData?.canViewAll ||
     ['mestre', 'admin'].includes((profileData?.role || '').toLowerCase())
   );
-  const isMasterKeyActive = isSystemOrSuperAdminOrMestre && breakGlassActive;
+  const isMasterKeyActive = isPlatformSuperAdmin && breakGlassActive;
 
   const handleToggleBreakGlass = () => {
     setBreakGlassActive(prev => {
@@ -387,7 +397,7 @@ export default function App() {
 
   const handleGoToStageLayoutEditor = (eventId) => {
     setSelectedMestreEventId(eventId);
-    setCurrentPole('espace-mestre');
+    setCurrentPole('mestre');
     setCurrentTab('mestre-stage-layout');
     setActiveMestreEventDetails(null);
   };
@@ -577,13 +587,16 @@ export default function App() {
 
     const cachedAssoForGroup = getCachedAssoName(activeGroupId);
     setAssociationName(cachedAssoForGroup || '');
+    let cancelled = false;
 
     const assocRef = doc(db, 'associations', activeGroupId);
     const unsubscribe = onSnapshot(assocRef, (docSnap) => {
+      if (cancelled) return;
       if (docSnap.exists() && (docSnap.data()?.nom || docSnap.data()?.name || docSnap.data()?.ownerUid)) {
         applyAssociationPayload(docSnap.id, docSnap.data(), cachedAssoForGroup);
       } else {
         resolveCanonicalGroupFromFirestore(db, activeGroupId).then((res) => {
+          if (cancelled) return;
           if (res.exists && res.canonicalId && res.data) {
             applyAssociationPayload(res.canonicalId, res.data, cachedAssoForGroup);
             return;
@@ -605,6 +618,7 @@ export default function App() {
         }).catch(() => {});
       }
     }, (error) => {
+      if (cancelled) return;
       console.error("App - Erreur onSnapshot branding :", error);
       setAssociationData(null);
       setBranding(null);
@@ -616,7 +630,10 @@ export default function App() {
       setFeatures(null);
     });
 
-    return () => unsubscribe();
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [profileData?.groupId, profileData?.uid, user?.uid, urlGroupId, appMode, loginSelectedGroupId, isVitrineMode]);
 
   // Déclenchement automatique de l'assistant d'onboarding uniquement pour une association neuve non encore configurée
@@ -758,11 +775,10 @@ export default function App() {
         if (canonicalUrlGroupId && !isSameGroupCaseInsensitive(canonicalUrlGroupId, currentCanonicalGroupId)) {
           const userRef = doc(db, 'users', user.uid);
           updateDoc(userRef, { groupId: canonicalUrlGroupId })
-            .then(() => {
-              cleanGroupParamsFromUrl();
-            })
+            .then(cleanGroupParamsFromUrl)
             .catch((err) => {
               console.error("App - Erreur association groupe automatique :", err);
+              cleanGroupParamsFromUrl();
             });
         } else {
           cleanGroupParamsFromUrl();
@@ -771,11 +787,26 @@ export default function App() {
     }
   }, [isVitrineMode, user, profileData]);
 
-  const canUserAccessTresorerieForDeepLink = Boolean(
-    isSystemOrSuperAdminOrMestre || isMasterKeyActive ||
-    canAccessPole('tresorerie', profileData, permissionsMatrice, resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles)) ||
-    canAccessTabPermission('dashboard-finance', 'tresorerie', profileData, permissionsMatrice, resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles))
-  );
+  // Contrôle granulaire par sous-onglet Trésorerie (respecte le garde Break-Glass pour Super-Admin hors intervention)
+  const canAccessTreasuryTabForDeepLink = useCallback((targetTab) => {
+    if (!profileData || !targetTab) return false;
+    const effectiveTags = resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles);
+    const moduleAllowed = checkModuleEnabled(targetTab, 'tresorerie', {
+      enabledModules,
+      associationData,
+      features,
+      profileData,
+      permissionsMatrice,
+      userTags: effectiveTags,
+      isMasterKeyActive,
+      breakGlassActive
+    });
+    if (!moduleAllowed) return false;
+    if (isMasterKeyActive) return true;
+    return canAccessTabPermission(targetTab, 'tresorerie', profileData, permissionsMatrice, effectiveTags);
+  }, [profileData, tagsDisponibles, enabledModules, associationData, features, permissionsMatrice, isMasterKeyActive, breakGlassActive]);
+
+  const canUserAccessTresorerieForDeepLink = TREASURY_SUB_TABS.some((tabId) => canAccessTreasuryTabForDeepLink(tabId));
 
   // Gestion stabilisée du Deep Linking (ne re-déclenche jamais sur les rafraîchissements de profileData)
   useAppDeepLinking({
@@ -783,6 +814,7 @@ export default function App() {
     userUid: user?.uid || null,
     hasProfile: Boolean(profileData),
     canUserAccessTresorerie: canUserAccessTresorerieForDeepLink,
+    canAccessTreasuryTab: canAccessTreasuryTabForDeepLink,
     initialDeepLinkRef,
     setCurrentPole,
     setCurrentTab,
@@ -794,7 +826,7 @@ export default function App() {
 
   const handleCloseMestreEventDetails = useCallback(() => setActiveMestreEventDetails(null), []);
 
-  // Synchroniser le compteur de messages non lus (hors Vitrine publique)
+  // Synchroniser le compteur de messages privés legacy non lus (les conversations modernes sont portées par useConversations)
   useEffect(() => {
     if (isVitrineMode || !user?.uid) {
       setUnreadPrivateMessagesCount(0);
@@ -802,103 +834,33 @@ export default function App() {
       return;
     }
 
-    let unreadLegacyCount = 0;
-    let unreadConvCount = 0;
-    let latestSender = null;
-
-    const updateCombinedUnread = (legacyCount, convCount, senderId) => {
-      setUnreadPrivateMessagesCount(legacyCount + convCount);
-      if (senderId) {
-        setLatestUnreadSenderId(senderId);
-      }
-    };
-
-    // 1. Écoute des messages directs legacy
     const messagesRef = collection(db, 'private_messages');
     const qLegacy = query(
-      messagesRef, 
-      where('recipientId', '==', user.uid), 
+      messagesRef,
+      where('recipientId', '==', user.uid),
       where('read', '==', false)
     );
     const unsubLegacy = onSnapshot(qLegacy, (snap) => {
-      unreadLegacyCount = snap.size;
+      setUnreadPrivateMessagesCount(snap.size);
       if (!snap.empty) {
         const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         docs.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
-        latestSender = docs[0]?.senderId || null;
+        if (docs[0]?.senderId) {
+          setLatestUnreadSenderId(docs[0].senderId);
+        }
       }
-      updateCombinedUnread(unreadLegacyCount, unreadConvCount, latestSender);
     }, (err) => {
       console.error("App - Erreur écoute messages privés legacy :", err);
     });
 
-    // 2. Écoute des conversations modernes (groupes et directes) avec isolation multi-tenant
-    let unsubConv = () => {};
-    if (user?.uid) {
-      try {
-        const convRef = collection(db, 'conversations');
-        const qConv = query(
-          convRef,
-          where('participantIds', 'array-contains', user.uid)
-        );
-
-        unsubConv = onSnapshot(qConv, (snap) => {
-          let count = 0;
-          let newestConvTime = 0;
-          let newestSender = null;
-
-          snap.forEach(docSnap => {
-            const data = docSnap.data();
-            const matchesGroup = !profileData?.groupId || !data.groupId ||
-              String(data.groupId).toLowerCase() === String(profileData.groupId).toLowerCase();
-
-            if (!matchesGroup) return;
-
-            const lastMsg = data.lastMessage;
-            const lastReadIso = data.readStatus?.[user.uid];
-
-            let isUnread = false;
-            if (lastMsg && lastMsg.senderId !== user.uid) {
-              if (!lastReadIso) {
-                isUnread = true;
-              } else {
-                isUnread = new Date(lastMsg.timestamp) > new Date(lastReadIso);
-              }
-            }
-
-            if (isUnread) {
-              count += 1;
-              const msgTime = new Date(lastMsg.timestamp || 0).getTime();
-              if (msgTime > newestConvTime) {
-                newestConvTime = msgTime;
-                newestSender = lastMsg.senderId;
-              }
-            }
-          });
-
-          unreadConvCount = count;
-          if (newestSender) {
-            latestSender = newestSender;
-          }
-          updateCombinedUnread(unreadLegacyCount, unreadConvCount, latestSender);
-        }, (err) => {
-          console.warn("App - Écoute conversations non autorisée ou non configurée (repli legacy actif) :", err?.message || err);
-        });
-      } catch (e) {
-        console.warn("App - Impossible d'initialiser l'écoute des conversations :", e?.message || e);
-      }
-    }
-
-    return () => {
-      unsubLegacy();
-      unsubConv();
-    };
-  }, [user?.uid, profileData?.groupId]);
+    return () => unsubLegacy();
+  }, [user?.uid, isVitrineMode]);
 
   useEffect(() => {
     let unsubscribeProfile = null;
     let unsubscribeAuth = null;
     let isMounted = true;
+    let profileFetchGen = 0;
 
     // Détection et traitement du SSO Custom Token (tolérance ssoToken et token)
     const searchParams = new URLSearchParams(window.location.search);
@@ -964,7 +926,8 @@ export default function App() {
         }
 
         setUser(currentUser);
-        
+        const currentGen = ++profileFetchGen;
+
         // Clean up previous profile listener if any
         if (unsubscribeProfile) {
           unsubscribeProfile();
@@ -976,15 +939,19 @@ export default function App() {
           setProfileExists(prev => (prev === true ? true : null));
           const profileRef = doc(db, 'users', currentUser.uid);
           unsubscribeProfile = onSnapshot(profileRef, (docSnap) => {
+            if (!isMounted || currentGen !== profileFetchGen) return;
             try {
               if (docSnap.exists()) {
                 const data = docSnap.data();
                 const canonicalGroup = canonicalizeGroupId(data.groupId);
 
-                // 1. Court-circuit Fondateur / Super-Admin / Mestre / Bureau
-                const isFounderOrSuperAdmin =
-                  isSystemSuperAdminIdentity({ id: docSnap.id, ...data }, currentUser) ||
-                  ['mestre', 'admin'].includes((data.role || '').toLowerCase());
+                // 1. Distinction stricte : Super-Admin plateforme vs Mestre/Admin local
+                const isPlatformSystemAdmin = Boolean(
+                  data.isSystemAdmin === true ||
+                  String(data.role || '').trim().toLowerCase() === 'super-admin'
+                );
+                const isLocalAdminOrMestre = ['mestre', 'admin'].includes((data.role || '').toLowerCase());
+                const isOnboardingExempt = isPlatformSystemAdmin || isLocalAdminOrMestre;
 
                 // 2. Fusion strictement additive des tags pour TOUS les utilisateurs
                 const existingTags = Array.isArray(data.tags) ? data.tags : [];
@@ -1001,8 +968,7 @@ export default function App() {
                   mergedTags.push('Exonéré');
                 }
 
-                // Détermination du rôle résolu
-                const resolvedRole = isFounderOrSuperAdmin ? (data.role || 'mestre') : (migration.needsMigration ? migration.newRole : data.role);
+                const resolvedRole = isOnboardingExempt ? (data.role || 'mestre') : (migration.needsMigration ? migration.newRole : data.role);
 
                 // 3. Injection immédiate dans le state React (zéro latence)
                 const adminFallbackGroup = resolveAdminFallbackGroupId(data, urlGroupId);
@@ -1010,25 +976,25 @@ export default function App() {
                   uid: docSnap.id,
                   id: docSnap.id,
                   ...data,
-                  groupId: canonicalGroup || data.groupId || (isFounderOrSuperAdmin ? (adminFallbackGroup || null) : null),
+                  groupId: canonicalGroup || data.groupId || (isOnboardingExempt ? (adminFallbackGroup || null) : null),
                   role: resolvedRole,
                   tags: mergedTags,
-                  isSystemAdmin: isFounderOrSuperAdmin ? true : Boolean(data.isSystemAdmin),
-                  canViewAll: isFounderOrSuperAdmin ? true : Boolean(data.canViewAll),
-                  paymentStatus: (isFounderOrSuperAdmin || isExonere) ? 'exempt' : (data.paymentStatus || 'unpaid'),
-                  cotisationStatus: (isFounderOrSuperAdmin || isExonere) ? 'exonere' : (data.cotisationStatus || 'non_payee'),
-                  isCotisationExoneree: (isFounderOrSuperAdmin || isExonere) ? true : Boolean(data.isCotisationExoneree),
-                  onboardingCompleted: isFounderOrSuperAdmin ? true : Boolean(data.onboardingCompleted)
+                  isSystemAdmin: isPlatformSystemAdmin,
+                  canViewAll: isPlatformSystemAdmin ? true : Boolean(data.canViewAll),
+                  paymentStatus: (isPlatformSystemAdmin || isExonere) ? 'exempt' : (data.paymentStatus || 'unpaid'),
+                  cotisationStatus: (isPlatformSystemAdmin || isExonere) ? 'exonere' : (data.cotisationStatus || 'non_payee'),
+                  isCotisationExoneree: (isPlatformSystemAdmin || isExonere) ? true : Boolean(data.isCotisationExoneree),
+                  onboardingCompleted: isOnboardingExempt ? true : Boolean(data.onboardingCompleted)
                 };
                 if (resolvedProfile.groupId) saveLastKnownTenantId(resolvedProfile.groupId);
                 setProfileData(resolvedProfile);
                 setProfileExists(true);
                 setProfileNetworkWaiting(false);
-                if (checkIsProfileComplete(resolvedProfile, isFounderOrSuperAdmin, currentUser.uid)) {
+                if (checkIsProfileComplete(resolvedProfile, isOnboardingExempt, currentUser.uid)) {
                   markKnownCompletedProfile(currentUser.uid);
                 }
 
-                if (isFounderOrSuperAdmin && data.onboardingCompleted !== true) {
+                if (isOnboardingExempt && data.onboardingCompleted !== true) {
                   updateDoc(profileRef, { onboardingCompleted: true }).catch(() => {});
                 }
 
@@ -1036,7 +1002,7 @@ export default function App() {
                   updateDoc(profileRef, { groupId: canonicalGroup }).catch(() => {});
                 }
 
-                if (!isFounderOrSuperAdmin && migration.needsMigration) {
+                if (!isOnboardingExempt && migration.needsMigration) {
                   updateDoc(profileRef, { role: migration.newRole, tags: mergedTags }).catch(() => {});
                 }
                 setCheckingProfile(false);
@@ -1044,26 +1010,17 @@ export default function App() {
               } else {
                 const isFounderAccount = isEmergencyFounderIdentity(currentUser);
                 if (isFounderAccount) {
-                  getDoc(doc(db, 'users', EMERGENCY_FOUNDER_UID)).then((founderSnap) => {
-                    const fData = founderSnap.exists() ? founderSnap.data() : null;
-                    setProfileData(buildFounderEmergencyProfile({ currentUser, profileDoc: fData, resolvedTenantId: urlGroupId }));
-                    setProfileExists(true);
-                    updateDoc(doc(db, 'users', currentUser.uid), { onboardingCompleted: true }).catch(() => {});
-                    setCheckingProfile(false);
-                    setLoading(false);
-                  }).catch((err) => {
-                    console.warn("App - Erreur lecture secours profil fondateur :", err);
-                    setProfileData(buildFounderEmergencyProfile({ currentUser, resolvedTenantId: urlGroupId }));
-                    setProfileExists(true);
-                    setCheckingProfile(false);
-                    setLoading(false);
-                  });
+                  setProfileData(buildFounderEmergencyProfile({ currentUser, resolvedTenantId: urlGroupId }));
+                  setProfileExists(true);
+                  setCheckingProfile(false);
+                  setLoading(false);
                   return;
                 }
 
                 // Vérification serveur prioritaire (sur nouvel appareil au cache vierge) + réconciliation par e-mail
                 getDocFromServer(profileRef)
                   .then(async (serverSnap) => {
+                    if (!isMounted || currentGen !== profileFetchGen) return;
                     if (serverSnap.exists()) {
                       const sData = serverSnap.data();
                       const canonicalGroup = canonicalizeGroupId(sData.groupId);
@@ -1086,6 +1043,7 @@ export default function App() {
 
                     if (currentUser?.email) {
                       const reconciled = await reconcilePreExistingMember(currentUser);
+                      if (!isMounted || currentGen !== profileFetchGen) return;
                       if (reconciled) {
                         console.info("App - Fiche pré-existante Bureau réconciliée pour l'UID :", currentUser.uid);
                         setProfileData(reconciled);
@@ -1105,6 +1063,7 @@ export default function App() {
                     setLoading(false);
                   })
                   .catch((err) => {
+                    if (!isMounted || currentGen !== profileFetchGen) return;
                     console.warn("App - Vérification serveur différée (attente réseau maintenue) :", err?.message || err);
                     setProfileExists(prev => (prev === true ? true : null));
                     setProfileNetworkWaiting(true);
@@ -1120,6 +1079,7 @@ export default function App() {
               setLoading(false);
             }
           }, (error) => {
+            if (!isMounted || currentGen !== profileFetchGen) return;
             console.error("App - Erreur onSnapshot profil utilisateur :", error);
             const isFounderAccount = isEmergencyFounderIdentity(currentUser);
 
@@ -1160,6 +1120,7 @@ export default function App() {
 
     return () => {
       isMounted = false;
+      profileFetchGen++;
       if (unsubscribeAuth) {
         unsubscribeAuth();
       }
@@ -1194,7 +1155,8 @@ export default function App() {
   const handleSignOut = async () => {
     try {
       await signOut(auth);
-      setCurrentView('dashboard'); // Réinitialiser navigation view on sign out
+      setCurrentPole('accueil');
+      setCurrentTab('dashboard');
     } catch (error) {
       console.error("Erreur lors de la déconnexion :", error);
     }
@@ -1224,184 +1186,99 @@ export default function App() {
 
   const memberTabsVisibility = associationData?.memberTabsVisibility || {};
 
-  // Vérification stricte d'activation d'un Pôle complet (Niveau 1)
-  const isPoleEnabled = (poleId) => {
-    if (poleId === 'accueil' || poleId === 'mon-espace') return true;
+  // Vérification unifiée d'activation SaaS (Niveaux 1 et 2 via moduleAccessUtils)
+  const isPoleEnabled = (poleId) => checkPoleEnabled(poleId, { enabledModules, associationData });
 
-    if (poleId === 'vitrine') {
-      const hasVitrineAccess = associationData?.appAccess?.vitrine ?? associationData?.appAccess?.mostrador;
-      if (hasVitrineAccess === false) return false;
-      if (enabledModules?.vitrine === false) return false;
-      return true;
-    }
+  const isModuleEnabled = (tabId, poleId) => checkModuleEnabled(tabId, poleId, {
+    enabledModules,
+    associationData,
+    features,
+    profileData: effectiveProfileData,
+    permissionsMatrice,
+    userTags,
+    isMasterKeyActive,
+    breakGlassActive
+  });
 
-    if (poleId === 'config') {
-      if (enabledModules?.config === false) return false;
-      return true;
-    }
-
-    if (poleId === 'gouvernance' && enabledModules?.gouvernance === false) return false;
-    if (poleId === 'secretariat' && enabledModules?.secretariat === false) return false;
-    if (poleId === 'diffusion' && enabledModules?.diffusion === false) return false;
-    if (poleId === 'tresorerie' && enabledModules?.tresorerie === false) return false;
-    if (poleId === 'logistique' && enabledModules?.logistique === false && enabledModules?.commandes === false) return false;
-    if (poleId === 'lutherie' && enabledModules?.lutherie === false) return false;
-
-    // Costumerie : désactivé si costumerie === false OU (si costumerie non défini et vestiaire === false)
-    if (poleId === 'costumerie' || poleId === 'vestiaire') {
-      if (enabledModules?.costumerie === false) return false;
-      if (enabledModules?.costumerie === undefined && enabledModules?.vestiaire === false) return false;
-    }
-
-    if (poleId === 'studio' && enabledModules?.studioSocial === false) return false;
-
-    // Pédagogie : désactivé si pedagogie === false OU (si non défini, repli sur mestre + studioSocial)
-    if (poleId === 'pedagogie') {
-      if (enabledModules?.pedagogie === false) return false;
-      if (enabledModules?.pedagogie === undefined && (enabledModules?.mestre === false && enabledModules?.studioSocial === false)) return false;
-    }
-
-    if (poleId === 'mestre' && enabledModules?.mestre === false) return false;
-
-    return true;
-  };
-
-  // Vérification stricte d'activation d'un Onglet (Niveau 2 SaaS)
-  const isModuleEnabled = (tabId, poleId) => {
-    if (!enabledModules) return true;
-
-    // Vitrine : vérifier l'accès appAccess (vitrine ou mostrador) et le toggle module
-    if (poleId === 'vitrine' || (tabId && tabId.startsWith('vitrine-'))) {
-      const hasVitrineAccess = associationData?.appAccess?.vitrine ?? associationData?.appAccess?.mostrador;
-      if (hasVitrineAccess === false) return false;
-      if (enabledModules.vitrine === false) return false;
-      return true;
-    }
-
-    // Config : toujours actif au niveau module si pas explicitement désactivé
-    if (poleId === 'config' || (tabId && tabId.startsWith('config-'))) {
-      if (enabledModules.config === false) return false;
-      return true;
-    }
-
-    // Pôles complets d'administration
-    if (poleId && poleId !== 'mon-espace' && !isPoleEnabled(poleId)) return false;
-
-    // --- RÈGLES À 2 NIVEAUX POUR L'ESPACE MEMBRE ('mon-espace') ---
-    if (poleId === 'mon-espace' || !poleId) {
-      if (tabId === 'materiel') {
-        const hasParent = enabledModules.logistique !== false || enabledModules.lutherie !== false;
-        if (!hasParent || memberTabsVisibility.materiel === false) return false;
-        return true;
-      }
-
-      if (tabId === 'vestiaire') {
-        if (!isPoleEnabled('costumerie')) return false;
-        if (associationData?.wardrobeMemberMode === 'disabled') {
-          const hasCostumerieAdmin = isMasterKeyActive || canAccessPole('costumerie', effectiveProfileData, permissionsMatrice, userTags);
-          if (!hasCostumerieAdmin) return false;
-        }
-        if (memberTabsVisibility.vestiaire === false) return false;
-        return true;
-      }
-
-      if (tabId === 'atelier') {
-        const hasParent = isPoleEnabled('lutherie') || isPoleEnabled('costumerie');
-        if (!hasParent || memberTabsVisibility.atelier === false) return false;
-        return true;
-      }
-
-      if (tabId === 'mon-parcours') {
-        if (!isPoleEnabled('pedagogie')) return false;
-        if (enabledModules.monParcoursGlobal === false) return false;
-        if (memberTabsVisibility.monParcours === false) return false;
-        return true;
-      }
-
-      if (tabId === 'repertoire') {
-        const hasParent = isPoleEnabled('pedagogie') || isPoleEnabled('mestre');
-        if (!hasParent) return false;
-        const effectiveFeatures = features || associationData?.features;
-        const role = (effectiveProfileData?.role || '').toLowerCase();
-        const isMestreOrAdmin = role === 'mestre' || role === 'super-admin' || role === 'admin' || effectiveProfileData?.isSystemAdmin === true;
-        const hasAccessMestreLocal = isMasterKeyActive || isMestreOrAdmin;
-        const isRepertoireAllowed = memberTabsVisibility.repertoire === true || effectiveFeatures?.repertoireEleves === true || hasAccessMestreLocal;
-        if (!isRepertoireAllowed) return false;
-        return true;
-      }
-
-      if (tabId === 'trombinoscope') {
-        if (memberTabsVisibility.trombinoscope === false) return false;
-        return true;
-      }
-
-      if (tabId === 'varal') {
-        if (enabledModules.studioSocial === false) return false;
-        if (memberTabsVisibility.varal === false) return false;
-        return true;
-      }
-
-      if (tabId === 'covoiturage') {
-        if (enabledModules.covoiturage === false || memberTabsVisibility.covoiturage === false) return false;
-        return true;
-      }
-
-      if (tabId === 'forum' && enabledModules.forum === false) return false;
-    }
-
-    // Tab-level checks pour les pôles métiers d'administration
-    if (['gigs-pipeline', 'ca-prestations'].includes(tabId) && enabledModules.diffusion === false) return false;
-    if (['dashboard-finance', 'cotisations', 'events-finances', 'operations-diverses', 'frais-km', 'reports-exports', 'ca-finances'].includes(tabId) && enabledModules.tresorerie === false) return false;
-    if (['inventory', 'logistics-kits', 'logistics-carpool'].includes(tabId) && enabledModules.logistique === false) return false;
-    if (['orders', 'orders-manager'].includes(tabId) && enabledModules.commandes === false) return false;
-    if (['inventory-projects', 'instrument-models', 'inventory-parts', 'inventory-supplies', 'workshop-tools', 'varal-lutherie'].includes(tabId) && enabledModules.lutherie === false) return false;
-    if (['wardrobe-inventory', 'wardrobe-couture', 'wardrobe-sizes', 'wardrobe-projects', 'wardrobe-models', 'wardrobe-pieces', 'wardrobe-supplies', 'wardrobe-tools', 'varal-costumerie'].includes(tabId)) {
-      if (enabledModules.costumerie === false) return false;
-      if (enabledModules.costumerie === undefined && enabledModules.vestiaire === false) return false;
-    }
-    if (['export-annu', 'studio-events', 'varal-secretariat', 'secretariat-documents'].includes(tabId) && enabledModules.secretariat === false) return false;
-    if (['studio-social', 'studio-lexique', 'varal-manager', 'newsletter', 'varal-photos', 'studio-communication'].includes(tabId) && enabledModules.studioSocial === false) return false;
-    if (['reunion-manager', 'ca-reunions'].includes(tabId) && enabledModules.reunions === false) return false;
-    if (tabId === 'forum' && enabledModules.forum === false) return false;
-    if (['mestre-repertoire', 'mestre-sante-troupe', 'mestre-pedagogy-dashboard', 'varal-manager', 'mestre-pedagogy-qcm', 'mestre-orientation', 'mestre-categories', 'mestre-events', 'mestre-stage-layout', 'mestre-mot-mestre'].includes(tabId) && enabledModules.mestre === false) return false;
-
-    return true;
-  };
-
-  // Garde de routage de sécurité réactif (placé au sommet de App() avec les autres hooks)
-  useEffect(() => {
-    if (currentPole === 'mon-espace' && currentTab && currentTab !== 'dashboard') {
-      if (!isModuleEnabled(currentTab, 'mon-espace')) {
-        setCurrentPole('accueil');
-        setCurrentTab('dashboard');
-      }
-    } else if (currentPole && currentPole !== 'accueil' && currentPole !== 'mon-espace') {
-      if (!isPoleEnabled(currentPole)) {
-        setCurrentPole('accueil');
-        setCurrentTab('dashboard');
-      }
-    }
-  }, [currentPole, currentTab, enabledModules, associationData?.memberTabsVisibility]);
-
-  // Interception ProtectedRoutes : si le membre standard tente d'accéder à un pôle ou onglet réservé
+  // Garde de routage réactif global (Niveaux SaaS + RBAC sur tous les pôles et onglets)
   useEffect(() => {
     if (!profileData || profileData.isNew) return;
-    // Si l'utilisateur est Mestre (ou direction/admin) et navigue vers le pôle mestre, vitrine ou config, l'accès est garanti d'office
-    if ((currentPole === 'mestre' || currentPole === 'vitrine' || currentPole === 'config' || currentPole === null) && isPrivilegedUser) {
+    if (!currentPole || currentPole === 'accueil') {
+      if (currentTab === 'system-admin' && !(profileData?.isSystemAdmin === true || isMasterKeyActive)) {
+        setCurrentPole('accueil');
+        setCurrentTab('dashboard');
+        setAccessDeniedToast(true);
+        const timer = setTimeout(() => setAccessDeniedToast(false), 4000);
+        return () => clearTimeout(timer);
+      }
+      if (currentTab === 'tag-manager' && !(isMasterKeyActive || canAccessTabPermission('config-security', 'config', profileData, permissionsMatrice, userTags))) {
+        setCurrentPole('accueil');
+        setCurrentTab('dashboard');
+        setAccessDeniedToast(true);
+        const timer = setTimeout(() => setAccessDeniedToast(false), 4000);
+        return () => clearTimeout(timer);
+      }
       return;
     }
-    if (currentPole && currentPole !== 'accueil' && currentPole !== 'mon-espace') {
-      let isAllowed = canAccessPole(currentPole, profileData, permissionsMatrice, userTags);
-      
-      // Autoriser l'accès au conteneur du pôle si l'utilisateur a accès à au moins un onglet spécifique
-      if (!isAllowed) {
-        const activePoleObj = POLES_CONFIG.find(p => p.id === currentPole);
-        if (activePoleObj && activePoleObj.tabs) {
-          isAllowed = activePoleObj.tabs.some(tab => canAccessTabPermission(tab.id, currentPole, profileData, permissionsMatrice, userTags));
-        }
-      }
 
-      if (!isAllowed && !isMasterKeyActive) {
+    if (currentPole === 'mon-espace') {
+      if (currentTab && currentTab !== 'dashboard' && currentTab !== 'cotisation' && !isModuleEnabled(currentTab, 'mon-espace')) {
+        setCurrentPole('accueil');
+        setCurrentTab('dashboard');
+      }
+      return;
+    }
+
+    if (!isPoleEnabled(currentPole)) {
+      setCurrentPole('accueil');
+      setCurrentTab('dashboard');
+      return;
+    }
+
+    if (currentTab === 'system-admin') {
+      if (!(profileData?.isSystemAdmin === true || isMasterKeyActive)) {
+        setCurrentPole('accueil');
+        setCurrentTab('dashboard');
+        setAccessDeniedToast(true);
+        const timer = setTimeout(() => setAccessDeniedToast(false), 4000);
+        return () => clearTimeout(timer);
+      }
+      return;
+    }
+
+    if (currentTab === 'tag-manager') {
+      if (!(isModuleEnabled('config-security', 'config') && (isMasterKeyActive || canAccessTabPermission('config-security', 'config', profileData, permissionsMatrice, userTags)))) {
+        setCurrentPole('accueil');
+        setCurrentTab('dashboard');
+        setAccessDeniedToast(true);
+        const timer = setTimeout(() => setAccessDeniedToast(false), 4000);
+        return () => clearTimeout(timer);
+      }
+      return;
+    }
+
+    if (currentTab === 'mestre-categories') {
+      if (!(isModuleEnabled('mestre-orientation', 'mestre') && (isMasterKeyActive || canAccessTabPermission('mestre-orientation', 'mestre', profileData, permissionsMatrice, userTags)))) {
+        setCurrentPole('accueil');
+        setCurrentTab('dashboard');
+      }
+      return;
+    }
+
+    const canViewTab = (tabId, poleId) =>
+      isModuleEnabled(tabId, poleId) &&
+      (isMasterKeyActive || canAccessTabPermission(tabId, poleId, profileData, permissionsMatrice, userTags));
+
+    const isTabAllowed = currentTab
+      ? canViewTab(currentTab, currentPole)
+      : (isMasterKeyActive || canAccessPole(currentPole, profileData, permissionsMatrice, userTags));
+
+    if (!isTabAllowed) {
+      const poleObj = POLES_CONFIG.find(p => p.id === currentPole);
+      const firstAllowedTab = poleObj?.tabs?.find(tab => canViewTab(tab.id, currentPole));
+      if (firstAllowedTab) {
+        setCurrentTab(firstAllowedTab.id);
+      } else {
         setCurrentPole('accueil');
         setCurrentTab('dashboard');
         setAccessDeniedToast(true);
@@ -1409,7 +1286,7 @@ export default function App() {
         return () => clearTimeout(timer);
       }
     }
-  }, [currentPole, profileData, permissionsMatrice, userTags, isMasterKeyActive]);
+  }, [currentPole, currentTab, enabledModules, associationData, features, profileData, permissionsMatrice, userTags, isMasterKeyActive, breakGlassActive]);
 
   // Déclenché à la fin de l'onboarding : redirection automatique et fluide vers le tableau de bord adhérent
   const handleOnboardingComplete = () => {
@@ -1614,10 +1491,8 @@ export default function App() {
     return canAccessTabPermission(tabId, poleId, profileData, permissionsMatrice, userTags);
   };
 
-  const hasAccessGouvernance = isMasterKeyActive || canAccessPole('gouvernance', profileData, permissionsMatrice, userTags) || checkTabAccess('ca-reunions', 'gouvernance') || checkTabAccess('ca-reports', 'gouvernance') || checkTabAccess('ca-documents', 'gouvernance') || checkTabAccess('ca-finances', 'gouvernance') || checkTabAccess('ca-prestations', 'gouvernance');
   const hasAccessDiffusion = isMasterKeyActive || canAccessPole('diffusion', profileData, permissionsMatrice, userTags) || checkTabAccess('gigs-pipeline', 'diffusion');
   const hasAccessTresorerie = isMasterKeyActive || canAccessPole('tresorerie', profileData, permissionsMatrice, userTags) || checkTabAccess('dashboard-finance', 'tresorerie') || checkTabAccess('cotisations', 'tresorerie') || checkTabAccess('events-finances', 'tresorerie') || checkTabAccess('operations-diverses', 'tresorerie') || checkTabAccess('frais-km', 'tresorerie') || checkTabAccess('reports-exports', 'tresorerie');
-  const hasAccessSecretariat = isMasterKeyActive || canAccessPole('secretariat', profileData, permissionsMatrice, userTags) || checkTabAccess('export-annu', 'secretariat') || checkTabAccess('studio-events', 'secretariat') || checkTabAccess('varal-secretariat', 'secretariat') || checkTabAccess('secretariat-documents', 'secretariat');
   const hasAccessLogistique = isMasterKeyActive || canAccessPole('logistique', profileData, permissionsMatrice, userTags) || checkTabAccess('inventory', 'logistique') || checkTabAccess('logistics-kits', 'logistique') || checkTabAccess('logistics-carpool', 'logistique') || checkTabAccess('orders', 'logistique') || checkTabAccess('orders-manager', 'logistique');
   const hasAccessLutherie = isMasterKeyActive || canAccessPole('lutherie', profileData, permissionsMatrice, userTags) || checkTabAccess('instrument-models', 'lutherie') || checkTabAccess('inventory-projects', 'lutherie') || checkTabAccess('inventory-parts', 'lutherie') || checkTabAccess('inventory-supplies', 'lutherie') || checkTabAccess('workshop-tools', 'lutherie') || checkTabAccess('varal-lutherie', 'lutherie');
   const hasAccessCostumerie = isMasterKeyActive || canAccessPole('costumerie', profileData, permissionsMatrice, userTags) || checkTabAccess('wardrobe-projects', 'costumerie') || checkTabAccess('wardrobe-models', 'costumerie') || checkTabAccess('wardrobe-pieces', 'costumerie') || checkTabAccess('wardrobe-supplies', 'costumerie') || checkTabAccess('wardrobe-tools', 'costumerie') || checkTabAccess('wardrobe-sizes', 'costumerie') || checkTabAccess('varal-costumerie', 'costumerie');
@@ -1625,25 +1500,8 @@ export default function App() {
   const hasAccessPedagogie = isMasterKeyActive || canAccessPole('pedagogie', profileData, permissionsMatrice, userTags) || checkTabAccess('mestre-pedagogy-dashboard', 'pedagogie') || checkTabAccess('varal-manager', 'pedagogie') || checkTabAccess('mestre-pedagogy-qcm', 'pedagogie');
   const hasAccessVitrine = isSystemOrSuperAdminOrMestre || isMasterKeyActive || canAccessPole('vitrine', profileData, permissionsMatrice, userTags) || checkTabAccess('vitrine-general', 'vitrine') || checkTabAccess('vitrine-editor', 'vitrine');
   const hasAccessConfig = isSystemOrSuperAdminOrMestre || isMasterKeyActive || canAccessPole('config', profileData, permissionsMatrice, userTags) || checkTabAccess('config-identity', 'config') || checkTabAccess('config-profile', 'config') || checkTabAccess('config-agenda', 'config') || checkTabAccess('config-security', 'config') || checkTabAccess('config-comms', 'config') || checkTabAccess('config-modules', 'config');
-
-  // Fonction utilitaire pour nettoyer les paramètres d'URL (ex: threadId, eventId) lors des navigations
-  const cleanUrlParams = (keys = ['threadId', 'eventId']) => {
-    const searchParams = new URLSearchParams(window.location.search);
-    let changed = false;
-    keys.forEach(k => {
-      if (searchParams.has(k)) {
-        searchParams.delete(k);
-        changed = true;
-      }
-    });
-    if (changed) {
-      const basePath = window.location.pathname.startsWith('/app') ? window.location.pathname : '/app';
-      const cleanUrl = basePath + (searchParams.toString() ? '?' + searchParams.toString() : '');
-      const stateUpdate = {};
-      keys.forEach(k => { stateUpdate[k] = null; });
-      window.history.replaceState({ ...window.history.state, ...stateUpdate }, '', cleanUrl);
-    }
-  };
+  const caFinancesBridge = resolveCaFinancesAccess({ hasAccessTresorerie, hasAccessGouvernance: checkTabAccess('ca-finances', 'gouvernance') });
+  const caPrestationsBridge = resolveCaPrestationsAccess({ hasAccessDiffusion, hasAccessGouvernance: checkTabAccess('ca-prestations', 'gouvernance') });
 
   const handleNavigateToPole = (poleId, targetTab = null) => {
     if (poleId !== 'accueil' && poleId !== 'mon-espace') {
@@ -1739,6 +1597,13 @@ export default function App() {
       cleanUrlParams(['eventId']);
     }
 
+    const canonicalLegacy = LEGACY_VIEW_TO_CANONICAL[viewName];
+    if (canonicalLegacy) {
+      setCurrentPole(canonicalLegacy.poleId);
+      setCurrentTab(canonicalLegacy.tabId);
+      return;
+    }
+
     switch (viewName) {
       case 'dashboard': {
         cleanUrlParams(['eventId', 'threadId']);
@@ -1820,10 +1685,6 @@ export default function App() {
         setCurrentPole('logistique');
         setCurrentTab('inventory');
         break;
-      case 'logistics-pupitres':
-        setCurrentPole('logistique');
-        setCurrentTab('inventory');
-        break;
       case 'logistics-kits':
         setCurrentPole('logistique');
         setCurrentTab('logistics-kits');
@@ -1833,14 +1694,11 @@ export default function App() {
         setCurrentPole('mon-espace');
         setCurrentTab('vestiaire');
         break;
-      case 'wardrobe':
       case 'wardrobe-pieces':
-      case 'wardrobe-inventory':
         setCurrentPole('costumerie');
         setCurrentTab('wardrobe-pieces');
         break;
       case 'wardrobe-projects':
-      case 'wardrobe-couture':
         setCurrentPole('costumerie');
         setCurrentTab('wardrobe-projects');
         break;
@@ -1865,7 +1723,6 @@ export default function App() {
         setCurrentTab('varal-costumerie');
         break;
       case 'orders':
-      case 'orders-manager':
         setCurrentPole('logistique');
         setCurrentTab('orders');
         break;
@@ -1918,11 +1775,6 @@ export default function App() {
         setCurrentPole('config');
         setCurrentTab('config-identity');
         break;
-      case 'layout-editor':
-      case 'member-layout':
-        setCurrentPole('config');
-        setCurrentTab('config-member-layout');
-        break;
       case 'studio-social':
         setCurrentPole('studio');
         setCurrentTab('studio-social');
@@ -1939,7 +1791,6 @@ export default function App() {
         setCurrentPole('studio');
         setCurrentTab('varal-photos');
         break;
-      case 'varal-pedagogy':
       case 'varal-manager':
         setCurrentPole('pedagogie');
         setCurrentTab('varal-manager');
@@ -1973,14 +1824,9 @@ export default function App() {
         setCurrentPole('mestre');
         setCurrentTab('mestre-orientation');
         break;
-      case 'mestre-events':
       case 'mestre-stage-layout':
         setCurrentPole('mestre');
         setCurrentTab('mestre-stage-layout');
-        break;
-      case 'mestre-sequenceur':
-        setCurrentPole('mestre');
-        setCurrentTab('mestre-repertoire');
         break;
       case 'mestre-mot-mestre':
         setCurrentPole('mestre');
@@ -2057,7 +1903,10 @@ export default function App() {
     }
 
     // 1. Résolution unifiée via la table de correspondance (Mégaphone + Cloche + Badges + Discussions)
-    const resolved = resolveInternalDestination(targetUrl, { hasAccessTresorerie });
+    const resolved = resolveInternalDestination(targetUrl, {
+      hasAccessTresorerie,
+      canAccessTreasuryTab: (targetTab) => checkTabAccess(targetTab, 'tresorerie')
+    });
     if (resolved) {
       setCurrentPole(resolved.poleId);
       setCurrentTab(resolved.tabId);
@@ -2169,6 +2018,23 @@ export default function App() {
                 if (tab !== 'agenda' && tab !== 'studio-events') {
                   cleanUrlParams(['eventId']);
                 }
+                if (tab === 'system-admin' && !(profileData?.isSystemAdmin === true || isMasterKeyActive)) {
+                  setAccessDeniedToast(true);
+                  setTimeout(() => setAccessDeniedToast(false), 4000);
+                  return;
+                }
+                if (tab === 'tag-manager' && !checkTabAccess('config-security', 'config')) {
+                  setAccessDeniedToast(true);
+                  setTimeout(() => setAccessDeniedToast(false), 4000);
+                  return;
+                }
+                if (tab && tab !== 'dashboard' && tab !== 'cotisation' && tab !== 'system-admin' && tab !== 'tag-manager' && currentPole && currentPole !== 'accueil') {
+                  if (!checkTabAccess(tab, currentPole)) {
+                    setAccessDeniedToast(true);
+                    setTimeout(() => setAccessDeniedToast(false), 4000);
+                    return;
+                  }
+                }
                 setCurrentTab(tab);
               }}
               onOpenPrivateMessages={handleOpenPrivateMessages}
@@ -2176,7 +2042,7 @@ export default function App() {
               polesList={POLES_CONFIG}
               profileData={profileData}
               onSignOut={handleSignOut}
-              unreadPrivateMessagesCount={unreadConversationsCount || unreadPrivateMessagesCount || 0}
+              unreadPrivateMessagesCount={(unreadConversationsCount || 0) + (unreadPrivateMessagesCount || 0)}
               onStartDirectChat={handleStartDirectChat}
               permissionsMatrice={permissionsMatrice}
               enabledModules={enabledModules}
@@ -2215,7 +2081,7 @@ export default function App() {
                     enabledModules={enabledModules}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : currentTab === 'mon-parcours' ? (
+                ) : (currentTab === 'mon-parcours' && isModuleEnabled('mon-parcours', 'mon-espace')) ? (
                   <MonParcours 
                     profileData={profileData}
                     sequenceurUrl={sequenceurUrl}
@@ -2231,27 +2097,27 @@ export default function App() {
                     onNavigateToView={handleNavigateToView} 
                     isFullPage={true}
                   />
-                ) : currentTab === 'repertoire' ? (
+                ) : (currentTab === 'repertoire' && isModuleEnabled('repertoire', 'mon-espace')) ? (
                   <MemberRepertoireView
                     groupId={profileData?.groupId}
                     user={user}
                     profileData={profileData}
                     sequenceurUrl={sequenceurUrl}
                   />
-                ) : currentTab === 'atelier' ? (
+                ) : (currentTab === 'atelier' && isModuleEnabled('atelier', 'mon-espace')) ? (
                   <MonAtelier 
                     user={user} 
                     profileData={profileData} 
                     enabledModules={enabledModules}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : currentTab === 'materiel' ? (
+                ) : (currentTab === 'materiel' && isModuleEnabled('materiel', 'mon-espace')) ? (
                   <UserMateriel 
                     user={user} 
                     profileData={profileData} 
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : currentTab === 'vestiaire' ? (
+                ) : (currentTab === 'vestiaire' && isModuleEnabled('vestiaire', 'mon-espace')) ? (
                   (associationData?.wardrobeMemberMode === 'disabled' && !hasAccessCostumerie) ? (
                     <div className="max-w-md mx-auto text-center py-12 p-6 bg-cordel-bg rounded-lg border-2 border-cordel-master-dark/20 shadow-md">
                       <span className="text-3xl mb-2 block">👗</span>
@@ -2280,7 +2146,7 @@ export default function App() {
                       onNavigateToPole={(pole, tab) => handleNavigateToPole(pole, tab)}
                     />
                   )
-                ) : currentTab === 'trombinoscope' ? (
+                ) : (currentTab === 'trombinoscope' && isModuleEnabled('trombinoscope', 'mon-espace')) ? (
                   <Trombinoscope 
                     user={user} 
                     profileData={profileData} 
@@ -2291,7 +2157,7 @@ export default function App() {
                       handleNavigateToView('forum');
                     }}
                   />
-                ) : currentTab === 'forum' ? (
+                ) : (currentTab === 'forum' && isModuleEnabled('forum', 'mon-espace')) ? (
                   <ErrorBoundary title="Forum & Discussions">
                     <Forum 
                       user={user} 
@@ -2311,96 +2177,53 @@ export default function App() {
                       onNavigateToView={handleNavigateToView}
                     />
                   </ErrorBoundary>
-                ) : (currentTab === 'export-annu' && (hasAccessSecretariat || hasAccessStudio)) ? (
+                ) : (currentTab === 'export-annu' && checkTabAccess('export-annu', 'secretariat')) ? (
                   <AdminExport 
                     user={user}
                     profileData={profileData}
                     groupId={profileData?.groupId || urlGroupId}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'system-admin' && hasAccessConfig) ? (
+                ) : (currentTab === 'system-admin' && (profileData?.isSystemAdmin === true || isMasterKeyActive)) ? (
                   <SystemAdminPanel 
                     user={user} 
                     profileData={profileData} 
                     groupId={profileData?.groupId || urlGroupId}
                     associationName={associationName}
+                    permissionsMatrice={permissionsMatrice}
+                    effectiveCallerTags={userTags}
                     onBack={() => handleNavigateToPole('accueil')} 
                     onNavigateToView={handleNavigateToView}
                   />
-                ) : (currentTab === 'tag-manager' && hasAccessConfig) ? (
+                ) : (currentTab === 'tag-manager' && checkTabAccess('config-security', 'config')) ? (
                   <TagManager 
                     groupId={profileData?.groupId || urlGroupId}
                     role={profileData?.role}
                     isSystemAdmin={profileData?.isSystemAdmin}
-                    onBack={() => setCurrentTab('export-annu')} 
+                    onBack={() => {
+                      setCurrentPole('config');
+                      setCurrentTab('config-security');
+                    }} 
                   />
-                ) : (['gigs-pipeline', 'diffusion-contacts'].includes(currentTab) && hasAccessDiffusion) ? (
+                ) : (currentTab === 'gigs-pipeline' && checkTabAccess('gigs-pipeline', 'diffusion')) ? (
                   <GigsPipelineManager
                     groupId={profileData?.groupId}
-                    initialTab={currentTab === 'diffusion-contacts' ? 'contacts' : 'pipeline'}
-                    onBack={() => handleNavigateToPole('accueil')}
+                    initialTab="pipeline"
+                    onOpenAgendaEvent={(eventId) => handleNavigateToView('agenda', { eventId })}
                   />
-                ) : (currentTab === 'dashboard-finance' && hasAccessTresorerie) ? (
+                ) : (TREASURY_SUB_TABS.includes(currentTab) && checkTabAccess(currentTab, 'tresorerie')) ? (
                   <TreasuryManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
                     isSystemAdmin={profileData?.isSystemAdmin}
                     hasAccessTresorerie={hasAccessTresorerie}
+                    checkTabAccess={checkTabAccess}
+                    allowedTreasuryTabs={TREASURY_SUB_TABS.filter((tabId) => checkTabAccess(tabId, 'tresorerie'))}
                     profileData={profileData}
-                    initialTab="dashboard-finance"
+                    initialTab={currentTab}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'cotisations' && hasAccessTresorerie) ? (
-                  <TreasuryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessTresorerie={hasAccessTresorerie}
-                    profileData={profileData}
-                    initialTab="cotisations"
-                    onBack={() => handleNavigateToPole('accueil')} 
-                  />
-                ) : (currentTab === 'events-finances' && hasAccessTresorerie) ? (
-                  <TreasuryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessTresorerie={hasAccessTresorerie}
-                    profileData={profileData}
-                    initialTab="events-finances"
-                    onBack={() => handleNavigateToPole('accueil')} 
-                  />
-                ) : (currentTab === 'operations-diverses' && hasAccessTresorerie) ? (
-                  <TreasuryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessTresorerie={hasAccessTresorerie}
-                    profileData={profileData}
-                    initialTab="operations-diverses"
-                    onBack={() => handleNavigateToPole('accueil')} 
-                  />
-                ) : (currentTab === 'frais-km' && hasAccessTresorerie) ? (
-                  <TreasuryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessTresorerie={hasAccessTresorerie}
-                    profileData={profileData}
-                    initialTab="frais-km"
-                    onBack={() => handleNavigateToPole('accueil')} 
-                  />
-                ) : (currentTab === 'reports-exports' && hasAccessTresorerie) ? (
-                  <TreasuryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessTresorerie={hasAccessTresorerie}
-                    profileData={profileData}
-                    initialTab="reports-exports"
-                    onBack={() => handleNavigateToPole('accueil')} 
-                  />
-                ) : (currentTab === 'inventory' && hasAccessLogistique) ? (
+                ) : (currentTab === 'inventory' && checkTabAccess('inventory', 'logistique')) ? (
                   <InventoryManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2412,19 +2235,7 @@ export default function App() {
                     hideSubTabs={true}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'logistics-pupitres' && hasAccessLogistique) ? (
-                  <InventoryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessLogistique={hasAccessLogistique}
-                    hasAccessLutherie={hasAccessLutherie}
-                    profileData={profileData}
-                    activeTabProp="pupitres"
-                    hideSubTabs={true}
-                    onBack={() => handleNavigateToPole('accueil')} 
-                  />
-                ) : (currentTab === 'logistics-kits' && hasAccessLogistique) ? (
+                ) : (currentTab === 'logistics-kits' && checkTabAccess('logistics-kits', 'logistique')) ? (
                   <InventoryManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2436,7 +2247,7 @@ export default function App() {
                     hideSubTabs={true}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'logistics-carpool' && hasAccessLogistique) ? (
+                ) : (currentTab === 'logistics-carpool' && checkTabAccess('logistics-carpool', 'logistique')) ? (
                   <InventoryManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2448,7 +2259,7 @@ export default function App() {
                     hideSubTabs={true}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (['orders', 'orders-manager', 'commandes'].includes(currentTab) && (hasAccessLogistique || hasAccessTresorerie)) ? (
+                ) : (currentTab === 'orders' && checkTabAccess('orders', 'logistique')) ? (
                   <OrdersManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2456,7 +2267,7 @@ export default function App() {
                     hasAccessLogistique={hasAccessLogistique || hasAccessTresorerie}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'inventory-projects' && hasAccessLutherie) ? (
+                ) : (currentTab === 'inventory-projects' && checkTabAccess('inventory-projects', 'lutherie')) ? (
                   <InventoryManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2469,7 +2280,7 @@ export default function App() {
                     onBack={() => handleNavigateToPole('accueil')} 
                     onNavigateToView={handleNavigateToView}
                   />
-                ) : (currentTab === 'instrument-models' && hasAccessLutherie) ? (
+                ) : (currentTab === 'instrument-models' && checkTabAccess('instrument-models', 'lutherie')) ? (
                   <div className="w-full max-w-none">
                     <React.Suspense fallback={<div className="animate-pulse py-6 text-xs text-center opacity-65">{t('common.loading')}</div>}>
                       <InstrumentModelsManager 
@@ -2479,7 +2290,7 @@ export default function App() {
                       />
                     </React.Suspense>
                   </div>
-                ) : (currentTab === 'inventory-parts' && hasAccessLutherie) ? (
+                ) : (currentTab === 'inventory-parts' && checkTabAccess('inventory-parts', 'lutherie')) ? (
                   <InventoryManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2491,7 +2302,7 @@ export default function App() {
                     hideSubTabs={true}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'inventory-supplies' && hasAccessLutherie) ? (
+                ) : (currentTab === 'inventory-supplies' && checkTabAccess('inventory-supplies', 'lutherie')) ? (
                   <InventoryManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2503,7 +2314,7 @@ export default function App() {
                     hideSubTabs={true}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'workshop-tools' && hasAccessLutherie) ? (
+                ) : (currentTab === 'workshop-tools' && checkTabAccess('workshop-tools', 'lutherie')) ? (
                   <InventoryManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2515,7 +2326,7 @@ export default function App() {
                     hideSubTabs={true}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'varal-lutherie' && hasAccessLutherie) ? (
+                ) : (currentTab === 'varal-lutherie' && checkTabAccess('varal-lutherie', 'lutherie')) ? (
                   <div className="w-full max-w-none">
                     <React.Suspense fallback={<div className="animate-pulse py-6 text-xs text-center opacity-65">{t('common.loading')}</div>}>
                       <WidgetDocuments 
@@ -2531,7 +2342,7 @@ export default function App() {
                       />
                     </React.Suspense>
                   </div>
-                ) : (['wardrobe-projects', 'wardrobe-couture'].includes(currentTab) && hasAccessCostumerie) ? (
+                ) : (currentTab === 'wardrobe-projects' && checkTabAccess('wardrobe-projects', 'costumerie')) ? (
                   <WardrobeManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2542,13 +2353,13 @@ export default function App() {
                     hideSubTabs={true}
                     onBack={() => handleNavigateToPole('accueil')}
                   />
-                ) : (currentTab === 'wardrobe-models' && hasAccessCostumerie) ? (
+                ) : (currentTab === 'wardrobe-models' && checkTabAccess('wardrobe-models', 'costumerie')) ? (
                   <div className="w-full max-w-none">
                     <React.Suspense fallback={<div className="animate-pulse py-6 text-xs text-center opacity-65">{t('common.loading')}</div>}>
                       <CostumesAdminManager groupId={profileData?.groupId} />
                     </React.Suspense>
                   </div>
-                ) : (['wardrobe-pieces', 'wardrobe-inventory', 'wardrobe'].includes(currentTab) && hasAccessCostumerie) ? (
+                ) : (currentTab === 'wardrobe-pieces' && checkTabAccess('wardrobe-pieces', 'costumerie')) ? (
                   <WardrobeManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2559,7 +2370,7 @@ export default function App() {
                     hideSubTabs={true}
                     onBack={() => handleNavigateToPole('accueil')}
                   />
-                ) : (['wardrobe-supplies', 'costumerie-supplies'].includes(currentTab) && hasAccessCostumerie) ? (
+                ) : (currentTab === 'wardrobe-supplies' && checkTabAccess('wardrobe-supplies', 'costumerie')) ? (
                   <WardrobeManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2570,7 +2381,7 @@ export default function App() {
                     hideSubTabs={true}
                     onBack={() => handleNavigateToPole('accueil')}
                   />
-                ) : (['wardrobe-tools', 'costumerie-tools'].includes(currentTab) && hasAccessCostumerie) ? (
+                ) : (currentTab === 'wardrobe-tools' && checkTabAccess('wardrobe-tools', 'costumerie')) ? (
                   <WardrobeManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2581,7 +2392,7 @@ export default function App() {
                     hideSubTabs={true}
                     onBack={() => handleNavigateToPole('accueil')}
                   />
-                ) : (['wardrobe-sizes', 'costumerie-sizes'].includes(currentTab) && hasAccessCostumerie) ? (
+                ) : (currentTab === 'wardrobe-sizes' && checkTabAccess('wardrobe-sizes', 'costumerie')) ? (
                   <WardrobeManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2592,7 +2403,7 @@ export default function App() {
                     hideSubTabs={true}
                     onBack={() => handleNavigateToPole('accueil')}
                   />
-                ) : (currentTab === 'varal-costumerie' && hasAccessCostumerie) ? (
+                ) : (currentTab === 'varal-costumerie' && checkTabAccess('varal-costumerie', 'costumerie')) ? (
                   <div className="w-full max-w-none">
                     <React.Suspense fallback={<div className="animate-pulse py-6 text-xs text-center opacity-65">{t('common.loading')}</div>}>
                       <WidgetDocuments 
@@ -2608,14 +2419,14 @@ export default function App() {
                       />
                     </React.Suspense>
                   </div>
-                ) : (currentTab === 'studio-events' && (hasAccessSecretariat || hasAccessStudio)) ? (
+                ) : (currentTab === 'studio-events' && checkTabAccess('studio-events', 'secretariat')) ? (
                   <StudioEventsManager 
                     groupId={profileData?.groupId}
                     user={user}
                     profileData={profileData}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'studio-social' && hasAccessStudio) ? (
+                ) : (currentTab === 'studio-social' && checkTabAccess('studio-social', 'studio')) ? (
                   <StudioSocial 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2626,7 +2437,7 @@ export default function App() {
                     onBack={() => handleNavigateToPole('accueil')} 
                     onNavigateToView={handleNavigateToView}
                   />
-                ) : (currentTab === 'studio-lexique' && hasAccessStudio) ? (
+                ) : (currentTab === 'studio-lexique' && checkTabAccess('studio-lexique', 'studio')) ? (
                   <StudioLexiqueManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
@@ -2637,18 +2448,18 @@ export default function App() {
                     onNavigateToView={handleNavigateToView}
                   />
                 // Pôle Gouvernance (Conseil d'Administration)
-                ) : (currentTab === 'ca-reunions' && hasAccessGouvernance) ? (
+                ) : (currentTab === 'ca-reunions' && checkTabAccess('ca-reunions', 'gouvernance')) ? (
                   <ReunionManager 
                     groupId={profileData?.groupId}
                     user={user}
                     profileData={profileData}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'ca-reports' && hasAccessGouvernance) ? (
+                ) : (currentTab === 'ca-reports' && checkTabAccess('ca-reports', 'gouvernance')) ? (
                   <SecretariatReportsView 
                     groupId={profileData?.groupId} 
                   />
-                ) : (currentTab === 'ca-documents' && hasAccessGouvernance) ? (
+                ) : (currentTab === 'ca-documents' && checkTabAccess('ca-documents', 'gouvernance')) ? (
                   <div className="w-full max-w-none">
                     <React.Suspense fallback={<div className="animate-pulse py-6 text-xs text-center opacity-65">{t('common.loading')}</div>}>
                       <WidgetDocuments 
@@ -2657,46 +2468,49 @@ export default function App() {
                         groupId={profileData?.groupId} 
                         user={user}
                         profileData={profileData}
-                        poleId="secretariat"
+                        poleId="gouvernance"
                         userTags={userTags}
-                        canWrite={hasAccessGouvernance}
+                        canWrite={checkTabAccess('ca-documents', 'gouvernance')}
                         onNavigateToView={handleNavigateToView}
                       />
                     </React.Suspense>
                   </div>
-                ) : (currentTab === 'ca-finances' && hasAccessGouvernance) ? (
+                ) : (currentTab === 'ca-finances' && checkTabAccess('ca-finances', 'gouvernance')) ? (
                   <TreasuryManager 
                     groupId={profileData?.groupId}
                     role={profileData?.role}
                     isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessTresorerie={hasAccessTresorerie || hasAccessGouvernance}
+                    hasAccessTresorerie={caFinancesBridge.hasAccessTresorerie}
+                    readOnly={caFinancesBridge.readOnly}
                     profileData={profileData}
                     initialTab="dashboard-finance"
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'ca-prestations' && hasAccessGouvernance) ? (
+                ) : (currentTab === 'ca-prestations' && checkTabAccess('ca-prestations', 'gouvernance')) ? (
                   <GigsPipelineManager
                     groupId={profileData?.groupId}
                     initialTab="pipeline"
-                    hasAccessDiffusion={hasAccessDiffusion || hasAccessGouvernance}
-                    onBack={() => handleNavigateToPole('accueil')} 
+                    hasAccessDiffusion={caPrestationsBridge.hasAccessDiffusion}
+                    readOnly={caPrestationsBridge.readOnly}
+                    onOpenAgendaEvent={(eventId) => handleNavigateToView('agenda', { eventId })}
                   />
-                ) : (currentTab === 'newsletter' && hasAccessStudio) ? (
+                ) : (currentTab === 'newsletter' && checkTabAccess('newsletter', 'studio')) ? (
                   <NewsletterPage
                     groupId={profileData?.groupId}
                     onBack={() => handleNavigateToPole('accueil')}
                   />
-                ) : (currentTab === 'studio-communication' && hasAccessStudio) ? (
+                ) : (currentTab === 'studio-communication' && checkTabAccess('studio-communication', 'studio')) ? (
                   <StudioCommunication 
                     groupId={profileData?.groupId}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'secretariat-documents' && hasAccessSecretariat) ? (
+                ) : (currentTab === 'secretariat-documents' && checkTabAccess('secretariat-documents', 'secretariat')) ? (
                   <SecretariatDocuments 
                     groupId={profileData?.groupId}
+                    canWrite={checkTabAccess('secretariat-documents', 'secretariat')}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'varal-secretariat' && (hasAccessSecretariat || hasAccessStudio)) ? (
+                ) : (currentTab === 'varal-secretariat' && checkTabAccess('varal-secretariat', 'secretariat')) ? (
                   <div className="w-full max-w-none">
                     <React.Suspense fallback={<div className="animate-pulse py-6 text-xs text-center opacity-65">{t('common.loading')}</div>}>
                       <WidgetDocuments 
@@ -2707,12 +2521,12 @@ export default function App() {
                         profileData={profileData}
                         poleId="secretariat"
                         userTags={userTags}
-                        canWrite={hasAccessSecretariat}
+                        canWrite={checkTabAccess('varal-secretariat', 'secretariat')}
                         onNavigateToView={handleNavigateToView}
                       />
                     </React.Suspense>
                   </div>
-                ) : (currentTab === 'varal-photos' && hasAccessStudio) ? (
+                ) : (currentTab === 'varal-photos' && checkTabAccess('varal-photos', 'studio')) ? (
                   <div className="w-full max-w-none">
                     <React.Suspense fallback={<div className="animate-pulse py-6 text-xs text-center opacity-65">{t('common.loading')}</div>}>
                       <StudioPhotosView 
@@ -2728,16 +2542,16 @@ export default function App() {
                       />
                     </React.Suspense>
                   </div>
-                ) : (currentTab === 'mestre-pedagogy-dashboard' && hasAccessPedagogie) ? (
+                ) : (currentTab === 'mestre-pedagogy-dashboard' && checkTabAccess('mestre-pedagogy-dashboard', 'pedagogie')) ? (
                   <MestrePedagogyDashboard 
                     profileData={profileData}
                     sequenceurUrl={sequenceurUrl}
                   />
-                ) : (currentTab === 'mestre-pedagogy-qcm' && hasAccessPedagogie) ? (
+                ) : (currentTab === 'mestre-pedagogy-qcm' && checkTabAccess('mestre-pedagogy-qcm', 'pedagogie')) ? (
                   <MestreAutoEvalConfig 
                     profileData={profileData}
                   />
-                ) : (['varal-manager', 'varal-pedagogy'].includes(currentTab) && hasAccessPedagogie) ? (
+                ) : (currentTab === 'varal-manager' && checkTabAccess('varal-manager', 'pedagogie')) ? (
                   <div className="w-full max-w-none">
                     <React.Suspense fallback={<div className="animate-pulse py-6 text-xs text-center opacity-65">{t('common.loading')}</div>}>
                       <WidgetDocuments 
@@ -2753,7 +2567,7 @@ export default function App() {
                       />
                     </React.Suspense>
                   </div>
-                ) : (currentTab === 'mestre-repertoire' && hasAccessMestre) ? (
+                ) : (currentTab === 'mestre-repertoire' && checkTabAccess('mestre-repertoire', 'mestre')) ? (
                   <MestreRepertoireView 
                     groupId={profileData?.groupId || urlGroupId || ''} 
                     user={user}
@@ -2761,12 +2575,12 @@ export default function App() {
                     sequenceurUrl={sequenceurUrl}
                     features={features}
                   />
-                ) : (currentTab === 'mestre-categories' && hasAccessMestre) ? (
+                ) : (currentTab === 'mestre-categories' && checkTabAccess('mestre-orientation', 'mestre')) ? (
                   <MestreCustomCategories 
                     groupId={profileData?.groupId} 
                     onBack={() => setCurrentTab('mestre-orientation')}
                   />
-                ) : (currentTab === 'mestre-orientation' && hasAccessMestre) ? (
+                ) : (currentTab === 'mestre-orientation' && checkTabAccess('mestre-orientation', 'mestre')) ? (
                   <MestreOrientationCasting 
                     user={user}
                     profileData={profileData}
@@ -2774,7 +2588,7 @@ export default function App() {
                       setCurrentTab('trombinoscope');
                     }}
                   />
-                ) : (currentTab === 'mestre-stage-layout' && hasAccessMestre) ? (
+                ) : (currentTab === 'mestre-stage-layout' && checkTabAccess('mestre-stage-layout', 'mestre')) ? (
                   <MestreStageLayout 
                     groupId={profileData?.groupId} 
                     user={user}
@@ -2783,12 +2597,12 @@ export default function App() {
                     onSelectEventId={setSelectedMestreEventId}
                     onOpenDetails={(evt) => setActiveMestreEventDetails(evt)}
                   />
-                ) : (currentTab === 'mestre-mot-mestre' && hasAccessMestre) ? (
+                ) : (currentTab === 'mestre-mot-mestre' && checkTabAccess('mestre-mot-mestre', 'mestre')) ? (
                   <MestreMotMestre 
                     groupId={profileData?.groupId}
                     profileData={profileData}
                   />
-                ) : (currentTab === 'config-identity' && (hasAccessConfig || checkTabAccess('config-identity', 'config'))) ? (
+                ) : (currentTab === 'config-identity' && checkTabAccess('config-identity', 'config')) ? (
                   <AssociationSettings 
                     groupId={profileData?.groupId}
                     associationData={associationData}
@@ -2802,7 +2616,7 @@ export default function App() {
                     onBack={() => handleNavigateToPole('accueil')} 
                     onReopenOnboarding={() => setShowOnboardingWizard(true)}
                   />
-                ) : (currentTab === 'config-profile' && (hasAccessConfig || checkTabAccess('config-profile', 'config'))) ? (
+                ) : (currentTab === 'config-profile' && checkTabAccess('config-profile', 'config')) ? (
                   <AssociationSettings 
                     groupId={profileData?.groupId}
                     associationData={associationData}
@@ -2815,7 +2629,7 @@ export default function App() {
                     activeTabProp="organisation"
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'config-agenda' && (hasAccessConfig || checkTabAccess('config-agenda', 'config'))) ? (
+                ) : (currentTab === 'config-agenda' && checkTabAccess('config-agenda', 'config')) ? (
                   <AssociationSettings 
                     groupId={profileData?.groupId}
                     associationData={associationData}
@@ -2828,7 +2642,7 @@ export default function App() {
                     activeTabProp="agenda"
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'config-security' && (hasAccessConfig || checkTabAccess('config-security', 'config'))) ? (
+                ) : (currentTab === 'config-security' && checkTabAccess('config-security', 'config')) ? (
                   <AssociationSettings 
                     groupId={profileData?.groupId}
                     associationData={associationData}
@@ -2842,7 +2656,7 @@ export default function App() {
                     onNavigateToView={(view) => setCurrentTab(view)}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'config-comms' && (hasAccessConfig || checkTabAccess('config-comms', 'config'))) ? (
+                ) : (currentTab === 'config-comms' && checkTabAccess('config-comms', 'config')) ? (
                   <AssociationSettings 
                     groupId={profileData?.groupId}
                     associationData={associationData}
@@ -2855,7 +2669,7 @@ export default function App() {
                     activeTabProp="comms"
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'config-modules' && (hasAccessConfig || checkTabAccess('config-modules', 'config'))) ? (
+                ) : (currentTab === 'config-modules' && checkTabAccess('config-modules', 'config')) ? (
                   <AssociationSettings 
                     groupId={profileData?.groupId}
                     associationData={associationData}
@@ -2868,7 +2682,7 @@ export default function App() {
                     mode="modules-only"
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (['vitrine-editor', 'vitrine-general', 'vitrine-presentation', 'vitrine-organisateur', 'vitrine-galerie', 'vitrine-recrutement', 'vitrine-reseaux', 'vitrine-apparence'].includes(currentTab) && (hasAccessVitrine || checkTabAccess(currentTab, 'vitrine') || checkTabAccess('vitrine-editor', 'vitrine'))) ? (
+                ) : (['vitrine-general', 'vitrine-presentation', 'vitrine-organisateur', 'vitrine-galerie', 'vitrine-recrutement', 'vitrine-reseaux', 'vitrine-apparence'].includes(currentTab) && checkTabAccess(currentTab, 'vitrine')) ? (
                   <AssociationSettings 
                     groupId={profileData?.groupId}
                     associationData={associationData}
@@ -2882,22 +2696,7 @@ export default function App() {
                     vitrineSubTabProp={currentTab ? currentTab.replace('vitrine-', '') : 'general'}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : currentTab === 'agenda' ? (
-                  <div className="w-full max-w-none">
-                    <WidgetAgenda 
-                      role={profileData?.role} 
-                      isSystemAdmin={profileData?.isSystemAdmin} 
-                      groupId={profileData?.groupId} 
-                      user={user} 
-                      profileData={profileData} 
-                      onFocusModeChange={(isFocused) => {
-                        if (!isFocused) handleNavigateToView('dashboard');
-                      }}
-                      onNavigateToView={handleNavigateToView}
-                      isFullPage={true}
-                    />
-                  </div>
-                ) : currentTab === 'varal' ? (
+                ) : (currentTab === 'varal' && isModuleEnabled('varal', 'mon-espace')) ? (
                   <div className="w-full max-w-none">
                     <React.Suspense fallback={<div className="animate-pulse py-6 text-xs text-center opacity-65">{t('common.loading')}</div>}>
                       <WidgetDocuments 
@@ -2907,12 +2706,18 @@ export default function App() {
                         user={user}
                         profileData={profileData}
                         userTags={userTags}
-                        canWrite={profileData?.role === 'mestre' || profileData?.role === 'super-admin' || profileData?.isSystemAdmin === true}
+                        canWrite={
+                          isMasterKeyActive ||
+                          checkTabAccess('varal-manager', 'pedagogie') ||
+                          checkTabAccess('varal-secretariat', 'secretariat') ||
+                          checkTabAccess('varal-lutherie', 'lutherie') ||
+                          checkTabAccess('varal-costumerie', 'costumerie')
+                        }
                         onNavigateToView={handleNavigateToView}
                       />
                     </React.Suspense>
                   </div>
-                ) : (currentTab === 'cotisation' || (currentTab === 'dashboard-finance' && !hasAccessTresorerie)) ? (
+                ) : (currentTab === 'cotisation' || (currentTab === 'dashboard-finance' && !checkTabAccess('dashboard-finance', 'tresorerie'))) ? (
                   <div className="flex flex-col gap-3 w-full max-w-3xl mx-auto">
                     <div className="flex justify-start select-none">
                       <button

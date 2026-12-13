@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { doc, updateDoc, collection, query, where, onSnapshot, getDoc } from 'firebase/firestore';
+import { doc, collection, query, where, onSnapshot, getDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import { updateAgendaEvent } from '../services/agendaEventService';
 import useQuickFramaspaceProvision from '../hooks/useQuickFramaspaceProvision';
 import { fetchPollSiblingsForEdit, syncPollGroupOnSave } from '../utils/pollEditSyncUtils';
 import { resolveSlotRegistrationDeadline } from '../utils/eventScheduleUtils';
@@ -16,8 +18,11 @@ import { normalizeSetlistArray } from '../utils/setlistItemNormalizer';
 import useConfirm from '../hooks/useConfirm';
 
 import { DEFAULT_CUSTOM_CATEGORIES, resolveCategory, isUserCategoryMatchingEvent } from '../utils/categoryUtils';
-import { resolveEffectiveUserTags, findTagObject, getTagId, computePupitresList, resolvePupitreForInstrument, resolveParticipantInstrument } from '../utils/tagUtils';
+import { resolveEffectiveUserTags, computePupitresList, resolvePupitreForInstrument, resolveParticipantInstrument } from '../utils/tagUtils';
+import { resolveDynamicPupitresList } from '../utils/associationSectionsHelper';
+import { computeMemberRsvpInstrumentOptions } from '../utils/memberInstrumentAssignmentUtils';
 import { canManageEvents } from '../utils/permissionUtils';
+import { useEventAccessFlags } from '../hooks/useEventAccessFlags';
 import EventEditForm from './event-details/EventEditForm';
 import EventPollSection from './event-details/EventPollSection';
 import { useEventDetailsController } from '../hooks/useEventDetailsController';
@@ -52,7 +57,7 @@ import ReunionPrivacyBadge from './agenda/ReunionPrivacyBadge';
 import { useEventDetailsUrlState } from '../hooks/useEventDetailsUrlState';
 
 export default function EventDetails({ event, user, profileData, groupId: propGroupId, onNavigateToView, onClose, onPrev, onNext, viewMode: _viewMode, setViewMode: _setViewMode, onGoToStageLayoutEditor }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [volunteersSubView, setVolunteersSubView] = useState(null);
   const {
     activeTab, setActiveTab, handleSelectTab,
@@ -68,11 +73,12 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
 
   const {
     activeEvent, isEditingEvent, setIsEditingEvent, toggleEditing,
-    toastMessage, setToastMessage, showToast, savingEvent, setSavingEvent,
+    toastMessage, setToastMessage, showToast, scrollToStageLayout, savingEvent, setSavingEvent,
     handleDeleteEvent, isDeleteModalOpen, setIsDeleteModalOpen,
     deletingEvent, handleConfirmDeleteEvent
   } = useEventDetailsController(event, onClose, t, user?.uid);
 
+  const canQueryPrivateData = Boolean(user?.uid) || isDemoMode();
   const targetEvent = activeEvent || event;
   const resolvedGroupId = propGroupId || targetEvent?.groupId || event?.groupId || profileData?.groupId || '';
 
@@ -157,7 +163,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
     if (!targetEvent?.pollGroupId || hasInitializedPollDatesRef.current) return;
     hasInitializedPollDatesRef.current = true;
     let cancelled = false;
-    fetchPollSiblingsForEdit(db, targetEvent)
+    fetchPollSiblingsForEdit(db, targetEvent, { user, resolvedGroupId })
       .then((pollData) => {
         if (cancelled || !pollData) return;
         setEditForm((prev) => ({
@@ -194,17 +200,13 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   const [adresseLocal, setAdresseLocal] = useState('');
   const [lieuxImportants, setLieuxImportants] = useState([]);
   const [defaultLocationsByEventType, setDefaultLocationsByEventType] = useState({});
-  const [instrumentsDisponibles, setInstrumentsDisponibles] = useState(["Alfaias", "Caixas", "Tarol", "Gonguê", "Agbê", "Mineiro", "Timbal", "Chant", "Danse"]);
+  const [instrumentsDisponibles, setInstrumentsDisponibles] = useState([]);
+  const [associationUniverseId, setAssociationUniverseId] = useState('maracatu');
   const [linkedInstruments, setLinkedInstruments] = useState([]);
 
   const quilomboPupitresList = useMemo(() => computePupitresList(instrumentsDisponibles, linkedInstruments), [instrumentsDisponibles, linkedInstruments]);
-  // Calcul dynamique des vrais pupitres configurés pour l'association
-  const pupitresList = useMemo(() => {
-    const base = (Array.isArray(instrumentsDisponibles) && instrumentsDisponibles.length > 0) ? instrumentsDisponibles : ["Alfaias", "Caixas", "Tarol", "Gonguê", "Agbê", "Mineiro", "Timbal", "Chant"];
-    const list = computePupitresList(base, linkedInstruments);
-    if (!list.some(p => p.toLowerCase() === 'danse')) list.push('Danse');
-    return list;
-  }, [instrumentsDisponibles, linkedInstruments]);
+  // Calcul dynamique des vrais pupitres configurés pour l'association (repli par univers culturel)
+  const pupitresList = useMemo(() => resolveDynamicPupitresList({ instrumentsDisponibles, linkedInstruments, universeId: associationUniverseId, includeDance: true }), [instrumentsDisponibles, linkedInstruments, associationUniverseId]);
   const [enableCarpoolReimbursement, setEnableCarpoolReimbursement] = useState(true);
   const [reimbursementRule, setReimbursementRule] = useState('full_cars_only');
   const [lienGoogleFormRecoltePhotos, setLienGoogleFormRecoltePhotos] = useState('');
@@ -229,7 +231,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
     newMorceauNotes, setNewMorceauNotes, updatingSetlist,
     handleAddMorceau, handleAddRepertoirePiece, handleRemoveMorceau, handleMoveMorceau,
     handleAddDancadorChoreo, handleRemoveDancadorChoreo, dancadorChoreoIds
-  } = useEventSetlist(event);
+  } = useEventSetlist(event, { onToast: (msg) => showToast(msg, 3500), t });
 
   const [assocSequenceurUrl, setAssocSequenceurUrl] = useState('');
   const [agendaRequireInstrument, setAgendaRequireInstrument] = useState(false);
@@ -276,14 +278,14 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   // Synchronisation en temps réel de la liste des utilisateurs de l'association
   useEffect(() => {
     const rawGroupId = targetEvent?.groupId || event?.groupId || profileData?.groupId;
-    if (!rawGroupId) return;
+    if (!rawGroupId || !canQueryPrivateData) return;
     const canonicalGroup = canonicalizeGroupId(rawGroupId);
     const groupVariants = Array.from(new Set([
       canonicalGroup,
       rawGroupId,
       canonicalGroup?.toLowerCase(),
       rawGroupId?.toLowerCase()
-    ].filter(Boolean)));
+    ].filter(Boolean))).slice(0, 30); // Borne Firestore de l'opérateur "in"
 
     const q = groupVariants.length === 1
       ? query(collection(db, 'users'), where('groupId', '==', groupVariants[0]))
@@ -299,7 +301,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
       console.error("EventDetails - Erreur snapshot users :", err);
     });
     return () => unsubscribe();
-  }, [targetEvent?.groupId, event?.groupId, profileData?.groupId]);
+  }, [targetEvent?.groupId, event?.groupId, profileData?.groupId, canQueryPrivateData]);
 
   // Liste enrichie avec garantie de présence du profil utilisateur local
   const effectiveAllUsers = useMemo(() => {
@@ -385,13 +387,8 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
     handleRemovePassenger,
     handleSendCarMessage
   } = useEventCarpool({
-    event,
-    user,
-    profileData,
-    demandeRemboursementKm,
-    setDemandeRemboursementKm,
-    enableCarpoolReimbursement,
-    reimbursementRule
+    event, user, profileData, demandeRemboursementKm, setDemandeRemboursementKm,
+    enableCarpoolReimbursement, reimbursementRule, onToast: (msg) => showToast(msg, 3500), t
   });
 
 
@@ -431,9 +428,9 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
     buildEditFormFromEvent
   ]);
 
-  // Charger association settings
+  // Charger association settings (incluant tagsDisponibles & permissionsMatrice)
   useEffect(() => {
-    if (!event.groupId) return;
+    if (!event?.groupId || !canQueryPrivateData) return;
     const assocRef = doc(db, 'associations', event.groupId);
     const unsubscribe = onSnapshot(assocRef, (docSnap) => {
       if (docSnap.exists()) {
@@ -460,11 +457,14 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
         setEventTypeConfigs(data.eventTypeConfigs || {});
         setAssociationEventTypes(Array.isArray(data.eventTypes) && data.eventTypes.length > 0 ? data.eventTypes : ['prestation', 'repetition', 'stage', 'atelier', 'reunion']);
         setDressCodes(data.dressCodes || []);
+        setTagsDisponibles(Array.isArray(data.tagsDisponibles) ? data.tagsDisponibles : []);
+        setPermissionsMatrice(data.permissionsMatrice || null);
         if (Array.isArray(data.customCategories) && data.customCategories.length > 0) {
           setCustomCategories(data.customCategories);
         }
         setLieuxImportants(Array.isArray(data.lieuxImportants) ? data.lieuxImportants : []);
         setDefaultLocationsByEventType(data.defaultLocationsByEventType && typeof data.defaultLocationsByEventType === 'object' ? data.defaultLocationsByEventType : {});
+        setAssociationUniverseId(data.universeId || data.universe || 'maracatu');
         if (Array.isArray(data.instrumentsDisponibles)) {
           setInstrumentsDisponibles(data.instrumentsDisponibles);
         }
@@ -490,13 +490,13 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
       console.warn("EventDetails - Erreur lecture paramètres association :", err);
     });
     return () => unsubscribe();
-  }, [event.groupId]);
+  }, [event?.groupId, canQueryPrivateData]);
 
 
 
   // Résolution multi-critères fiable et anti-scintillement des informations de chaque participant
   const resolveUserInfo = useCallback((userId, userName = '') => {
-    if (!userId && !userName) return { id: '', prenom: 'Membre', nom: '', instrument: 'Autre' };
+    if (!userId && !userName) return { id: '', prenom: t('eventDetailsUi.memberFallback'), nom: '', instrument: 'Autre' };
 
     // 1. Profil de l'utilisateur connecté (source de vérité immédiate et stable)
     if (user?.uid && (userId === user.uid || (userName && `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim().toLowerCase() === userName.trim().toLowerCase()))) {
@@ -539,7 +539,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   const [wardrobeCostumes, setWardrobeCostumes] = useState([]);
 
   useEffect(() => {
-    if (!event?.groupId) return;
+    if (!event?.groupId || !canQueryPrivateData) return;
     const canonicalGroup = canonicalizeGroupId(event.groupId);
 
     const qCostumes = query(collection(db, 'costumes'), where('groupId', '==', canonicalGroup));
@@ -557,7 +557,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
           merged.set(name, {
             id: c.id || name,
             name: name,
-            targetCategory: c.targetCategory || 'Toutes'
+            targetCategory: c.targetCategory || t('agendaFilter.allDisciplines')
           });
         }
       });
@@ -568,7 +568,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
           merged.set(name, {
             id: i.id || name,
             name: name,
-            targetCategory: i.category || 'Pièce'
+            targetCategory: i.category || t('agendaUi.wardrobeItemFallback')
           });
         }
       });
@@ -594,7 +594,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
       unsubCostumes();
       unsubInventory();
     };
-  }, [event?.groupId]);
+  }, [event?.groupId, canQueryPrivateData]);
 
   // Enforce absent status if prestation is restricted for beginners
   useEffect(() => {
@@ -604,9 +604,8 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   }, [isPrestationRestricted, status, setStatus]);
 
   const handleUpdateEventStatus = async (newStatus) => {
-    if (!event.id) return;
+    if (!event.id || !canQueryPrivateData) return;
     try {
-      const eventRef = doc(db, 'events', event.id);
       const updates = { status: newStatus };
 
       let isConfirmingNow = false;
@@ -614,10 +613,10 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
 
       if (event.status === 'a_confirmer' && newStatus === 'confirme') {
         const isOk = await confirm({
-          title: "Confirmer l'événement",
-          message: "Attention, en validant cet événement, une notification sera envoyée (selon vos règles d'automatisation) à tous les membres concernés par cet événement. Voulez-vous continuer ?",
-          confirmText: "Oui, valider",
-          cancelText: "Annuler",
+          title: t('eventDetailsUi.confirmEventTitle'),
+          message: t('eventDetailsUi.confirmEventMessage'),
+          confirmText: t('eventDetailsUi.confirmEventBtn'),
+          cancelText: t('common.cancel'),
           variant: "danger"
         });
 
@@ -627,10 +626,10 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
         isConfirmingNow = true;
       } else if (event.status !== 'annule' && newStatus === 'annule') {
         const isOk = await confirm({
-          title: "Annuler l'événement",
-          message: "Attention, en annulant cet événement, une notification sera envoyée (selon vos règles d'automatisation) à tous les membres concernés par cet événement. Voulez-vous continuer ?",
-          confirmText: "Oui, annuler",
-          cancelText: "Retour",
+          title: t('eventDetailsUi.cancelEventTitle'),
+          message: t('eventDetailsUi.cancelEventMessage'),
+          confirmText: t('eventDetailsUi.cancelEventBtn'),
+          cancelText: t('common.back'),
           variant: "danger"
         });
 
@@ -638,62 +637,34 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
         isCancellingNow = true;
       }
 
-      await updateDoc(eventRef, updates);
+      await updateAgendaEvent({ eventId: event.id, groupId: event.groupId || resolvedGroupId, updates });
 
       if (isConfirmingNow && event.groupId) {
         // Run automation and await result to provide accurate feedback
         const result = await triggerEventStatusAutomation(event.groupId, { ...event, ...updates }, 'eventConfirmed');
-        if (setToastMessage) {
-          if (result.triggeredCount > 0) {
-            setToastMessage(`Événement validé ! ${result.triggeredCount} notification(s) envoyée(s).`);
-          } else {
-            setToastMessage("Événement validé ! (0 notification : aucune règle active ou aucun membre concerné)");
-          }
-          setTimeout(() => setToastMessage(null), 4500);
-          return;
-        }
+        showToast(result.triggeredCount > 0
+          ? t('eventDetailsUi.eventValidatedNotified', { count: result.triggeredCount })
+          : t('eventDetailsUi.eventValidatedSilent'), 4500);
+        return;
       }
 
       if (isCancellingNow && event.groupId) {
         const result = await triggerEventStatusAutomation(event.groupId, { ...event, ...updates }, 'eventCancelled');
-        if (setToastMessage) {
-          if (result.triggeredCount > 0) {
-            setToastMessage(`Événement annulé ! ${result.triggeredCount} notification(s) envoyée(s).`);
-          } else {
-            setToastMessage("Événement annulé ! (0 notification : aucune règle active ou aucun membre concerné)");
-          }
-          setTimeout(() => setToastMessage(null), 4500);
-          return;
-        }
+        showToast(result.triggeredCount > 0
+          ? t('eventDetailsUi.eventCancelledNotified', { count: result.triggeredCount })
+          : t('eventDetailsUi.eventCancelledSilent'), 4500);
+        return;
       }
 
-      if (setToastMessage) {
-        setToastMessage("Statut de l'événement mis à jour");
-        setTimeout(() => setToastMessage(null), 3000);
-      }
+      showToast(t('eventDetailsUi.statusUpdatedToast'));
     } catch (err) {
       console.error("EventDetails - Erreur mise à jour statut événement :", err);
-      alert("Erreur lors de la mise à jour du statut.");
+      showToast(t('eventDetailsUi.statusUpdateError'));
     }
   };
 
   const [tagsDisponibles, setTagsDisponibles] = useState([]);
   const [permissionsMatrice, setPermissionsMatrice] = useState(null);
-
-  useEffect(() => {
-    if (!event?.groupId) return;
-    const assocRef = doc(db, 'associations', event.groupId);
-    const unsubscribe = onSnapshot(assocRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        setTagsDisponibles(Array.isArray(data.tagsDisponibles) ? data.tagsDisponibles : []);
-        setPermissionsMatrice(data.permissionsMatrice || null);
-      }
-    }, (err) => {
-      console.warn("EventDetails - Erreur lecture matrice permissions :", err);
-    });
-    return () => unsubscribe();
-  }, [event?.groupId]);
 
   const effectiveUserTags = React.useMemo(() => {
     const resolvedFromCatalog = resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles);
@@ -701,52 +672,21 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
     return Array.from(new Set([...resolvedFromCatalog, ...inheritedMemberTags]));
   }, [profileData, tagsDisponibles]);
 
-  const rawIsAuthorized = React.useMemo(() => {
-    return canManageEvents(profileData, permissionsMatrice, effectiveUserTags);
-  }, [profileData, permissionsMatrice, effectiveUserTags]);
+  const rawIsAuthorized = React.useMemo(
+    () => canManageEvents(profileData, permissionsMatrice, effectiveUserTags, { eventType: (activeEvent || event)?.type, tagsDisponibles, eventGroupId: resolvedGroupId }),
+    [profileData, permissionsMatrice, effectiveUserTags, activeEvent, event, tagsDisponibles, resolvedGroupId]
+  );
+  const hasFullAgendaAccess = React.useMemo(
+    () => canManageEvents(profileData, permissionsMatrice, effectiveUserTags, { tagsDisponibles, eventGroupId: resolvedGroupId }),
+    [profileData, permissionsMatrice, effectiveUserTags, tagsDisponibles, resolvedGroupId]
+  );
 
   // Simulation adhérent locale supprimée — le simulateur global de la barre de navigation le remplace
   const isAuthorized = rawIsAuthorized;
 
-  const hasFinanceAccess = React.useMemo(() => {
-    if (isAuthorized) return true;
-
-    // Vérifier permissionsMatrice for 'events-finances' or 'tresorerie'
-    if (permissionsMatrice) {
-      const allowed = permissionsMatrice['events-finances'] || permissionsMatrice['tresorerie'] || [];
-      if (allowed.includes('all')) return true;
-      if (allowed.includes(profileData?.role)) return true;
-
-      const hasTag = allowed.some(r => {
-        const targetLower = String(r).toLowerCase();
-        return effectiveUserTags.some(t => {
-          const tagStr = typeof t === 'string' ? t : getTagId(t);
-          if (tagStr.toLowerCase() === targetLower) return true;
-          const tagObj = findTagObject(tagStr, tagsDisponibles);
-          if (tagObj) {
-            if (tagObj.id && String(tagObj.id).toLowerCase() === targetLower) return true;
-            if (tagObj.nomM && String(tagObj.nomM).toLowerCase() === targetLower) return true;
-            if (tagObj.nomF && String(tagObj.nomF).toLowerCase() === targetLower) return true;
-          }
-          return false;
-        });
-      });
-      if (hasTag) return true;
-    }
-
-    // Keyword fallback vérifier (tresorier, tresorerie, bureau, ca, president, etc.)
-    const financeKeywords = ['tresorier', 'tresoriere', 'tresorerie', 'bureau', 'ca', 'president', 'presidente'];
-    const hasTagAccess = effectiveUserTags.some(t => {
-      const tagStr = typeof t === 'string' ? t : getTagId(t);
-      const lower = tagStr.toLowerCase();
-      const tagObj = findTagObject(tagStr, tagsDisponibles);
-      const nomMLower = tagObj?.nomM?.toLowerCase() || '';
-      const nomFLower = tagObj?.nomF?.toLowerCase() || '';
-      return financeKeywords.some(kw => lower.includes(kw) || nomMLower.includes(kw) || nomFLower.includes(kw));
-    });
-
-    return hasTagAccess;
-  }, [isAuthorized, profileData?.role, permissionsMatrice, effectiveUserTags, tagsDisponibles]);
+  const { hasFinanceAccess, canManageEventCarpool, canManageEventWardrobe, canManageStageLayout, canManagePoll, canDeletePoll } = useEventAccessFlags({
+    profileData, permissionsMatrice, effectiveUserTags, tagsDisponibles, isAuthorized, eventGroupId: resolvedGroupId, event: activeEvent || event
+  });
 
   const canAccessAdminTab = isAuthorized || hasFinanceAccess;
   const canSeeReunionDetails = (activeEvent || event)?.type !== 'reunion' || canUserSeeReunionReportAndAgenda(activeEvent || event, profileData, effectiveUserTags);
@@ -775,89 +715,49 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   };
 
   const getMemberInstrumentOptions = (mInfo) => {
-    let rawUserInstruments = [];
-    const isDanse = Boolean(mInfo?.pratiqueDanse);
-    const isPercussion = Boolean(mInfo?.pratiquePercussion);
-
-    // Si percussion, on prend ses instruments de percussion
-    if (isPercussion) {
-      const percs = (mInfo?.instrumentsJoues && mInfo.instrumentsJoues.length > 0)
-        ? mInfo.instrumentsJoues.filter(i => typeof i === 'string' && !i.toLowerCase().includes('danse'))
-        : (mInfo?.instrument && !mInfo.instrument.toLowerCase().includes('danse') ? [mInfo.instrument] : []);
-      rawUserInstruments = [...percs];
-    } else if (!isDanse) {
-      // Fallback ancien profil (ni l'un ni l'autre cochés, mais a un instrument)
-      rawUserInstruments = (mInfo?.instrumentsJoues && mInfo.instrumentsJoues.length > 0)
-        ? [...mInfo.instrumentsJoues]
-        : (mInfo?.instrument ? [mInfo.instrument] : []);
-    }
-
-    // Filtrer selon le niveau requis de l'événement si défini (pour la musique)
+    const baseOptions = computeMemberRsvpInstrumentOptions(mInfo, {
+      instrumentsDisponibles,
+      linkedInstruments,
+      pupitresList
+    });
     const eventRequiredPublic = resolveCategory(event.niveauRequis || event.publicCible, customCategories);
-    if (eventRequiredPublic && eventRequiredPublic !== 'tous' && eventRequiredPublic !== 'aucun') {
-      rawUserInstruments = rawUserInstruments.filter(inst => {
-        const instNiveau = mInfo?.niveauxParInstrument?.[inst] || mInfo?.niveauMusique || mInfo?.niveau;
-        const resolvedNiv = resolveCategory(instNiveau, customCategories);
-        return isUserCategoryMatchingEvent(resolvedNiv, eventRequiredPublic, customCategories);
-      });
+    const hasMusicLevelFilter = Boolean(eventRequiredPublic && eventRequiredPublic !== 'tous' && eventRequiredPublic !== 'aucun');
+    const mDanceLevel = mInfo?.niveauDanse || 'aucun';
+    const mDanceRestricted = isDanceEvent && danseNiveauRequis === 'confirme' && (mDanceLevel === 'debutant' || mDanceLevel === 'aucun');
+
+    const filtered = baseOptions.filter((inst) => {
+      if (inst.toLowerCase().includes('danse')) return !mDanceRestricted;
+      if (!hasMusicLevelFilter) return true;
+      const instNiveau = mInfo?.niveauxParInstrument?.[inst] || mInfo?.niveauMusique || mInfo?.niveau;
+      return isUserCategoryMatchingEvent(resolveCategory(instNiveau, customCategories), eventRequiredPublic, customCategories);
+    });
+
+    if (mInfo?.instrumentChoisi && !filtered.includes(mInfo.instrumentChoisi)) {
+      filtered.push(mInfo.instrumentChoisi);
     }
-
-    let base = [...rawUserInstruments];
-
-    // Ajout de la Danse si pratiquée et non restreinte
-    if (isDanse || (mInfo?.instrument && mInfo.instrument.toLowerCase().includes('danse'))) {
-      const mDanceLevel = mInfo?.niveauDanse || 'aucun';
-      const mDanceRestricted = isDanceEvent && danseNiveauRequis === 'confirme' && (mDanceLevel === 'debutant' || mDanceLevel === 'aucun');
-      if (!mDanceRestricted && !base.some(i => i.toLowerCase().includes('danse'))) {
-        base.push('Danse');
-      }
-    }
-
-    // Si mInfo a déjà un instrument choisi dans Firestore, le conserver
-    if (mInfo?.instrumentChoisi && !base.includes(mInfo.instrumentChoisi)) {
-      base.push(mInfo.instrumentChoisi);
-    }
-
-    // Combinaisons autorisées pour les polyvalents si le membre possède TOUS les instruments du groupe
-    const percsOnly = base.filter(i => !i.toLowerCase().includes('danse'));
-    if (percsOnly.length > 1) {
-      linkedInstruments.forEach(link => {
-        const instrumentsArray = link.instruments || (Array.isArray(link) ? link : [link.inst1, link.inst2]);
-        const hasAll = instrumentsArray.every(inst => percsOnly.includes(inst));
-        if (hasAll) {
-          const combined = instrumentsArray.join(' + ');
-          if (!base.includes(combined)) {
-            base.push(combined);
-          }
-        }
-      });
-    }
-
-    // S'il n'y a qu'une seule option "Danse" et que le membre ne fait pas de percussion,
-    // on renvoie juste ['Danse'].
-    return base;
+    return filtered;
   };
 
   // Texte descriptif de l'événement pour l'export agenda (Google Calendar / ICS)
   const getEventDetailsText = () => {
-    let detailsText = `Type d'événement : ${event.type || ''}`;
-    if (event.lieu) detailsText += `\n📍 ${t('agenda.location') || 'Lieu'} : ${event.lieu}`;
-    if (event.tenueRequise) detailsText += `\n👕 Tenue requise : ${event.tenueRequise}`;
-    if (event.horairesPassages) detailsText += `\n⏱️ ${t('agenda.schedule') || 'Horaires'} : ${event.horairesPassages}`;
-    if (event.horaireCovoiturage) detailsText += `\n🚗 ${t('agenda.departure') || 'Départ / Covoiturage'} : ${event.horaireCovoiturage}`;
+    let detailsText = `${t('eventDetailsUi.exportEventType')} ${event.type || ''}`;
+    if (event.lieu) detailsText += `\n📍 ${t('agenda.location')} : ${event.lieu}`;
+    if (event.tenueRequise) detailsText += `\n👕 ${t('eventDetailsUi.exportDressCode')} ${event.tenueRequise}`;
+    if (event.horairesPassages) detailsText += `\n⏱️ ${t('agenda.schedule')} : ${event.horairesPassages}`;
+    if (event.horaireCovoiturage) detailsText += `\n🚗 ${t('agenda.departure')} : ${event.horaireCovoiturage}`;
     if (event.niveauRequis) {
-      const musLvl = event.niveauRequis === 'aucun' ? 'Pas de musicien' :
-        event.niveauRequis === 'debutant' ? 'Débutant' :
-          event.niveauRequis === 'confirme' ? 'Confirmé' : 'Tout le monde';
-      detailsText += `\n🎯 Niveau requis (Musique) : ${musLvl}`;
+      const musLvl = event.niveauRequis === 'aucun' ? t('eventDetailsUi.levelNoMusician') :
+        event.niveauRequis === 'debutant' ? t('eventDetailsUi.levelBeginner') :
+          event.niveauRequis === 'confirme' ? t('eventDetailsUi.levelConfirmed') : t('eventDetailsUi.levelEveryone');
+      detailsText += `\n🎯 ${t('eventDetailsUi.exportMusicLevel')} ${musLvl}`;
     }
     if (event.niveauDanseRequis) {
-      const danseLvl = event.niveauDanseRequis === 'aucun' ? 'Pas de danse' :
-        event.niveauDanseRequis === 'debutant' ? 'Débutant' :
-          event.niveauDanseRequis === 'confirme' ? 'Confirmé' : 'Tout le monde';
-      detailsText += `\n💃 Danse (Niveau requis) : ${danseLvl}`;
+      const danseLvl = event.niveauDanseRequis === 'aucun' ? t('eventDetailsUi.levelNoDance') :
+        event.niveauDanseRequis === 'debutant' ? t('eventDetailsUi.levelBeginner') :
+          event.niveauDanseRequis === 'confirme' ? t('eventDetailsUi.levelConfirmed') : t('eventDetailsUi.levelEveryone');
+      detailsText += `\n💃 ${t('eventDetailsUi.exportDanceLevel')} ${danseLvl}`;
     }
-    if (event.lienDocument) detailsText += `\n📄 Document / Ordre du jour : ${event.lienDocument}`;
+    if (event.lienDocument) detailsText += `\n📄 ${t('eventDetailsUi.exportDocumentLink')} ${event.lienDocument}`;
     return detailsText;
   };
 
@@ -877,7 +777,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   const handleAddToGoogleCalendar = () => {
     const _eventDate = parseDateLinear(event.date);
     if (!event.date) {
-      alert("Impossible d'ajouter à l'agenda : date invalide.");
+      showToast(t('eventDetailsUi.calendarInvalidDate'));
       return;
     }
     // Ouverture sécurisée via l'utilitaire centralisé
@@ -891,7 +791,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   const handleDownloadIcs = () => {
     const eventDate = parseDateLinear(event.date);
     if (!event.date) {
-      alert("Impossible de générer le fichier iCal : date invalide.");
+      showToast(t('eventDetailsUi.icalInvalidDate'));
       return;
     }
     const endDate = getEventEndTimestamp(eventDate);
@@ -899,7 +799,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
     const endStr = formatGoogleCalendarDate(endDate);
     const stampStr = formatGoogleCalendarDate(new Date());
 
-    const summary = event.titre || 'Événement Roda';
+    const summary = event.titre || t('eventDetailsUi.defaultEventSummary');
     const description = getEventDetailsText().replace(/\n/g, '\\n');
     const location = event.lieu || '';
 
@@ -937,7 +837,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
 
   const handleSaveEvent = async (e) => {
     e.preventDefault();
-    if (!event.id) return;
+    if (!event.id || !user?.uid) return;
 
     const editType = editForm.type || 'repetition';
     const editConfig = {
@@ -965,7 +865,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
       const eventRef = doc(db, 'events', event.id);
       const docSnap = await getDoc(eventRef);
       if (!docSnap.exists()) {
-        alert("Cet événement n'existe plus dans l'agenda (il a été supprimé lors de la validation d'une date de sondage).");
+        showToast(t('eventDetailsUi.eventDeletedNotice'));
         if (onClose) onClose();
         return;
       }
@@ -1068,7 +968,8 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
           event,
           editForm,
           sharedUpdates,
-          resolvedGroupId
+          resolvedGroupId,
+          user
         });
         setEditForm((prev) => ({
           ...prev,
@@ -1089,11 +990,15 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
             onNavigateToView('agenda', { eventId: syncResult.firstRemainingId });
           }
         }
-        alert(t('agenda.saveSuccess'));
+        showToast(t('agenda.saveSuccess'));
         return;
       }
 
-      await updateDoc(eventRef, { ...sharedUpdates, date: editForm.date, dateDebut: editForm.date });
+      await updateAgendaEvent({
+        eventId: event.id,
+        groupId: event.groupId || resolvedGroupId,
+        updates: { ...sharedUpdates, date: editForm.date, dateDebut: editForm.date }
+      });
       if (editForm.hasCommissions) await syncEventPublicCommissionShifts(event.id);
 
       setEditForm(prev => ({
@@ -1105,13 +1010,13 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
       }));
 
       setIsEditingEvent(false);
-      alert(t('agenda.saveSuccess'));
+      showToast(t('agenda.saveSuccess'));
     } catch (err) {
       console.error("EventDetails - Erreur de modification événement :", err);
       if (err?.message === 'POLL_MIN_TWO_DATES') {
-        alert("Un sondage doit comporter au moins 2 dates valides.");
+        showToast(t('eventDetailsUi.pollMinTwoDatesError'));
       } else {
-        alert("Erreur lors de l'enregistrement de l'événement.");
+        showToast(t('eventDetailsUi.saveEventError'));
       }
     } finally {
       setSavingEvent(false);
@@ -1128,7 +1033,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
 
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || !canQueryPrivateData) return;
     setUploadingImage(true);
     try {
       const storagePath = `documents/${event.groupId}/events/${Date.now()}_${file.name}`;
@@ -1136,10 +1041,10 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
       const snapshot = await uploadBytes(fileRef, file);
       const downloadURL = await getDownloadURL(snapshot.ref);
       setEditForm(prev => ({ ...prev, imageUrl: downloadURL }));
-      alert(translate('widgetAgenda.uploadSuccess', "Image téléversée !"));
+      showToast(t('widgetAgenda.uploadSuccess'));
     } catch (error) {
       console.error("EventDetails - Erreur upload image :", error);
-      alert(translate('widgetAgenda.uploadError', "Erreur lors du téléversement de l'image."));
+      showToast(t('widgetAgenda.uploadError'));
     } finally {
       setUploadingImage(false);
     }
@@ -1266,7 +1171,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
     const fn = (u?.prenom || '').trim();
     const ln = (u?.nom || '').trim();
     if (fn || ln) return `${fn} ${ln}`.trim();
-    return u?.displayName || u?.email || 'Membre';
+    return u?.displayName || u?.email || t('eventDetailsUi.memberFallback');
   };
 
   const unregisteredUsers = useMemo(() => {
@@ -1340,7 +1245,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
     const dStart = new Date(startDateStr);
     if (isNaN(dStart.getTime())) return startDateStr;
 
-    const dateFormatted = new Intl.DateTimeFormat('fr-FR', {
+    const dateFormatted = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'fr-FR', {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -1351,7 +1256,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
 
     const hasTime = startDateStr.includes('T') && !startDateStr.includes('T00:00:00');
     if (hasTime) {
-      const timeFormatted = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(dStart);
+      const timeFormatted = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }).format(dStart);
       result += ` • ${timeFormatted}`;
     }
 
@@ -1362,11 +1267,11 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
         if (isSameDay) {
           const hasEndTime = endDateStr.includes('T') && !endDateStr.includes('T00:00:00');
           if (hasEndTime) {
-            const endTimeFormatted = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(dEnd);
+            const endTimeFormatted = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }).format(dEnd);
             result += ` ➔ ${endTimeFormatted}`;
           }
         } else {
-          const endFormatted = new Intl.DateTimeFormat('fr-FR', {
+          const endFormatted = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'fr-FR', {
             weekday: 'long',
             day: 'numeric',
             month: 'long'
@@ -1412,7 +1317,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
         };
       default:
         return {
-          label: type || 'Événement',
+          label: type || t('eventDetails.unnamedEvent'),
           className: 'bg-cordel-master-dark text-white border-encre-noire'
         };
     }
@@ -1485,7 +1390,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
               type="button"
               onClick={onPrev}
               className="text-[10px] font-black uppercase bg-cordel-bg border border-encre-noire px-2.5 py-1.5 rounded shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:bg-neutral-100 cursor-pointer flex items-center justify-center select-none"
-              title="Événement précédent"
+              title={t('eventDetailsUi.prevEventTitle')}
             >
               ◀
             </button>
@@ -1495,7 +1400,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
               type="button"
               onClick={onNext}
               className="text-[10px] font-black uppercase bg-cordel-bg border border-encre-noire px-2.5 py-1.5 rounded shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:bg-neutral-100 cursor-pointer flex items-center justify-center select-none"
-              title="Événement suivant"
+              title={t('eventDetailsUi.nextEventTitle')}
             >
               ▶
             </button>
@@ -1527,10 +1432,10 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                 type="button"
                 onClick={() => setShowRoadbookModal(true)}
                 className="text-[10px] font-black uppercase bg-[var(--color-cordel-papier-card,#fdfbf7)] hover:bg-white text-[var(--color-cordel-encre,#181716)] border border-encre-noire px-2.5 sm:px-3 py-1.5 rounded shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none cursor-pointer flex items-center gap-1 transition-colors select-none"
-                title="Consulter la feuille de route opérationnelle du concert / événement"
+                title={t('eventDetailsUi.roadbookTooltip')}
               >
                 <span>📄</span>
-                <span className="hidden sm:inline">{t('agenda.btnRoadbook') || "Feuille de route"}</span>
+                <span className="hidden sm:inline">{t('agenda.btnRoadbook')}</span>
               </button>
             )}
 
@@ -1540,10 +1445,10 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                 type="button"
                 onClick={() => setShowCommissionsHub(true)}
                 className="text-[10px] font-black uppercase bg-[var(--color-cordel-vert,#2d6a4f)] hover:bg-emerald-800 text-white border border-emerald-950 px-2.5 sm:px-3 py-1.5 rounded shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none cursor-pointer flex items-center gap-1 transition-colors select-none"
-                title="🎪 Tour de contrôle des commissions"
+                title={t('eventDetailsUi.commissionsHubTooltip')}
               >
                 <span>🎪</span>
-                <span className="hidden sm:inline">Tour de contrôle</span>
+                <span className="hidden sm:inline">{t('eventDetailsUi.commissionsHubLabel')}</span>
               </button>
             )}
 
@@ -1554,11 +1459,11 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                 onClick={handleQuickProvisionFramaspace}
                 disabled={provisioningFramaspace}
                 className="text-[10px] font-black uppercase bg-[var(--color-cordel-vert,#2d6a4f)] hover:bg-emerald-800 text-white border border-emerald-950 px-2.5 sm:px-3 py-1.5 rounded shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none cursor-pointer flex items-center gap-1 transition-colors select-none"
-                title="Créer immédiatement le dossier Framaspace dédié à cet événement"
+                title={t('eventDetailsUi.framaspaceQuickTooltip')}
               >
                 <span>{provisioningFramaspace ? '⏳' : '⚡'}</span>
                 <span className="hidden sm:inline">
-                  {provisioningFramaspace ? 'Création Cloud...' : 'Créer dossier Framaspace'}
+                  {provisioningFramaspace ? t('eventDetailsUi.framaspaceCreating') : t('eventDetailsUi.framaspaceCreateBtn')}
                 </span>
               </button>
             )}
@@ -1574,10 +1479,10 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                   setIsMoreMenuOpen(false);
                 }}
                 className="text-[10px] font-black uppercase bg-blue-100 text-blue-900 border border-blue-900 px-2.5 sm:px-3 py-1.5 rounded shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:bg-blue-200 cursor-pointer flex items-center gap-1 transition-colors"
-                title="Ajouter cet événement à votre agenda personnel"
+                title={t('eventDetailsUi.addToPersonalCalendarTooltip')}
               >
                 <span>📅</span>
-                <span className="hidden sm:inline">{t('agenda.btnAddToCalendar') || "Ajouter à mon agenda"}</span>
+                <span className="hidden sm:inline">{t('agenda.btnAddToCalendar')}</span>
               </button>
 
               {isHeaderCalendarMenuOpen && (
@@ -1595,7 +1500,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                       }}
                       className="w-full px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-cordel-hover cursor-pointer text-left flex items-center gap-2"
                     >
-                      <span>🔵</span> <span>Google Agenda</span>
+                      <span>🔵</span> <span>{t('eventDetailsUi.googleCalendarLabel')}</span>
                     </button>
                     <div className="border-t border-dashed border-encre-noire/15 my-0.5" />
                     <button
@@ -1623,11 +1528,11 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                     setIsHeaderCalendarMenuOpen(false);
                   }}
                   className="text-[11px] font-black bg-cordel-bg-light border border-encre-noire px-2.5 py-1.5 rounded shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:bg-neutral-100 cursor-pointer flex items-center gap-1 select-none transition-colors"
-                  title="Plus d'actions"
+                  title={t('eventDetailsUi.moreActionsTitle')}
                   aria-expanded={isMoreMenuOpen}
                 >
                   <span>•••</span>
-                  <span className="hidden md:inline text-[9px] font-bold uppercase tracking-wider ml-0.5">{t('agenda.btnActionsMenu') || "Actions"}</span>
+                  <span className="hidden md:inline text-[9px] font-bold uppercase tracking-wider ml-0.5">{t('agenda.btnActionsMenu')}</span>
                 </button>
 
                 {isMoreMenuOpen && (
@@ -1646,7 +1551,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                           className="w-full px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-amber-100 cursor-pointer text-left flex items-center gap-2"
                         >
                           <span>📷</span>
-                          <span>{currentLienDepot ? 'QR Code dépôt médias' : 'QR Code récolte photos'}</span>
+                          <span>{currentLienDepot ? t('eventDetailsUi.qrMediaDepositLabel') : t('eventDetailsUi.qrPhotoCollectLabel')}</span>
                         </button>
                       )}
 
@@ -1661,11 +1566,11 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                           className="w-full px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-neutral-100 cursor-pointer text-left flex items-center gap-2"
                         >
                           <span>📄</span>
-                          <span>Feuille de route (A4)</span>
+                          <span>{t('eventDetailsUi.roadbookA4Label')}</span>
                         </button>
                       )}
 
-                      {isAuthorized && (
+                      {(((activeEvent || event)?.isPoll || (activeEvent || event)?.status === 'sondage' || Boolean((activeEvent || event)?.pollGroupId)) ? canDeletePoll : isAuthorized) && (
                         <>
                           <button
                             type="button"
@@ -1676,7 +1581,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                             className="w-full px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-emerald-50 cursor-pointer text-left flex items-center gap-2"
                           >
                             <span>📄</span>
-                            <span>Envoyer un contrat (Brevo)</span>
+                            <span>{t('eventDetailsUi.sendContractBrevoLabel')}</span>
                           </button>
 
                           <button
@@ -1688,12 +1593,12 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                             className="w-full px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-orange-50 cursor-pointer text-left flex items-center gap-2"
                           >
                             <XiloMegaphone size={14} className="text-cordel-wood shrink-0" />
-                            <span>Préparer la publication</span>
+                            <span>{t('eventDetailsUi.preparePublicationLabel')}</span>
                           </button>
                         </>
                       )}
 
-                      {isAuthorized && (
+                      {(((activeEvent || event)?.isPoll || (activeEvent || event)?.status === 'sondage' || Boolean((activeEvent || event)?.pollGroupId)) ? canDeletePoll : isAuthorized) && (
                         <>
                           <div className="border-t border-dashed border-encre-noire/20 my-1" />
                           <button
@@ -1748,6 +1653,8 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
           uploadingImage={uploadingImage}
           handleImageUpload={handleImageUpload}
           defaultDropUrl={defaultDropUrl}
+          isReunionOnly={!hasFullAgendaAccess}
+          onToast={(msg) => showToast(msg, 3500)}
           t={t}
           groupId={resolvedGroupId}
           pupitresList={pupitresList}
@@ -1758,10 +1665,11 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
           {(event.isPoll || event.status === 'sondage' || Boolean(event.pollGroupId)) && (
             <EventPollSection
               event={event} user={user} profileData={profileData} allUsers={effectiveAllUsers}
-              pupitresList={pupitresList} linkedInstruments={linkedInstruments}
+              pupitresList={pupitresList} linkedInstruments={linkedInstruments} universeId={associationUniverseId}
               workshopPollOtherPupitresPolicy={workshopPollOtherPupitresPolicy}
               effectiveUserTags={effectiveUserTags} tagsDisponibles={tagsDisponibles}
-              onDeletePoll={isAuthorized ? handleDeleteEvent : undefined}
+              canManagePoll={canManagePoll} onToast={(msg) => showToast(msg, 3500)}
+              onDeletePoll={canDeletePoll ? handleDeleteEvent : undefined}
               onNavigateToEventId={(targetId) => {
                 if (typeof window !== 'undefined' && targetId) {
                   const searchParams = new URLSearchParams(window.location.search);
@@ -1776,7 +1684,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
 
           {existingResponse?.status === 'pending_reconfirm' && sanitizedEvent.status !== 'sondage' && !sanitizedEvent.isPoll && (
             <WorkshopPendingReconfirmBanner
-              pupitreLabel={resolveEventTargetPupitres(sanitizedEvent, pupitresList, linkedInstruments).join(' & ') || 'retenu'}
+              pupitreLabel={resolveEventTargetPupitres(sanitizedEvent, pupitresList, linkedInstruments).join(' & ') || t('eventDetailsUi.retainedPupitreFallback')}
               saving={saving}
               onConfirmParticipation={() => handleSave(null, 'present', { horsPupitre: true })}
               onWithdrawParticipation={handleWithdrawReconfirm}
@@ -1804,7 +1712,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
             </div>
 
             <h2 className="text-lg sm:text-xl md:text-2xl font-black text-encre-noire leading-snug break-words">
-              {event.titre || event.title || t('eventDetails.unnamedEvent') || "Événement"}
+              {event.titre || event.title || t('eventDetails.unnamedEvent')}
             </h2>
 
             <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-x-4 gap-y-1 text-xs font-bold text-cordel-master-dark/90 pt-0.5">
@@ -1873,7 +1781,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                 groupId={resolvedGroupId}
                 onOpenProgramTab={() => handleSelectTab('program')}
                 onCloseEventDetails={onClose}
-                onToast={(msg) => { setToastMessage(msg); setTimeout(() => setToastMessage(null), 3500); }}
+                onToast={(msg) => showToast(msg, 3500)}
               />
             )}
 
@@ -1881,6 +1789,8 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
               <TabLogistics
                 pupitresList={pupitresList} linkedInstruments={linkedInstruments} event={sanitizedEvent}
                 user={user} profileData={profileData} isAuthorized={isAuthorized} currentConfig={currentConfig}
+                canManageEventCarpool={canManageEventCarpool} canManageEventWardrobe={canManageEventWardrobe}
+                onToast={(msg) => showToast(msg, 3500)}
                 enableCarpoolReimbursement={enableCarpoolReimbursement} indemniteKilometrique={indemniteKilometrique}
                 convoiDrivers={convoiDrivers} individualDrivers={individualDrivers} submittingCovoit={submittingCovoit}
                 joiningVoitureId={joiningVoitureId} setJoiningVoitureId={setJoiningVoitureId}
@@ -1934,7 +1844,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
             {activeTab === 'program' && (
               <TabProgram
                 event={sanitizedEvent} activeEvent={activeEvent} user={user} profileData={profileData}
-                groupId={resolvedGroupId} isAuthorized={isAuthorized} currentConfig={currentConfig}
+                groupId={resolvedGroupId} isAuthorized={isAuthorized} canManageStageLayout={canManageStageLayout} currentConfig={currentConfig}
                 allUsers={effectiveAllUsers} t={t} setlist={setlist} updatingSetlist={updatingSetlist}
                 handleRemoveMorceau={handleRemoveMorceau} handleMoveMorceau={handleMoveMorceau}
                 assocSequenceurUrl={assocSequenceurUrl}
@@ -1943,7 +1853,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                 newMorceauNotes={newMorceauNotes} setNewMorceauNotes={setNewMorceauNotes}
                 dancadorChoreoIds={dancadorChoreoIds} handleAddDancadorChoreo={handleAddDancadorChoreo}
                 handleRemoveDancadorChoreo={handleRemoveDancadorChoreo} onGoToStageLayoutEditor={onGoToStageLayoutEditor}
-                onCloseEventDetails={onClose}
+                onCloseEventDetails={onClose} onToast={(msg) => showToast(msg, 3500)}
               />
             )}
 
@@ -1962,7 +1872,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                 groupId={resolvedGroupId}
                 onOpenProgramTab={() => handleSelectTab('program')}
                 onCloseEventDetails={onClose}
-                onToast={(msg) => { setToastMessage(msg); setTimeout(() => setToastMessage(null), 3500); }}
+                onToast={(msg) => showToast(msg, 3500)}
                 t={t}
               />
             )}
@@ -1970,10 +1880,8 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
             {canSeeReunionDetails && activeTab === 'discussion' && (
               <div id="event-tab-discussion" className="mt-2">
                 <EventCommentsSection
-                  event={activeEvent || event}
-                  user={user}
-                  profileData={profileData}
-                  autoFocus={true}
+                  event={activeEvent || event} user={user} profileData={profileData}
+                  autoFocus={true} onToast={(msg) => showToast(msg, 3500)}
                 />
               </div>
             )}
@@ -1985,9 +1893,8 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
       {canSeeReunionDetails && activeTab !== 'discussion' && (
         <div className="mt-6">
           <EventCommentsSection
-            event={activeEvent || event}
-            user={user}
-            profileData={profileData}
+            event={activeEvent || event} user={user} profileData={profileData}
+            onToast={(msg) => showToast(msg, 3500)}
           />
         </div>
       )}
@@ -2030,7 +1937,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
         onNavigateToStageLayout={() => {
           setShowRoadbookModal(false);
           setActiveTab('program');
-          setTimeout(() => { document.getElementById('event-stage-layout')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150);
+          scrollToStageLayout();
         }}
       />
 

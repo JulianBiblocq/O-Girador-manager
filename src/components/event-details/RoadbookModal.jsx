@@ -66,7 +66,7 @@ export default function RoadbookModal({
                 {tr('agenda.roadbookTitle') || 'Feuille de Route'}
               </h2>
               <span className="text-xs text-[var(--color-cordel-marron)] truncate block max-w-[200px] sm:max-w-md">
-                {event.titre || 'Événement'}
+                {event.titre || tr('eventRoadbookUi.eventFallback')}
               </span>
             </div>
           </div>
@@ -76,7 +76,7 @@ export default function RoadbookModal({
               <button
                 type="button" onClick={handleGoToStage}
                 className="px-2.5 py-1.5 text-xs font-bold bg-[var(--color-cordel-vert)] text-white rounded hover:opacity-90 transition-opacity flex items-center gap-1 shadow-sm"
-                title="Consulter le plan de scène publié"
+                title={tr('eventRoadbookUi.stagePlanTooltip')}
               >
                 <span>📐</span>
                 <span className="hidden sm:inline">{tr('agenda.stagePlan') || 'Plan de scène'}</span>
@@ -86,7 +86,7 @@ export default function RoadbookModal({
             <button
               type="button" onClick={handlePrint}
               className="px-2.5 py-1.5 text-xs font-bold bg-[var(--color-cordel-ocre)] text-white rounded hover:opacity-90 transition-opacity flex items-center gap-1 shadow-sm"
-              title="Imprimer ou générer le PDF A4"
+              title={tr('eventRoadbookUi.printTooltip')}
             >
               <span>🖨️</span>
               <span className="hidden sm:inline">{tr('agenda.printRoadbook') || 'Imprimer / PDF'}</span>
@@ -111,7 +111,7 @@ export default function RoadbookModal({
 
         <div className="shrink-0 px-4 py-2.5 border-t-2 border-encre-noire bg-[var(--theme-card-bg)] flex justify-between items-center text-xs text-cordel-wood pb-[max(env(safe-area-inset-bottom),0.75rem)]">
           <span className="truncate font-semibold">
-            📅 {event.date || 'Date à définir'} • {event.lieu || 'Lieu à définir'}
+            📅 {event.date || tr('eventRoadbookUi.dateTbd')} • {event.lieu || tr('eventRoadbookUi.locationTbd')}
           </span>
           <button
             type="button" onClick={onClose}

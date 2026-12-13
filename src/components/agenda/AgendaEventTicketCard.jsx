@@ -95,9 +95,10 @@ export default function AgendaEventTicketCard({
           <h4 className="font-bold text-sm leading-tight mb-0.5">{event.titre}</h4>
           <span className={`text-[9px] font-extrabold ${secondaryTextClass} mb-1 leading-none select-none`}>
             {hasDistinctEndDate
-              ? locale === 'pt'
-                ? `De ${formatDateWithDay(event.date, true, locale)} até ${formatDateWithDay(event.dateFin, false, locale)}`
-                : `Du ${formatDateWithDay(event.date, true, locale)} au ${formatDateWithDay(event.dateFin, false, locale)}`
+              ? t('agendaUi.dateRange', {
+                  start: formatDateWithDay(event.date, true, locale),
+                  end: formatDateWithDay(event.dateFin, false, locale)
+                })
               : formatDateWithDay(event.date, true, locale)}
           </span>
           {event.lieu && (
@@ -128,7 +129,7 @@ export default function AgendaEventTicketCard({
               ) : userStatus === 'refused' || userStatus === 'absent' ? (
                 <span className="text-[8px] font-black px-1.5 py-0.5 rounded-[4px_6px_3px_5px] uppercase tracking-wider badge-status-absent leading-none select-none">{userStatus === 'refused' ? (t('userProfile.refused') || 'Refusé') : t('agenda.absent')}</span>
               ) : userStatus === 'pending_reconfirm' ? (
-                <span className="text-[8px] font-black px-1.5 py-0.5 rounded-[4px_6px_3px_5px] uppercase tracking-wider badge-status-confirm leading-none select-none">🥁 À re-confirmer</span>
+                <span className="text-[8px] font-black px-1.5 py-0.5 rounded-[4px_6px_3px_5px] uppercase tracking-wider badge-status-confirm leading-none select-none">🥁 {t('agendaUi.pendingReconfirmBadge')}</span>
               ) : userStatus === 'confirm' ? (
                 <span className="text-[8px] font-black px-1.5 py-0.5 rounded-[4px_6px_3px_5px] uppercase tracking-wider badge-status-confirm leading-none select-none">{t('agenda.confirm')}</span>
               ) : (

@@ -1,4 +1,6 @@
-import { collection, doc, getDocs, query, where, writeBatch, deleteDoc } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { functions } from '../firebase';
+import { deleteAgendaEvent } from '../services/agendaEventService';
 import {
   dispatchBulkInAppAndPushNotification,
   getActiveGroupMembers,
@@ -6,45 +8,50 @@ import {
 } from './inAppNotificationService';
 import { getEffectiveMemberTags } from './memberUtils';
 import { canUserSeeReunionInAgenda } from './reunionPrivacyUtils';
+import { unlinkGigOnAgendaEventDelete } from '../services/gigAgendaSyncService';
 
 /**
- * Supprime un événement (ou l'intégralité des créneaux d'un sondage partageant le même `pollGroupId`)
- * et envoie, uniquement si `sendPush === true`, une notification d'annulation aux membres concernés.
+ * Supprime un événement (ou l'intégralité des créneaux d'un sondage partageant le même `pollGroupId`
+ * via la Cloud Function callable `manageEventPoll` RBAC Piste A) et envoie, uniquement si
+ * `sendPush === true`, une notification d'annulation aux membres concernés.
  */
 export async function executeEventOrPollDeletion({
   db,
   event,
   actorUid = null,
-  sendPush = false
+  sendPush = false,
+  callManageEventPoll = null,
+  callManageAgendaEvent = null
 }) {
   if (!db || !event?.id) return { deletedCount: 0 };
 
   const groupId = event.groupId || null;
-  const isPoll = Boolean(event.pollGroupId);
+  const isPoll = Boolean(event.pollGroupId || event.isPoll || event.status === 'sondage');
 
-  // 1. Suppression atomique en base Firestore (sondage complet ou date unitaire)
+  // 1. Suppression atomique en base Firestore (callable RBAC Piste A/B)
   let deletedCount = 0;
   if (isPoll && groupId) {
-    const q = query(
-      collection(db, 'events'),
-      where('groupId', '==', groupId),
-      where('pollGroupId', '==', event.pollGroupId)
-    );
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      const batch = writeBatch(db);
-      snap.forEach((docSnap) => {
-        batch.delete(doc(db, 'events', docSnap.id));
-        deletedCount += 1;
-      });
-      await batch.commit();
-    }
+    const payload = {
+      action: 'delete_poll_group',
+      groupId,
+      pollGroupId: event.pollGroupId || '',
+      eventId: event.id
+    };
+    const result = typeof callManageEventPoll === 'function'
+      ? await callManageEventPoll(payload)
+      : (await httpsCallable(functions, 'manageEventPoll')(payload))?.data;
+    deletedCount = Number(result?.deletedCount || 0);
+  } else {
+    const result = await deleteAgendaEvent({
+      eventId: event.id,
+      groupId: groupId || '',
+      invoker: callManageAgendaEvent
+    });
+    deletedCount = Number(result?.deletedCount ?? 1);
   }
 
-  if (deletedCount === 0) {
-    await deleteDoc(doc(db, 'events', event.id));
-    deletedCount = 1;
-  }
+  // Synchronisation bidirectionnelle : nettoie `eventId: null` sur le dossier Diffusion lié
+  await unlinkGigOnAgendaEventDelete(db, event);
 
   // 2. Notification optionnelle aux membres actifs éligibles (si sendPush === true)
   if (sendPush && groupId) {

@@ -182,10 +182,11 @@ console.log("\n▶️ Test 6 : Confidentialité stricte de la Synthèse Vocale")
 const appPath = path.resolve('src/App.jsx');
 const appContent = fs.readFileSync(appPath, 'utf-8');
 
-// Vérifie que MestreOrientationCasting est protégé par hasAccessMestre
+// Vérifie que MestreOrientationCasting est protégé par le garde RBAC dans App.jsx
 assert.ok(
-  appContent.includes("currentTab === 'mestre-orientation' && hasAccessMestre"),
-  "MestreOrientationCasting doit être gardé par hasAccessMestre dans App.jsx"
+  appContent.includes("currentTab === 'mestre-orientation' && checkTabAccess('mestre-orientation', 'mestre')") ||
+    appContent.includes("currentTab === 'mestre-orientation' && hasAccessMestre"),
+  "MestreOrientationCasting doit être gardé par le contrôle RBAC dans App.jsx"
 );
 
 // Vérifie que MestreVocalSynthesisPanel n'est importé nulle part dans l'espace membre

@@ -1,11 +1,13 @@
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
 import { resolveReunionPrivacyConfig, getTargetGroupDisplayName } from '../../utils/reunionPrivacyUtils';
 
 /**
  * Badge visuel indiquant le statut de confidentialité d'une réunion
- * (ex: "🔒 Huis clos — Bureau", "🛡️ Demi-huis clos — CA", "🏛️ CA").
+ * (Huis clos, Demi-huis clos, Transparente ou Publique).
  */
 export default function ReunionPrivacyBadge({ event, tagsDisponibles = [], showPublic = false, className = '' }) {
+  const { t } = useTranslation();
   if (!event || event.type !== 'reunion') return null;
 
   const { targetGroup, reunionPrivacyMode, hideAgendaFromNonTarget } = resolveReunionPrivacyConfig(event);
@@ -15,9 +17,9 @@ export default function ReunionPrivacyBadge({ event, tagsDisponibles = [], showP
     return (
       <span
         className={`inline-flex items-center gap-1 text-[8.5px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-cordel-wood text-white border border-encre-noire shadow-2xs select-none ${className}`}
-        title={`Réunion à huis clos réservée aux membres : ${groupLabel}`}
+        title={t('lot2.reunionModal.privacyHuisClosTitle', { group: groupLabel })}
       >
-        🔒 Huis clos — {groupLabel}
+        🔒 {t('lot2.reunionModal.privacyHuisClosBadge', { group: groupLabel })}
       </span>
     );
   }
@@ -26,9 +28,9 @@ export default function ReunionPrivacyBadge({ event, tagsDisponibles = [], showP
     return (
       <span
         className={`inline-flex items-center gap-1 text-[8.5px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-500 select-none ${className}`}
-        title={`Date visible par tous, ordre du jour et compte-rendu réservés à : ${groupLabel}`}
+        title={t('lot2.reunionModal.privacySemiTitle', { group: groupLabel })}
       >
-        🛡️ Demi-huis clos — {groupLabel}
+        🛡️ {t('lot2.reunionModal.privacySemiBadge', { group: groupLabel })}
       </span>
     );
   }
@@ -37,7 +39,7 @@ export default function ReunionPrivacyBadge({ event, tagsDisponibles = [], showP
     return (
       <span
         className={`inline-flex items-center gap-1 text-[8.5px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-400 select-none ${className}`}
-        title={`Réunion transparente — participation réservée à : ${groupLabel}`}
+        title={t('lot2.reunionModal.privacyTransparentTitle', { group: groupLabel })}
       >
         🏛️ {groupLabel}
       </span>
@@ -49,11 +51,10 @@ export default function ReunionPrivacyBadge({ event, tagsDisponibles = [], showP
       <span
         className={`inline-flex items-center gap-1 text-[8.5px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]/40 select-none ${className}`}
       >
-        🌍 Publique
+        🌍 {t('lot2.reunionModal.privacyPublicBadge')}
       </span>
     );
   }
 
   return null;
 }
-

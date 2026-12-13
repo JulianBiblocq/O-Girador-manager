@@ -1,4 +1,31 @@
 import { isProjectRopeActive } from './commissionVaralAdapter';
+import { isDemoMode } from '../demo/demoManager';
+
+/**
+ * Résout le droit effectif d'écriture/dépôt sur le Varal.
+ * Force systématiquement `false` en simulation, hors session authentifiée (hors Mode Démo)
+ * ou lorsque le profil est encore dans le sas d'inscription/validation.
+ */
+export function resolveVaralCanWrite({
+  user = null,
+  profileData = null,
+  activeProfile = null,
+  canWrite = false,
+  isSimulating = false
+}) {
+  if (isSimulating) return false;
+  const isAuthenticated = Boolean(user?.uid) || isDemoMode();
+  if (!isAuthenticated) return false;
+
+  const isInSas = (profile) => Boolean(
+    profile?.isNew === true ||
+    profile?.pending === true ||
+    profile?.statutActuel === 'pending'
+  );
+  if (isInSas(profileData) || isInSas(activeProfile)) return false;
+
+  return Boolean(canWrite);
+}
 
 /**
  * Filtre les cordes du Varal en masquant par défaut les cordes vides ou désactivées

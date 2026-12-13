@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
-import CordelButton from '../CordelButton';
+import { useTranslation } from '../LanguageContext';
+import EventQrCodeActionsFooter from './EventQrCodeActionsFooter';
 
 /**
  * Composant EventMediaQrCodeModal
@@ -23,6 +24,7 @@ export default function EventMediaQrCodeModal({
   eventLocation,
   onClose
 }) {
+  const { t, locale } = useTranslation();
   const [copied, setCopied] = useState(false);
   const canvasRef = useRef(null);
 
@@ -90,7 +92,7 @@ export default function EventMediaQrCodeModal({
     try {
       const d = new Date(eventDate);
       if (isNaN(d.getTime())) return eventDate;
-      return d.toLocaleDateString('fr-FR', {
+      return d.toLocaleDateString(locale === 'pt' ? 'pt-BR' : 'fr-FR', {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -152,13 +154,13 @@ export default function EventMediaQrCodeModal({
         <div className="flex-shrink-0 p-3.5 sm:p-4 border-b-2 border-dashed border-cordel-master-dark/20 flex justify-between items-center bg-cordel-bg no-print">
           <span className="theme-stamp-badge theme-stamp-badge-wood text-[9px] uppercase tracking-widest font-black flex items-center gap-1">
             <span>📸</span>
-            <span>Dépôt Médias Événement</span>
+            <span>{t('eventDetailsUi.mediaQrHeaderBadge')}</span>
           </span>
           <button
             type="button"
             onClick={onClose}
             className="text-cordel-master-dark hover:text-red-700 font-extrabold text-sm p-1 cursor-pointer select-none"
-            title="Fermer (Échap)"
+            title={t('eventDetailsUi.closeEscTitle')}
           >
             ✕
           </button>
@@ -168,7 +170,7 @@ export default function EventMediaQrCodeModal({
         <div className="flex-1 overflow-y-auto p-4 flex flex-col items-center gap-3">
           <div className="print-qr-target w-full flex flex-col items-center gap-3 bg-white/50 p-4 rounded-lg border border-encre-noire/15">
             <h3 className="text-sm sm:text-base font-black text-cordel-wood uppercase tracking-wide leading-snug">
-              {eventTitle ? `Partagez vos souvenirs de "${eventTitle}"` : "Dépôt de photos et vidéos"}
+              {eventTitle ? t('eventDetailsUi.mediaQrShareTitle', { title: eventTitle }) : t('eventDetailsUi.mediaQrDefaultTitle')}
             </h3>
 
             {formattedDate && (
@@ -192,7 +194,7 @@ export default function EventMediaQrCodeModal({
 
             <div className="flex flex-col items-center gap-1 px-2">
               <p className="text-xs font-extrabold text-encre-noire leading-relaxed">
-                Scannez ce code avec votre smartphone pour déposer vos clichés et vidéos directement dans notre album partagé.
+                {t('eventDetailsUi.mediaQrScanPrompt')}
               </p>
               <p className="text-[10px] text-encre-noire/60 font-mono break-all line-clamp-2">
                 🔗 {qrUrl}
@@ -202,54 +204,15 @@ export default function EventMediaQrCodeModal({
         </div>
 
         {/* 3. Pied d'actions complet */}
-        <div className="flex-shrink-0 p-3 sm:p-4 border-t-2 border-dashed border-cordel-master-dark/20 flex flex-wrap gap-2 justify-center bg-cordel-bg no-print">
-          <CordelButton
-            type="button"
-            variant="default"
-            onClick={handleCopy}
-            className="text-xs py-1.5 px-3 font-bold"
-          >
-            {copied ? "✅ Lien copié !" : "📋 Copier le lien"}
-          </CordelButton>
-
-          <CordelButton
-            type="button"
-            variant="default"
-            onClick={handleDownloadPng}
-            className="text-xs py-1.5 px-3 font-bold"
-          >
-            ⬇️ Télécharger PNG
-          </CordelButton>
-
-          <CordelButton
-            type="button"
-            variant="default"
-            onClick={handlePrint}
-            className="text-xs py-1.5 px-3 font-bold"
-          >
-            🖨️ Imprimer fiche A4
-          </CordelButton>
-
-          <CordelButton
-            type="button"
-            variant="vert"
-            useExtremeBorder={true}
-            onClick={() => window.open(qrUrl, '_blank', 'noopener,noreferrer')}
-            className="text-xs py-1.5 px-3 font-bold"
-          >
-            🔗 Ouvrir ↗
-          </CordelButton>
-
-          <CordelButton
-            type="button"
-            variant="ocre"
-            useExtremeBorder={true}
-            onClick={onClose}
-            className="text-xs py-1.5 px-3 font-bold"
-          >
-            Fermer
-          </CordelButton>
-        </div>
+        <EventQrCodeActionsFooter
+          copied={copied}
+          qrUrl={qrUrl}
+          onCopy={handleCopy}
+          onDownloadPng={handleDownloadPng}
+          onPrint={handlePrint}
+          onClose={onClose}
+          t={t}
+        />
       </div>
     </div>
   );

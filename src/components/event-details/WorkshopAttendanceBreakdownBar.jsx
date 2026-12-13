@@ -1,5 +1,6 @@
 import React from 'react';
 import { computeWorkshopAttendanceBreakdown } from '../../utils/workshopSanctuaryUtils';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Barre synthétique affichant distinctement le sous-total des Titulaires du pupitre,
@@ -11,6 +12,7 @@ export default function WorkshopAttendanceBreakdownBar({
   pupitresList = [],
   linkedInstruments = []
 }) {
+  const { t } = useTranslation();
   const allUsersMap = React.useMemo(() => {
     const map = {};
     (allUsers || []).forEach((u) => {
@@ -42,9 +44,9 @@ export default function WorkshopAttendanceBreakdownBar({
       {autresCount > 0 && (
         <span
           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-encre-noire bg-cordel-bg text-encre-noire font-extrabold text-[10.5px] uppercase tracking-wide"
-          title={breakdown.autresPupitresPresents.map((x) => x.ins?.userName || 'Membre').join(', ')}
+          title={breakdown.autresPupitresPresents.map((x) => x.ins?.userName || t('eventDetailsUi.memberFallback')).join(', ')}
         >
-          <span>✨ Autres pupitres :</span>
+          <span>✨ {t('eventWorkshopUi.otherPupitresLabel')}</span>
           <span>{autresCount}</span>
         </span>
       )}
@@ -52,9 +54,9 @@ export default function WorkshopAttendanceBreakdownBar({
       {pendingReconfirmCount > 0 && (
         <span
           className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[var(--color-cordel-ocre)] text-[var(--color-cordel-ocre)] bg-cordel-bg-light font-bold text-[10px]"
-          title={breakdown.pendingReconfirmList.map((x) => x.ins?.userName || 'Membre').join(', ')}
+          title={breakdown.pendingReconfirmList.map((x) => x.ins?.userName || t('eventDetailsUi.memberFallback')).join(', ')}
         >
-          ⏳ {pendingReconfirmCount} en attente de re-confirmation
+          ⏳ {t('eventWorkshopUi.pendingReconfirmCount', { count: pendingReconfirmCount })}
         </span>
       )}
     </div>

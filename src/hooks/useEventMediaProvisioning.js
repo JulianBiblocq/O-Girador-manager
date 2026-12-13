@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
+import { useTranslation } from '../components/LanguageContext';
 
 /**
  * Hook : création automatique 1 clic du dossier Framaspace d'un événement
@@ -15,6 +16,7 @@ import { functions } from '../firebase';
  * @returns {{ provisioning: boolean, provisionMsg: Object|null, handleAutoProvisionFramaspace: Function }}
  */
 export default function useEventMediaProvisioning({ formData, setFormData, handleChange, groupId }) {
+  const { t } = useTranslation();
   const [provisioning, setProvisioning] = useState(false);
   const [provisionMsg, setProvisionMsg] = useState(null);
 
@@ -32,7 +34,7 @@ export default function useEventMediaProvisioning({ formData, setFormData, handl
       const generatedUrl = res.data?.dropUrl || res.data?.lienDepotMedias;
       const generatedAlbumUrl = res.data?.albumPhotosUrl;
       const generatedFolder = res.data?.framaspaceFolder || res.data?.folderSlug;
-      if (!generatedUrl) throw new Error("L'adresse de dépôt n'a pas pu être récupérée.");
+      if (!generatedUrl) throw new Error(t('eventAgendaExtraUi.framaspaceUrlMissingError'));
 
       if (setFormData) {
         setFormData(prev => ({
@@ -45,12 +47,12 @@ export default function useEventMediaProvisioning({ formData, setFormData, handl
       } else if (handleChange) {
         handleChange({ target: { name: 'dropUrl', value: generatedUrl } });
       }
-      setProvisionMsg({ type: 'success', text: "Dossier Framaspace créé avec succès pour cet événement !" });
+      setProvisionMsg({ type: 'success', text: t('eventAgendaExtraUi.framaspaceCreatedSuccess') });
     } catch (err) {
-      console.error("Erreur création automatique Framaspace :", err);
+      console.error('Erreur création automatique Framaspace :', err);
       setProvisionMsg({
         type: 'error',
-        text: err.message || "Impossible de créer le dossier automatiquement. Vérifiez la configuration Framaspace."
+        text: err.message || t('eventAgendaExtraUi.framaspaceCreateError')
       });
     } finally {
       setProvisioning(false);

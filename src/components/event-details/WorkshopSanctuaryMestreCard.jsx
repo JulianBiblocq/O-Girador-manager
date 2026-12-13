@@ -2,6 +2,9 @@ import React, { useState, useMemo } from 'react';
 import { db } from '../../firebase';
 import CordelCard from '../CordelCard';
 import useConfirm from '../../hooks/useConfirm';
+import { useTranslation } from '../LanguageContext';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 import {
   normalizeWorkshopPolicy,
   partitionWorkshopParticipants,
@@ -20,8 +23,11 @@ export default function WorkshopSanctuaryMestreCard({
   linkedInstruments = [],
   defaultPolicy = 'reconfirm',
   onCompleted,
+  onToast = null,
   onlyWhenDirty = false
 }) {
+  const { t, locale } = useTranslation();
+  const { toast: localToast, showToast: showLocalToast, clearToast } = useAgendaToast(3800);
   const { confirm } = useConfirm();
   const [selectedPolicy, setSelectedPolicy] = useState(() =>
     normalizeWorkshopPolicy(event?.workshopPollOtherPupitresPolicy || defaultPolicy)
@@ -37,7 +43,7 @@ export default function WorkshopSanctuaryMestreCard({
     const m = {};
     (allUsers || []).forEach((u) => {
       const uid = u?.id || u?.uid;
-      if (uid) m[uid] = { ...u, id: uid, name: `${u.prenom || ''} ${u.nom || ''}`.trim() || u.displayName || 'Membre' };
+      if (uid) m[uid] = { ...u, id: uid, name: `${u.prenom || ''} ${u.nom || ''}`.trim() || u.displayName || t('eventDetailsUi.memberFallback') };
     });
     return m;
   }, [allUsers]);
@@ -61,10 +67,10 @@ export default function WorkshopSanctuaryMestreCard({
   if (onlyWhenDirty && unconfirmedHorsPupitreCount === 0) return null;
 
   const formatShortDate = (dateStr) => {
-    if (!dateStr) return 'cette date';
+    if (!dateStr) return t('eventWorkshopUi.thisDateFallback');
     const d = new Date(dateStr);
     if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: 'short' });
+    return d.toLocaleDateString(locale === 'pt' ? 'pt-BR' : 'fr-FR', { weekday: 'short', day: '2-digit', month: 'short' });
   };
 
   const handleSanctuarize = async () => {
@@ -73,14 +79,19 @@ export default function WorkshopSanctuaryMestreCard({
     const titulairesCount = preview.titulairesPresent.length;
     const otherCount = selectedPolicy === 'strict' ? preview.removedStrictUsers.length : preview.reconfirmRecipients.length;
     const detailLine = selectedPolicy === 'strict'
-      ? `• ${otherCount} membre(s) d'autres pupitres seront retiré(s) du créneau (mode strict).`
-      : `• ${otherCount} membre(s) d'autres pupitres passeront en « À re-confirmer » et recevront une notification.`;
+      ? t('eventWorkshopUi.sanctuaryDetailStrict', { count: otherCount })
+      : t('eventWorkshopUi.sanctuaryDetailReconfirm', { count: otherCount });
 
     const isOk = await confirm({
-      title: `🔄 Sanctuariser le pupitre ${pupitreLabel} ?`,
-      message: `Récapitulatif pour l'atelier du ${formatShortDate(event.date || event.dateDebut)} :\n\n• ${titulairesCount} titulaire(s) du pupitre ${pupitreLabel} restent en « Présent ».\n${detailLine}`,
-      confirmText: 'Oui, sanctuariser et relancer',
-      cancelText: 'Annuler',
+      title: t('eventWorkshopUi.sanctuaryConfirmTitle', { pupitre: pupitreLabel }),
+      message: t('eventWorkshopUi.sanctuaryConfirmMessage', {
+        date: formatShortDate(event.date || event.dateDebut),
+        titulairesCount,
+        pupitre: pupitreLabel,
+        detailLine
+      }),
+      confirmText: t('eventWorkshopUi.sanctuaryConfirmBtn'),
+      cancelText: t('common.cancel'),
       variant: 'vert'
     });
     if (!isOk) return;
@@ -92,11 +103,18 @@ export default function WorkshopSanctuaryMestreCard({
         formattedDate: formatShortDate(event.date || event.dateDebut)
       });
       if (onCompleted) {
-        onCompleted(`Pupitre ${pupitreLabel} sanctuarisé (${res.titulairesPresent.length} présent(s), ${res.notifiedCount} relancé(s)) !`);
+        onCompleted(t('eventWorkshopUi.sanctuarySuccessMsg', {
+          pupitre: pupitreLabel,
+          presents: res.titulairesPresent.length,
+          notified: res.notifiedCount
+        }));
       }
     } catch (err) {
       console.error('WorkshopSanctuaryMestreCard - Erreur sanctuarisation :', err);
-      alert("Erreur lors de la sanctuarisation de l'atelier.");
+      const msg = t('agendaToasts.sanctuaryError');
+      if (typeof onToast === 'function') onToast(msg, 'error');
+      else if (typeof onCompleted === 'function') onCompleted(msg);
+      else showLocalToast(msg, 'error');
     } finally {
       setProcessing(false);
     }
@@ -105,13 +123,14 @@ export default function WorkshopSanctuaryMestreCard({
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="p-3.5 bg-cordel-bg-light border-dashed select-none">
       <div className="flex flex-col gap-2.5 text-left">
+        <AgendaToastBanner toast={localToast} onClose={clearToast} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-black uppercase tracking-wider text-cordel-wood">
-            🥁 Atelier pupitre {targetPupitres.join(' & ')} — Gestion des hors-pupitre
+            🥁 {t('eventWorkshopUi.sanctuaryCardTitle', { pupitre: targetPupitres.join(' & ') })}
           </span>
           {unconfirmedHorsPupitreCount > 0 && (
             <span className="theme-stamp-badge theme-stamp-badge-ocre text-[9px] font-black uppercase">
-              {unconfirmedHorsPupitreCount} hors-pupitre inscrit(s) via sondage
+              {t('eventWorkshopUi.sanctuaryUnconfirmedBadge', { count: unconfirmedHorsPupitreCount })}
             </span>
           )}
         </div>
@@ -122,8 +141,8 @@ export default function WorkshopSanctuaryMestreCard({
           disabled={processing}
           className="theme-input text-[11px] font-bold py-1.5 px-2 bg-cordel-bg"
         >
-          <option value="reconfirm">Titulaires confirmés, autres pupitres sur re-confirmation (avec notification)</option>
-          <option value="strict">Strictement réservé au pupitre retenu (retrait des autres pupitres)</option>
+          <option value="reconfirm">{t('eventWorkshopUi.sanctuaryPolicyReconfirm')}</option>
+          <option value="strict">{t('eventWorkshopUi.sanctuaryPolicyStrict')}</option>
         </select>
 
         <button
@@ -132,7 +151,7 @@ export default function WorkshopSanctuaryMestreCard({
           onClick={handleSanctuarize}
           className="w-full sm:w-auto px-3.5 py-2 text-[11px] font-black uppercase tracking-wider rounded border-2 border-encre-noire bg-[var(--color-cordel-vert)] text-white shadow-[2px_2px_0px_0px_#181716] hover:brightness-105 active:translate-y-0.5 cursor-pointer disabled:opacity-50 transition-all text-center"
         >
-          {processing ? 'Sanctuarisation en cours...' : '🔄 Sanctuariser le pupitre cible & relancer les hors-pupitre'}
+          {processing ? t('eventWorkshopUi.sanctuaryProcessingBtn') : t('eventWorkshopUi.sanctuaryActionBtn')}
         </button>
       </div>
     </CordelCard>

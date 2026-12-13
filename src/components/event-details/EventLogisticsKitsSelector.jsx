@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useCollectiveKits } from '../../hooks/useCollectiveKits';
+import { useTranslation } from '../LanguageContext';
 
 const TYPE_ICONS = { maquillage: '💄', secours: '🩹', outils_live: '🔧', autre: '🧰' };
 
@@ -13,6 +14,7 @@ export default function EventLogisticsKitsSelector({
   groupId,
   disabled = false
 }) {
+  const { t } = useTranslation();
   const { kits, loading } = useCollectiveKits(groupId);
   const [newSpecificMalle, setNewSpecificMalle] = useState('');
 
@@ -83,19 +85,19 @@ export default function EventLogisticsKitsSelector({
       <div className="flex items-center justify-between border-b border-dashed border-cordel-master-dark/15 pb-1.5">
         <span className="text-[10px] font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
           <span>🧰</span>
-          <span>Malles Régie &amp; Checklist Logistique Sortie</span>
+          <span>{t('eventDetailsUi.kitsSelectorTitle')}</span>
         </span>
         <span className="text-[9px] text-neutral-500 font-semibold">
-          {activeMalles.length} sélectionnée{activeMalles.length > 1 ? 's' : ''}
+          {t(activeMalles.length > 1 ? 'eventDetailsUi.kitsSelectedPlural' : 'eventDetailsUi.kitsSelectedSingular', { count: activeMalles.length })}
         </span>
       </div>
 
       {/* Liste des Malles du pôle Logistique */}
       {loading ? (
-        <span className="text-[10px] italic text-neutral-500">Chargement des malles...</span>
+        <span className="text-[10px] italic text-neutral-500">{t('eventDetailsUi.kitsLoading')}</span>
       ) : kits.length === 0 ? (
         <p className="text-[10px] italic text-neutral-500">
-          Aucune malle collective régie configurée dans le pôle Logistique.
+          {t('eventDetailsUi.kitsEmptyNotice')}
         </p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -141,7 +143,7 @@ export default function EventLogisticsKitsSelector({
                   type="button"
                   onClick={() => handleRemoveSpecificMalle(spec)}
                   className="text-red-600 hover:text-red-800 font-bold ml-1 cursor-pointer"
-                  title="Retirer cette consigne"
+                  title={t('eventDetailsUi.kitsRemoveInstructionTitle')}
                 >
                   ✕
                 </button>
@@ -155,7 +157,7 @@ export default function EventLogisticsKitsSelector({
       <div className="pt-2 border-t border-dashed border-encre-noire/15 flex gap-2 items-center">
         <input
           type="text"
-          placeholder="+ Ajouter une malle / consigne ponctuelle (ex: Banderole troupe, Sac flyers...)"
+          placeholder={t('eventDetailsUi.kitsCustomPlaceholder')}
           value={newSpecificMalle}
           onChange={(e) => setNewSpecificMalle(e.target.value)}
           disabled={disabled}
@@ -168,7 +170,7 @@ export default function EventLogisticsKitsSelector({
           disabled={disabled || !newSpecificMalle.trim()}
           className="text-[10px] font-black uppercase px-2.5 py-1.5 rounded bg-cordel-wood text-white hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer shrink-0"
         >
-          ＋ Ajouter
+          ＋ {t('common.add')}
         </button>
       </div>
     </div>

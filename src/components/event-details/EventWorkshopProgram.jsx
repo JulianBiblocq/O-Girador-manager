@@ -2,7 +2,12 @@
 // Présente les chantiers d'instruments ciblés, les jauges d'étape, la boîte à outils et le déclencheur du tutoriel Varal
 import React, { useState, useMemo } from 'react';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { useTranslation } from '../LanguageContext';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
+import { buildWorkshopTutorialPayload } from '../../utils/workshopTutorialPayloadUtils';
 import CordelButton from '../CordelButton';
 import FabricationCard from '../FabricationCard';
 import { useInstrumentModels } from '../../hooks/useInstrumentModels';
@@ -11,18 +16,24 @@ import { useInventoryData } from '../../hooks/useInventoryData';
 import { useInventoryProjects } from '../../hooks/useInventoryProjects';
 import WorkshopValidationModal from './WorkshopValidationModal';
 
-export default function EventWorkshopProgram({ event, isMestre, isAuthorized, profileData }) {
+export default function EventWorkshopProgram({ event, isMestre, isAuthorized, profileData, onToast = null }) {
+  const { t, locale } = useTranslation();
+  const { toast: localToast, showToast: showLocalToast, clearToast } = useAgendaToast(3800);
   const [selectedVaralTutorial, setSelectedVaralTutorial] = useState(null);
   const [showValidationModal, setShowValidationModal] = useState(false);
+  const canQuery = Boolean(auth?.currentUser?.uid || profileData?.uid) || isDemoMode();
+  const safeGroupId = canQuery ? event?.groupId : null;
 
   // Chargement des modèles pour enrichir les fiches de fabrication Varal
-  const { models = [] } = useInstrumentModels(event?.groupId);
-  const { projects = [] } = useInventoryProjects(event?.groupId);
-  const { updatePartWorkflow, inventoryParts = [] } = useInventoryData(event?.groupId);
-  
-  // Chargement de l'outillage pour la mallette intelligente
-  const { tools = [], supplies = [] } = useSuppliesData(event?.groupId, 'lutherie');
+  const { models = [] } = useInstrumentModels(safeGroupId);
+  const { projects = [] } = useInventoryProjects(safeGroupId);
+  const { updatePartWorkflow, inventoryParts = [] } = useInventoryData(safeGroupId);
+  const { tools = [], supplies = [] } = useSuppliesData(safeGroupId, 'lutherie');
   const [checkedTools, setCheckedTools] = useState(new Set());
+  const emitFeedback = (msg, tone = 'info') => {
+    if (typeof onToast === 'function') onToast(msg, tone);
+    else showLocalToast(msg, tone);
+  };
 
   const toggleToolChecked = (toolNom) => {
     setCheckedTools(prev => {
@@ -66,49 +77,7 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
    * de l'instrument et de l'étape ciblée.
    */
   const handleOpenTutorial = (piece) => {
-    // Tenter de retrouver le modèle d'instrument original pour extraire les visuels et descriptions riches
-    const foundModel = models.find(m => m.nom === piece.modelNom || m.type === piece.modelType || m.parts?.some(p => p.id === piece.partId));
-    const foundPart = foundModel?.parts?.find(p => p.id === piece.partId || p.nom.toLowerCase() === piece.nomPiece.toLowerCase());
-
-    const etapesRaw = foundPart?.chapitres || [];
-    let etapesFabrication = [];
-
-    if (etapesRaw.length > 0) {
-      etapesFabrication = etapesRaw.map((chap, idx) => ({
-        id: chap.id || idx,
-        sousTitre: chap.titre || `Étape ${idx + 1}`,
-        description: chap.texte || '',
-        imageUrl: chap.photoUrl || '',
-        materiaux: Array.isArray(chap.materiaux) ? chap.materiaux : [],
-        outils: Array.isArray(chap.outils) ? chap.outils : []
-      }));
-    } else {
-      // Repli si le modèle n'est pas encore synchronisé
-      etapesFabrication = [
-        {
-          id: piece.etapeCibleIndex || 0,
-          sousTitre: piece.titreEtape || 'Étape d\'usinage',
-          description: piece.consigneEtape || 'Suivez les consignes de travail transmises par le Mestre pour cette étape.',
-          imageUrl: '',
-          materiaux: piece.stepMateriaux || [],
-          outils: piece.stepOutils || []
-        }
-      ];
-    }
-
-    const payload = {
-      id: piece.partId || piece.projetId || 'workshop_part',
-      titre: `${piece.modelNom || 'Instrument'} — ${piece.nomPiece}`,
-      instrumentConcerne: piece.modelType || piece.modelNom || 'Instrument d\'atelier',
-      materielRequis: materiauxRequis.length > 0 ? materiauxRequis : (foundPart?.materiels || []),
-      outilsNecessaires: outilsRequis.length > 0 ? outilsRequis : (foundPart?.outils || []),
-      contenuFabrication: foundPart?.description || `Fiche technique pour la confection et l'assemblage de : ${piece.nomPiece}. Travail ciblé sur l'étape : ${piece.titreEtape}.`,
-      visuelAnimeUrl: foundPart?.visuelAnimeUrl || '',
-      etapesFabrication,
-      notesLexique: foundPart?.notesLexique || []
-    };
-
-    setSelectedVaralTutorial(payload);
+    setSelectedVaralTutorial(buildWorkshopTutorialPayload({ piece, models, materiauxRequis, outilsRequis }));
   };
 
   // Ne rien afficher si ce n'est pas un atelier de fabrication ou s'il n'y a aucun contenu
@@ -125,6 +94,7 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
   );
 
   const handleValidateSteps = async (validatedPieces) => {
+    if (!canQuery) return;
     try {
       // Pour chaque pièce validée, synchronisation simultanée dans inventory_projects et inventory_parts
       for (const piece of validatedPieces) {
@@ -158,9 +128,9 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
             currentStepIndex: nextStepIndex,
             statutEtape: isComplete ? 'terminee' : 'en_cours'
           };
-          const today = new Date().toLocaleDateString('fr-FR');
+          const today = new Date().toLocaleDateString(locale === 'pt' ? 'pt-BR' : 'fr-FR');
           const oldNotes = actualPart?.notesAtelier || '';
-          const newNoteEntry = `[${today}] Étape ${piece.etapeCibleIndex + 1} validée lors de la séance.`;
+          const newNoteEntry = t('eventWorkshopUi.validatedStepNoteEntry', { date: today, step: piece.etapeCibleIndex + 1 });
           updates.notesAtelier = oldNotes ? `${oldNotes}\n${newNoteEntry}` : newNoteEntry;
 
           await updatePartWorkflow(actualInventoryPartId, updates);
@@ -168,28 +138,29 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
       }
       
       setShowValidationModal(false);
-      alert("Émargement de séance enregistré avec succès !");
+      emitFeedback(t('agendaToasts.workshopValidationSuccess'), 'success');
     } catch (err) {
       console.error("Erreur lors de l'émargement :", err);
-      alert("Une erreur est survenue lors de la validation des étapes.");
+      emitFeedback(t('agendaToasts.workshopValidationError'), 'error');
     }
   };
 
   return (
     <div className="flex flex-col gap-4 text-left">
+      <AgendaToastBanner toast={localToast} onClose={clearToast} />
       {/* 1. En-tête Cordel */}
       <div className="flex items-center justify-between border-b border-dashed border-cordel-wood/30 pb-2 flex-wrap gap-2">
         <div>
           <h4 className="text-xs font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
-            <span>🛠️</span> Chantiers & Ordre du Jour de Lutherie
+            <span>🛠️</span> {t('eventWorkshopUi.headerTitle')}
           </h4>
           <p className="text-[10px] text-stone-600 mt-0.5">
-            Pièces d'instruments travaillées et objectifs d'usinage prévus pour cette session.
+            {t('eventWorkshopUi.headerSubtitle')}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[10px] bg-[var(--color-cordel-vert)] text-white font-bold px-2 py-0.5 rounded shadow-2xs">
-            {piecesCibles.length} chantier{piecesCibles.length > 1 ? 's' : ''}
+            {t(piecesCibles.length > 1 ? 'eventWorkshopUi.projectsCountPlural' : 'eventWorkshopUi.projectsCountSingular', { count: piecesCibles.length })}
           </span>
           {isAdminOrMestre && (
             <button
@@ -201,9 +172,9 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
                   ? 'bg-cordel-vert text-white hover:bg-emerald-700'
                   : 'bg-stone-200 text-stone-400 border border-stone-300 cursor-not-allowed'
               }`}
-              title={piecesCibles.length === 0 ? "Aucun chantier ciblé pour cet atelier" : "Émarger et valider les étapes achevées lors de la séance"}
+              title={piecesCibles.length === 0 ? t('eventWorkshopUi.noTargetedProjectTooltip') : t('eventWorkshopUi.validateStepsTooltip')}
             >
-              <span>✍️</span> Valider les étapes de la séance
+              <span>✍️</span> {t('eventWorkshopUi.validateStepsBtn')}
             </button>
           )}
         </div>
@@ -240,18 +211,18 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
                         })()}
                       </div>
                       <span className="text-[11px] font-bold text-encre-noire">
-                        Composant : {piece.nomPiece}
+                        {t('eventWorkshopUi.componentPrefix')} {piece.nomPiece}
                       </span>
                     </div>
                     <span className="text-[9px] bg-stone-200 text-stone-700 font-bold px-1.5 py-0.5 rounded border border-stone-300 shrink-0">
-                      Objectif séance
+                      {t('eventWorkshopUi.sessionGoalBadge')}
                     </span>
                   </div>
 
                   {/* Badge d'étape ciblée */}
                   <div className="mt-2 flex items-center gap-1.5">
                     <span className="text-[9.5px] bg-[var(--color-cordel-ocre)] text-white font-black px-2 py-0.5 rounded">
-                      Étape {stepNum}/{total}
+                      {t('eventWorkshopUi.stepFractionBadge', { current: stepNum, total })}
                     </span>
                     <span className="text-[10.5px] font-bold text-stone-800 line-clamp-1">
                       {piece.titreEtape}
@@ -282,7 +253,7 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
                     onClick={() => handleOpenTutorial(piece)}
                     className="text-[10px] py-1 px-2.5 font-bold cursor-pointer flex items-center gap-1 bg-white hover:bg-amber-50"
                   >
-                    <span>📖</span> Voir le tuto de l'étape
+                    <span>📖</span> {t('eventWorkshopUi.viewStepTutorialBtn')}
                   </CordelButton>
                 </div>
               </div>
@@ -291,7 +262,7 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
         </div>
       ) : (
         <div className="p-3 bg-stone-100 rounded border border-stone-200 text-stone-600 text-xs text-center italic">
-          Aucune pièce spécifique n'a encore été assignée pour cet atelier de lutherie.
+          {t('eventWorkshopUi.noAssignedPieceNotice')}
         </div>
       )}
 
@@ -305,7 +276,7 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
               <div className="bg-green-50 border border-green-200 rounded p-2.5 relative overflow-hidden">
                 <div className="absolute top-0 right-0 p-2 opacity-10 text-xl">✅</div>
                 <h5 className="text-[10px] font-black uppercase text-green-800 mb-1.5 flex items-center gap-1">
-                  Déjà sur place au local
+                  {t('eventWorkshopUi.residentToolsTitle')}
                 </h5>
                 {malletteItems.resident.length > 0 ? (
                   <ul className="space-y-1 text-[11px] text-green-800 font-medium">
@@ -323,7 +294,7 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[9.5px] text-green-600/70 italic">Aucun outil résident identifié.</p>
+                  <p className="text-[9.5px] text-green-600/70 italic">{t('eventWorkshopUi.noResidentTools')}</p>
                 )}
               </div>
 
@@ -331,11 +302,11 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
               <div className="bg-amber-50 border border-amber-200 rounded p-2.5 relative overflow-hidden">
                 <div className="flex items-center justify-between mb-1.5">
                   <h5 className="text-[10px] font-black uppercase text-amber-800 flex items-center gap-1">
-                    <span>🚗</span> À emporter dans la mallette (Convoi)
+                    <span>🚗</span> {t('eventWorkshopUi.mobileToolsTitle')}
                   </h5>
                   {(malletteItems.mobile.length > 0 || malletteItems.inconnus.length > 0) && (
                     <span className="text-[9px] font-bold text-amber-900 bg-amber-200/70 px-1.5 py-0.2 rounded">
-                      {checkedTools.size} / {malletteItems.mobile.length + malletteItems.inconnus.length} vérifié{checkedTools.size > 1 ? 's' : ''}
+                      {t('eventWorkshopUi.checkedToolsCounter', { checked: checkedTools.size, total: malletteItems.mobile.length + malletteItems.inconnus.length })}
                     </span>
                   )}
                 </div>
@@ -406,14 +377,14 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
                             </span>
                           </div>
                           <span className="text-[8.5px] text-stone-600 bg-stone-100 px-1.5 py-0.2 rounded border border-stone-200 shrink-0">
-                            non répertorié
+                            {t('eventWorkshopUi.unlistedToolBadge')}
                           </span>
                         </div>
                       );
                     })}
                   </div>
                 ) : (
-                  <p className="text-[9.5px] text-amber-600/70 italic">Aucun outil mobile requis.</p>
+                  <p className="text-[9.5px] text-amber-600/70 italic">{t('eventWorkshopUi.noMobileTools')}</p>
                 )}
               </div>
             </div>
@@ -423,7 +394,7 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
           {materiauxRequis.length > 0 && (
             <div className="flex flex-col gap-1.5 bg-white/70 p-2.5 rounded border border-stone-200">
               <h5 className="text-[10px] font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1">
-                <span>📦</span> Fournitures & Matériaux de Session
+                <span>📦</span> {t('eventWorkshopUi.suppliesTitle')}
               </h5>
               <div className="flex flex-wrap gap-1.5">
                 {materiauxRequis.map((mat, idx) => {
@@ -450,7 +421,7 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
                       <span>{mat}</span>
                       {foundSupply && (
                         <span className="text-[9px] opacity-80 font-normal">
-                          ({isOutOfStock ? 'Rupture' : `${qty} ${foundSupply.unite || ''}`})
+                          ({isOutOfStock ? t('eventWorkshopUi.outOfStockBadge') : `${qty} ${foundSupply.unite || ''}`})
                         </span>
                       )}
                     </div>
@@ -468,7 +439,7 @@ export default function EventWorkshopProgram({ event, isMestre, isAuthorized, pr
           <span className="text-base shrink-0">⚠️</span>
           <div className="flex flex-col">
             <span className="text-[10px] font-black uppercase tracking-wider text-[var(--color-cordel-ocre)]">
-              Consignes d'Atelier & Sécurité (EPI)
+              {t('eventWorkshopUi.safetySectionTitle')}
             </span>
             <p className="text-xs leading-relaxed mt-0.5 font-medium">
               {consignesSecurite}

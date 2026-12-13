@@ -1,10 +1,12 @@
 import React from 'react';
+import { useTranslation } from '../../LanguageContext';
 
 /**
- * Baromètre de santé global du projet / événement
+ * Baromètre de santé global du projet / événement.
  * Affiche la jauge % globale, les compteurs de jalons, les arbitrages budgétaires et alertes de retard.
  */
 export default function CommissionBarometer({ stats = {} }) {
+  const { t } = useTranslation();
   const {
     globalProgress = 0,
     totalJalons = 0,
@@ -20,10 +22,10 @@ export default function CommissionBarometer({ stats = {} }) {
           <span className="text-lg">🧭</span>
           <div>
             <h3 className="text-xs font-black uppercase tracking-wider text-cordel-wood">
-              Baromètre d'avancement général
+              {t('eventCommissionsUi.barometerTitle')}
             </h3>
             <p className="text-[10px] text-encre-noire/70">
-              Synthèse en temps réel de tous les chantiers et commissions
+              {t('eventCommissionsUi.barometerSubtitle')}
             </p>
           </div>
         </div>
@@ -33,7 +35,7 @@ export default function CommissionBarometer({ stats = {} }) {
             {globalProgress}%
           </span>
           <span className="text-[10px] uppercase font-bold text-cordel-master-dark/60">
-            complété
+            {t('eventCommissionsUi.barometerCompleted')}
           </span>
         </div>
       </div>
@@ -54,7 +56,7 @@ export default function CommissionBarometer({ stats = {} }) {
             <span className="text-base">🎯</span>
             <div className="flex flex-col text-left">
               <span className="text-[9px] uppercase font-black tracking-wider text-encre-noire/70">
-                Jalons bouclés
+                {t('eventCommissionsUi.barometerMilestonesDone')}
               </span>
               <span className="text-xs font-black text-encre-noire">
                 {completedJalons} / {totalJalons}
@@ -80,10 +82,12 @@ export default function CommissionBarometer({ stats = {} }) {
             <span className="text-base">⚖️</span>
             <div className="flex flex-col text-left">
               <span className="text-[9px] uppercase font-black tracking-wider text-encre-noire/70">
-                Arbitrages budget
+                {t('eventCommissionsUi.barometerBudgetArbitrations')}
               </span>
               <span className="text-xs font-black text-encre-noire">
-                {pendingArbitrationsCount === 0 ? "Tous validés" : `${pendingArbitrationsCount} en attente`}
+                {pendingArbitrationsCount === 0
+                  ? t('eventCommissionsUi.barometerAllValidated')
+                  : t('eventCommissionsUi.barometerPendingCount', { count: pendingArbitrationsCount })}
               </span>
             </div>
           </div>
@@ -101,19 +105,21 @@ export default function CommissionBarometer({ stats = {} }) {
             : 'bg-cordel-bg border-encre-noire/30'
         }`}>
           <div className="flex items-center gap-2">
-            <span className="text-base">{overdueAlertsCount > 0 ? "🚨" : "🛡️"}</span>
+            <span className="text-base">{overdueAlertsCount > 0 ? '🚨' : '🛡️'}</span>
             <div className="flex flex-col text-left">
               <span className="text-[9px] uppercase font-black tracking-wider text-encre-noire/70">
-                Alertes retard
+                {t('eventCommissionsUi.barometerOverdueAlerts')}
               </span>
               <span className="text-xs font-black text-encre-noire">
-                {overdueAlertsCount === 0 ? "À jour" : `${overdueAlertsCount} en retard`}
+                {overdueAlertsCount === 0
+                  ? t('eventCommissionsUi.barometerUpToDate')
+                  : t('eventCommissionsUi.barometerOverdueCount', { count: overdueAlertsCount })}
               </span>
             </div>
           </div>
           {overdueAlertsCount > 0 && (
             <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[var(--color-cordel-rouge)] text-white border border-encre-noire">
-              Urgent
+              {t('eventCommissionsUi.barometerUrgent')}
             </span>
           )}
         </div>

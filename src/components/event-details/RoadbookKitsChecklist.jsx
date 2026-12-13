@@ -17,45 +17,66 @@ export default function RoadbookKitsChecklist({
   const [openSecours, setOpenSecours] = useState(false);
   const [openCustomKits, setOpenCustomKits] = useState({});
 
-  // Liste consolidée des malles sélectionnées pour cette sortie
   const selectedMalles = Array.isArray(event.logistiqueMalles) && event.logistiqueMalles.length > 0
     ? event.logistiqueMalles
     : [
-        logistique.maquillageRequis ? 'Mallette Maquillage' : null,
-        logistique.trousseSecoursBouchons ? 'Trousse de secours & Bouchons' : null,
-        logistique.reserveBaguettes ? 'Réserve de mailloches & baguettes' : null,
+        logistique.maquillageRequis ? t('eventRoadbookUi.kitMakeup') : null,
+        logistique.trousseSecoursBouchons ? t('eventRoadbookUi.kitFirstAid') : null,
+        logistique.reserveBaguettes ? t('eventRoadbookUi.kitSticksReserve') : null,
         ...(Array.isArray(event.mallesSpecifiques) ? event.mallesSpecifiques : [])
       ].filter(Boolean);
 
   const maquillageRequis = Boolean(
-    logistique.maquillageRequis || selectedMalles.some((m) => m.toLowerCase().includes('maquillage'))
+    logistique.maquillageRequis || selectedMalles.some((m) => /maquillage|maquiagem/i.test(m))
   );
   const trousseSecoursBouchons = Boolean(
-    logistique.trousseSecoursBouchons || selectedMalles.some((m) => m.toLowerCase().includes('secours') || m.toLowerCase().includes('pharmacie'))
+    logistique.trousseSecoursBouchons || selectedMalles.some((m) => /secours|pharmacie|socorros/i.test(m))
   );
   const reserveBaguettes = Boolean(
-    logistique.reserveBaguettes || selectedMalles.some((m) => m.toLowerCase().includes('baguette') || m.toLowerCase().includes('mailloche'))
+    logistique.reserveBaguettes || selectedMalles.some((m) => /baguette|mailloche|baqueta|maceta/i.test(m))
   );
 
-  const kitMaquillage = kits.find((k) => k.type === 'maquillage' || (k.nom || '').toLowerCase().includes('maquillage'));
-  const kitSecours = kits.find((k) => k.type === 'secours' || (k.nom || '').toLowerCase().includes('secours'));
+  const kitMaquillage = kits.find((k) => k.type === 'maquillage' || /maquillage|maquiagem/i.test(k.nom || ''));
+  const kitSecours = kits.find((k) => k.type === 'secours' || /secours|socorros/i.test(k.nom || ''));
 
-  // Autres malles régie ou consignes ponctuelles
-  const otherMalles = selectedMalles.filter((m) => {
-    const l = m.toLowerCase();
-    return !l.includes('maquillage') && !l.includes('secours') && !l.includes('pharmacie') && !l.includes('baguette') && !l.includes('mailloche');
-  });
+  const otherMalles = selectedMalles.filter((m) => (
+    !/maquillage|maquiagem|secours|pharmacie|socorros|baguette|mailloche|baqueta|maceta/i.test(m)
+  ));
 
   const renderBadge = (statusObj) => {
-    if (!statusObj) return <span className="text-[9px] px-1.5 py-0.5 rounded bg-neutral-200 text-neutral-600 font-bold">À inventorier</span>;
-    if (statusObj.color === 'green') return <span className="text-[9px] px-2 py-0.5 rounded font-black uppercase bg-emerald-100 text-emerald-900 border border-emerald-400">✅ Prête</span>;
-    if (statusObj.color === 'red') return <span className="text-[9px] px-2 py-0.5 rounded font-black uppercase bg-red-100 text-red-900 border border-red-400">🚨 {statusObj.label}</span>;
-    return <span className="text-[9px] px-2 py-0.5 rounded font-black uppercase bg-amber-100 text-amber-900 border border-amber-400">⚠️ {statusObj.label}</span>;
+    if (!statusObj) {
+      return (
+        <span className="text-[9px] px-1.5 py-0.5 rounded bg-neutral-200 text-neutral-600 font-bold">
+          {t('eventRoadbookUi.badgeToInventory')}
+        </span>
+      );
+    }
+    if (statusObj.color === 'green') {
+      return (
+        <span className="text-[9px] px-2 py-0.5 rounded font-black uppercase bg-emerald-100 text-emerald-900 border border-emerald-400">
+          {t('eventRoadbookUi.badgeReady')}
+        </span>
+      );
+    }
+    if (statusObj.color === 'red') {
+      return (
+        <span className="text-[9px] px-2 py-0.5 rounded font-black uppercase bg-red-100 text-red-900 border border-red-400">
+          🚨 {statusObj.label}
+        </span>
+      );
+    }
+    return (
+      <span className="text-[9px] px-2 py-0.5 rounded font-black uppercase bg-amber-100 text-amber-900 border border-amber-400">
+        ⚠️ {statusObj.label}
+      </span>
+    );
   };
 
   const renderKitItems = (kit) => {
     const items = kit?.items || [];
-    if (items.length === 0) return <p className="text-[10px] italic text-neutral-500 pl-2">Aucun article enregistré.</p>;
+    if (items.length === 0) {
+      return <p className="text-[10px] italic text-neutral-500 pl-2">{t('eventRoadbookUi.kitNoItems')}</p>;
+    }
     return (
       <div className="mt-1.5 p-2 bg-white/90 rounded border border-neutral-300 space-y-1 text-[11px]">
         {items.map((it) => (
@@ -63,7 +84,11 @@ export default function RoadbookKitsChecklist({
             <span className="truncate">• {it.nom}</span>
             <span className="font-bold shrink-0 ml-1 text-neutral-700">
               {it.quantiteActuelle}/{it.quantiteCible}
-              {it.statut === 'a_racheter' && <span className="ml-1 text-[8px] bg-red-100 text-red-800 px-1 rounded font-black">À racheter</span>}
+              {it.statut === 'a_racheter' && (
+                <span className="ml-1 text-[8px] bg-red-100 text-red-800 px-1 rounded font-black">
+                  {t('eventRoadbookUi.badgeToBuy')}
+                </span>
+              )}
             </span>
           </div>
         ))}
@@ -74,14 +99,14 @@ export default function RoadbookKitsChecklist({
   return (
     <div className="bg-[var(--color-cordel-papier-card,#f5efe6)] p-3 rounded-lg border border-[var(--theme-border-color,#181716)] text-left">
       <h3 className="font-bold text-[var(--color-cordel-encre,#181716)] mb-2 uppercase text-xs tracking-wider flex items-center justify-between">
-        <span>🎒 {t('agenda.logisticsChecklist') || 'Matériel & Checklist Logistique'}</span>
-        <span className="text-[10px] font-normal text-neutral-500 lowercase">contrôle régie</span>
+        <span>🎒 {t('agenda.logisticsChecklist')}</span>
+        <span className="text-[10px] font-normal text-neutral-500 lowercase">{t('eventRoadbookUi.stageCheckTag')}</span>
       </h3>
 
       {/* Effectifs présents par pupitre */}
       <div className="mb-2.5">
         <span className="text-[10px] uppercase font-bold text-[var(--color-cordel-marron,#8b5e34)] block mb-1">
-          Effectifs présents par pupitre :
+          {t('eventRoadbookUi.presentHeadcountBySection')}
         </span>
         <div className="flex flex-wrap gap-1.5">
           {Object.entries(presentsByInstrument).map(([inst, members]) => (
@@ -94,14 +119,15 @@ export default function RoadbookKitsChecklist({
 
       {/* Trousses & Mallettes collectives connectées */}
       <div className="space-y-2 pt-2 border-t border-[var(--theme-border-color,#181716)] text-xs">
-        {/* Mallette Maquillage */}
         {maquillageRequis && (
           <div className="p-2 rounded bg-white/70 border border-neutral-300 transition-all">
             <div onClick={() => setOpenMaquillage(!openMaquillage)} className="flex items-center justify-between gap-2 cursor-pointer select-none">
               <div className="flex items-center gap-1.5 font-bold text-[var(--color-cordel-encre,#181716)]">
                 <span>🧰</span>
-                <span>Mallette Maquillage</span>
-                <span className="text-[10px] text-neutral-500 font-normal">({(kitMaquillage?.items || []).length} articles)</span>
+                <span>{t('eventRoadbookUi.kitMakeup')}</span>
+                <span className="text-[10px] text-neutral-500 font-normal">
+                  {t('eventRoadbookUi.itemsCountLabel', { count: (kitMaquillage?.items || []).length })}
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 {renderBadge(kitMaquillage ? calculateKitStatus(kitMaquillage) : null)}
@@ -112,14 +138,15 @@ export default function RoadbookKitsChecklist({
           </div>
         )}
 
-        {/* Trousse Secours & Bouchons */}
         {trousseSecoursBouchons && (
           <div className="p-2 rounded bg-white/70 border border-neutral-300 transition-all">
             <div onClick={() => setOpenSecours(!openSecours)} className="flex items-center justify-between gap-2 cursor-pointer select-none">
               <div className="flex items-center gap-1.5 font-bold text-[var(--color-cordel-encre,#181716)]">
                 <span>🧰</span>
-                <span>Trousse de secours &amp; Bouchons</span>
-                <span className="text-[10px] text-neutral-500 font-normal">({(kitSecours?.items || []).length} articles)</span>
+                <span>{t('eventRoadbookUi.kitFirstAid')}</span>
+                <span className="text-[10px] text-neutral-500 font-normal">
+                  {t('eventRoadbookUi.itemsCountLabel', { count: (kitSecours?.items || []).length })}
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 {renderBadge(kitSecours ? calculateKitStatus(kitSecours) : null)}
@@ -130,20 +157,18 @@ export default function RoadbookKitsChecklist({
           </div>
         )}
 
-        {/* Réserve Mailloches / Baguettes */}
         {reserveBaguettes && (
           <div className="p-2 rounded bg-white/70 border border-neutral-300 flex items-center justify-between">
             <div className="flex items-center gap-1.5 font-bold text-[var(--color-cordel-encre,#181716)]">
               <span>🧰</span>
-              <span>Réserve de mailloches &amp; baguettes</span>
+              <span>{t('eventRoadbookUi.kitSticksReserve')}</span>
             </div>
             <span className="text-[9px] px-2 py-0.5 rounded font-black uppercase bg-emerald-100 text-emerald-900 border border-emerald-400">
-              ✅ Prévue
+              {t('eventRoadbookUi.badgePlanned')}
             </span>
           </div>
         )}
 
-        {/* Autres Malles Régie et Consignes Ponctuelles */}
         {otherMalles.map((malleName) => {
           const matchedKit = kits.find((k) => k.nom === malleName || k.id === malleName);
           const status = matchedKit ? calculateKitStatus(matchedKit) : null;
@@ -160,14 +185,14 @@ export default function RoadbookKitsChecklist({
                   <span>{malleName}</span>
                   {matchedKit && (
                     <span className="text-[10px] text-neutral-500 font-normal">
-                      ({(matchedKit.items || []).length} articles)
+                      {t('eventRoadbookUi.itemsCountLabel', { count: (matchedKit.items || []).length })}
                     </span>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
                   {matchedKit ? renderBadge(status) : (
                     <span className="text-[9px] px-2 py-0.5 rounded font-bold bg-stone-100 text-stone-800 border border-stone-300">
-                      Consigne ponctuelle
+                      {t('eventRoadbookUi.oneOffInstructionBadge')}
                     </span>
                   )}
                   {matchedKit && <span className="text-xs text-neutral-500">{isOpen ? '▲' : '▼'}</span>}
@@ -179,7 +204,7 @@ export default function RoadbookKitsChecklist({
         })}
 
         {selectedMalles.length === 0 && !maquillageRequis && !trousseSecoursBouchons && !reserveBaguettes && (
-          <p className="text-[11px] italic text-neutral-500">Aucune malle ni consigne logistique spécifique requise pour ce rendez-vous.</p>
+          <p className="text-[11px] italic text-neutral-500">{t('eventRoadbookUi.noKitRequired')}</p>
         )}
       </div>
     </div>

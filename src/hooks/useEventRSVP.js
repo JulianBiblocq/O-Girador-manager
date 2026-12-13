@@ -11,54 +11,14 @@ import {
   applyCarpoolAbsenceCascade
 } from '../utils/carpoolCascadeUtils';
 import { doesMemberMatchTargetPupitres, normalizeWorkshopPolicy, resolveEventTargetPupitres } from '../utils/workshopSanctuaryUtils';
+import { resolveDefaultRsvpInstrument } from '../utils/memberInstrumentAssignmentUtils';
+import { checkRegistrationDeadlinePassed } from '../utils/rsvpDeadlineUtils';
+import { useTranslation } from '../components/LanguageContext';
 
-/**
- * Vérifie si les inscriptions sont closes pour un événement.
- * 
- * Règles :
- * 1. Si dateLimiteInscription est renseignée : les inscriptions se ferment au passage de cette date.
- *    (Supporte le format YYYY-MM-DD jusqu'à 23h59:59 ou un format datetime ISO).
- * 2. Si dateLimiteInscription n'est pas renseignée : les inscriptions restent modifiables librement
- *    jusqu'à l'heure de début de l'événement (event.date ou event.dateDebut).
- * 
- * @param {Object|string} eventOrDeadline Objet event ou chaîne dateLimiteInscription
- * @param {string} [fallbackEventStart] Date de début de l'événement si le premier argument est une chaîne
- * @returns {boolean} true si la date limite / heure de début est dépassée, false sinon
- */
-export const checkRegistrationDeadlinePassed = (eventOrDeadline, fallbackEventStart = null) => {
-  let deadline = null;
-  let eventStart = null;
-
-  if (eventOrDeadline && typeof eventOrDeadline === 'object') {
-    deadline = eventOrDeadline.dateLimiteInscription;
-    eventStart = eventOrDeadline.date || eventOrDeadline.dateDebut;
-  } else {
-    deadline = eventOrDeadline;
-    eventStart = fallbackEventStart;
-  }
-
-  // 1. Date limite d'inscription explicite
-  if (deadline) {
-    const deadlineDate = (typeof deadline === 'string' && deadline.length === 10)
-      ? new Date(`${deadline}T23:59:59`)
-      : new Date(deadline);
-    if (!isNaN(deadlineDate.getTime())) {
-      return new Date() > deadlineDate;
-    }
-  }
-
-  // 2. Absence de date limite : libre jusqu'à l'heure de début de l'événement
-  if (eventStart) {
-    const startDate = new Date(eventStart);
-    if (!isNaN(startDate.getTime())) {
-      return new Date() > startDate;
-    }
-  }
-
-  return false;
-};
+export { checkRegistrationDeadlinePassed };
 
 export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRestricted, setToastMessage, workshopOptions = {}) {
+  const { t } = useTranslation();
   const { confirm } = useConfirm();
   const existingResponse = (event?.inscriptions || []).find(ins => ins.userId === user?.uid);
 
@@ -88,27 +48,24 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
     ? (existingResponse.status === 'pending' || existingResponse.status === 'refused' ? 'present' : existingResponse.status) 
     : 'confirm');
   
-  const getInitialTransport = () => {
-    if (!existingResponse?.transport) return 'autonome';
-    const t = existingResponse.transport;
-    if (t === 'cherche' || t === 'cherche_place') return 'cherche_place';
-    if (t === 'propose' || t === 'propose_voiture') return 'propose_voiture';
+  const normalizeTransport = (rawTransport) => {
+    if (rawTransport === 'cherche' || rawTransport === 'cherche_place') return 'cherche_place';
+    if (rawTransport === 'propose' || rawTransport === 'propose_voiture') return 'propose_voiture';
     return 'autonome';
   };
-  const [transport, setTransport] = useState(getInitialTransport());
+  const [transport, setTransport] = useState(() => normalizeTransport(existingResponse?.transport));
   const [demandeRemboursementKm, setDemandeRemboursementKm] = useState(existingResponse ? existingResponse.demandeRemboursementKm === true : false);
   const [besoinTransportInstrument, setBesoinTransportInstrument] = useState(existingResponse ? existingResponse.besoinTransportInstrument === true : false);
   const [saving, setSaving] = useState(false);
 
-  const [instrumentChoisi, setInstrumentChoisi] = useState(() => {
-    if (existingResponse?.instrumentChoisi) {
-      return existingResponse.instrumentChoisi;
-    }
-    if (profileData?.pratiqueDanse === true && !profileData?.pratiquePercussion) {
-      return 'Danse';
-    }
-    return profileData?.instrument || profileData?.instrumentsJoues?.[0] || 'Autre';
-  });
+  const rsvpSettings = useMemo(() => ({
+    pupitresList: workshopOptions.pupitresList,
+    linkedInstruments: workshopOptions.linkedInstruments
+  }), [workshopOptions.pupitresList, workshopOptions.linkedInstruments]);
+
+  const [instrumentChoisi, setInstrumentChoisi] = useState(
+    () => existingResponse?.instrumentChoisi || resolveDefaultRsvpInstrument(profileData, rsvpSettings)
+  );
 
   const isInstrumentLocked = !!existingResponse?.instrumentImposeParMestre;
 
@@ -124,18 +81,17 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
   const familyMembers = useMemo(() => {
     if (!user?.uid) return [];
     const parentMember = {
+      ...(profileData || {}),
       id: user.uid,
       prenom: profileData?.prenom || '',
       nom: profileData?.nom || '',
       isParent: true,
       isDependent: false,
-      instrument: profileData?.instrument || '',
-      instrumentsJoues: profileData?.instrumentsJoues || [],
       niveauMusique: profileData?.niveauMusique || profileData?.niveau || 'aucun',
       niveauDanse: profileData?.niveauDanse || 'aucun'
     };
     return [parentMember, ...(dependents || [])];
-  }, [user?.uid, profileData?.prenom, profileData?.nom, profileData?.instrument, profileData?.instrumentsJoues, profileData?.niveauMusique, profileData?.niveau, profileData?.niveauDanse, dependents]);
+  }, [user?.uid, profileData, dependents]);
 
   // État des réponses d'inscription famille : { [memberId]: { selected, status, instrumentChoisi } }
   const [familyResponses, setFamilyResponses] = useState({});
@@ -148,9 +104,7 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       const mStatus = resp 
         ? (resp.status === 'pending' || resp.status === 'refused' ? 'present' : resp.status) 
         : (m.isParent ? status : 'absent');
-      const isDanseOnly = m.pratiqueDanse === true && !m.pratiquePercussion;
-      const defaultInst = isDanseOnly ? 'Danse' : (m.instrument || (m.instrumentsJoues?.[0]) || 'Autre');
-      const mInst = resp?.instrumentChoisi || defaultInst;
+      const mInst = resp?.instrumentChoisi || resolveDefaultRsvpInstrument(m, rsvpSettings);
 
       initial[m.id] = {
         selected: isSelected,
@@ -159,7 +113,7 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       };
     });
     setFamilyResponses(initial);
-  }, [event?.id, event?.inscriptions, familyMembers, status]);
+  }, [event?.id, event?.inscriptions, familyMembers, status, rsvpSettings]);
 
   // Synchroniser state with event/user changes for main parent
   useEffect(() => {
@@ -167,25 +121,16 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
     setStatus(resp 
       ? (resp.status === 'pending' || resp.status === 'refused' ? 'present' : resp.status) 
       : 'confirm');
-    
-    if (resp?.transport) {
-      const t = resp.transport;
-      if (t === 'cherche' || t === 'cherche_place') setTransport('cherche_place');
-      else if (t === 'propose' || t === 'propose_voiture') setTransport('propose_voiture');
-      else setTransport('autonome');
-    } else {
-      setTransport('autonome');
-    }
-
+    setTransport(normalizeTransport(resp?.transport));
     setDemandeRemboursementKm(resp ? resp.demandeRemboursementKm === true : false);
     setBesoinTransportInstrument(resp ? resp.besoinTransportInstrument === true : false);
-    setInstrumentChoisi(resp?.instrumentChoisi || profileData?.instrument || profileData?.instrumentsJoues?.[0] || 'Autre');
-  }, [event?.id, user?.uid, profileData?.instrument, profileData?.instrumentsJoues, event?.inscriptions]);
+    setInstrumentChoisi(resp?.instrumentChoisi || resolveDefaultRsvpInstrument(profileData, rsvpSettings));
+  }, [event?.id, user?.uid, profileData?.instrumentPrincipal, profileData?.instrument, profileData?.instrumentSecondaire, profileData?.ancienInstrumentRenfort, profileData?.instrumentsJoues, event?.inscriptions, rsvpSettings]);
 
   const handleSave = async (e, overrideStatus = null, overrideOptions = {}) => {
     if (e && e.preventDefault) e.preventDefault();
     if (event?.status === 'annule') {
-      alert("Les inscriptions sont désactivées car l'événement est annulé.");
+      triggerToast(t('eventAgendaExtraUi.rsvpDisabledCancelled'));
       return;
     }
     if (!event?.id) return;
@@ -212,13 +157,13 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
           instrumentChoisi: overrideOptions.instrumentChoisi
         });
       }
-      alert("Les inscriptions pour cet événement sont closes.");
+      triggerToast(t('eventAgendaExtraUi.rsvpClosed'));
       setSaving(false);
       return;
     }
 
     if (isMusicLevelRestricted && targetStatus !== 'absent') {
-      alert("🔒 Inscription restreinte. Rendez-vous dans la section 'Discussions et questions logistiques' en bas de page pour échanger avec l'organisation.");
+      triggerToast(t('eventAgendaExtraUi.rsvpRestrictedNotice'));
       setSaving(false);
       return;
     }
@@ -227,15 +172,15 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
     const workshopTargetPupitres = resolveEventTargetPupitres(event, workshopOptions.pupitresList, workshopOptions.linkedInstruments);
     const effectiveWorkshopPolicy = normalizeWorkshopPolicy(event?.workshopPollOtherPupitresPolicy || workshopOptions.workshopPolicy);
     const isTargetPupitreMember = workshopTargetPupitres.length === 0 ||
-      doesMemberMatchTargetPupitres(profileData, workshopTargetPupitres, workshopOptions.pupitresList, workshopOptions.linkedInstruments);
+      doesMemberMatchTargetPupitres(profileData, workshopTargetPupitres, workshopOptions.pupitresList, workshopOptions.linkedInstruments, null, { includeSecondaries: true });
 
     if (!isAuthorized && targetStatus !== 'absent' && workshopTargetPupitres.length > 0 && effectiveWorkshopPolicy === 'strict' && !isTargetPupitreMember) {
-      alert(`🔒 Cet atelier est strictement réservé au(x) pupitre(s) : ${workshopTargetPupitres.join(', ')}.`);
+      triggerToast(t('eventAgendaExtraUi.rsvpWorkshopPupitresOnly', { pupitres: workshopTargetPupitres.join(', ') }));
       setSaving(false);
       return;
     }
 
-    const defaultInstrument = profileData?.instrument || profileData?.instrumentsJoues?.[0] || 'Autre';
+    const defaultInstrument = resolveDefaultRsvpInstrument(profileData, workshopOptions);
     const targetInstrument = (overrideOptions.instrumentChoisi !== undefined && overrideOptions.instrumentChoisi !== null)
       ? overrideOptions.instrumentChoisi
       : (instrumentChoisi || defaultInstrument);
@@ -248,8 +193,11 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       const situation = inspectDriverCarpoolSituation(event, user.uid);
       if (situation.isDriver && situation.hasThirdParty) {
         const isConfirmed = await confirm({
-          title: "Passagers dans votre véhicule", message: buildDriverDepartureWarningMessage(situation),
-          confirmText: "Confirmer l'absence", cancelText: "Annuler", variant: "warning"
+          title: t('eventAgendaExtraUi.rsvpDriverConfirmTitle'),
+          message: buildDriverDepartureWarningMessage(situation, t),
+          confirmText: t('eventAgendaExtraUi.rsvpDriverConfirmBtn'),
+          cancelText: t('eventCarpoolUi.confirmCancelBtn'),
+          variant: 'warning'
         });
         if (!isConfirmed) {
           if (existingResponse?.status) {
@@ -263,13 +211,13 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
 
     try {
       const eventRef = doc(db, 'events', event.id);
-      const memberName = `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || user?.displayName || 'Membre';
+      const memberName = `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || user?.displayName || t('eventCarpoolUi.memberFallback');
       const finalStatus = (targetStatus === 'present' && event.requiresValidation) ? 'pending' : targetStatus;
       const isHorsPupitre = workshopTargetPupitres.length > 0 && (Boolean(overrideOptions.horsPupitre) || !isTargetPupitreMember);
 
       await runTransaction(db, async (transaction) => {
         const eventDocSnap = await transaction.get(eventRef);
-        if (!eventDocSnap.exists()) throw new Error("L'événement n'existe plus !");
+        if (!eventDocSnap.exists()) throw new Error(t('eventCarpoolUi.errEventNotFound'));
 
         const freshEvent = eventDocSnap.data();
         const currentInscriptions = freshEvent.inscriptions || [];
@@ -324,14 +272,14 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       }
       setStatus(targetStatus);
 
-      let msg = "Inscription validée (Présent)";
-      if (finalStatus === 'pending') msg = "Inscription en attente de validation";
-      else if (finalStatus === 'absent') msg = "Inscription enregistrée (Absent)";
-      else if (finalStatus === 'confirm') msg = "Inscription enregistrée (À confirmer)";
+      let msg = t('eventAgendaExtraUi.rsvpStatusPresentSaved');
+      if (finalStatus === 'pending') msg = t('eventAgendaExtraUi.rsvpStatusPendingSaved');
+      else if (finalStatus === 'absent') msg = t('eventAgendaExtraUi.rsvpStatusAbsentSaved');
+      else if (finalStatus === 'confirm') msg = t('eventAgendaExtraUi.rsvpStatusConfirmSaved');
       triggerToast(msg);
     } catch (error) {
       console.error("EventDetails - Erreur lors de la sauvegarde RSVP :", error);
-      alert("Erreur lors de l'enregistrement de votre inscription.");
+      triggerToast(t('eventAgendaExtraUi.rsvpSaveError'));
     } finally {
       setSaving(false);
     }
@@ -390,7 +338,7 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
   const handleFamilySave = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (event?.status === 'annule') {
-      alert("Les inscriptions sont désactivées car l'événement est annulé.");
+      triggerToast(t('eventAgendaExtraUi.rsvpDisabledCancelled'));
       return;
     }
     if (!event?.id) return;
@@ -406,7 +354,7 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       (profileData?.tags || []).some(t => ['bureau', 'admin', 'direction', 'organisateur', 'ca'].includes(t?.toLowerCase?.()));
 
     if (isRegistrationDeadlinePassed && !isAuthorized) {
-      alert("Les inscriptions pour cet événement sont closes.");
+      triggerToast(t('eventAgendaExtraUi.rsvpClosed'));
       setSaving(false);
       return;
     }
@@ -431,7 +379,7 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
 
         updatedInscriptions.push({
           userId: m.id,
-          userName: `${m.prenom || ''} ${m.nom || ''}`.trim() || 'Membre',
+          userName: `${m.prenom || ''} ${m.nom || ''}`.trim() || t('eventCarpoolUi.memberFallback'),
           status: finalStatus,
           transport: m.isParent && mStatus === 'present' ? transport : null,
           places: 0,
@@ -448,10 +396,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
         inscriptions: updatedInscriptions
       });
 
-      triggerToast("Inscriptions de la famille enregistrées !");
+      triggerToast(t('eventAgendaExtraUi.rsvpFamilySaved'));
     } catch (error) {
       console.error("EventDetails - Erreur lors de la sauvegarde RSVP famille :", error);
-      alert("Erreur lors de l'enregistrement de votre inscription.");
+      triggerToast(t('eventAgendaExtraUi.rsvpSaveError'));
     } finally {
       setSaving(false);
     }
@@ -483,10 +431,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
         demandesModificationInscription: updatedRequests
       });
 
-      triggerToast(targetStatus === 'present' ? "Inscription validée" : "Inscription refusée");
+      triggerToast(targetStatus === 'present' ? t('eventAgendaExtraUi.rsvpModValidated') : t('eventAgendaExtraUi.rsvpModRefused'));
     } catch (error) {
       console.error("EventDetails - Erreur de validation d'inscription :", error);
-      alert("Erreur lors de la validation de l'inscription.");
+      triggerToast(t('eventAgendaExtraUi.rsvpModError'));
     }
   };
 
@@ -494,12 +442,12 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
     if (e) e.preventDefault();
     if (!event.id) return;
     if (!selectedManualUserId) {
-      alert("Veuillez sélectionner un membre.");
+      triggerToast(t('eventAgendaExtraUi.rsvpSelectMemberPrompt'));
       return;
     }
     const targetUser = allUsers.find(u => u.id === selectedManualUserId);
     if (!targetUser) {
-      alert("Membre introuvable.");
+      triggerToast(t('eventAgendaExtraUi.rsvpMemberNotFound'));
       return;
     }
 
@@ -509,10 +457,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       const currentInscriptions = event.inscriptions || [];
       const updatedInscriptions = currentInscriptions.filter(ins => ins.userId !== targetUser.id);
 
-      const chosenInstrument = selectedManualInstrument || targetUser.instrument || 'Autre';
+      const chosenInstrument = selectedManualInstrument || resolveDefaultRsvpInstrument(targetUser, workshopOptions);
       const newResponse = {
         userId: targetUser.id,
-        userName: `${targetUser.prenom || ''} ${targetUser.nom || ''}`.trim() || 'Membre',
+        userName: `${targetUser.prenom || ''} ${targetUser.nom || ''}`.trim() || t('eventCarpoolUi.memberFallback'),
         status: 'present',
         transport: null,
         places: 0,
@@ -532,10 +480,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       setSelectedManualUserId('');
       setSelectedManualInstrument('');
       setIsManualRegisterOpen(false);
-      triggerToast("Membre inscrit avec succès !");
+      triggerToast(t('eventAgendaExtraUi.rsvpMemberAdded'));
     } catch (error) {
       console.error("EventDetails - Erreur inscription manuelle :", error);
-      alert("Erreur lors de l'inscription du membre.");
+      triggerToast(t('eventAgendaExtraUi.rsvpMemberAddError'));
     } finally {
       setSavingManualRegistration(false);
     }
@@ -552,10 +500,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
         inscriptions: updatedInscriptions
       });
 
-      triggerToast("Inscription retirée");
+      triggerToast(t('eventAgendaExtraUi.rsvpInscriptionRemoved'));
     } catch (error) {
       console.error("EventDetails - Erreur désinscription manuelle :", error);
-      alert("Erreur lors du retrait de l'inscription.");
+      triggerToast(t('eventAgendaExtraUi.rsvpInscriptionRemoveError'));
     }
   };
 
@@ -583,7 +531,7 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
           const memberFound = updatedInscriptions.some(ins => ins.userId === targetUserId);
           if (!memberFound) {
             const userObj = (allUsers || []).find(u => u.id === targetUserId || u.uid === targetUserId);
-            const name = userObj ? (`${userObj.prenom || ''} ${userObj.nom || ''}`.trim() || userObj.displayName || 'Membre') : 'Membre';
+            const name = userObj ? (`${userObj.prenom || ''} ${userObj.nom || ''}`.trim() || userObj.displayName || t('eventCarpoolUi.memberFallback')) : t('eventCarpoolUi.memberFallback');
             updatedInscriptions.push({
               userId: targetUserId,
               userName: name,
@@ -602,7 +550,7 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
             if (ins.userId === targetUserId) {
               memberFound = true;
               const userObj = allUsers.find(u => u.id === targetUserId || u.uid === targetUserId);
-              const safeInst = ins.instrumentChoisi || userObj?.instrument || userObj?.instrumentsJoues?.[0] || 'Autre';
+              const safeInst = ins.instrumentChoisi || resolveDefaultRsvpInstrument(userObj, workshopOptions);
               return {
                 ...ins,
                 status: newStatus,
@@ -614,8 +562,8 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
 
           if (!memberFound) {
             const userObj = (allUsers || []).find(u => u.id === targetUserId || u.uid === targetUserId);
-            const name = userObj ? (`${userObj.prenom || ''} ${userObj.nom || ''}`.trim() || userObj.displayName || 'Membre') : 'Membre';
-            const safeInst = userObj?.instrument || userObj?.instrumentsJoues?.[0] || 'Autre';
+            const name = userObj ? (`${userObj.prenom || ''} ${userObj.nom || ''}`.trim() || userObj.displayName || t('eventCarpoolUi.memberFallback')) : t('eventCarpoolUi.memberFallback');
+            const safeInst = resolveDefaultRsvpInstrument(userObj, workshopOptions);
             updatedInscriptions.push({
               userId: targetUserId,
               userName: name,
@@ -636,10 +584,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
         }));
       });
 
-      triggerToast("Statut mis à jour");
+      triggerToast(t('eventAgendaExtraUi.rsvpStatusUpdated'));
     } catch (error) {
       console.error("EventDetails - Erreur mise à jour statut :", error);
-      alert("Erreur lors de la mise à jour du statut.");
+      triggerToast(t('eventAgendaExtraUi.rsvpStatusUpdateError'));
     }
   };
 
@@ -660,10 +608,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
         inscriptions: updatedInscriptions
       });
 
-      triggerToast("Instrument mis à jour");
+      triggerToast(t('eventAgendaExtraUi.rsvpInstrumentUpdated'));
     } catch (error) {
       console.error("EventDetails - Erreur mise à jour instrument :", error);
-      alert("Erreur lors de la mise à jour de l'instrument.");
+      triggerToast(t('eventAgendaExtraUi.rsvpInstrumentUpdateError'));
     }
   };
 
@@ -686,21 +634,21 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
         invitesExternes: updatedInvites
       });
 
-      triggerToast("Invité externe ajouté !");
+      triggerToast(t('eventAgendaExtraUi.rsvpGuestAdded'));
     } catch (error) {
       console.error("Erreur lors de l'ajout de l'invité externe :", error);
-      alert("Erreur lors de l'ajout de l'invité externe.");
+      triggerToast(t('eventAgendaExtraUi.rsvpGuestAddError'));
     }
   };
 
   const handleRemoveInviteExterne = async (inviteId) => {
     if (!event.id) return;
     const isOk = await confirm({
-      title: "Retirer l'invité",
-      message: "Êtes-vous sûr de vouloir retirer cet invité ?",
-      confirmText: "Oui, retirer",
-      cancelText: "Annuler",
-      variant: "danger"
+      title: t('eventAgendaExtraUi.rsvpGuestRemoveTitle'),
+      message: t('eventAgendaExtraUi.rsvpGuestRemoveMsg'),
+      confirmText: t('eventAgendaExtraUi.rsvpGuestRemoveConfirm'),
+      cancelText: t('eventCarpoolUi.confirmCancelBtn'),
+      variant: 'danger'
     });
     if (!isOk) return;
     try {
@@ -710,10 +658,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       await updateDoc(eventRef, {
         invitesExternes: updatedInvites
       });
-      triggerToast("Invité externe retiré !");
+      triggerToast(t('eventAgendaExtraUi.rsvpGuestRemoved'));
     } catch (error) {
       console.error("Erreur lors du retrait de l'invité externe :", error);
-      alert("Erreur lors du retrait de l'invité externe.");
+      triggerToast(t('eventAgendaExtraUi.rsvpGuestRemoveError'));
     }
   };
 
@@ -726,11 +674,11 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       // On conserve les anciennes requêtes déjà traitées, mais on remplace toute demande en attente du même utilisateur
       const otherRequests = currentRequests.filter(req => req.userId !== user.uid || req.status !== 'pending');
 
-      const safeInstrument = instrumentChoisi || profileData?.instrument || profileData?.instrumentsJoues?.[0] || 'Autre';
+      const safeInstrument = instrumentChoisi || resolveDefaultRsvpInstrument(profileData, workshopOptions);
       const newRequest = {
         id: `req_${user.uid}_${Date.now()}`,
         userId: user.uid,
-        userName: `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || user?.displayName || 'Membre',
+        userName: `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || user?.displayName || t('eventCarpoolUi.memberFallback'),
         userEmail: user?.email || '',
         userAvatar: profileData?.photoURL || profileData?.avatar || null,
         currentStatus: existingResponse?.status || 'non_inscrit',
@@ -750,10 +698,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
         demandesModificationInscription: updatedRequests
       });
 
-      triggerToast("Demande transmise au bureau avec succès !");
+      triggerToast(t('eventAgendaExtraUi.rsvpChangeReqSent'));
     } catch (error) {
       console.error("Erreur lors de la soumission de la demande de modification :", error);
-      alert("Erreur lors de l'envoi de la demande au bureau.");
+      triggerToast(t('eventAgendaExtraUi.rsvpChangeReqError'));
     } finally {
       setSaving(false);
     }
@@ -769,10 +717,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       await updateDoc(eventRef, {
         demandesModificationInscription: updatedRequests
       });
-      triggerToast("Demande de modification annulée.");
+      triggerToast(t('eventAgendaExtraUi.rsvpChangeReqCancelled'));
     } catch (error) {
       console.error("Erreur lors de l'annulation de la demande :", error);
-      alert("Erreur lors de l'annulation de la demande.");
+      triggerToast(t('eventAgendaExtraUi.rsvpChangeReqCancelError'));
     }
   };
 
@@ -832,10 +780,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       const eventRef = doc(db, 'events', event.id);
       await updateDoc(eventRef, cleanFirestorePayload(eventUpdates));
 
-      triggerToast(action === 'accept' ? "Demande validée et inscription mise à jour !" : "Demande refusée.");
+      triggerToast(action === 'accept' ? t('eventAgendaExtraUi.rsvpChangeReqValidated') : t('eventAgendaExtraUi.rsvpChangeReqRefused'));
     } catch (error) {
       console.error("Erreur lors du traitement de la demande de modification :", error);
-      alert("Erreur lors du traitement de la demande.");
+      triggerToast(t('eventAgendaExtraUi.rsvpChangeReqProcessError'));
     }
   };
 
@@ -852,13 +800,13 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
     // Vérification préventive pour les conducteurs avec passagers ou instruments tiers
     const situation = inspectDriverCarpoolSituation(event, user.uid);
     if (situation.isDriver && situation.hasThirdParty) {
-      const warningMsg = buildDriverDepartureWarningMessage(situation);
+      const warningMsg = buildDriverDepartureWarningMessage(situation, t);
       const isConfirmed = await confirm({
-        title: "Passagers dans votre véhicule",
+        title: t('eventAgendaExtraUi.rsvpDriverConfirmTitle'),
         message: warningMsg,
-        confirmText: "Confirmer l'absence",
-        cancelText: "Annuler",
-        variant: "warning"
+        confirmText: t('eventAgendaExtraUi.rsvpDriverConfirmBtn'),
+        cancelText: t('eventCarpoolUi.confirmCancelBtn'),
+        variant: 'warning'
       });
       if (!isConfirmed) {
         setSaving(false);
@@ -867,13 +815,13 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
     }
 
     try {
-      const memberName = `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || user?.displayName || 'Membre';
+      const memberName = `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || user?.displayName || t('eventCarpoolUi.memberFallback');
       const eventRef = doc(db, 'events', event.id);
 
       await runTransaction(db, async (transaction) => {
         const eventDocSnap = await transaction.get(eventRef);
         if (!eventDocSnap.exists()) {
-          throw new Error("L'événement n'existe plus !");
+          throw new Error(t('eventCarpoolUi.errEventNotFound'));
         }
 
         const freshEvent = eventDocSnap.data();
@@ -920,14 +868,14 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
 
       // Déclenchement de la notification in-app aux Mestres et responsables de date
       try {
-        const eventTitle = event.titre || event.title || 'Sortie';
+        const eventTitle = event.titre || event.title || t('eventCommissionsUi.eventFallback');
         await notifyMembersByTag({
           groupId: event.groupId || profileData?.groupId,
           tags: ['mestre', 'admin', 'bureau', 'direction', 'organisateur'],
-          title: `⚠️ Désistement tardif : ${memberName}`,
+          title: t('eventAgendaExtraUi.rsvpLateCancelNotifTitle', { name: memberName }),
           message: messageText?.trim()
-            ? `${memberName} s'est désisté de "${eventTitle}" : "${messageText.trim()}"`
-            : `${memberName} a annulé sa participation après date limite pour "${eventTitle}".`,
+            ? t('eventAgendaExtraUi.rsvpLateCancelNotifBodyReason', { name: memberName, event: eventTitle, reason: messageText.trim() })
+            : t('eventAgendaExtraUi.rsvpLateCancelNotifBodyNoReason', { name: memberName, event: eventTitle }),
           targetUrl: `/app/agenda?eventId=${event.id}&tab=rsvp`,
           icon: '⚠️',
           priority: 'high'
@@ -936,10 +884,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
         console.warn("useEventRSVP - Échec notification désistement tardif :", notifErr);
       }
 
-      triggerToast("Désistement enregistré. Les organisateurs ont été prévenus.");
+      triggerToast(t('eventAgendaExtraUi.rsvpLateCancelSaved'));
     } catch (error) {
       console.error("useEventRSVP - Erreur lors de l'annulation tardive :", error);
-      alert("Erreur lors de l'enregistrement de votre désistement.");
+      triggerToast(t('eventAgendaExtraUi.rsvpLateCancelError'));
     } finally {
       setSaving(false);
     }
@@ -959,9 +907,9 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
     try {
       const currentInscriptions = event.inscriptions || [];
       const updatedInscriptions = currentInscriptions.filter(ins => ins.userId !== user.uid);
-      const memberName = `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || user?.displayName || 'Membre';
+      const memberName = `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || user?.displayName || t('eventCarpoolUi.memberFallback');
 
-      const chosenInst = reqInstrument || instrumentChoisi || profileData?.instrument || profileData?.instrumentsJoues?.[0] || 'Autre';
+      const chosenInst = reqInstrument || instrumentChoisi || resolveDefaultRsvpInstrument(profileData, workshopOptions);
 
       const lateResponse = {
         userId: user.uid,
@@ -1011,14 +959,14 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
 
       // Alerte in-app aux responsables de date et mestres
       try {
-        const eventTitle = event.titre || event.title || 'Sortie';
+        const eventTitle = event.titre || event.title || t('eventCommissionsUi.eventFallback');
         await notifyMembersByTag({
           groupId: event.groupId || profileData?.groupId,
           tags: ['mestre', 'admin', 'bureau', 'direction', 'organisateur'],
-          title: `🎟️ Inscription tardive : ${memberName}`,
+          title: t('eventAgendaExtraUi.rsvpLateRegNotifTitle', { name: memberName }),
           message: message?.trim()
-            ? `${memberName} demande une place pour "${eventTitle}" : "${message.trim()}"`
-            : `${memberName} demande une place après date limite pour "${eventTitle}".`,
+            ? t('eventAgendaExtraUi.rsvpLateRegNotifBodyReason', { name: memberName, event: eventTitle, reason: message.trim() })
+            : t('eventAgendaExtraUi.rsvpLateRegNotifBodyNoReason', { name: memberName, event: eventTitle }),
           targetUrl: `/app/agenda?eventId=${event.id}&tab=rsvp`,
           icon: '🎟️',
           priority: 'normal'
@@ -1027,10 +975,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
         console.warn("useEventRSVP - Échec notification inscription tardive :", notifErr);
       }
 
-      triggerToast("Demande de place transmise aux responsables !");
+      triggerToast(t('eventAgendaExtraUi.rsvpLateRegSaved'));
     } catch (error) {
       console.error("useEventRSVP - Erreur lors de l'inscription tardive :", error);
-      alert("Erreur lors de l'envoi de votre demande.");
+      triggerToast(t('eventAgendaExtraUi.rsvpLateRegError'));
     } finally {
       setSaving(false);
     }
@@ -1056,10 +1004,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       const eventRef = doc(db, 'events', event.id);
       await updateDoc(eventRef, cleanFirestorePayload(eventUpdates));
       setStatus('absent');
-      triggerToast("Demande de place annulée.");
+      triggerToast(t('eventAgendaExtraUi.rsvpLateRegCancelled'));
     } catch (error) {
       console.error("useEventRSVP - Erreur annulation demande tardive :", error);
-      alert("Erreur lors de l'annulation de la demande.");
+      triggerToast(t('eventAgendaExtraUi.rsvpLateRegCancelError'));
     } finally {
       setSaving(false);
     }
@@ -1082,10 +1030,10 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
         }));
       });
       setStatus('confirm');
-      triggerToast("Vous vous êtes retiré(e) de cet atelier.");
+      triggerToast(t('eventAgendaExtraUi.rsvpWorkshopWithdrawn'));
     } catch (error) {
       console.error("useEventRSVP - Erreur retrait re-confirmation :", error);
-      alert("Erreur lors du retrait de votre participation.");
+      triggerToast(t('eventAgendaExtraUi.rsvpWorkshopWithdrawError'));
     } finally {
       setSaving(false);
     }

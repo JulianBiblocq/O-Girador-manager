@@ -1,14 +1,17 @@
 /**
  * Utilitaires pour la gestion des commissions d'événements (Bloc 1)
- * Calculs mémoïsés, statuts et valeurs par défaut.
+ * Calculs mémoïsés, statuts invariants Firestore, libellés bilingues FR | PT-BR et valeurs par défaut.
  */
 
+import { formatCurrencyAmount } from '../../../utils/treasuryMathUtils.js';
+
+/** Identifiants techniques invariants des modules de commission et leurs clés i18n associées. */
 export const MODULES_COMMISSION_DISPONIBLES = [
-  { id: 'jalons', label: 'Jalons & Rétro-planning', icone: '🎯' },
-  { id: 'budget', label: 'Budget & Dépenses', icone: '💰' },
-  { id: 'benevoles', label: 'Bénévoles Jour J', icone: '🤝' },
-  { id: 'materiel', label: 'Matériel & Outillage', icone: '📦' },
-  { id: 'fiches', label: 'Fiches pratiques', icone: '📄' }
+  { id: 'jalons', labelKey: 'eventCommissionsUi.moduleJalons', icone: '🎯' },
+  { id: 'budget', labelKey: 'eventCommissionsUi.moduleBudget', icone: '💰' },
+  { id: 'benevoles', labelKey: 'eventCommissionsUi.moduleBenevoles', icone: '🤝' },
+  { id: 'materiel', labelKey: 'eventCommissionsUi.moduleMateriel', icone: '📦' },
+  { id: 'fiches', labelKey: 'eventCommissionsUi.moduleFiches', icone: '📄' }
 ];
 
 export const NEXT_JALON_STATUS = {
@@ -17,15 +20,34 @@ export const NEXT_JALON_STATUS = {
   fait: 'a_faire'
 };
 
-export const STATUS_ARBITRAGE_LABELS = {
-  en_etude: 'En étude',
-  en_attente: 'En attente d’arbitrage',
-  valide: 'Validé',
-  rejete: 'Refusé'
+/** Clés i18n associées aux statuts techniques d'arbitrage stockés en base. */
+export const STATUS_ARBITRAGE_KEYS = {
+  en_etude: 'eventCommissionsUi.arbitrageEnEtude',
+  en_attente: 'eventCommissionsUi.arbitrageEnAttente',
+  valide: 'eventCommissionsUi.arbitrageValide',
+  rejete: 'eventCommissionsUi.arbitrageRejete'
 };
 
+/** Retourne le libellé traduit d'un module de commission. */
+export function getCommissionModuleLabel(mod, t) {
+  if (!mod) return '';
+  if (typeof t === 'function' && mod.labelKey) {
+    return t(mod.labelKey);
+  }
+  return mod.id || '';
+}
+
+/** Retourne le libellé traduit d'un statut d'arbitrage budgétaire. */
+export function getArbitrageStatusLabel(status, t) {
+  const key = STATUS_ARBITRAGE_KEYS[status];
+  if (key && typeof t === 'function') {
+    return t(key);
+  }
+  return status || '';
+}
+
 /**
- * Calcule le taux d'avancement d'une commission (jalons validés)
+ * Calcule le taux d'avancement d'une commission (jalons validés).
  */
 export function calculateCommissionProgress(commission) {
   const jalons = commission?.jalons || [];
@@ -35,7 +57,7 @@ export function calculateCommissionProgress(commission) {
 }
 
 /**
- * Calcule les indicateurs globaux sur un ensemble de commissions
+ * Calcule les indicateurs globaux sur un ensemble de commissions.
  */
 export function calculateGlobalCommissionStats(commissions = []) {
   const today = new Date().toISOString().slice(0, 10);
@@ -47,7 +69,6 @@ export function calculateGlobalCommissionStats(commissions = []) {
   const pendingBudgetCommissions = [];
 
   commissions.forEach((comm) => {
-    // Jalons
     const jalons = comm.jalons || [];
     jalons.forEach((j) => {
       totalJalons += 1;
@@ -63,7 +84,6 @@ export function calculateGlobalCommissionStats(commissions = []) {
       }
     });
 
-    // Budget
     if (comm.budget?.statusArbitrage === 'en_attente') {
       pendingArbitrationsCount += 1;
       pendingBudgetCommissions.push(comm);
@@ -86,12 +106,19 @@ export function calculateGlobalCommissionStats(commissions = []) {
 }
 
 /**
- * Prépare les données d'une commission avec les valeurs par défaut
+ * Prépare les données d'une commission avec les valeurs par défaut et le cloisonnement multi-tenant strict (`groupId`).
+ * Rejette immédiatement si `groupId` est absent afin d'empêcher toute écriture orpheline.
  */
-export function prepareCommissionData(commissionData = {}) {
+export function prepareCommissionData(commissionData = {}, fallbackGroupId = '', t = null) {
+  const effectiveGroupId = String(commissionData?.groupId || fallbackGroupId || '').trim();
+  if (!effectiveGroupId) {
+    throw new Error('COMMISSION_GROUP_ID_REQUIRED');
+  }
   const now = new Date().toISOString();
+  const defaultTitle = typeof t === 'function' ? t('eventCommissionsUi.defaultCommissionTitle') : '';
   return {
-    titre: commissionData.titre || 'Nouvelle commission',
+    groupId: effectiveGroupId,
+    titre: commissionData.titre || defaultTitle,
     icone: commissionData.icone || '📋',
     description: commissionData.description || '',
     referentsIds: commissionData.referentsIds || [],
@@ -99,7 +126,14 @@ export function prepareCommissionData(commissionData = {}) {
     isVolunteerCoordinator: Boolean(commissionData.isVolunteerCoordinator),
     modulesActifs: commissionData.modulesActifs || ['jalons'],
     jalons: commissionData.jalons || [],
-    budget: commissionData.budget || { demande: 0, alloue: 0, statusArbitrage: 'en_etude', motifRefus: '', depensesReelles: 0, devis: [] },
+    budget: commissionData.budget || {
+      demande: 0,
+      alloue: 0,
+      statusArbitrage: 'en_etude',
+      motifRefus: '',
+      depensesReelles: 0,
+      devis: []
+    },
     creneauxBenevoles: commissionData.creneauxBenevoles || [],
     besoinsMateriel: commissionData.besoinsMateriel || [],
     dateCreation: commissionData.dateCreation || now,
@@ -108,17 +142,23 @@ export function prepareCommissionData(commissionData = {}) {
 }
 
 /**
- * Génère le contenu Markdown structuré d'un livret Cordel de commission (Bloc 2).
+ * Génère le contenu Markdown structuré d'un livret Cordel de commission (Bloc 2) dans la langue active.
  */
-export function generateCommissionMarkdown(commission = {}, { usersMap = {}, event = {} } = {}) {
-  const titre = commission.titre || 'Commission';
+export function generateCommissionMarkdown(
+  commission = {},
+  { usersMap = {}, event = {}, t = null, locale = 'fr', currency = 'EUR' } = {}
+) {
+  const tr = (key, params) => (typeof t === 'function' ? t(key, params) : key);
+  const intlLocale = String(locale || '').toLowerCase().startsWith('pt') ? 'pt-BR' : 'fr-FR';
+
+  const titre = commission.titre || tr('eventCommissionsUi.commissionFallback');
   const icone = commission.icone || '📋';
-  const description = commission.description || 'Aucune description renseignée.';
+  const description = commission.description || tr('eventCommissionsUi.noDescriptionProvided');
   const referents = (commission.referentsIds || []).map((id) => {
     const u = usersMap[id] || {};
-    return u.displayName || u.nom || u.prenom || 'Référent';
+    return u.displayName || u.nom || u.prenom || tr('eventCommissionsUi.referentFallback');
   });
-  const referentsText = referents.length > 0 ? referents.join(' & ') : 'Non assigné';
+  const referentsText = referents.length > 0 ? referents.join(' & ') : tr('eventCommissionsUi.unassigned');
 
   const jalons = commission.jalons || [];
   const creneaux = commission.creneauxBenevoles || [];
@@ -126,17 +166,23 @@ export function generateCommissionMarkdown(commission = {}, { usersMap = {}, eve
   const budget = commission.budget || {};
 
   const lines = [
-    `# ${icone} Commission : ${titre}`, '',
-    `**🎪 Événement :** ${event.titre || event.title || 'Événement associatif'}`,
-    `**👤 Référents :** ${referentsText}`,
-    budget.alloue ? `**💰 Enveloppe allouée :** ${budget.alloue} €` : '',
-    '', '## 🎯 Description & Objectifs', description, ''
+    `# ${icone} ${tr('eventCommissionsUi.mdTitlePrefix')} : ${titre}`,
+    '',
+    `**🎪 ${tr('eventCommissionsUi.mdEventLabel')} :** ${event.titre || event.title || tr('eventCommissionsUi.assocEventFallback')}`,
+    `**👤 ${tr('eventCommissionsUi.mdReferentsLabel')} :** ${referentsText}`,
+    budget.alloue
+      ? `**💰 ${tr('eventCommissionsUi.mdBudgetAllocatedLabel')} :** ${formatCurrencyAmount(budget.alloue, { currency, locale: intlLocale })}`
+      : '',
+    '',
+    `## 🎯 ${tr('eventCommissionsUi.mdDescHeading')}`,
+    description,
+    ''
   ].filter(Boolean);
 
   if (jalons.length > 0) {
-    lines.push('## 🗓️ Jalons & Dates Clés');
+    lines.push(`## 🗓️ ${tr('eventCommissionsUi.mdMilestonesHeading')}`);
     jalons.forEach((j) => {
-      const deadline = j.deadline ? ` (Date butoir : ${j.deadline})` : '';
+      const deadline = j.deadline ? ` (${tr('eventCommissionsUi.mdDeadlineLabel', { date: j.deadline })})` : '';
       lines.push(`- [${j.status === 'fait' ? 'x' : ' '}] **${j.titre}**${deadline}`);
       if (j.notes && j.notes.trim()) {
         const indented = j.notes.trim().split('\n').map((l) => `  > ${l}`).join('\n');
@@ -147,30 +193,45 @@ export function generateCommissionMarkdown(commission = {}, { usersMap = {}, eve
   }
 
   if (creneaux.length > 0) {
-    lines.push('## 🤝 Postes & Créneaux Bénévoles');
+    lines.push(`## 🤝 ${tr('eventCommissionsUi.mdVolunteersHeading')}`);
     creneaux.forEach((c) => {
       const horaires = c.horaireDebut && c.horaireFin ? ` (${c.horaireDebut} - ${c.horaireFin})` : '';
       const inscritsNoms = (c.inscritsIds || []).map((uid) => {
         const u = usersMap[uid] || {};
-        return u.prenom || u.displayName || u.nom || 'Bénévole';
+        return u.prenom || u.displayName || u.nom || tr('eventCommissionsUi.volunteerFallback');
       });
       const placesRestantes = Math.max(0, (c.places || 1) - (c.inscritsIds || []).length);
-      const inscritsTxt = inscritsNoms.length > 0 ? ` (Inscrits : ${inscritsNoms.join(', ')})` : '';
-      lines.push(`- **${c.titre || c.poste || 'Créneau'}**${horaires} : ${c.places || 1} place(s) (${placesRestantes} restante(s))${inscritsTxt}`);
+      const inscritsTxt = inscritsNoms.length > 0
+        ? ` (${tr('eventCommissionsUi.mdRegisteredLabel', { names: inscritsNoms.join(', ') })})`
+        : '';
+      const summary = tr('eventCommissionsUi.mdSlotLineSummary', {
+        places: c.places || 1,
+        remaining: placesRestantes
+      });
+      lines.push(`- **${c.titre || c.poste || tr('eventCommissionsUi.slotFallback')}**${horaires} : ${summary}${inscritsTxt}`);
     });
     lines.push('');
   }
 
   if (besoins.length > 0) {
-    lines.push('## 🧰 Matériel & Besoins Logistiques');
+    lines.push(`## 🧰 ${tr('eventCommissionsUi.mdEquipmentHeading')}`);
     besoins.forEach((b) => {
-      const resp = b.responsableId ? (usersMap[b.responsableId]?.prenom || 'En charge') : 'À assigner';
-      const statutTxt = b.statut === 'ok' ? '✅ Prêt' : b.statut === 'reserve' ? '⏳ Réservé' : '⚠️ À trouver';
-      lines.push(`- **${b.quantite ? `${b.quantite}x ` : ''}${b.article}** [${statutTxt}] — Resp : ${resp}`);
+      const resp = b.responsableId
+        ? (usersMap[b.responsableId]?.prenom || tr('eventCommissionsUi.inCharge'))
+        : tr('eventCommissionsUi.toAssign');
+      const statutTxt = b.statut === 'ok'
+        ? tr('eventCommissionsUi.matStatusReady')
+        : b.statut === 'reserve'
+          ? tr('eventCommissionsUi.matStatusReserved')
+          : tr('eventCommissionsUi.matStatusToFind');
+      lines.push(`- **${b.quantite ? `${b.quantite}x ` : ''}${b.article}** [${statutTxt}] — ${tr('eventCommissionsUi.mdRespShort')} : ${resp}`);
     });
     lines.push('');
   }
 
-  lines.push('---', `*Livret officiel de commission édité le ${new Date().toLocaleDateString('fr-FR')} • O Girador*`);
+  lines.push(
+    '---',
+    `*${tr('eventCommissionsUi.mdFooter', { date: new Date().toLocaleDateString(intlLocale) })}*`
+  );
   return lines.join('\n');
 }

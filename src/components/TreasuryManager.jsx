@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import { useTranslation } from './LanguageContext';
@@ -6,118 +6,106 @@ import { useTreasury } from '../hooks/useTreasury';
 import TreasuryDashboard from './treasury/TreasuryDashboard';
 import TreasuryCotisations from './treasury/TreasuryCotisations';
 import TreasuryEvents from './treasury/TreasuryEvents';
-import TreasuryInvoices from './treasury/TreasuryInvoices';
 import TreasuryOperations from './treasury/TreasuryOperations';
 import TreasuryFraisTab from './treasury/TreasuryFraisTab';
+import TreasuryAccessDeniedCard from './treasury/TreasuryAccessDeniedCard';
 import ReportsExports from './ReportsExports';
+import { resolveAllowedTreasuryTabs, resolveEffectiveTreasuryTab } from '../utils/treasuryAccessUtils';
 
-export default function TreasuryManager({ groupId, onBack, role, isSystemAdmin, hasAccessTresorerie, profileData, initialTab }) {
+export default function TreasuryManager({
+  groupId,
+  onBack,
+  role,
+  isSystemAdmin,
+  hasAccessTresorerie,
+  checkTabAccess = null,
+  allowedTreasuryTabs = null,
+  readOnly = false,
+  profileData,
+  initialTab
+}) {
   const { t } = useTranslation();
 
-  const isAuthorized = hasAccessTresorerie !== undefined 
-    ? hasAccessTresorerie === true 
-    : (role === 'mestre' || role === 'tresorier');
+  const isReadOnly = Boolean(readOnly);
+  const allowedTabs = useMemo(
+    () => resolveAllowedTreasuryTabs({ readOnly: isReadOnly, allowedTreasuryTabs, checkTabAccess, hasAccessTresorerie, role }),
+    [isReadOnly, allowedTreasuryTabs, checkTabAccess, hasAccessTresorerie, role]
+  );
+  const canWriteTreasury = !isReadOnly && allowedTabs.length > 0;
+  const canAccessReports = !isReadOnly && allowedTabs.includes('reports-exports');
+  const isAuthorized = canWriteTreasury || isReadOnly;
 
-  const [activeTab, setActiveTab] = useState(initialTab || 'dashboard-finance');
+  const [activeTab, setActiveTab] = useState(() =>
+    resolveEffectiveTreasuryTab({ requestedTab: initialTab, allowedTabs, readOnly: isReadOnly })
+  );
 
-  // Synchroniser activeTab with initialTab from navigation
+  // Synchroniser activeTab avec les permissions intra-pôle effectives (bascule auto si onglet refusé)
   useEffect(() => {
-    if (initialTab) {
-      setActiveTab(initialTab);
-    }
-  }, [initialTab]);
+    const nextTab = resolveEffectiveTreasuryTab({ requestedTab: initialTab, allowedTabs, readOnly: isReadOnly });
+    if (nextTab) setActiveTab(nextTab);
+  }, [initialTab, allowedTabs, isReadOnly]);
 
-  // Charger all treasury data through custom hook
-  const {
-    members,
-    transactions,
-    events,
-    associationSettings,
-    helloAssoSignatureKey,
-    cautionsByMember,
-    handleUpdateCaution,
-    loading,
-    error,
-    savingSettings,
-    savingTx,
-    updatingEventId,
-    handleAddTx,
-    handleDeleteTx,
-    handleUpdateEventFinances,
-    handleSaveAssociationSettings,
-    calculateGlobalBalance
-  } = useTreasury(groupId);
+  // En mode consultatif readOnly (ca-finances), ne charge ni users, ni inventory, ni credentials
+  const treasury = useTreasury(groupId, { readOnly: isReadOnly });
 
   if (!isAuthorized) {
-    return (
-      <div className="text-center py-12 select-none">
-        <CordelCard variant="default" useExtremeBorder={true} className="p-8">
-          <h2 className="text-xl font-bold text-cordel-wood">🚨 {t('widgetTreasury.accessDenied') || "ACCÈS REFUSÉ"}</h2>
-          <p className="text-xs opacity-75 mt-3 leading-relaxed">
-            {t('widgetTreasury.accessDeniedDesc') || "Vous devez être administrateur pour accéder au module de trésorerie."}
-          </p>
-          <div className="mt-6 flex justify-center">
-            <CordelButton variant="default" onClick={onBack} className="text-xs">
-              ⬅️ {t('common.back')}
-            </CordelButton>
-          </div>
-        </CordelCard>
-      </div>
-    );
+    return <TreasuryAccessDeniedCard onBack={onBack} t={t} />;
   }
 
+  const handleSelectAuthorizedTab = canWriteTreasury
+    ? (tab) => {
+        if (allowedTabs.includes(tab)) setActiveTab(tab);
+      }
+    : undefined;
+
   const renderActiveTab = () => {
-    switch (activeTab) {
+    const effectiveTab = resolveEffectiveTreasuryTab({ requestedTab: activeTab, allowedTabs, readOnly: isReadOnly });
+    switch (effectiveTab) {
       case 'dashboard-finance':
         return (
           <TreasuryDashboard 
-            calculateGlobalBalance={calculateGlobalBalance}
-            associationSettings={associationSettings}
-            handleSaveAssociationSettings={handleSaveAssociationSettings}
+            calculateGlobalBalance={treasury.calculateGlobalBalance}
+            associationSettings={treasury.associationSettings}
+            handleSaveAssociationSettings={canWriteTreasury ? treasury.handleSaveAssociationSettings : undefined}
             groupId={groupId}
-            onSelectTab={(tab) => setActiveTab(tab)}
+            readOnly={isReadOnly}
+            canAccessReports={canAccessReports}
+            onSelectTab={handleSelectAuthorizedTab}
           />
         );
       case 'cotisations':
         return (
           <TreasuryCotisations
-            members={members}
-            associationSettings={associationSettings}
-            helloAssoSignatureKey={helloAssoSignatureKey}
-            savingSettings={savingSettings}
-            handleSaveAssociationSettings={handleSaveAssociationSettings}
+            members={treasury.members}
+            associationSettings={treasury.associationSettings}
+            helloAssoSignatureKey={treasury.helloAssoSignatureKey}
+            savingSettings={treasury.savingSettings}
+            handleSaveAssociationSettings={treasury.handleSaveAssociationSettings}
             groupId={groupId}
-            cautionsByMember={cautionsByMember}
-            handleUpdateCaution={handleUpdateCaution}
-          />
-        );
-      case 'facturation':
-        return (
-          <TreasuryInvoices
-            groupId={groupId}
-            associationSettings={associationSettings}
-            handleSaveAssociationSettings={handleSaveAssociationSettings}
+            cautionsByMember={treasury.cautionsByMember}
+            handleUpdateCaution={treasury.handleUpdateCaution}
           />
         );
       case 'events-finances':
         return (
           <TreasuryEvents
-            events={events}
+            events={treasury.events}
             groupId={groupId}
-            updatingEventId={updatingEventId}
-            handleUpdateEventFinances={handleUpdateEventFinances}
-            lieuxImportants={associationSettings?.lieuxImportants || []}
+            updatingEventId={treasury.updatingEventId}
+            handleUpdateEventFinances={treasury.handleUpdateEventFinances}
+            lieuxImportants={treasury.associationSettings?.lieuxImportants || []}
+            associationSettings={treasury.associationSettings}
           />
         );
       case 'operations-diverses':
         return (
           <TreasuryOperations
-            transactions={transactions}
-            savingTx={savingTx}
-            handleAddTx={handleAddTx}
-            handleDeleteTx={handleDeleteTx}
-            associationSettings={associationSettings}
-            handleSaveAssociationSettings={handleSaveAssociationSettings}
+            transactions={treasury.transactions}
+            savingTx={treasury.savingTx}
+            handleAddTx={treasury.handleAddTx}
+            handleDeleteTx={treasury.handleDeleteTx}
+            associationSettings={treasury.associationSettings}
+            handleSaveAssociationSettings={treasury.handleSaveAssociationSettings}
           />
         );
       case 'frais-km':
@@ -128,7 +116,7 @@ export default function TreasuryManager({ groupId, onBack, role, isSystemAdmin, 
             isSystemAdmin={isSystemAdmin}
             hasAccessTresorerie={hasAccessTresorerie}
             onBack={onBack}
-            associationSettings={associationSettings}
+            associationSettings={treasury.associationSettings}
           />
         );
       case 'reports-exports':
@@ -141,7 +129,7 @@ export default function TreasuryManager({ groupId, onBack, role, isSystemAdmin, 
             profileData={profileData}
             isEmbedded={true}
             onBack={onBack}
-            associationSettings={associationSettings}
+            associationSettings={treasury.associationSettings}
           />
         );
       default:
@@ -151,15 +139,13 @@ export default function TreasuryManager({ groupId, onBack, role, isSystemAdmin, 
 
   return (
     <div className="flex flex-col gap-6 text-left select-none w-full max-w-none">
-
-
-      {loading ? (
+      {treasury.loading ? (
         <div className="flex justify-center items-center py-12">
           <span className="text-xs uppercase tracking-widest font-black animate-pulse opacity-60">⏳ Chargement de la Trésorerie...</span>
         </div>
-      ) : error ? (
+      ) : treasury.error ? (
         <CordelCard variant="default" useExtremeBorder={true} className="text-center py-8">
-          <p className="text-sm font-bold text-cordel-wood mb-4">{error}</p>
+          <p className="text-sm font-bold text-cordel-wood mb-4">{treasury.error}</p>
           <CordelButton variant="ocre" onClick={onBack}>{t('common.back')}</CordelButton>
         </CordelCard>
       ) : (

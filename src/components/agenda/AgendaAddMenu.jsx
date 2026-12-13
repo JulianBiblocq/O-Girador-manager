@@ -97,31 +97,35 @@ export default function AgendaAddMenu({ onAddSingle, onAddBatch, t }) {
             </div>
           </button>
 
-          {/* Séparateur pointillé Cordel */}
-          <div className="border-t border-dashed border-encre-noire/25" />
+          {onAddBatch && (
+            <>
+              {/* Séparateur pointillé Cordel */}
+              <div className="border-t border-dashed border-encre-noire/25" />
 
-          {/* Option 2 : Série de répétitions */}
-          <button
-            type="button"
-            onClick={handleSelectBatch}
-            className="w-full p-2.5 sm:p-3 text-left hover:bg-amber-100/70 dark:hover:bg-amber-950/40 transition-colors flex items-start gap-2.5 cursor-pointer group"
-            role="menuitem"
-          >
-            <span className="p-1 rounded bg-amber-300 dark:bg-amber-800/60 border border-encre-noire/30 text-base shrink-0 group-hover:scale-110 transition-transform">
-              ⚡
-            </span>
-            <div className="flex flex-col min-w-0">
-              <span className="font-heading font-black text-xs uppercase tracking-wide text-encre-noire dark:text-[#f4ecd8] flex items-center gap-1.5">
-                <span>{t('widgetAgenda.addBatchRehearsals') || "Série de répétitions"}</span>
-                <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-300/80 text-amber-950 font-black border border-amber-900/30">
-                  Saison
+              {/* Option 2 : Série de répétitions */}
+              <button
+                type="button"
+                onClick={handleSelectBatch}
+                className="w-full p-2.5 sm:p-3 text-left hover:bg-amber-100/70 dark:hover:bg-amber-950/40 transition-colors flex items-start gap-2.5 cursor-pointer group"
+                role="menuitem"
+              >
+                <span className="p-1 rounded bg-amber-300 dark:bg-amber-800/60 border border-encre-noire/30 text-base shrink-0 group-hover:scale-110 transition-transform">
+                  ⚡
                 </span>
-              </span>
-              <span className="text-[10px] text-cordel-master-dark/80 dark:text-[#f4ecd8]/70 font-medium leading-tight mt-0.5">
-                {t('widgetAgenda.addBatchRehearsalsDesc') || "Planifier les dates récurrentes pour la saison"}
-              </span>
-            </div>
-          </button>
+                <div className="flex flex-col min-w-0">
+                  <span className="font-heading font-black text-xs uppercase tracking-wide text-encre-noire dark:text-[#f4ecd8] flex items-center gap-1.5">
+                    <span>{t('widgetAgenda.addBatchRehearsals') || "Série de répétitions"}</span>
+                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-300/80 text-amber-950 font-black border border-amber-900/30">
+                      {t('agendaUi.seasonBadge')}
+                    </span>
+                  </span>
+                  <span className="text-[10px] text-cordel-master-dark/80 dark:text-[#f4ecd8]/70 font-medium leading-tight mt-0.5">
+                    {t('widgetAgenda.addBatchRehearsalsDesc') || "Planifier les dates récurrentes pour la saison"}
+                  </span>
+                </div>
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

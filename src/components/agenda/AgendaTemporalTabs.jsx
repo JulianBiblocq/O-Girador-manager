@@ -55,10 +55,10 @@ export default function AgendaTemporalTabs({
                 ? 'bg-cordel-wood text-white font-black'
                 : 'bg-cordel-bg-light text-encre-noire hover:bg-amber-100/60'
             }`}
-            title={t('agenda.upcoming') || t('agendaTemporal.upcomingTab') || "Événements à venir"}
+            title={t('agendaTemporal.upcomingTab')}
           >
             <span className="text-sm">📅</span>
-            <span>{t('agenda.upcoming') || t('agendaTemporal.upcomingTab') || "À venir"}</span>
+            <span>{t('agendaTemporal.upcomingTab')}</span>
             <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
               temporalTab === 'upcoming' 
                 ? 'bg-white/20 text-white' 
@@ -76,10 +76,10 @@ export default function AgendaTemporalTabs({
                 ? 'bg-cordel-wood text-white font-black'
                 : 'bg-cordel-bg-light text-encre-noire hover:bg-amber-100/60'
             }`}
-            title={t('agenda.past') || t('agendaTemporal.pastTab') || "Événements passés"}
+            title={t('agendaTemporal.pastTab')}
           >
             <span className="text-sm">🏛️</span>
-            <span>{t('agenda.past') || t('agendaTemporal.pastTab') || "Passés"}</span>
+            <span>{t('agendaTemporal.pastTab')}</span>
             <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
               temporalTab === 'past' 
                 ? 'bg-white/20 text-white' 
@@ -99,12 +99,12 @@ export default function AgendaTemporalTabs({
             <span>🏛️</span>
             <span>
               {activePastSeason === 'all'
-                ? (t('agenda.allSeasons') || t('agendaTemporal.allSeasons') || 'Toutes les saisons')
-                : `${t('agendaTemporal.seasonLabel') || 'Saison'} ${activePastSeason}`
+                ? t('agendaTemporal.allSeasons')
+                : `${t('agendaTemporal.seasonLabel')} ${activePastSeason}`
               }
             </span>
             <span className="opacity-60 font-semibold">
-              ({pastSeasonCount} {t('agendaTemporal.pastEventsCount') || 'événement(s)'})
+              ({pastSeasonCount} {t('agendaTemporal.pastEventsCount')})
             </span>
           </div>
         )}
@@ -160,7 +160,7 @@ export default function AgendaTemporalTabs({
                     : 'bg-cordel-bg-light text-encre-noire border-encre-noire/30 hover:bg-amber-100/60'
                 }`}
               >
-                <span>{t('agenda.allSeasons') || t('agendaTemporal.allSeasons') || "Toutes les saisons"}</span>
+                <span>{t('agendaTemporal.allSeasons')}</span>
               </button>
             </div>
           </div>
@@ -169,7 +169,7 @@ export default function AgendaTemporalTabs({
           {activePastSeason === 'all' && totalPastEventsCount > 30 && (
             <div className="text-[10px] font-semibold text-encre-noire/70 bg-amber-100/70 border border-amber-300 rounded px-2 py-1 flex items-center gap-1.5">
               <span>⚡</span>
-              <span>{t('agendaTemporal.cappedPastNotice') || "Affichage limité aux 30 derniers événements passés pour garantir la fluidité."}</span>
+              <span>{t('agendaTemporal.cappedPastNotice')}</span>
             </div>
           )}
 
@@ -179,8 +179,7 @@ export default function AgendaTemporalTabs({
               <div className="flex items-center gap-2">
                 <span className="text-xl">🍂</span>
                 <span className="text-xs font-bold text-encre-noire">
-                  {(t('agenda.noPastEvents') || t('agendaTemporal.noPastInCurrentSeason') || "Aucun événement passé pour la saison en cours ({{season}}).")
-                    .replace('{{season}}', currentSeason)}
+                  {t('agendaTemporal.noPastInCurrentSeason', { season: currentSeason })}
                 </span>
               </div>
 
@@ -192,8 +191,7 @@ export default function AgendaTemporalTabs({
                 >
                   <span>📜</span>
                   <span>
-                    {(t('agendaTemporal.goToPreviousSeason') || "Consulter la saison précédente ({{prevSeason}})")
-                      .replace('{{prevSeason}}', previousSeason)}
+                    {t('agendaTemporal.goToPreviousSeason', { prevSeason: previousSeason })}
                   </span>
                 </button>
               )}

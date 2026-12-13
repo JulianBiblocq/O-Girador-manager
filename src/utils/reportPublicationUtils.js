@@ -114,7 +114,8 @@ export async function publishReportDefinitive({
     dateAjout: new Date().toISOString(),
     groupId: event.groupId,
     eventId: event.id,
-    visibility: isReportRestricted ? 'restricted' : 'public',
+    visibility: isReportRestricted ? 'restricted' : 'members',
+    isPublic: false,
     targetGroup: privacyCfg.targetGroup,
     reunionPrivacyMode: privacyCfg.reunionPrivacyMode,
     hideAgendaFromNonTarget: privacyCfg.hideAgendaFromNonTarget,
@@ -173,11 +174,7 @@ export async function publishReportDefinitive({
   // 7. Générer et sauvegarder le PDF officiel (exclusivement en validation manuelle utilisateur)
   if (!isAutomatic) {
     try {
-      const enrichedEvent = {
-        ...event,
-        audience: isCAOrRestricted ? 'ca' : 'publique',
-        invitesOuPublicCount: invites
-      };
+      const enrichedEvent = { ...event, audience: isCAOrRestricted ? 'ca' : 'publique', invitesOuPublicCount: invites };
       const pdfDoc = generateCompteRenduPDF(enrichedEvent, pointsToPublish, presentsNames, associationSettings || event.associationSettings || "O Girador");
       pdfDoc.save(`Compte_Rendu_${isCAOrRestricted ? 'CA_' : 'Public_'}${event.titre ? event.titre.replace(/[^a-zA-Z0-9]/g, '_') : 'Reunion'}.pdf`);
     } catch (pdfErr) {

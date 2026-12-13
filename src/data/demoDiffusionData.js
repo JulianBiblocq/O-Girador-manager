@@ -1,0 +1,126 @@
+/**
+ * Données de démonstration du Pôle Diffusion (pipeline `gigs_pipeline` + carnet CRM `contacts_diffusion`).
+ */
+
+import { buildDemoParcoursData } from './demoParcoursData.js';
+
+export function buildDemoDiffusionData(demoGroupId) {
+  const gigsPipeline = [
+    {
+      id: 'demo_gig_festival_ria',
+      groupId: demoGroupId,
+      eventName: "Festival des Musiques de la Ria",
+      organizer: "Mairie de Locoal-Mendon",
+      contactId: 'demo_contact_mairie_locoal',
+      contactEmail: 'culture@locoal-mendon.bzh',
+      contactPhone: '02 97 24 00 10',
+      date: '2026-07-18',
+      location: "Cale de Pen Mané, Locoal-Mendon",
+      amount: 1450,
+      heureArrivee: '15:30',
+      heureBalances: '16:30',
+      heurePassage: '18:00',
+      notes: "Déambulation 45 min suivie d'un set scénique de 40 min. Loges et repas prévus pour 18 artistes.",
+      nextRelanceDate: '2026-06-15',
+      status: '4_contrat_envoye',
+      source: 'interne',
+      exchangeHistory: [
+        {
+          type: 'devis',
+          date: '2026-05-10T10:00:00.000Z',
+          description: 'Devis DEV-2026-0001 transmis par e-mail (1 450,00 €)'
+        },
+        {
+          type: 'contrat',
+          date: '2026-05-24T14:30:00.000Z',
+          description: 'Contrat de cession expédié à culture@locoal-mendon.bzh'
+        }
+      ]
+    },
+    {
+      id: 'demo_gig_fete_port',
+      groupId: demoGroupId,
+      eventName: "Soirée d'Ouverture — Fête du Port",
+      organizer: "Comité des Fêtes d'Étel",
+      contactId: 'demo_contact_comite_etel',
+      contactEmail: 'programmation@fete-etel.fr',
+      contactPhone: '06 11 22 33 44',
+      date: '2026-08-08',
+      location: "Quai Surcouf, Étel",
+      amount: 950,
+      heureArrivee: '18:00',
+      heureBalances: '',
+      heurePassage: '19:30',
+      notes: "Demande reçue via la vitrine publique. Devis envoyé, attente de retour du comité.",
+      nextRelanceDate: '2026-06-20',
+      status: '3_devis',
+      source: 'public_showcase',
+      exchangeHistory: []
+    },
+    {
+      id: 'demo_gig_atelier_lycee',
+      groupId: demoGroupId,
+      eventName: "Journée Culturelle & Atelier Découverte",
+      organizer: "Maison des Jeunes d'Auray",
+      contactId: 'demo_contact_mjc_auray',
+      contactEmail: 'coordination@mjc-auray.org',
+      contactPhone: '02 97 56 42 18',
+      date: '2026-09-12',
+      location: "Espace Athéna, Auray",
+      amount: 600,
+      heureArrivee: '13:30',
+      heureBalances: '',
+      heurePassage: '14:00',
+      notes: "Premier contact entrant : deux ateliers d'initiation de 1h30 + restitution publique.",
+      nextRelanceDate: '2026-06-10',
+      status: '1_demande',
+      source: 'public_showcase',
+      exchangeHistory: []
+    }
+  ];
+
+  const contactsDiffusion = [
+    {
+      id: 'demo_contact_mairie_locoal',
+      groupId: demoGroupId,
+      nom_structure: "Mairie de Locoal-Mendon",
+      nom_contact: "Claire Le Goff (Service Culturel)",
+      email: 'culture@locoal-mendon.bzh',
+      telephone: '02 97 24 00 10',
+      type: 'Mairie',
+      notes: "Partenaire historique pour la Fête de la Ria et les événements estivaux.",
+      date_dernier_contact: '2026-05-24',
+      date_prochaine_relance: '2026-06-15'
+    },
+    {
+      id: 'demo_contact_comite_etel',
+      groupId: demoGroupId,
+      nom_structure: "Comité des Fêtes d'Étel",
+      nom_contact: "Marc Kervern",
+      email: 'programmation@fete-etel.fr',
+      telephone: '06 11 22 33 44',
+      type: 'Festival',
+      notes: "Intéressé par un format déambulation sur les quais + final devant la criée.",
+      date_dernier_contact: '2026-05-18',
+      date_prochaine_relance: '2026-06-20'
+    },
+    {
+      id: 'demo_contact_mjc_auray',
+      groupId: demoGroupId,
+      nom_structure: "Maison des Jeunes d'Auray",
+      nom_contact: "Nadia Benali",
+      email: 'coordination@mjc-auray.org',
+      telephone: '02 97 56 42 18',
+      type: 'Salle',
+      notes: "Programmation d'ateliers pédagogiques et sorties scolaires de rentrée.",
+      date_dernier_contact: '2026-05-28',
+      date_prochaine_relance: '2026-06-10'
+    }
+  ];
+
+  return {
+    gigsPipeline,
+    contactsDiffusion,
+    parcours: buildDemoParcoursData(demoGroupId)
+  };
+}

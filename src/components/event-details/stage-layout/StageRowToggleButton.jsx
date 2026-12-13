@@ -47,8 +47,8 @@ export default function StageRowToggleButton({
       `}
       title={
         isStaggered
-          ? `${rowText} — Cliquer pour aligner`
-          : `${rowText} — Cliquer pour décaler`
+          ? t('eventAgendaExtraUi.stageRowClickToAlign', { row: rowText })
+          : t('eventAgendaExtraUi.stageRowClickToStagger', { row: rowText })
       }
     >
       <span className="text-[10px] leading-none" aria-hidden="true">⇄</span>

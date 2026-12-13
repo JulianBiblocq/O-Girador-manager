@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Composant unitaire représentant un jalon de commission avec mode affichage et mode édition en ligne.
@@ -11,6 +12,7 @@ export default function CommissionJalonItem({
   onSaveEdit,
   onDelete
 }) {
+  const { t } = useTranslation();
   const [isEditing, setIsEditing] = useState(false);
   const [editTitre, setEditTitre] = useState(jalon.titre || '');
   const [editDeadline, setEditDeadline] = useState(jalon.deadline || '');
@@ -25,13 +27,21 @@ export default function CommissionJalonItem({
   const assigneNom = assigneUser ? `${assigneUser.prenom || ''} ${assigneUser.nom || ''}`.trim() : jalon.assigneA;
 
   const handleStartEdit = () => {
-    setEditTitre(jalon.titre || ''); setEditDeadline(jalon.deadline || '');
-    setEditAssigneA(jalon.assigneA || ''); setEditNotes(jalon.notes || ''); setIsEditing(true);
+    setEditTitre(jalon.titre || '');
+    setEditDeadline(jalon.deadline || '');
+    setEditAssigneA(jalon.assigneA || '');
+    setEditNotes(jalon.notes || '');
+    setIsEditing(true);
   };
   const handleCancelEdit = () => setIsEditing(false);
   const handleConfirmEdit = () => {
     if (!editTitre.trim()) return;
-    onSaveEdit(jalon.id, { titre: editTitre.trim(), deadline: editDeadline || null, assigneA: editAssigneA.trim(), notes: (editNotes || '').trim() });
+    onSaveEdit(jalon.id, {
+      titre: editTitre.trim(),
+      deadline: editDeadline || null,
+      assigneA: editAssigneA.trim(),
+      notes: (editNotes || '').trim()
+    });
     setIsEditing(false);
   };
 
@@ -62,7 +72,7 @@ export default function CommissionJalonItem({
             value={editTitre}
             onChange={(e) => setEditTitre(e.target.value)}
             onKeyDown={handleEditKeyDown}
-            placeholder="Titre du jalon..."
+            placeholder={t('eventCommissionsUi.jalonTitlePlaceholder')}
             className="flex-1 min-w-[140px] text-xs px-2 py-1 rounded border border-encre-noire/30 bg-white focus:outline-none focus:border-encre-noire font-bold"
           />
           <input
@@ -77,7 +87,7 @@ export default function CommissionJalonItem({
             value={editAssigneA}
             onChange={(e) => setEditAssigneA(e.target.value)}
             onKeyDown={handleEditKeyDown}
-            placeholder="Responsable..."
+            placeholder={t('eventCommissionsUi.jalonOwnerPlaceholder')}
             className="w-28 text-xs px-2 py-1 rounded border border-encre-noire/30 bg-white"
           />
         </div>
@@ -90,23 +100,26 @@ export default function CommissionJalonItem({
             else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); handleConfirmEdit(); }
             else { e.stopPropagation(); }
           }}
-          placeholder="Notes, horaires, ordre de passage (ex: 14h VraKKA, 15h Guirá...)..."
+          placeholder={t('eventCommissionsUi.jalonNotesEditPlaceholder')}
           rows={3}
           className="w-full text-xs p-2 rounded border border-encre-noire/30 bg-white focus:outline-none focus:border-encre-noire whitespace-pre-line"
         />
 
         <div className="flex items-center justify-end gap-2 pt-1">
           <button
-            type="button" onClick={handleCancelEdit}
+            type="button"
+            onClick={handleCancelEdit}
             className="px-2.5 py-1 text-xs font-bold rounded border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 cursor-pointer"
           >
-            Annuler
+            {t('eventCommissionsUi.editModalCancelBtn')}
           </button>
           <button
-            type="button" disabled={!editTitre.trim()} onClick={handleConfirmEdit}
+            type="button"
+            disabled={!editTitre.trim()}
+            onClick={handleConfirmEdit}
             className="px-3 py-1 text-xs font-black rounded border border-encre-noire bg-[var(--color-cordel-vert)] text-white hover:opacity-90 disabled:opacity-40 cursor-pointer shadow-xs"
           >
-            ✓ Valider
+            {t('eventCommissionsUi.jalonValidateBtn')}
           </button>
         </div>
       </div>
@@ -129,7 +142,7 @@ export default function CommissionJalonItem({
                 ? 'bg-[var(--color-cordel-ocre)] text-white border-encre-noire'
                 : 'bg-stone-100 text-stone-400 border-stone-300'
             }`}
-            title="Cliquer pour changer d'état (À faire > En cours > Fait)"
+            title={t('eventCommissionsUi.jalonToggleStatusTitle')}
           >
             {isDone ? '✓' : isProgress ? '◐' : '○'}
           </button>
@@ -141,7 +154,7 @@ export default function CommissionJalonItem({
             <div className="flex items-center gap-2 text-[10px] text-stone-600">
               {jalon.deadline && (
                 <span className={isOverdue ? 'font-black text-[var(--color-cordel-rouge)]' : ''}>
-                  📅 {jalon.deadline} {isOverdue && '(En retard)'}
+                  📅 {jalon.deadline} {isOverdue && t('eventCommissionsUi.jalonOverdueTag')}
                 </span>
               )}
               {assigneNom && <span>👤 {assigneNom}</span>}
@@ -154,7 +167,7 @@ export default function CommissionJalonItem({
             type="button"
             onClick={handleStartEdit}
             className="text-stone-400 hover:text-stone-800 p-1 text-xs shrink-0 cursor-pointer"
-            title="Modifier ce jalon"
+            title={t('eventCommissionsUi.jalonEditTitle')}
           >
             ✏️
           </button>
@@ -162,14 +175,13 @@ export default function CommissionJalonItem({
             type="button"
             onClick={() => onDelete(jalon.id)}
             className="text-stone-400 hover:text-[var(--color-cordel-rouge)] p-1 text-xs shrink-0 cursor-pointer"
-            title="Supprimer ce jalon"
+            title={t('eventCommissionsUi.jalonDeleteTitle')}
           >
             ✕
           </button>
         </div>
       </div>
 
-      {/* Affichage des notes et détails multilignes */}
       {hasNotes && (
         <div className="mt-1 pt-1 border-t border-dashed border-encre-noire/10 text-[11px]">
           <div
@@ -185,7 +197,7 @@ export default function CommissionJalonItem({
               onClick={() => setIsNotesExpanded(!isNotesExpanded)}
               className="mt-0.5 text-[9.5px] font-bold text-amber-900 hover:underline cursor-pointer"
             >
-              {isNotesExpanded ? '▲ Replier les notes' : '▼ Déplier tous les détails'}
+              {isNotesExpanded ? t('eventCommissionsUi.jalonCollapseNotes') : t('eventCommissionsUi.jalonExpandNotes')}
             </button>
           )}
         </div>

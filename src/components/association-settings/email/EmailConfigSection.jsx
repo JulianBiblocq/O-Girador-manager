@@ -69,7 +69,7 @@ export default function EmailConfigSection({ formData, handleChange, saving, t: 
             value={emailSenderName}
             onChange={(e) => updateField('emailSenderName', e.target.value)}
             disabled={saving}
-            placeholder={formData.nom || "Baque do Sol"}
+            placeholder={formData.nom || t('studio.communication.senderNamePlaceholder')}
             className="text-xs px-3 py-2 border border-stone-300 rounded bg-white font-bold text-stone-900 focus:border-[var(--color-cordel-vert,#2d6a4f)] outline-none"
           />
         </div>
@@ -85,7 +85,7 @@ export default function EmailConfigSection({ formData, handleChange, saving, t: 
             value={emailReplyTo}
             onChange={(e) => updateField('emailReplyTo', e.target.value)}
             disabled={saving}
-            placeholder={formData.email || "contact@mon-asso.fr"}
+            placeholder={formData.email || t('studio.communication.senderEmailPlaceholder')}
             className="text-xs px-3 py-2 border border-stone-300 rounded bg-white font-mono text-stone-900 focus:border-[var(--color-cordel-vert,#2d6a4f)] outline-none"
           />
         </div>
@@ -293,7 +293,7 @@ export default function EmailConfigSection({ formData, handleChange, saving, t: 
                   value={smtpUser}
                   onChange={(e) => updateField('smtpUser', e.target.value)}
                   disabled={saving}
-                  placeholder="contact@mon-asso.fr"
+                  placeholder={t('studio.communication.senderEmailPlaceholder')}
                   className="text-xs px-3 py-2 border border-stone-300 rounded bg-white font-mono text-stone-800"
                 />
               </div>

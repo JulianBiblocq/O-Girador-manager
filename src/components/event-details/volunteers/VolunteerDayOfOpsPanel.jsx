@@ -114,7 +114,9 @@ export default function VolunteerDayOfOpsPanel({
       />
       <div className="hidden vol-qg-print-area">
         <div className="border-b-2 border-black pb-1.5 mb-2 flex justify-between items-baseline text-black">
-          <h1 className="text-sm font-black uppercase m-0">{event?.titre || 'Événement'} — QG Bénévoles</h1>
+          <h1 className="text-sm font-black uppercase m-0">
+            {t('eventAgendaExtraUi.volunteerQgPrintHeading', { title: event?.titre || t('eventRoadbookUi.eventFallback') })}
+          </h1>
           <span className="text-[9px] font-bold">{String(event?.date || '').slice(0, 10)} {event?.lieu ? `• ${event.lieu}` : ''}</span>
         </div>
         <RoadbookVolunteersPrintSheet

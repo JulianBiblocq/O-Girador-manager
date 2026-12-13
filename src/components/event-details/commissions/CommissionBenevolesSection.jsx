@@ -57,7 +57,7 @@ export default function CommissionBenevolesSection({
     <div className="flex flex-col gap-3 p-3 bg-[var(--cordel-bg)]/60 rounded-lg border border-[var(--theme-border)]/20 text-xs">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h4 className="font-black uppercase text-[var(--theme-text)] flex items-center gap-1.5">
-          <span>🤝</span> Bénévoles Jour J ({coverage.shiftsCount})
+          <span>🤝</span> {t('eventCommissionsUi.volunteersSectionTitle', { count: coverage.shiftsCount })}
         </h4>
         {coverage.totalRequired > 0 && (
           <span className={`px-2 py-0.5 rounded text-[10px] font-black border border-[var(--theme-border)] text-white ${coverage.isComplete ? 'bg-[var(--color-cordel-vert)]' : 'bg-[var(--color-cordel-ocre)]'}`}>
@@ -68,7 +68,9 @@ export default function CommissionBenevolesSection({
 
       <div className="flex flex-col gap-1.5 max-h-52 overflow-y-auto pr-1">
         {coverage.shiftsCount === 0 ? (
-          <p className="text-[11px] opacity-65 italic p-2 text-center">Aucun créneau de bénévolat créé.</p>
+          <p className="text-[11px] opacity-65 italic p-2 text-center">
+            {t('eventCommissionsUi.volunteersEmpty')}
+          </p>
         ) : (
           [...normalizedLocal.map((c) => ({ ...c, isExternalLink: false })), ...linkedFromEvent.map((c) => ({ ...c, isExternalLink: true }))].map((c) => (
             <div key={c.id} className="flex items-center justify-between p-2 rounded border border-[var(--theme-border)]/20 bg-[var(--theme-input-bg)] gap-2">
@@ -76,13 +78,17 @@ export default function CommissionBenevolesSection({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="font-bold">{c.nomTache}</span>
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--cordel-bg)] border border-[var(--theme-border)]/25">
-                    {c.dateJour && c.dateJour !== eventDateJour ? `${c.dateJour} • ` : ''}{c.horaires || 'Horaire libre'}
+                    {c.dateJour && c.dateJour !== eventDateJour ? `${c.dateJour} • ` : ''}{c.horaires || t('eventCommissionsUi.volunteersFreeSchedule')}
                   </span>
                 </div>
                 {c.consigne && <span className="text-[10px] italic opacity-75 truncate">{c.consigne}</span>}
-                <span className="text-[10px] opacity-75 mt-0.5">👥 {c.quotaRequis > 0 ? `${c.inscrits.length} / ${c.quotaRequis} inscrits` : `${c.inscrits.length} inscrit(s)`}</span>
+                <span className="text-[10px] opacity-75 mt-0.5">
+                  👥 {c.quotaRequis > 0
+                    ? t('eventCommissionsUi.volunteersRegisteredQuota', { count: c.inscrits.length, quota: c.quotaRequis })
+                    : t('eventCommissionsUi.volunteersRegisteredCount', { count: c.inscrits.length })}
+                </span>
               </div>
-              {!c.isExternalLink && <button type="button" onClick={() => onChangeCreneaux(creneaux.filter((raw) => raw.id !== c.id))} className="text-[var(--color-cordel-rouge)] p-1 font-black cursor-pointer" title="Supprimer">✕</button>}
+              {!c.isExternalLink && <button type="button" onClick={() => onChangeCreneaux(creneaux.filter((raw) => raw.id !== c.id))} className="text-[var(--color-cordel-rouge)] p-1 font-black cursor-pointer" title={t('eventCommissionsUi.volunteersDeleteTitle')}>✕</button>}
             </div>
           ))
         )}

@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
 
 export default function ReunionPollSlotsEditor({
   pollSlots = [],
@@ -13,26 +14,29 @@ export default function ReunionPollSlotsEditor({
   pollRestrictionType = 'aucun',
   setPollRestrictionType,
   pollTarget = '',
-  setPollTarget
+  setPollTarget,
+  availableSections = []
 }) {
+  const { t } = useTranslation();
+
   return (
-    <div className="flex flex-col gap-3 border-t border-dashed border-[var(--theme-border-color,#181716)]/15 pt-2">
-      <label className="text-[9px] uppercase font-bold tracking-wider text-[var(--color-cordel-rouge,#8b2a1a)] flex items-center justify-between">
-        <span>Créneaux proposés (min. 2 dates)</span>
+    <div className="flex flex-col gap-3 border-t border-dashed border-[var(--theme-border-color)]/15 pt-2">
+      <label className="text-[9px] uppercase font-bold tracking-wider text-[var(--color-cordel-rouge)] flex items-center justify-between">
+        <span>{t('lot2.reunionModal.pollSlotsLabel')}</span>
       </label>
 
       <div className="flex flex-col gap-2 max-h-52 overflow-y-auto pr-1">
         {pollSlots.map((slot, idx) => (
-          <div key={idx} className="p-2 bg-[var(--cordel-paper,#fffdf8)]/80 rounded border border-[var(--theme-border-color,#181716)]/20 flex flex-col gap-1.5 relative">
+          <div key={idx} className="p-2 bg-[var(--cordel-paper)]/80 rounded border border-[var(--theme-border-color)]/20 flex flex-col gap-1.5 relative">
             <div className="flex justify-between items-center">
-              <span className="text-[9px] font-extrabold text-[var(--color-cordel-rouge,#8b2a1a)] uppercase">
-                Option {idx + 1}
+              <span className="text-[9px] font-extrabold text-[var(--color-cordel-rouge)] uppercase">
+                {t('lot2.reunionModal.pollOptionLabel', { num: idx + 1 })}
               </span>
               {idx >= 2 && (
                 <button
                   type="button"
                   onClick={() => onRemoveSlot(idx)}
-                  className="text-[var(--color-cordel-rouge,#8b2a1a)] text-[10px] font-bold px-1 cursor-pointer"
+                  className="text-[var(--color-cordel-rouge)] text-[10px] font-bold px-1 cursor-pointer"
                 >
                   ✖
                 </button>
@@ -67,14 +71,14 @@ export default function ReunionPollSlotsEditor({
       <button
         type="button"
         onClick={onAddSlot}
-        className="text-[9px] font-black uppercase text-[var(--color-cordel-rouge,#8b2a1a)] hover:underline text-left mt-0.5 cursor-pointer"
+        className="text-[9px] font-black uppercase text-[var(--color-cordel-rouge)] hover:underline text-left mt-0.5 cursor-pointer"
       >
-        + Ajouter une date proposée
+        {t('lot2.reunionModal.pollAddSlot')}
       </button>
 
-      <div className="flex flex-col gap-1 mt-1 pt-2 border-t border-dashed border-[var(--theme-border-color,#181716)]/15">
+      <div className="flex flex-col gap-1 mt-1 pt-2 border-t border-dashed border-[var(--theme-border-color)]/15">
         <label className="text-[9px] uppercase font-bold tracking-wider">
-          Restriction du vote
+          {t('lot2.reunionModal.pollRestrictionLabel')}
         </label>
         <select
           value={pollRestrictionType}
@@ -84,20 +88,20 @@ export default function ReunionPollSlotsEditor({
           }}
           className="theme-input text-xs font-bold py-1 bg-white"
         >
-          <option value="aucun">👥 Tous les membres</option>
-          <option value="tag">🏷️ Par Étiquette (ex: C.A, Bureau)</option>
-          <option value="instrument">🥁 Par Pupitre / Instrument</option>
+          <option value="aucun">👥 {t('lot2.reunionModal.pollAllMembers')}</option>
+          <option value="tag">🏷️ {t('lot2.reunionModal.pollByTag')}</option>
+          <option value="instrument">🧭 {t('lot2.reunionModal.pollBySection')}</option>
         </select>
       </div>
 
       {pollRestrictionType === 'tag' && (
         <div className="flex flex-col gap-1">
-          <label className="text-[9px] uppercase font-bold tracking-wider">Étiquette ciblée</label>
+          <label className="text-[9px] uppercase font-bold tracking-wider">{t('lot2.reunionModal.pollTagLabel')}</label>
           <input
             type="text"
             value={pollTarget}
             onChange={(e) => setPollTarget(e.target.value)}
-            placeholder="Ex: C.A, Bureau..."
+            placeholder={t('lot2.reunionModal.pollTagPlaceholder')}
             className="theme-input text-xs font-bold py-1 bg-white"
           />
         </div>
@@ -105,20 +109,29 @@ export default function ReunionPollSlotsEditor({
 
       {pollRestrictionType === 'instrument' && (
         <div className="flex flex-col gap-1">
-          <label className="text-[9px] uppercase font-bold tracking-wider">Pupitre / Instrument ciblé</label>
-          <select
-            value={pollTarget}
-            onChange={(e) => setPollTarget(e.target.value)}
-            className="theme-input text-xs font-bold py-1 bg-white"
-          >
-            <option value="">-- Choisir l'instrument --</option>
-            {['Alfaia', 'Caixa', 'Gonguê', 'Agbê', 'Mineiro', 'Timbal', 'Chant', 'Danse'].map((inst) => (
-              <option key={inst} value={inst}>{inst}</option>
-            ))}
-          </select>
+          <label className="text-[9px] uppercase font-bold tracking-wider">{t('lot2.reunionModal.pollSectionLabel')}</label>
+          {availableSections.length > 0 ? (
+            <select
+              value={pollTarget}
+              onChange={(e) => setPollTarget(e.target.value)}
+              className="theme-input text-xs font-bold py-1 bg-white"
+            >
+              <option value="">{t('lot2.reunionModal.pollSectionChoose')}</option>
+              {availableSections.map((sec) => (
+                <option key={sec} value={sec}>{sec}</option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              value={pollTarget}
+              onChange={(e) => setPollTarget(e.target.value)}
+              placeholder={t('lot2.reunionModal.pollSectionFreePlaceholder')}
+              className="theme-input text-xs font-bold py-1 bg-white"
+            />
+          )}
         </div>
       )}
     </div>
   );
 }
-

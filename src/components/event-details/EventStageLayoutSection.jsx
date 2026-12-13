@@ -1,65 +1,124 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import { useTranslation } from '../LanguageContext';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { useTerminologyContext } from '../TerminologyContext';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import XiloAvatar from '../XiloAvatar';
 import { useInstrumentColor } from '../../hooks/useInstrumentColor';
 import useConfirm from '../../hooks/useConfirm';
-import { useGroupNomenclature } from '../../hooks/useGroupNomenclature';
-import { getVoiceLabel } from '../../constants/nomenclature';
-import { resolveParticipantInstrument, resolvePupitreForInstrument } from '../../utils/tagUtils';
+import useSaveEventStageLayout from '../../hooks/useSaveEventStageLayout';
+import { resolveParticipantInstrument } from '../../utils/tagUtils';
+import { resolvePupitreSpecialtiesMap } from '../../utils/pupitreSpecialtiesUtils';
+import { resolveAssociationSections } from '../../utils/associationSectionsHelper';
 import UserStagePositionBanner from './stage-layout/UserStagePositionBanner';
 import StageVisualGrid from './stage-layout/StageVisualGrid';
 import StageLayoutFullscreenModal from './stage-layout/StageLayoutFullscreenModal';
-import { toggleStaggeredRow } from './stage-layout/stageLayoutUtils';
+import StageVoiceSelectorPanel from './stage-layout/StageVoiceSelectorPanel';
+import { isStageDancer, toggleStaggeredRow } from './stage-layout/stageLayoutUtils';
+import {
+  resolveParticipantStagePupitre,
+  resolveStageVoicePolicy
+} from './stage-layout/stageVoicePolicyUtils';
 import { isMemberArchived } from '../../utils/memberUtils';
 import { isPastEvent } from '../../utils/dateUtils';
+
+const DEFAULT_LAYOUT = {
+  rows: 5,
+  cols: 5,
+  danceRows: 1,
+  danceCols: 5,
+  staggeredRows: [],
+  placements: {}
+};
 
 export default function EventStageLayoutSection({
   event,
   user,
   profileData,
-  allUsers,
-  isAuthorized,
-  t,
+  allUsers = [],
+  canManageStageLayout = false,
+  t: externalT,
   readOnly = false,
-  onGoToStageLayoutEditor
+  onGoToStageLayoutEditor,
+  associationSettings = null
 }) {
-  const { t: tr } = useTranslation();
+  const { t: ctxT } = useTranslation();
+  const tr = typeof externalT === 'function' ? externalT : ctxT;
+  const { leaderLabel, eventLabel } = useTerminologyContext();
   const { confirm } = useConfirm();
-  const { getColorForInstrument } = useInstrumentColor(profileData?.groupId);
-  const { nomenclature: groupNomenclature, nomenclatureAbbr: groupNomenclatureAbbr } = useGroupNomenclature(profileData?.groupId || event?.groupId);
+  const effectiveGroupId = event?.groupId || profileData?.groupId || '';
+  const { getColorForInstrument } = useInstrumentColor(effectiveGroupId);
   const currentUserId = user?.uid || profileData?.uid || profileData?.id;
 
-  // Vérifier if a layout exists
-  const hasLayout = event.stageLayout?.placements && Object.keys(event.stageLayout.placements).length > 0;
+  const [loadedAssoc, setLoadedAssoc] = useState(null);
+  const [stageToast, setStageToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
-  const canEditLayout = isAuthorized || profileData?.role === 'prof-danse' || profileData?.role === 'prof_danse';
+  const showStageToast = useCallback((message, tone = 'info') => {
+    if (!message) return;
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setStageToast({ message, tone });
+    toastTimerRef.current = setTimeout(() => {
+      setStageToast(null);
+      toastTimerRef.current = null;
+    }, 3800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  // Chargement des réglages d'association (garde auth/démo contre permission-denied à la déconnexion)
+  const canReadAssoc = Boolean(currentUserId || auth?.currentUser?.uid) || isDemoMode();
+  useEffect(() => {
+    if (associationSettings || !effectiveGroupId || !canReadAssoc) return undefined;
+    const assocRef = doc(db, 'associations', effectiveGroupId);
+    const unsubscribe = onSnapshot(
+      assocRef,
+      (snap) => { if (snap.exists()) setLoadedAssoc(snap.data() || {}); },
+      (err) => console.warn('EventStageLayoutSection - Erreur lecture association :', err)
+    );
+    return () => unsubscribe();
+  }, [associationSettings, effectiveGroupId, canReadAssoc]);
+
+  const effectiveAssoc = associationSettings || loadedAssoc;
+  const specialtiesMap = useMemo(
+    () => resolvePupitreSpecialtiesMap(effectiveAssoc || {}),
+    [effectiveAssoc]
+  );
+  const associationPupitres = useMemo(
+    () => resolveAssociationSections(effectiveAssoc || {}).sections,
+    [effectiveAssoc]
+  );
+  const linkedInstruments = effectiveAssoc?.linkedInstruments;
+
+  const hasLayout = Boolean(
+    event.stageLayout?.placements && Object.keys(event.stageLayout.placements).length > 0
+  );
+  const canEditLayout = Boolean(canManageStageLayout);
   const isEditingMode = canEditLayout && !readOnly;
 
-  // Accordion open/close state: default open for admins or if there is a layout
   const [isOpen, setIsOpen] = useState(canEditLayout || hasLayout);
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
-
-  const [layout, setLayout] = useState({
-    rows: 5,
-    cols: 5,
-    danceRows: 1,
-    danceCols: 5,
-    staggeredRows: [],
-    placements: {}
-  });
-
+  const [layout, setLayout] = useState(DEFAULT_LAYOUT);
   const [selectedMemberId, setSelectedMemberId] = useState(null);
   const [pendingVoice, setPendingVoice] = useState(null);
   const [draggedMemberId, setDraggedMemberId] = useState(null);
   const [dragOverCellKey, setDragOverCellKey] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [isPublished, setIsPublished] = useState(event.isStageLayoutPublished || false);
+  const [isPublished, setIsPublished] = useState(event.isStageLayoutPublished === true);
 
-  // Raccourci clavier Échap pour désélectionner immédiatement le membre en cours
+  const { saving, saveStageLayout } = useSaveEventStageLayout({
+    eventId: event?.id,
+    groupId: effectiveGroupId,
+    onToast: showStageToast
+  });
+
+  // Raccourci clavier Échap pour désélectionner immédiatement le participant en cours
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && selectedMemberId) {
@@ -71,7 +130,7 @@ export default function EventStageLayoutSection({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedMemberId]);
 
-  // Synchroniser state with event.stageLayout changes
+  // Synchronisation avec les changements Firestore de l'événement
   useEffect(() => {
     if (event.stageLayout) {
       setLayout({
@@ -83,25 +142,21 @@ export default function EventStageLayoutSection({
         placements: event.stageLayout.placements || {}
       });
     } else {
-      setLayout({
-        rows: 5,
-        cols: 5,
-        danceRows: 1,
-        danceCols: 5,
-        staggeredRows: [],
-        placements: {}
-      });
+      setLayout(DEFAULT_LAYOUT);
     }
-    setIsPublished(event.isStageLayoutPublished || false);
+    setIsPublished(event.isStageLayoutPublished === true);
   }, [event.id, event.stageLayout, event.isStageLayoutPublished]);
 
-  // Extract present members and external guests
   const isFuture = !isPastEvent(event);
-  const presentMembers = [
-    ...(event.inscriptions || [])
+  const presentMembers = useMemo(() => {
+    const memberFallback = tr('mestre.stageLayout.memberFallback');
+    const pendingLabel = tr('mestre.stageLayout.pendingInstrument');
+    const otherFallback = tr('mestre.stageLayout.otherInstrumentFallback');
+    const guestTag = tr('mestre.stageLayout.guestTag');
+
+    const registered = (event.inscriptions || [])
       .filter((ins) => {
         if (ins.status !== 'present') return false;
-        // Filet de sécurité défensif : exclure les membres archivés sur les événements futurs
         if (isFuture && Array.isArray(allUsers)) {
           const userInfo = allUsers.find((u) => u.id === ins.userId || u.uid === ins.userId);
           if (userInfo && isMemberArchived(userInfo)) return false;
@@ -111,30 +166,41 @@ export default function EventStageLayoutSection({
       .map((ins) => {
         const userInfo = (allUsers || []).find((u) => u.id === ins.userId || u.uid === ins.userId) || {};
         const rawInst = resolveParticipantInstrument(ins, userInfo);
-        const instrument = rawInst === 'En attente'
-          ? 'En attente'
-          : (resolvePupitreForInstrument(rawInst) || rawInst);
+        const instrument =
+          rawInst === 'En attente'
+            ? pendingLabel
+            : resolveParticipantStagePupitre(rawInst, {
+                pupitresList: associationPupitres,
+                linkedInstruments: linkedInstruments || []
+              });
         return {
           id: ins.userId,
-          name: ins.userName || `${userInfo.prenom || ''} ${userInfo.nom || ''}`.trim() || 'Membre',
+          name: ins.userName || `${userInfo.prenom || ''} ${userInfo.nom || ''}`.trim() || memberFallback,
           photoURL: userInfo.photoURL || '',
-          instrument
+          instrument,
+          isGuest: false
         };
-      }),
-    ...(event.invitesExternes || []).map((guest) => {
-      const rawInst = guest.instrument || guest.fonction || 'Autre';
-      const instrument = resolvePupitreForInstrument(rawInst) || rawInst;
+      });
+
+    const guests = (event.invitesExternes || []).map((guest) => {
+      const rawInst = guest.instrument || guest.fonction || otherFallback;
+      const instrument = resolveParticipantStagePupitre(rawInst, {
+        pupitresList: associationPupitres,
+        linkedInstruments: linkedInstruments || []
+      });
       return {
         id: guest.id,
-        name: `${guest.nom} [Invité]`,
+        name: `${guest.nom} ${guestTag}`,
         photoURL: '',
         instrument,
+        isGuest: true,
         isInvite: true
       };
-    })
-  ];
+    });
 
-  // Filtrer out any placements of members who are no longer registered as present
+    return [...registered, ...guests];
+  }, [event.inscriptions, event.invitesExternes, isFuture, allUsers, associationPupitres, linkedInstruments, tr]);
+
   const presentUserIds = new Set(presentMembers.map((m) => m.id));
   const activePlacements = {};
   Object.entries(layout.placements).forEach(([uid, pos]) => {
@@ -143,10 +209,7 @@ export default function EventStageLayoutSection({
     }
   });
 
-  // List of present members that are not yet placed on the stage
   const unplacedMembers = presentMembers.filter((m) => !activePlacements[m.id]);
-
-  // Group unplaced members by instrument for cleaner selection sidebar
   const groupedUnplaced = {};
   unplacedMembers.forEach((member) => {
     if (!groupedUnplaced[member.instrument]) {
@@ -155,154 +218,123 @@ export default function EventStageLayoutSection({
     groupedUnplaced[member.instrument].push(member);
   });
 
-  // Instrument color mapping matching the project design system
-  const getInstrumentColorClass = (_inst) => {
-    return 'border-encre-noire/30 text-encre-noire';
+  const findMemberDoc = (memberId) =>
+    (allUsers || []).find((u) => u.id === memberId || u.uid === memberId) || null;
+
+  const getPolicyForParticipant = (memberId, existingVoice = null) => {
+    const participant = presentMembers.find((m) => m.id === memberId);
+    if (!participant) return { enabled: false, defaultVoice: null };
+    return resolveStageVoicePolicy({
+      participant,
+      memberDoc: findMemberDoc(memberId),
+      specialtiesMap,
+      existingVoice
+    });
   };
 
-  // Détection des danseurs pour l'avant-scène
-  const isDancer = (member) => {
-    if (!member) return false;
-    const inst = (member.instrument || '').toLowerCase();
-    return inst.includes('danse') || inst.includes('danseur') || inst.includes('danseuse');
-  };
-
-  // Détection des Alfaias pour l'attribution des voix de fond
-  const isAlfaia = (member) => {
-    if (!member) return false;
-    const inst = (member.instrument || '').toLowerCase();
-    return inst.includes('alfaia');
-  };
-
-  // Détection du pupitre Caixas pour l'attribution Caixa vs Tarol
-  const isCaixas = (member) => {
-    if (!member) return false;
-    const inst = (member.instrument || '').toLowerCase();
-    return inst.includes('caixa') || inst.includes('tarol');
-  };
-
-  // Résolution de la voix/sous-instrument initial par défaut ou enregistré
-  const getInitialVoiceForMember = (memberId) => {
-    if (activePlacements[memberId]?.voice) {
-      return activePlacements[memberId].voice.toLowerCase();
+  const buildPlacementEntry = (memberId, row, col, preferredVoice) => {
+    const policy = getPolicyForParticipant(memberId, preferredVoice);
+    if (!policy.enabled) {
+      return { row, col };
     }
-    const member = presentMembers.find(m => m.id === memberId);
-    const fullUserInfo = allUsers.find(u => u.id === memberId);
-    const combinedStr = `${member?.instrument || ''} ${fullUserInfo?.instrument || ''} ${fullUserInfo?.instrumentPrincipal || ''}`.toLowerCase();
-
-    // Caixas : Caixa vs Tarol
-    if (combinedStr.includes('caixa') || combinedStr.includes('tarol')) {
-      if (fullUserInfo?.sousInstrument) return fullUserInfo.sousInstrument.toLowerCase();
-      if (fullUserInfo?.attributionCaixa) return fullUserInfo.attributionCaixa.toLowerCase();
-      if (combinedStr.includes('tarol')) return 'tarol';
-      return 'caixa';
+    const chosenVoice = preferredVoice !== undefined ? preferredVoice : policy.defaultVoice;
+    if (chosenVoice === null || chosenVoice === '') {
+      return { row, col, voice: null };
     }
-
-    // Alfaias : Marcante, Meião, Repique
-    if (combinedStr.includes('repique')) return 'repique';
-    if (combinedStr.includes('meiao') || combinedStr.includes('meião') || combinedStr.includes('meian')) return 'meião';
-    if (fullUserInfo?.competencesAlfaia && fullUserInfo.competencesAlfaia.length > 0) {
-      const firstComp = fullUserInfo.competencesAlfaia[0].toLowerCase();
-      if (firstComp.includes('repique')) return 'repique';
-      if (firstComp.includes('meiao') || firstComp.includes('meião')) return 'meião';
-      return 'marcante';
-    }
-    return 'marcante';
+    return { row, col, voice: chosenVoice };
   };
 
-  // Bascule de sélection d'un membre (cliquer pour sélectionner, re-cliquer pour désélectionner)
   const handleSelectMember = (memberId) => {
     if (!isEditingMode) return;
     if (selectedMemberId === memberId) {
       setSelectedMemberId(null);
       setPendingVoice(null);
+      return;
+    }
+    setSelectedMemberId(memberId);
+    const existing = activePlacements[memberId];
+    if (existing) {
+      setPendingVoice(existing.voice ?? null);
     } else {
-      setSelectedMemberId(memberId);
-      setPendingVoice(getInitialVoiceForMember(memberId));
+      const policy = getPolicyForParticipant(memberId, null);
+      setPendingVoice(policy.enabled ? policy.defaultVoice : null);
     }
   };
 
-  // Changement interactif de la voix d'Alfaia avec mise à jour immédiate
-  const handleVoiceChange = (voiceLower) => {
-    setPendingVoice(voiceLower);
+  // Changement direct de sous-rôle (y compris pour un participant déjà placé sur la grille)
+  const handleVoiceChange = (nextVoice) => {
+    setPendingVoice(nextVoice);
     if (selectedMemberId && activePlacements[selectedMemberId]) {
-      setLayout((prev) => ({
-        ...prev,
-        placements: {
-          ...prev.placements,
-          [selectedMemberId]: {
-            ...prev.placements[selectedMemberId],
-            voice: voiceLower
+      setLayout((prev) => {
+        const current = prev.placements[selectedMemberId];
+        if (!current) return prev;
+        return {
+          ...prev,
+          placements: {
+            ...prev.placements,
+            [selectedMemberId]: {
+              row: current.row,
+              col: current.col,
+              voice: nextVoice || null
+            }
           }
-        }
-      }));
+        };
+      });
     }
   };
 
-  // Gestion du clic sur une case de la grille
   const handleCellClick = (row, col) => {
     if (!isEditingMode) return;
 
-    // Vérifier si un membre est déjà présent sur cette case
     const placedMemberId = Object.keys(activePlacements).find(
       (uid) => activePlacements[uid]?.row === row && activePlacements[uid]?.col === col
     );
 
-    // 1. Si on clique sur une case déjà occupée
     if (placedMemberId) {
       if (selectedMemberId === placedMemberId) {
-        // Re-clic sur le membre sélectionné : on le désélectionne sans rien changer
         setSelectedMemberId(null);
         setPendingVoice(null);
         return;
       }
-      // On sélectionne ce membre pour lui définir son rôle/voix ou le déplacer
+      // Sélection directe sans inventer de voix sur un placement historique dépourvu de `voice`
       setSelectedMemberId(placedMemberId);
-      setPendingVoice(activePlacements[placedMemberId]?.voice || getInitialVoiceForMember(placedMemberId));
+      setPendingVoice(activePlacements[placedMemberId]?.voice ?? null);
       return;
     }
 
-    // 2. Si on clique sur une case vide et qu'un membre était sélectionné : on le place et on désélectionne
     if (selectedMemberId) {
-      if (row < 0) {
-        const selectedMember = presentMembers.find(m => m.id === selectedMemberId);
-        if (!isDancer(selectedMember)) {
-          alert(tr('mestre.stageLayout.alertDancersOnlyFrontStage'));
-          return;
-        }
+      const selectedMember = presentMembers.find((m) => m.id === selectedMemberId);
+      if (row < 0 && !isStageDancer(selectedMember)) {
+        showStageToast(tr('mestre.stageLayout.alertDancersOnlyFrontStage'), 'warning');
+        return;
       }
 
-      const newPlacements = { ...activePlacements };
-      const selectedMember = presentMembers.find(m => m.id === selectedMemberId);
-      const isMemberAlfaia = isAlfaia(selectedMember);
-      const isMemberCaixas = isCaixas(selectedMember);
-      const voiceToAssign = (isMemberAlfaia || isMemberCaixas)
-        ? (pendingVoice || activePlacements[selectedMemberId]?.voice || getInitialVoiceForMember(selectedMemberId))
-        : undefined;
-
-      newPlacements[selectedMemberId] = {
-        row,
-        col,
-        ...(voiceToAssign ? { voice: voiceToAssign } : {})
+      const existingPos = activePlacements[selectedMemberId];
+      const nextVoice = existingPos ? existingPos.voice : pendingVoice;
+      const newPlacements = {
+        ...activePlacements,
+        [selectedMemberId]: buildPlacementEntry(selectedMemberId, row, col, nextVoice)
       };
 
       setLayout((prev) => ({ ...prev, placements: newPlacements }));
-      // Désélection automatique dès que le membre est posé sur la grille
       setSelectedMemberId(null);
       setPendingVoice(null);
     }
   };
 
-  // =========================================================================
-  // GESTION DU GLISSER-DÉPOSER (HTML5 DRAG AND DROP)
-  // =========================================================================
   const handleDragStart = (e, memberId) => {
     if (!isEditingMode) return;
     e.dataTransfer.setData('text/plain', memberId);
     e.dataTransfer.effectAllowed = 'move';
     setDraggedMemberId(memberId);
     setSelectedMemberId(memberId);
-    setPendingVoice(getInitialVoiceForMember(memberId));
+    const existing = activePlacements[memberId];
+    if (existing) {
+      setPendingVoice(existing.voice ?? null);
+    } else {
+      const policy = getPolicyForParticipant(memberId, null);
+      setPendingVoice(policy.enabled ? policy.defaultVoice : null);
+    }
   };
 
   const handleDragEnd = () => {
@@ -314,15 +346,11 @@ export default function EventStageLayoutSection({
     if (!isEditingMode) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-    if (dragOverCellKey !== cellKey) {
-      setDragOverCellKey(cellKey);
-    }
+    if (dragOverCellKey !== cellKey) setDragOverCellKey(cellKey);
   };
 
-  const handleDragLeave = (e, cellKey) => {
-    if (dragOverCellKey === cellKey) {
-      setDragOverCellKey(null);
-    }
+  const handleDragLeave = (_e, cellKey) => {
+    if (dragOverCellKey === cellKey) setDragOverCellKey(null);
   };
 
   const handleDrop = (e, targetRow, targetCol) => {
@@ -333,64 +361,36 @@ export default function EventStageLayoutSection({
     const memberId = e.dataTransfer.getData('text/plain') || draggedMemberId || selectedMemberId;
     if (!memberId) return;
 
-    // Validation danse pour l'avant-scène (row < 0)
-    if (targetRow < 0) {
-      const member = presentMembers.find(m => m.id === memberId);
-      if (!isDancer(member)) {
-        alert(tr('mestre.stageLayout.alertDancersOnlyFrontStage'));
-        setDraggedMemberId(null);
-        return;
-      }
+    const member = presentMembers.find((m) => m.id === memberId);
+    if (targetRow < 0 && !isStageDancer(member)) {
+      showStageToast(tr('mestre.stageLayout.alertDancersOnlyFrontStage'), 'warning');
+      setDraggedMemberId(null);
+      return;
     }
 
     const newPlacements = { ...activePlacements };
     const currentPos = activePlacements[memberId];
-
-    // Identifier qui est actuellement sur la case cible
     const occupantId = Object.keys(activePlacements).find(
-      uid => activePlacements[uid]?.row === targetRow && activePlacements[uid]?.col === targetCol
+      (uid) => activePlacements[uid]?.row === targetRow && activePlacements[uid]?.col === targetCol
     );
 
-    const member = presentMembers.find(m => m.id === memberId);
-    const isMemberAlfaia = isAlfaia(member);
-    const isMemberCaixas = isCaixas(member);
-    const voiceToAssign = (isMemberAlfaia || isMemberCaixas)
-      ? (activePlacements[memberId]?.voice || pendingVoice || getInitialVoiceForMember(memberId))
-      : undefined;
+    const nextVoice = currentPos ? currentPos.voice : pendingVoice;
+    const movedEntry = buildPlacementEntry(memberId, targetRow, targetCol, nextVoice);
 
     if (occupantId && occupantId !== memberId) {
       if (currentPos) {
-        // Échange de positions (Swap) entre deux musiciens déjà sur scène
         newPlacements[occupantId] = {
           ...newPlacements[occupantId],
           row: currentPos.row,
           col: currentPos.col
         };
-        newPlacements[memberId] = {
-          ...newPlacements[memberId],
-          row: targetRow,
-          col: targetCol,
-          ...(voiceToAssign ? { voice: voiceToAssign } : {})
-        };
       } else {
-        // Le membre vient de la liste des non-placés : l'occupant retourne dans la liste
         delete newPlacements[occupantId];
-        newPlacements[memberId] = {
-          row: targetRow,
-          col: targetCol,
-          ...(voiceToAssign ? { voice: voiceToAssign } : {})
-        };
       }
-    } else {
-      // La case cible était vide
-      newPlacements[memberId] = {
-        row: targetRow,
-        col: targetCol,
-        ...(voiceToAssign ? { voice: voiceToAssign } : {})
-      };
     }
+    newPlacements[memberId] = movedEntry;
 
-    setLayout(prev => ({ ...prev, placements: newPlacements }));
+    setLayout((prev) => ({ ...prev, placements: newPlacements }));
     setDraggedMemberId(null);
     setSelectedMemberId(null);
     setPendingVoice(null);
@@ -409,70 +409,32 @@ export default function EventStageLayoutSection({
     }
   };
 
-  const handleRowsChange = (e) => {
-    const val = Math.max(2, Math.min(10, parseInt(e.target.value) || 5));
-    // Effacer out of bounds placements but keep row 0 (Mestre)
+  const handleDimensionChange = (field, min, max, fallback, keepPredicate) => (e) => {
+    const val = Math.max(min, Math.min(max, parseInt(e.target.value, 10) || fallback));
     const filteredPlacements = {};
     Object.entries(activePlacements).forEach(([uid, pos]) => {
-      if (pos.row === 0 || pos.row <= val) {
-        filteredPlacements[uid] = pos;
-      }
+      if (keepPredicate(pos, val)) filteredPlacements[uid] = pos;
     });
-    setLayout((prev) => ({ ...prev, rows: val, placements: filteredPlacements }));
+    setLayout((prev) => ({ ...prev, [field]: val, placements: filteredPlacements }));
   };
 
-  const handleColsChange = (e) => {
-    const val = Math.max(2, Math.min(10, parseInt(e.target.value) || 5));
-    // Effacer out of bounds placements but keep col 0 (Mestre)
-    const filteredPlacements = {};
-    Object.entries(activePlacements).forEach(([uid, pos]) => {
-      if (pos.col === 0 || pos.col <= val) {
-        filteredPlacements[uid] = pos;
-      }
-    });
-    setLayout((prev) => ({ ...prev, cols: val, placements: filteredPlacements }));
-  };
-
-  const handleDanceRowsChange = (e) => {
-    const val = Math.max(1, Math.min(5, parseInt(e.target.value) || 1));
-    const filteredPlacements = {};
-    Object.entries(activePlacements).forEach(([uid, pos]) => {
-      if (pos.row >= 0 || pos.row >= -val) {
-        filteredPlacements[uid] = pos;
-      }
-    });
-    setLayout((prev) => ({ ...prev, danceRows: val, placements: filteredPlacements }));
-  };
-
-  const handleDanceColsChange = (e) => {
-    const val = Math.max(1, Math.min(10, parseInt(e.target.value) || 5));
-    const filteredPlacements = {};
-    Object.entries(activePlacements).forEach(([uid, pos]) => {
-      if (pos.row >= 0 || pos.col <= val) {
-        filteredPlacements[uid] = pos;
-      }
-    });
-    setLayout((prev) => ({ ...prev, danceCols: val, placements: filteredPlacements }));
-  };
+  const handleRowsChange = handleDimensionChange('rows', 2, 10, 5, (pos, val) => pos.row === 0 || pos.row <= val);
+  const handleColsChange = handleDimensionChange('cols', 2, 10, 5, (pos, val) => pos.col === 0 || pos.col <= val);
+  const handleDanceRowsChange = handleDimensionChange('danceRows', 1, 5, 1, (pos, val) => pos.row >= 0 || pos.row >= -val);
+  const handleDanceColsChange = handleDimensionChange('danceCols', 1, 10, 5, (pos, val) => pos.row >= 0 || pos.col <= val);
 
   const handleResetLayout = async () => {
     const isOk = await confirm({
-      title: "Réinitialiser le plan de scène",
-      message: t('eventDetails.confirmReset') || "Êtes-vous sûr de vouloir réinitialiser le plan de scène ?",
-      confirmText: "Oui, réinitialiser",
-      cancelText: "Annuler",
-      variant: "danger"
+      title: tr('mestre.stageLayout.resetConfirmTitle'),
+      message: tr('eventDetails.confirmReset'),
+      confirmText: tr('mestre.stageLayout.resetConfirmBtn'),
+      cancelText: tr('common.cancel'),
+      variant: 'danger'
     });
     if (isOk) {
-      setLayout({
-        rows: 5,
-        cols: 5,
-        danceRows: 1,
-        danceCols: 5,
-        staggeredRows: [],
-        placements: {}
-      });
+      setLayout(DEFAULT_LAYOUT);
       setSelectedMemberId(null);
+      setPendingVoice(null);
     }
   };
 
@@ -484,46 +446,42 @@ export default function EventStageLayoutSection({
   };
 
   const handleSaveLayout = async () => {
-    if (!event.id) return;
-    setSaving(true);
-    try {
-      const eventRef = doc(db, 'events', event.id);
-      await updateDoc(eventRef, {
-        isStageLayoutPublished: isPublished,
-        stageLayout: {
-          rows: layout.rows,
-          cols: layout.cols,
-          danceRows: layout.danceRows || 1,
-          danceCols: layout.danceCols || 5,
-          staggeredRows: layout.staggeredRows || [],
-          placements: activePlacements
-        }
-      });
-      alert(t('eventDetails.saveLayoutSuccess') || "Plan de scène enregistré !");
-    } catch (err) {
-      console.error("Error saving stage layout:", err);
-      alert(t('eventDetails.saveLayoutError') || "Erreur lors de l'enregistrement du plan de scène.");
-    } finally {
-      setSaving(false);
-    }
+    if (!event?.id) return;
+    await saveStageLayout({
+      isStageLayoutPublished: isPublished,
+      stageLayout: {
+        rows: layout.rows,
+        cols: layout.cols,
+        danceRows: layout.danceRows || 1,
+        danceCols: layout.danceCols || 5,
+        staggeredRows: layout.staggeredRows || [],
+        placements: activePlacements
+      },
+      successMessage: tr('eventDetails.saveLayoutSuccess'),
+      errorMessage: tr('eventDetails.saveLayoutError')
+    });
   };
 
-  // If no layout is defined and in readOnly mode, display creation prompt for admins
+  // Tant que le plan n'est pas publié, seuls les titulaires `canManageStageLayout` le voient
+  if (event.isStageLayoutPublished !== true && !canEditLayout) {
+    return null;
+  }
+
   if (readOnly && !hasLayout) {
-    if (!canEditLayout) {
-      return null; // hide completely for normal members if no layout is defined
-    }
+    if (!canEditLayout) return null;
     return (
       <CordelCard variant="default" useExtremeBorder={true} className="py-4 px-5">
         <div className="text-center py-4 flex flex-col items-center gap-3">
-          <span className="text-xs font-bold opacity-60">{tr('mestre.stageLayout.noLayoutConfiguredNotice')}</span>
+          <span className="text-xs font-bold opacity-60">
+            {tr('mestre.stageLayout.noLayoutConfiguredNotice')}
+          </span>
           {onGoToStageLayoutEditor && (
             <button
               type="button"
               onClick={() => onGoToStageLayoutEditor(event.id)}
               className="text-[10px] font-black uppercase bg-cordel-ocre text-encre-noire border border-encre-noire px-4 py-2 rounded shadow-[2px_2px_0px_0px_#181716] cursor-pointer hover:brightness-95"
             >
-              {tr('mestre.stageLayout.createLayoutInMestreSpace')}
+              {tr('mestre.stageLayout.createLayoutInLeaderSpace', { leader: leaderLabel })}
             </button>
           )}
         </div>
@@ -531,52 +489,83 @@ export default function EventStageLayoutSection({
     );
   }
 
-  // If not admin and there is no layout saved, do not show the section
-  if (!isAuthorized && !hasLayout) {
+  if (!canEditLayout && !hasLayout) {
     return null;
   }
 
+  const selectedParticipant = selectedMemberId
+    ? presentMembers.find((m) => m.id === selectedMemberId) || null
+    : null;
+  const selectedMemberDoc = selectedMemberId ? findMemberDoc(selectedMemberId) : null;
+  const activeVoiceForPanel = selectedMemberId
+    ? (activePlacements[selectedMemberId] ? (activePlacements[selectedMemberId].voice ?? null) : pendingVoice)
+    : null;
+
   return (
-    <CordelCard 
-      variant="default" 
-      useExtremeBorder={true} 
-      className={`py-4 px-5 select-none ${isAuthorized && !isPublished ? 'bg-amber-50/40 border-dashed border-2 border-amber-600/50' : ''}`}
+    <CordelCard
+      variant="default"
+      useExtremeBorder={true}
+      className={`py-4 px-5 select-none ${canEditLayout && !isPublished ? 'bg-amber-50/40 border-dashed border-2 border-amber-600/50' : ''}`}
     >
-      {/* Header / Basculer Accordion Button */}
-      {isAuthorized && !isPublished && (
+      {/* Notification toast non bloquante */}
+      {stageToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`mb-3 px-3 py-2 rounded border text-xs font-bold flex items-center justify-between gap-2 shadow-sm ${
+            stageToast.tone === 'success'
+              ? 'bg-emerald-50 border-[var(--color-cordel-vert,#2d6a4f)] text-[var(--color-cordel-vert,#2d6a4f)]'
+              : stageToast.tone === 'error'
+                ? 'bg-red-50 border-[var(--color-cordel-rouge,#8b2a1a)] text-[var(--color-cordel-rouge,#8b2a1a)]'
+                : 'bg-amber-50 border-[var(--color-cordel-ocre,#c05621)] text-[var(--color-cordel-ocre,#c05621)]'
+          }`}
+        >
+          <span>{stageToast.message}</span>
+          <button
+            type="button"
+            onClick={() => setStageToast(null)}
+            className="font-black text-xs px-1 cursor-pointer opacity-75 hover:opacity-100"
+            aria-label={tr('common.close')}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {canEditLayout && !isPublished && (
         <div className="mb-3 px-3 py-1.5 bg-amber-100 border border-amber-500 text-amber-900 rounded font-black text-[10px] uppercase tracking-wider flex items-center gap-2 w-fit shadow-[1.5px_1.5px_0px_0px_#181716]">
           <span>{tr('mestre.stageLayout.draftHiddenBadge')}</span>
         </div>
       )}
-      {isAuthorized && isPublished && (
+      {canEditLayout && isPublished && (
         <div className="mb-3 px-3 py-1.5 bg-emerald-100 border border-emerald-500 text-emerald-900 rounded font-black text-[10px] uppercase tracking-wider flex items-center gap-2 w-fit shadow-[1.5px_1.5px_0px_0px_#181716]">
-          <span>🌐 {t ? (t('agenda.stagePublishedBadge') || 'Publié (visible par la troupe)') : 'Publié (visible par la troupe)'}</span>
+          <span>🌐 {tr('agenda.stagePublishedBadge')}</span>
         </div>
       )}
-      
+
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className="w-full flex justify-between items-center text-left font-bold text-xs uppercase tracking-wider text-cordel-wood border-b border-dashed border-cordel-master-dark/15 pb-1 mb-3 cursor-pointer"
       >
         <span className="flex items-center gap-2">
-          🎭 {t('eventDetails.stageLayoutTitle') || "Plan de Scène / Cortejo"}
+          🎭 {tr('mestre.stageLayout.titleDynamic', { eventLabel })}
         </span>
-        <span className="text-[10px] opacity-75">{isOpen ? `▲ ${t ? (t('agenda.btnHideStagePlan') || 'Masquer') : 'Masquer'}` : `▼ ${t ? (t('agenda.toggleExpand') || 'Afficher') : 'Afficher'}`}</span>
+        <span className="text-[10px] opacity-75">
+          {isOpen ? `▲ ${tr('agenda.btnHideStagePlan')}` : `▼ ${tr('agenda.toggleExpand')}`}
+        </span>
       </button>
 
       {isOpen && (
         <div className="flex flex-col gap-5 text-left">
-          {/* Encart d'en-tête personnalisé "Ta position" (Action 1) */}
           <UserStagePositionBanner
             currentUserId={currentUserId}
             activePlacements={activePlacements}
             presentMembers={presentMembers}
-            groupNomenclature={groupNomenclature}
-            groupId={profileData?.groupId || event?.groupId}
+            specialtiesMap={specialtiesMap}
+            groupId={effectiveGroupId}
           />
 
-          {/* Link to Mestre Space Editor when in readOnly mode */}
           {readOnly && canEditLayout && onGoToStageLayoutEditor && (
             <div className="flex justify-end -mb-2">
               <button
@@ -584,22 +573,22 @@ export default function EventStageLayoutSection({
                 onClick={() => onGoToStageLayoutEditor(event.id)}
                 className="text-[10px] font-black uppercase bg-cordel-ocre text-encre-noire border border-encre-noire px-3 py-1.5 rounded shadow-[1.5px_1.5px_0px_0px_#181716] cursor-pointer hover:brightness-95 flex items-center gap-1.5"
               >
-                {tr('mestre.stageLayout.placeOrEditInMestreSpace')}
+                {tr('mestre.stageLayout.placeOrEditInLeaderSpace', { leader: leaderLabel })}
               </button>
             </div>
           )}
 
-          {/* Grid Settings & Instructions for admin */}
           {isEditingMode && (
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white/40 dark:bg-black/20 p-3.5 rounded border border-dashed border-encre-noire/15 text-xs w-full">
               <div className="flex flex-col gap-2.5 w-full md:w-auto">
                 <span className="font-extrabold text-cordel-wood uppercase tracking-wider text-[10px] mb-1 block">
-                  ⚙️ {t('eventDetails.stageLayoutConfig') || "Configuration de la grille"}
+                  ⚙️ {tr('eventDetails.stageLayoutConfig')}
                 </span>
                 <div className="flex flex-col gap-2">
-                  {/* Percussion line */}
                   <div className="flex gap-4 items-center">
-                    <span className="font-extrabold text-[10px] uppercase text-cordel-wood w-24">{tr('mestre.stageLayout.percussionsColon')}</span>
+                    <span className="font-extrabold text-[10px] uppercase text-cordel-wood w-24">
+                      {tr('mestre.stageLayout.percussionsColon')}
+                    </span>
                     <label className="flex items-center gap-2 font-bold text-[11px]">
                       {tr('mestre.stageLayout.rowsColon')}
                       <input
@@ -623,9 +612,10 @@ export default function EventStageLayoutSection({
                       />
                     </label>
                   </div>
-                  {/* Danse line */}
                   <div className="flex gap-4 items-center">
-                    <span className="font-extrabold text-[10px] uppercase text-cordel-wood w-24">{tr('mestre.stageLayout.danceColon')}</span>
+                    <span className="font-extrabold text-[10px] uppercase text-cordel-wood w-24">
+                      {tr('mestre.stageLayout.danceColon')}
+                    </span>
                     <label className="flex items-center gap-2 font-bold text-[11px]">
                       {tr('mestre.stageLayout.rowsColon')}
                       <input
@@ -651,124 +641,40 @@ export default function EventStageLayoutSection({
                   </div>
                 </div>
               </div>
+
               <div className="flex flex-col gap-2 w-full md:w-auto">
                 <span className="text-[10px] leading-relaxed italic opacity-85">
-                  {t('eventDetails.stageLayoutHelp') || "👉 Sélectionnez un membre ci-dessous, puis cliquez sur une case de la grille pour le placer."}
+                  {tr('eventDetails.stageLayoutHelp')}
                 </span>
-                {selectedMemberId && (
-                  <div className="flex flex-col gap-2 w-full">
-                    <div className="bg-amber-100 border border-amber-400 text-amber-950 font-extrabold px-3 py-1.5 rounded flex items-center justify-between text-[11px] shadow-sm">
-                      <span className="flex items-center gap-1.5">
-                        <span>🎯</span>
-                        <span>
-                          {activePlacements[selectedMemberId] ? "Membre sélectionné :" : "Placement en cours :"} <strong>{presentMembers.find(m => m.id === selectedMemberId)?.name}</strong>
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => { setSelectedMemberId(null); setPendingVoice(null); }}
-                        className="text-red-700 hover:text-red-900 font-bold ml-3 px-2 py-0.5 rounded bg-red-100/60 hover:bg-red-200 border border-red-300 transition-colors cursor-pointer text-[10px] uppercase tracking-wider"
-                        title={tr('mestre.stageLayout.deselectTitle')}
-                      >
-                        {tr('mestre.stageLayout.deselectBtn')}
-                      </button>
-                    </div>
-                    {(() => {
-                      const selectedUser = presentMembers.find(m => m.id === selectedMemberId);
-                      if (selectedUser && isAlfaia(selectedUser)) {
-                        const fullUserInfo = allUsers.find(u => u.id === selectedMemberId);
-                        const competences = fullUserInfo?.competencesAlfaia || ['marcante'];
-                        const currentVoice = activePlacements[selectedMemberId]?.voice || pendingVoice || getInitialVoiceForMember(selectedMemberId);
-                        
-                        return (
-                          <div className="flex flex-col gap-1.5 bg-white/60 dark:bg-black/40 p-2.5 rounded border border-dashed border-cordel-master-dark/20 mt-1">
-                            <span className="text-[10px] font-black uppercase text-cordel-master-dark">
-                              {tr('mestre.stageLayout.assignedVoiceForStageColon')}
-                            </span>
-                            <div className="flex gap-4">
-                              {[
-                                { key: 'marcante' },
-                                { key: 'meião' },
-                                { key: 'repique' }
-                              ].map(({ key }) => {
-                                const label = getVoiceLabel(key, groupNomenclature);
-                                const isCompetent = competences.includes(key);
-                                const isSelectedVoice = currentVoice === key;
-                                return (
-                                  <label key={key} className={`flex items-center gap-1.5 cursor-pointer ${!isCompetent ? 'opacity-65' : ''}`}>
-                                    <input
-                                      type="radio"
-                                      name={`alfaia-voice-${selectedMemberId}`}
-                                      checked={isSelectedVoice}
-                                      onChange={() => handleVoiceChange(key)}
-                                      className="w-3.5 h-3.5 accent-cordel-wood cursor-pointer"
-                                    />
-                                    <span className="text-[11px] font-bold text-cordel-master-dark">
-                                      {label} {!isCompetent && <span className="text-[9px] opacity-60">{tr('mestre.stageLayout.outOfProfileBadge')}</span>}
-                                    </span>
-                                  </label>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        );
-                      }
-                      if (selectedUser && isCaixas(selectedUser)) {
-                        const fullUserInfo = allUsers.find(u => u.id === selectedMemberId);
-                        const defaultSousInst = fullUserInfo?.sousInstrument || fullUserInfo?.attributionCaixa || (
-                          (selectedUser.instrument || '').toLowerCase().includes('tarol') ? 'tarol' : 'caixa'
-                        );
-                        const currentVoice = activePlacements[selectedMemberId]?.voice || pendingVoice || defaultSousInst.toLowerCase();
-
-                        return (
-                          <div className="flex flex-col gap-1.5 bg-white/60 dark:bg-black/40 p-2.5 rounded border border-dashed border-cordel-master-dark/20 mt-1">
-                            <span className="text-[10px] font-black uppercase text-cordel-master-dark">
-                              {tr('mestre.stageLayout.assignedInstrumentForStageColon')}
-                            </span>
-                            <div className="flex gap-4">
-                              {[
-                                { key: 'caixa', label: 'Caixa' },
-                                { key: 'tarol', label: 'Tarol' }
-                              ].map(({ key, label }) => {
-                                const isSelected = (currentVoice || '').toLowerCase() === key;
-                                return (
-                                  <label key={key} className="flex items-center gap-1.5 cursor-pointer">
-                                    <input
-                                      type="radio"
-                                      name={`caixa-voice-${selectedMemberId}`}
-                                      checked={isSelected}
-                                      onChange={() => handleVoiceChange(key)}
-                                      className="w-3.5 h-3.5 accent-cordel-wood cursor-pointer"
-                                    />
-                                    <span className="text-[11px] font-bold text-cordel-master-dark">
-                                      {label}
-                                    </span>
-                                  </label>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        );
-                      }
-                      return null;
-                    })()}
-                  </div>
+                {selectedParticipant && (
+                  <StageVoiceSelectorPanel
+                    selectedParticipant={selectedParticipant}
+                    isAlreadyPlaced={Boolean(activePlacements[selectedParticipant.id])}
+                    memberDoc={selectedMemberDoc}
+                    specialtiesMap={specialtiesMap}
+                    currentVoice={activeVoiceForPanel}
+                    onSelectVoice={handleVoiceChange}
+                    onDeselect={() => {
+                      setSelectedMemberId(null);
+                      setPendingVoice(null);
+                    }}
+                  />
                 )}
               </div>
             </div>
           )}
 
-          {/* Main layout view: Grid and list */}
+          {/* Vue principale : Grille et liste des non-placés */}
           <div className="flex flex-col lg:flex-row gap-5 items-start w-full">
-            {/* Grille visuelle responsive de la scène (Actions 2, 3, 4) */}
             <div className="flex-1 w-full min-w-0">
               <StageVisualGrid
                 layout={layout}
                 activePlacements={activePlacements}
                 presentMembers={presentMembers}
                 currentUserId={currentUserId}
-                groupNomenclature={groupNomenclature}
-                groupNomenclatureAbbr={groupNomenclatureAbbr}
+                specialtiesMap={specialtiesMap}
+                associationPupitres={associationPupitres}
+                groupId={effectiveGroupId}
                 getColorForInstrument={getColorForInstrument}
                 isEditingMode={isEditingMode}
                 readOnly={readOnly}
@@ -782,17 +688,16 @@ export default function EventStageLayoutSection({
                 onDrop={handleDrop}
                 onUnplaceMember={handleUnplaceMember}
                 onToggleStaggerRow={handleToggleStaggerRow}
-                t={t}
+                t={tr}
                 onOpenFullscreen={() => setIsFullscreenOpen(true)}
                 isFullscreen={false}
               />
             </div>
 
-            {/* List of present members to place (only visible in edit mode) */}
             {isEditingMode && (
               <div data-tour="mestre-stage-roster" className="w-full lg:w-80 lg:max-w-[320px] flex flex-col gap-3.5 bg-white/40 dark:bg-black/20 p-3.5 rounded border border-dashed border-encre-noire/15 text-xs self-stretch shrink-0">
                 <span className="font-extrabold text-cordel-wood uppercase tracking-wider text-[10px] border-b border-dashed border-encre-noire/10 pb-1 flex justify-between">
-                  <span>👥 {t('eventDetails.stageLayoutUnplaced') || "Membres à placer"}</span>
+                  <span>👥 {tr('eventDetails.stageLayoutUnplaced')}</span>
                   <span className="opacity-70 font-semibold">({unplacedMembers.length})</span>
                 </span>
 
@@ -817,13 +722,12 @@ export default function EventStageLayoutSection({
                                 onDragEnd={handleDragEnd}
                                 onClick={() => handleSelectMember(member.id)}
                                 className={`
-                                  w-full text-left inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-semibold transition-all cursor-grab active:cursor-grabbing select-none
-                                  ${getInstrumentColorClass(member.instrument)}
-                                  ${isCurrentlySelected 
-                                    ? 'ring-2 ring-cordel-wood font-black translate-x-[2px] shadow-none' 
+                                  w-full text-left inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-semibold transition-all cursor-grab active:cursor-grabbing select-none border-encre-noire/30 text-encre-noire
+                                  ${isCurrentlySelected
+                                    ? 'ring-2 ring-cordel-wood font-black translate-x-[2px] shadow-none'
                                     : 'border-dashed border-encre-noire/10 hover:translate-x-[1px]'}
-                                  `}
-                                  style={{ backgroundColor: getColorForInstrument(member.instrument, 'pastel') }}
+                                `}
+                                style={{ backgroundColor: getColorForInstrument(member.instrument, 'pastel') }}
                               >
                                 <XiloAvatar src={member.photoURL} name={member.name} size={16} />
                                 <span className="truncate">{member.name}</span>
@@ -839,12 +743,11 @@ export default function EventStageLayoutSection({
             )}
           </div>
 
-          {/* Action buttons for admin */}
           {isEditingMode && (
             <div className="flex flex-col sm:flex-row gap-3 mt-1.5 border-t border-dashed border-cordel-master-dark/15 pt-3 justify-between sm:items-center">
               <label className="flex items-center gap-2 text-[11px] font-bold text-cordel-wood cursor-pointer bg-white/40 dark:bg-black/20 p-2 rounded border border-dashed border-encre-noire/15">
-                <input 
-                  type="checkbox" 
+                <input
+                  type="checkbox"
                   checked={isPublished}
                   onChange={(e) => setIsPublished(e.target.checked)}
                   className="w-4 h-4 cursor-pointer"
@@ -861,7 +764,7 @@ export default function EventStageLayoutSection({
                   onClick={handleSaveLayout}
                   className="text-[10px] uppercase font-black px-4 py-2 flex items-center gap-1 shadow hover:brightness-95"
                 >
-                  {saving ? "..." : "💾"} {t('eventDetails.stageLayoutSave') || "Enregistrer le plan"}
+                  {saving ? '...' : '💾'} {tr('eventDetails.stageLayoutSave')}
                 </CordelButton>
 
                 <button
@@ -869,7 +772,7 @@ export default function EventStageLayoutSection({
                   onClick={handleResetLayout}
                   className="text-[10px] font-black uppercase bg-neutral-200 border border-encre-noire px-4 py-2 rounded shadow active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:bg-neutral-300 cursor-pointer"
                 >
-                  🔄 {t('eventDetails.stageLayoutReset') || "Réinitialiser"}
+                  🔄 {tr('eventDetails.stageLayoutReset')}
                 </button>
               </div>
             </div>
@@ -877,31 +780,31 @@ export default function EventStageLayoutSection({
         </div>
       )}
 
-      {/* Modale Plein Écran / Zoom à la demande (Action 3) */}
       <StageLayoutFullscreenModal
         isOpen={isFullscreenOpen}
         onClose={() => setIsFullscreenOpen(false)}
-        eventTitle={event.title || event.nom || t?.('eventDetails.stageLayoutTitle') || 'Plan de Scène'}
+        eventTitle={event.title || event.titre || event.nom || tr('mestre.stageLayout.titleDynamic', { eventLabel })}
       >
         <div className="w-full flex flex-col gap-3">
           <UserStagePositionBanner
             currentUserId={currentUserId}
             activePlacements={activePlacements}
             presentMembers={presentMembers}
-            groupNomenclature={groupNomenclature}
-            groupId={profileData?.groupId || event?.groupId}
+            specialtiesMap={specialtiesMap}
+            groupId={effectiveGroupId}
           />
           <StageVisualGrid
             layout={layout}
             activePlacements={activePlacements}
             presentMembers={presentMembers}
             currentUserId={currentUserId}
-            groupNomenclature={groupNomenclature}
-            groupNomenclatureAbbr={groupNomenclatureAbbr}
+            specialtiesMap={specialtiesMap}
+            associationPupitres={associationPupitres}
+            groupId={effectiveGroupId}
             getColorForInstrument={getColorForInstrument}
             isEditingMode={false}
             readOnly={true}
-            t={t}
+            t={tr}
             isFullscreen={true}
           />
         </div>

@@ -11,8 +11,8 @@ import { useTranslation } from '../LanguageContext';
  * Intègre le fil de discussion et questions logistiques dédié à un événement.
  * Affiche les commentaires sous forme de bulles de chat et permet aux membres d'échanger.
  */
-export default function EventCommentsSection({ event, user, profileData, autoFocus = false }) {
-  const { t } = useTranslation();
+export default function EventCommentsSection({ event, user, profileData, autoFocus = false, onToast = null }) {
+  const { t, locale } = useTranslation();
   const { confirm } = useConfirm();
   const eventId = event?.id || event?.uid;
   const { comments, loading, sending, addComment, deleteComment } = useEventComments(eventId, user, profileData, event);
@@ -68,16 +68,16 @@ export default function EventCommentsSection({ event, user, profileData, autoFoc
       setTimeout(() => scrollToBottom(true), 150);
     } catch (err) {
       console.error("EventCommentsSection - Erreur envoi commentaire :", err);
-      setErrorMsg("Impossible d'envoyer le commentaire : " + (err.message || err));
+      setErrorMsg(t('eventDetailsUi.commentSendError', { detail: err.message || err }));
     }
   };
 
   const handleDelete = async (commentId, authorName) => {
     const isOk = await confirm({
-      title: "Supprimer le commentaire",
-      message: `Voulez-vous vraiment supprimer ce commentaire de ${authorName || 'ce membre'} ?`,
-      confirmText: "Oui, supprimer",
-      cancelText: "Annuler",
+      title: t('eventDetailsUi.deleteCommentTitle'),
+      message: t('eventDetailsUi.deleteCommentMessage', { author: authorName || t('eventDetailsUi.thisMemberFallback') }),
+      confirmText: t('eventReportUi.deletePointConfirm'),
+      cancelText: t('common.cancel'),
       variant: "danger"
     });
 
@@ -86,20 +86,23 @@ export default function EventCommentsSection({ event, user, profileData, autoFoc
         await deleteComment(commentId);
       } catch (err) {
         console.error("EventCommentsSection - Erreur suppression commentaire :", err);
-        alert("Erreur lors de la suppression : " + (err.message || err));
+        const msg = t('agendaToasts.commentDeleteError', { detail: err?.message || String(err) });
+        setErrorMsg(msg);
+        if (typeof onToast === 'function') onToast(msg, 'error');
       }
     }
   };
 
   const formatCommentDate = (dateCreation, dateCreationIso) => {
+    const dateLocale = locale === 'pt' ? 'pt-BR' : 'fr-FR';
     if (dateCreation && typeof dateCreation.toDate === 'function') {
       const d = dateCreation.toDate();
-      return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return d.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     }
     if (dateCreationIso) {
       try {
         const d = new Date(dateCreationIso);
-        return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        return d.toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       } catch {
         return '';
       }
@@ -131,13 +134,13 @@ export default function EventCommentsSection({ event, user, profileData, autoFoc
       {loading ? (
         <div className="flex justify-center items-center py-6">
           <span className="text-xs uppercase font-black tracking-widest animate-pulse opacity-60">
-            ⏳ Chargement de la discussion...
+            ⏳ {t('eventDetailsUi.loadingDiscussion')}
           </span>
         </div>
       ) : comments.length === 0 ? (
         <div className="bg-cordel-bg-light/60 border border-dashed border-cordel-master-dark/20 p-4 rounded text-center my-1">
           <p className="text-xs font-bold text-cordel-master-dark/60">
-            Aucun commentaire pour le moment. Soyez le premier à poser une question !
+            {t('eventDetailsUi.noCommentsYet')}
           </p>
         </div>
       ) : (
@@ -157,14 +160,14 @@ export default function EventCommentsSection({ event, user, profileData, autoFoc
               >
                 {/* Avatar de l'auteur */}
                 <div className="shrink-0">
-                  <XiloAvatar src={c.auteurPhoto} name={c.auteurNom || 'Membre'} size={34} />
+                  <XiloAvatar src={c.auteurPhoto} name={c.auteurNom || t('eventDetailsUi.memberFallback')} size={34} />
                 </div>
 
                 {/* Contenu du commentaire */}
                 <div className="flex flex-col flex-1 min-w-0">
                   <div className="flex justify-between items-center gap-2 mb-1">
                     <span className="text-[11px] font-extrabold uppercase text-cordel-wood truncate">
-                      {c.auteurNom || 'Membre'} {isAuthor && <span className="text-[9px] font-black text-amber-700 dark:text-amber-400 opacity-80">(Vous)</span>}
+                      {c.auteurNom || t('eventDetailsUi.memberFallback')} {isAuthor && <span className="text-[9px] font-black text-amber-700 dark:text-amber-400 opacity-80">({t('eventDetailsUi.youTag')})</span>}
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-[9px] font-bold text-cordel-master-dark opacity-50">
@@ -175,7 +178,7 @@ export default function EventCommentsSection({ event, user, profileData, autoFoc
                           type="button"
                           onClick={() => handleDelete(c.id, c.auteurNom)}
                           className="text-[9px] text-red-600 hover:text-red-800 font-bold opacity-60 hover:opacity-100 cursor-pointer transition-opacity"
-                          title="Supprimer le commentaire"
+                          title={t('eventDetailsUi.deleteCommentTitle')}
                         >
                           🗑️
                         </button>
@@ -221,13 +224,13 @@ export default function EventCommentsSection({ event, user, profileData, autoFoc
               disabled={sending || !inputText.trim()}
               className="px-4 text-xs font-extrabold uppercase tracking-wider shrink-0 !bg-amber-600 !text-white shadow-[2px_2px_0px_0px_#181716] self-end py-2.5"
             >
-              {sending ? "⏳ Envoi..." : `💬 ${t('agenda.btnSendComment') || "Envoyer"}`}
+              {sending ? `⏳ ${t('agendaUi.lateRegSending')}` : `💬 ${t('agenda.btnSendComment')}`}
             </CordelButton>
           </div>
         </form>
       ) : (
         <div className="p-2.5 bg-neutral-100 border border-neutral-300 rounded text-center text-xs font-bold opacity-75">
-          Connectez-vous pour participer à la discussion.
+          {t('eventDetailsUi.loginToDiscuss')}
         </div>
       )}
 

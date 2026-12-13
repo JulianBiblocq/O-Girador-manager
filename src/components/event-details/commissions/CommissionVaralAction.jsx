@@ -1,17 +1,10 @@
 import React, { useState } from 'react';
 import { syncCommissionToVaral } from '../../../utils/commissionVaralAdapter';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Bouton d'action et indicateur d'état de synchronisation Varal pour une commission (Bloc 2).
  * Propose une variante 'compact' (pour CommissionCard) et 'full' (pour CommissionEditModal).
- *
- * @param {Object} props
- * @param {Object} props.event Données de l'événement
- * @param {Object} props.commission Données de la commission
- * @param {Object} [props.usersMap={}] Dictionnaire des utilisateurs
- * @param {string} [props.groupId] Identifiant du groupe
- * @param {'compact'|'full'} [props.variant='full'] Variante d'affichage
- * @param {Function} [props.onSyncSuccess] Callback après synchronisation réussie
  */
 export default function CommissionVaralAction({
   event,
@@ -22,6 +15,8 @@ export default function CommissionVaralAction({
   className = '',
   onSyncSuccess
 }) {
+  const { t, locale } = useTranslation();
+  const intlLocale = String(locale || '').toLowerCase().startsWith('pt') ? 'pt-BR' : 'fr-FR';
   const [isSyncing, setIsSyncing] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
@@ -32,7 +27,6 @@ export default function CommissionVaralAction({
   const derniereSynchro = derniereSynchroStr ? new Date(derniereSynchroStr) : null;
   const derniereModif = commission.derniereModif ? new Date(commission.derniereModif) : null;
 
-  // Calcul du statut de synchronisation : À jour si synchro >= dernière modification
   const isUpToDate = isPublished && (!derniereModif || !derniereSynchro || derniereSynchro.getTime() >= derniereModif.getTime());
 
   const handleSync = async (e) => {
@@ -50,7 +44,9 @@ export default function CommissionVaralAction({
 
       setFeedback({
         type: 'success',
-        message: res.isNew ? 'Publié au Varal !' : 'Varal synchronisé !'
+        message: res.isNew
+          ? t('eventCommissionsUi.varalPublishedToast')
+          : t('eventCommissionsUi.varalSyncedToast')
       });
 
       if (onSyncSuccess) onSyncSuccess(res);
@@ -59,7 +55,7 @@ export default function CommissionVaralAction({
       console.error('Erreur synchronisation Varal commission :', err);
       setFeedback({
         type: 'error',
-        message: 'Erreur de publication'
+        message: t('eventCommissionsUi.varalErrorToast')
       });
       setTimeout(() => setFeedback(null), 3500);
     } finally {
@@ -69,39 +65,44 @@ export default function CommissionVaralAction({
 
   // 1. Variante Compacte (pour CommissionCard)
   if (variant === 'compact') {
-    let buttonLabel = '📜 Publier au Varal';
+    let icon = '📜';
+    let label = t('eventCommissionsUi.varalPublishBtn');
     let buttonStyle = 'bg-cordel-bg hover:bg-stone-200 text-encre-noire border-encre-noire';
 
     if (isPublished) {
       if (isUpToDate) {
-        buttonLabel = '✅ À jour au Varal';
+        icon = '✅';
+        label = t('eventCommissionsUi.varalUpToDateBtn');
         buttonStyle = 'bg-emerald-50 hover:bg-emerald-100 text-[var(--color-cordel-vert)] border-[var(--color-cordel-vert)]/60';
       } else {
-        buttonLabel = '🔄 Synchroniser au Varal';
+        icon = '🔄';
+        label = t('eventCommissionsUi.varalSyncBtn');
         buttonStyle = 'bg-amber-50 hover:bg-amber-100 text-[var(--color-cordel-ocre)] border-[var(--color-cordel-ocre)]/60';
       }
     }
 
     return (
       <div className={`flex items-center gap-1.5 text-[9.5px] w-full ${className}`}>
-        {/* Pastille d'alerte si modifié après la synchronisation */}
         {isPublished && !isUpToDate && (
           <span
             className="w-2 h-2 rounded-full bg-[var(--color-cordel-rouge)] animate-pulse shrink-0"
-            title="Modifications intervenues depuis la dernière synchronisation"
+            title={t('eventCommissionsUi.varalPendingChangesDotTitle')}
           />
         )}
 
-        {/* Bouton d'action compact Cordel 3 états */}
         <button
           type="button"
           disabled={isSyncing}
           onClick={handleSync}
           className={`w-full h-full px-2 py-1.5 rounded border font-black cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 shadow-2xs active:translate-y-0.5 transition-all text-center truncate ${buttonStyle}`}
-          title={isPublished ? (isUpToDate ? 'Livret synchronisé avec le Varal' : 'Changements à synchroniser') : 'Publier ce livret sur la corde du projet'}
+          title={
+            isPublished
+              ? (isUpToDate ? t('eventCommissionsUi.varalTitleSynced') : t('eventCommissionsUi.varalTitlePending'))
+              : t('eventCommissionsUi.varalTitleUnpublished')
+          }
         >
-          <span className="shrink-0">{isSyncing ? '⏳' : buttonLabel.slice(0, 2)}</span>
-          <span className="truncate">{isSyncing ? 'Synchro...' : buttonLabel.slice(2).trim()}</span>
+          <span className="shrink-0">{isSyncing ? '⏳' : icon}</span>
+          <span className="truncate">{isSyncing ? t('eventCommissionsUi.varalSyncingShort') : label}</span>
         </button>
 
         {feedback && (
@@ -119,7 +120,7 @@ export default function CommissionVaralAction({
       <div className="flex flex-col gap-0.5">
         <div className="flex items-center gap-2">
           <span className="font-black text-xs text-encre-noire flex items-center gap-1">
-            <span>📜</span> Livret Cordel (Varal)
+            <span>📜</span> {t('eventCommissionsUi.varalBookletHeading')}
           </span>
           {isPublished ? (
             <span
@@ -130,18 +131,25 @@ export default function CommissionVaralAction({
               }`}
             >
               <span>{isUpToDate ? '✅' : '⚠️'}</span>
-              <span>{isUpToDate ? 'À jour au Varal' : 'Modifié (non synchronisé)'}</span>
+              <span>
+                {isUpToDate
+                  ? t('eventCommissionsUi.varalUpToDateBtn')
+                  : t('eventCommissionsUi.varalStatusModified')}
+              </span>
             </span>
           ) : (
             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-stone-100 text-stone-600 border border-stone-300">
-              Non publié
+              {t('eventCommissionsUi.varalStatusNotPublished')}
             </span>
           )}
         </div>
         <p className="text-[10px] text-stone-600">
           {isPublished && derniereSynchro
-            ? `Dernière synchro : ${derniereSynchro.toLocaleDateString('fr-FR')} à ${derniereSynchro.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
-            : "Rend ce chantier consultable par toute la troupe sur la corde de l'événement."}
+            ? t('eventCommissionsUi.varalLastSyncAt', {
+                date: derniereSynchro.toLocaleDateString(intlLocale),
+                time: derniereSynchro.toLocaleTimeString(intlLocale, { hour: '2-digit', minute: '2-digit' })
+              })
+            : t('eventCommissionsUi.varalUnpublishedHint')}
         </p>
       </div>
 
@@ -158,7 +166,9 @@ export default function CommissionVaralAction({
           className="px-3 py-1.5 rounded font-black text-xs border border-encre-noire bg-cordel-bg hover:bg-stone-200 text-encre-noire shadow-xs flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
         >
           <span>{isSyncing ? '⏳' : isPublished ? '🔄' : '📜'}</span>
-          <span>{isPublished ? '🔄 Synchroniser au Varal' : '📜 Publier au Varal'}</span>
+          <span>
+            {isPublished ? t('eventCommissionsUi.varalSyncBtn') : t('eventCommissionsUi.varalPublishBtn')}
+          </span>
         </button>
       </div>
     </div>

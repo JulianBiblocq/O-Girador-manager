@@ -1,17 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import useModalEscape from '../../hooks/useModalEscape';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Modale de discussion privée dédiée à l'équipage d'un véhicule de covoiturage.
  * Permet au chauffeur et aux passagers de régler les détails du trajet en temps réel.
- *
- * @param {Object} props
- * @param {boolean} props.isOpen - Visibilité de la modale
- * @param {Function} props.onClose - Fermeture de la modale
- * @param {Object} props.voiture - Données du véhicule
- * @param {string} props.eventName - Nom de l'événement
- * @param {Object} props.currentUser - Utilisateur actuel
- * @param {Function} props.onSendMessage - Fonction d'envoi (carId, text)
  */
 export default function CarDiscussionModal({
   isOpen,
@@ -21,17 +14,17 @@ export default function CarDiscussionModal({
   currentUser = {},
   onSendMessage
 }) {
+  const { t, locale } = useTranslation();
+  const intlLocale = String(locale || '').toLowerCase().startsWith('pt') ? 'pt-BR' : 'fr-FR';
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
   const messagesEndRef = useRef(null);
 
-  // Fermeture accessible avec touche Échap
   useModalEscape(isOpen, onClose, sending);
 
   const messages = voiture.messages || [];
   const passengers = voiture.passengers || voiture.passagers || [];
 
-  // Défilement automatique vers le bas à l'ouverture ou lors de nouveaux messages
   useEffect(() => {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -49,7 +42,7 @@ export default function CarDiscussionModal({
       await onSendMessage(voiture.id, inputText.trim());
       setInputText('');
     } catch (err) {
-      console.error("Erreur envoi message équipage :", err);
+      console.error('Erreur envoi message équipage :', err);
     } finally {
       setSending(false);
     }
@@ -69,16 +62,15 @@ export default function CarDiscussionModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm select-none"
     >
       <div className="relative w-full max-w-lg flex flex-col h-[520px] max-h-[90dvh] bg-[var(--color-cordel-papier,#fdfbf7)] text-[var(--color-cordel-encre,#181716)] rounded-xl border-2 border-[var(--theme-border-color,#181716)] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        {/* En-tête */}
         <div className="shrink-0 px-4 py-3 border-b-2 border-[var(--theme-border-color,#181716)] bg-[var(--color-cordel-papier-card,#f5efe6)] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-xl">💬</span>
             <div>
               <h3 className="font-bold text-sm text-[var(--color-cordel-encre,#181716)] m-0 leading-tight">
-                Équipage de {voiture.chauffeurNom || 'Conducteur'}
+                {t('eventCarpoolUi.crewOfTitle', { driver: voiture.chauffeurNom || t('eventCarpoolUi.driverFallback') })}
               </h3>
               <span className="text-[10px] text-[var(--color-cordel-marron,#8b5e34)] block truncate max-w-[240px] sm:max-w-xs">
-                {eventName || 'Événement'}
+                {eventName || t('eventCarpoolUi.eventFallback')}
               </span>
             </div>
           </div>
@@ -86,40 +78,38 @@ export default function CarDiscussionModal({
             type="button"
             onClick={onClose}
             className="p-1 rounded-full hover:bg-black/10 text-neutral-600 transition-colors shrink-0"
-            aria-label="Fermer"
+            aria-label={t('eventCarpoolUi.closeAria')}
           >
             ✕
           </button>
         </div>
 
-        {/* Trombinoscope / Liste des membres de l'équipage */}
         <div className="shrink-0 px-3 py-2 bg-white/70 border-b border-neutral-200 text-xs flex flex-wrap items-center gap-1.5 overflow-x-auto">
-          <span className="text-[9px] font-black uppercase text-neutral-500 mr-1">Équipage :</span>
-          <span className="px-2 py-0.5 rounded bg-[var(--color-cordel-papier-card,#f5efe6)] border border-neutral-300 font-bold text-[10px] flex items-center gap-1">
-            👨‍✈️ {voiture.chauffeurNom} {voiture.retourDirect && <span title="Retour direct">⚡</span>}
+          <span className="text-[9px] font-black uppercase text-neutral-500 mr-1">
+            {t('eventCarpoolUi.crewLabel')}
           </span>
-          {passengers.filter(p => p.isPassenger !== false && p.uid !== voiture.chauffeurId).map((p, idx) => (
+          <span className="px-2 py-0.5 rounded bg-[var(--color-cordel-papier-card,#f5efe6)] border border-neutral-300 font-bold text-[10px] flex items-center gap-1">
+            👨‍✈️ {voiture.chauffeurNom} {voiture.retourDirect && <span title={t('eventCarpoolUi.directReturnTooltip')}>⚡</span>}
+          </span>
+          {passengers.filter((p) => p.isPassenger !== false && p.uid !== voiture.chauffeurId).map((p, idx) => (
             <span key={p.uid || idx} className="px-2 py-0.5 rounded bg-white border border-neutral-200 font-medium text-[10px] flex items-center gap-1">
-              👤 {p.nom || p.name} {p.doitRentrerDirect && <span title="Retour direct demandé">⚡</span>}
+              👤 {p.nom || p.name} {p.doitRentrerDirect && <span title={t('eventCarpoolUi.directReturnRequestedTooltip')}>⚡</span>}
             </span>
           ))}
         </div>
 
-        {/* Fil de discussion */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 pb-6 space-y-2.5 text-xs bg-[var(--color-cordel-papier,#fdfbf7)]">
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center text-neutral-400 p-4">
               <span className="text-3xl mb-2">🚗💬</span>
-              <p className="font-semibold text-xs text-neutral-600">Aucun message pour le moment.</p>
-              <p className="text-[11px] mt-1 max-w-xs">
-                Coordonnez ici l'heure de départ, les points de passage et les détails du voyage.
-              </p>
+              <p className="font-semibold text-xs text-neutral-600">{t('eventCarpoolUi.discussionEmptyTitle')}</p>
+              <p className="text-[11px] mt-1 max-w-xs">{t('eventCarpoolUi.discussionEmptyHint')}</p>
             </div>
           ) : (
             messages.map((msg) => {
               const isMine = msg.senderId === currentUser?.uid;
               const timeStr = msg.createdAt
-                ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                ? new Date(msg.createdAt).toLocaleTimeString(intlLocale, { hour: '2-digit', minute: '2-digit' })
                 : '';
 
               return (
@@ -128,7 +118,7 @@ export default function CarDiscussionModal({
                   className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                 >
                   <span className="text-[9px] font-bold text-neutral-500 mb-0.5 px-1">
-                    {isMine ? 'Vous' : msg.senderName} {timeStr && `• ${timeStr}`}
+                    {isMine ? t('eventCarpoolUi.discussionYou') : msg.senderName} {timeStr && `• ${timeStr}`}
                   </span>
                   <div
                     className={`max-w-[85%] rounded-lg px-3 py-2 text-xs leading-relaxed break-words shadow-xs border ${
@@ -146,11 +136,10 @@ export default function CarDiscussionModal({
           <div ref={messagesEndRef} className="h-6 shrink-0 pointer-events-none" />
         </div>
 
-        {/* Zone de saisie */}
         <form onSubmit={handleSend} className="shrink-0 p-2.5 border-t border-[var(--theme-border-color,#181716)] bg-[var(--theme-bg)] flex items-center gap-2 pb-[max(env(safe-area-inset-bottom),0.75rem)]">
           <input
             type="text"
-            placeholder="Écrire un message à l'équipage..."
+            placeholder={t('eventCarpoolUi.discussionPlaceholder')}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -162,7 +151,7 @@ export default function CarDiscussionModal({
             disabled={!inputText.trim() || sending}
             className="px-3.5 py-2 bg-[var(--color-cordel-vert,#2d6a4f)] text-white rounded-lg font-bold text-xs hover:opacity-90 disabled:opacity-50 transition-opacity flex items-center gap-1 shadow-sm shrink-0"
           >
-            {sending ? '...' : 'Envoyer ➤'}
+            {sending ? '...' : t('eventCarpoolUi.discussionSendBtn')}
           </button>
         </form>
       </div>

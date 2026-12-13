@@ -71,23 +71,23 @@ export default function EventRepertoireItemCard({
             onClick={() => onRemove(itemId)}
             disabled={disabled}
             className="text-[10px] text-[var(--color-cordel-rouge,#8b2a1a)] hover:underline font-black cursor-pointer shrink-0 ml-1"
-            title="Retirer ce morceau du programme"
+            title={t('agendaUi.removePieceTitle')}
           >
-            ✕ Retirer
+            ✕ {t('agendaUi.removePieceBtn')}
           </button>
         </div>
       </div>
 
       <div className="flex flex-col gap-0.5">
         <label className="text-[8px] uppercase font-bold text-cordel-master-dark/70">
-          🎯 Note d&apos;intention / Focus de travail
+          🎯 {t('agendaUi.workFocusLabel')}
         </label>
         <input
           type="text"
           value={item.notes || ''}
           onChange={(e) => onNoteChange(itemId, e.target.value)}
           disabled={disabled}
-          placeholder="Ex : Bien travailler le chant cette semaine, break à 95 BPM..."
+          placeholder={t('agendaUi.workFocusPlaceholder')}
           className="theme-input text-xs py-1 px-2 bg-[#fdfaf2] border-dashed border-encre-noire/25 focus:bg-white"
         />
       </div>

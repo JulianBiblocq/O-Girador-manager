@@ -9,6 +9,7 @@ import { useAssociationMembers } from '../hooks/useAssociationMembers';
 import { forceUpdateAndClearCache } from '../utils/pwaUtils';
 import { XiloSettings, XiloPeople } from './XiloIcons';
 import SystemUserList from './admin/SystemUserList';
+import SystemMaintenanceCards from './admin/SystemMaintenanceCards';
 import useConfirm from '../hooks/useConfirm';
 import { getMigratedRoleAndTags, VALID_SYSTEM_ROLES } from '../utils/roleMigration';
 import { telemetryService } from '../services/telemetryService';
@@ -16,31 +17,19 @@ import { telemetryService } from '../services/telemetryService';
 import { purgeAndRebuildHelloAssoTransactions } from '../services/helloAssoService';
 import { isMemberArchived } from '../utils/memberUtils';
 import { archiveMember, unarchiveMember } from '../services/memberArchiveService';
+import { DEFAULT_FIELDS_CONFIG } from '../hooks/useAssociationSettings';
+import { resolveEffectiveUserTags } from '../utils/tagUtils';
+import { resolvePupitreSpecialtiesMap } from '../utils/pupitreSpecialtiesUtils';
+import { buildMemberInstrumentValidationPatch } from '../utils/memberInstrumentAssignmentUtils';
 
-const DEFAULT_FIELDS_CONFIG = {
-  telephone: { key: "telephone", label: "Téléphone", enabled: true, filledBy: "member", isRequired: false },
-  adresse: { key: "adresse", label: "Adresse physique", enabled: true, filledBy: "member", isRequired: false },
-  surnom: { key: "surnom", label: "Surnom", enabled: true, filledBy: "member", isRequired: false },
-  tailleTshirt: { key: "tailleTshirt", label: "Taille T-shirt", enabled: true, filledBy: "member", isRequired: false },
-  taillePantalon: { key: "taillePantalon", label: "Taille Pantalon/Bas", enabled: true, filledBy: "member", isRequired: false },
-  droitImage: { key: "droitImage", label: "Droit à l'image", enabled: true, filledBy: "member", isRequired: false },
-  aptitudeMedicale: { key: "aptitudeMedicale", label: "Aptitude médicale", enabled: true, filledBy: "member", isRequired: false },
-  lateralite: { key: "lateralite", label: "Latéralité (Gaucher/Droitier)", enabled: true, filledBy: "member", isRequired: false },
-  dateNaissance: { key: "dateNaissance", label: "Date de naissance", enabled: true, filledBy: "member", isRequired: false },
-  niveaux: { key: "niveaux", label: "Affichage des niveaux dans le trombinoscope", enabled: true, filledBy: "admin", isRequired: false }
-};
-
-export default function SystemAdminPanel({ user: _user, profileData, groupId: propGroupId, associationName: propAssociationName, onBack, onNavigateToView }) {
+export default function SystemAdminPanel({ user: _user, profileData, groupId: propGroupId, associationName: propAssociationName, permissionsMatrice: propPermissionsMatrice = null, effectiveCallerTags: propEffectiveCallerTags = null, onBack, onNavigateToView }) {
   const { t } = useTranslation();
   const { confirm } = useConfirm();
 
   const isAuthorized = Boolean(
     profileData?.isSystemAdmin === true ||
     profileData?.canViewAll === true ||
-    ['super-admin', 'mestre', 'admin'].includes((profileData?.role || '').toLowerCase()) ||
-    profileData?.uid === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1' ||
-    profileData?.id === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1' ||
-    (profileData?.email || '').toLowerCase() === 'julian.bzh@gmail.com'
+    ['super-admin', 'mestre', 'admin'].includes((profileData?.role || '').toLowerCase())
   );
 
   // Synchronisation unifiée et multi-tenant des profils membres de l'association active
@@ -84,6 +73,7 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
   };
 
   const [availableTags, setAvailableTags] = useState([]);
+  const [permissionsMatrice, setPermissionsMatrice] = useState(propPermissionsMatrice);
   const [draftRoles, setDraftRoles] = useState({}); // { [userId]: newRole }
   const [draftTags, setDraftTags] = useState({}); // { [userId]: [tag1, tag2, ...] }
   const [draftFields, setDraftFields] = useState({}); // { [userId]: { telephone, tshirt, ... } }
@@ -94,6 +84,7 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
   const [fieldsConfig, setFieldsConfig] = useState(null);
   const [instrumentsDisponibles, setInstrumentsDisponibles] = useState([]);
   const [linkedInstruments, setLinkedInstruments] = useState([]);
+  const [associationSettings, setAssociationSettings] = useState({});
   const [savingId, setSavingId] = useState(null);
   const [associationName, setAssociationName] = useState(propAssociationName || '');
   const [cleaningDuplicates, setCleaningDuplicates] = useState(false);
@@ -112,11 +103,15 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
     const unsubscribe = onSnapshot(assocRef, (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
+        setAssociationSettings(data);
         if (data.nom) {
           setAssociationName(data.nom);
         }
         if (Array.isArray(data.tagsDisponibles)) {
           setAvailableTags(data.tagsDisponibles);
+        }
+        if (data.permissionsMatrice && typeof data.permissionsMatrice === 'object') {
+          setPermissionsMatrice(data.permissionsMatrice);
         }
         if (Array.isArray(data.instrumentsDisponibles)) {
           setInstrumentsDisponibles(data.instrumentsDisponibles);
@@ -260,12 +255,21 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
       }
     }
 
-    if (userDraft.instrument !== undefined) {
-      updatePayload.instrument = userDraft.instrument;
-      updatePayload.instrumentPrincipal = userDraft.instrument;
-    }
-    if (userDraft.instrumentSecondaire !== undefined) {
-      updatePayload.instrumentSecondaire = userDraft.instrumentSecondaire;
+    if (userDraft.instrument !== undefined || userDraft.instrumentSecondaire !== undefined) {
+      const specialtiesMap = resolvePupitreSpecialtiesMap(associationSettings);
+      const nextPrimary = userDraft.instrument !== undefined
+        ? userDraft.instrument
+        : (currentUserItem.instrumentPrincipal || currentUserItem.instrument || '');
+      Object.assign(
+        updatePayload,
+        buildMemberInstrumentValidationPatch({
+          memberDoc: currentUserItem,
+          nextPrimary,
+          nextSecondary: userDraft.instrumentSecondaire,
+          specialtiesMap,
+          clearWishes: false
+        })
+      );
     }
 
     if (isEnabled('telephone')) {
@@ -303,37 +307,16 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
       const userRef = doc(db, 'users', targetUserId);
       await updateDoc(userRef, updatePayload);
       
-      // Effacer drafts upon success
-      setDraftRoles((prev) => {
-        const copy = { ...prev };
-        delete copy[targetUserId];
-        return copy;
-      });
-      setDraftTags((prev) => {
-        const copy = { ...prev };
-        delete copy[targetUserId];
-        return copy;
-      });
-      setDraftLevels((prev) => {
-        const copy = { ...prev };
-        delete copy[targetUserId];
-        return copy;
-      });
-      setDraftDanceLevels((prev) => {
-        const copy = { ...prev };
-        delete copy[targetUserId];
-        return copy;
-      });
-      setDraftAppRights((prev) => {
-        const copy = { ...prev };
-        delete copy[targetUserId];
-        return copy;
-      });
-      setDraftFields((prev) => {
-        const copy = { ...prev };
-        delete copy[targetUserId];
-        return copy;
-      });
+      // Purge des brouillons locaux après sauvegarde réussie
+      const clearUserDraft = (setter) => {
+        setter((prev) => {
+          const copy = { ...prev };
+          delete copy[targetUserId];
+          return copy;
+        });
+      };
+      [setDraftRoles, setDraftTags, setDraftLevels, setDraftDanceLevels, setDraftAppRights, setDraftFields]
+        .forEach(clearUserDraft);
       
       alert(t('common.saveSuccess'));
     } catch (error) {
@@ -345,38 +328,32 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
     }
   };
 
-  // Validation d'une nouvelle inscription : passe isNew à false et pré-remplit le pupitre avec le Vœu 1 si non attribué
+  // Validation d'une nouvelle inscription : passe isNew à false, applique defaultOnValidate et préserve le renfort
   const handleValidateNewMember = async (targetUserId) => {
     if (!targetUserId) return;
     setSavingId(targetUserId);
     try {
       const userRef = doc(db, 'users', targetUserId);
-      const targetUser = usersList.find(u => u.id === targetUserId);
-      const updateData = { isNew: false, statutActuel: 'active' };
-
-      // Pré-remplissage avec le Vœu 1 formulé par l'adhérent s'il n'a pas encore de pupitre assigné
-      const wish1 = targetUser?.voeuPrincipal || (
-        Array.isArray(targetUser?.voeuxInstruments) && targetUser.voeuxInstruments.length > 0
+      const targetUser = usersList.find((u) => u.id === targetUserId) || {};
+      const wish1 = targetUser.voeuPrincipal || (
+        Array.isArray(targetUser.voeuxInstruments) && targetUser.voeuxInstruments.length > 0
           ? (typeof targetUser.voeuxInstruments[0] === 'string' ? targetUser.voeuxInstruments[0] : targetUser.voeuxInstruments[0]?.instrument)
-          : null
+          : ''
       );
-
-      const hasNoInstrument = !targetUser?.instrument || targetUser?.instrument === 'En attente' || !targetUser?.instrumentPrincipal || targetUser?.instrumentPrincipal === 'En attente';
-      if (wish1 && hasNoInstrument) {
-        updateData.instrument = wish1;
-        updateData.instrumentPrincipal = wish1;
-        const currentJoues = Array.isArray(targetUser?.instrumentsJoues) ? targetUser.instrumentsJoues : [];
-        if (!currentJoues.includes(wish1)) {
-          updateData.instrumentsJoues = [...currentJoues, wish1];
-        }
-      }
-
+      const currentPrimary = targetUser.instrumentPrincipal || targetUser.instrument || '';
+      const hasNoInstrument = !currentPrimary || currentPrimary === 'En attente';
+      const nextPrimary = hasNoInstrument ? (wish1 || '') : currentPrimary;
+      const specialtiesMap = resolvePupitreSpecialtiesMap(associationSettings);
+      const updateData = buildMemberInstrumentValidationPatch({
+        memberDoc: targetUser,
+        nextPrimary,
+        specialtiesMap,
+        clearWishes: true
+      });
       await updateDoc(userRef, updateData);
-      if (wish1 && hasNoInstrument) {
-        alert(`Inscription validée ! Le membre n'est plus en attente et son pupitre a été pré-rempli avec son Vœu 1 (${wish1}).`);
-      } else {
-        alert("Inscription validée avec succès ! Le membre n'est plus marqué comme nouveau.");
-      }
+      alert(wish1 && hasNoInstrument
+        ? `Inscription validée ! Le membre n'est plus en attente et son pupitre a été pré-rempli avec son Vœu 1 (${wish1}).`
+        : "Inscription validée avec succès ! Le membre n'est plus marqué comme nouveau.");
     } catch (error) {
       console.error("SystemAdminPanel - Erreur lors de la validation du nouveau membre :", error);
       telemetryService.logError(error, 'SystemAdminPanel_ValidateNewMember', currentGroupId || profileData?.groupId);
@@ -546,50 +523,13 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          {/* PWA Cache Action Card */}
-          <CordelCard variant="ocre" useExtremeBorder={false} className="p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
-            <div className="flex flex-col gap-1">
-              <h4 className="text-xs uppercase font-extrabold tracking-wider text-cordel-wood flex items-center gap-1.5">
-                <span>{translate('pwa.maintenanceTitle', 'Maintenance & Cache')}</span>
-                <Tooltip text="Recharge l'application et force le vidage des caches navigateurs pour appliquer les dernières mises à jour pour tous les utilisateurs." />
-              </h4>
-              <p className="text-[10px] opacity-75 font-semibold leading-relaxed">
-                {translate('pwa.maintenanceDesc', 'Si des utilisateurs rencontrent des difficultés suite à une mise à jour, forcez la purge du cache local.')}
-              </p>
-            </div>
-            <CordelButton 
-              type="button" 
-              variant="default" 
-              onClick={handleForceUpdate}
-              useExtremeBorder={true}
-              className="py-2.5 px-4 text-xs font-black uppercase tracking-wider shrink-0 !bg-cordel-wood !text-cordel-bg-light"
-            >
-              ⚡ {t('pwa.forceUpdateBtn')}
-            </CordelButton>
-          </CordelCard>
-
-          {/* HelloAsso Deduplication & Purge Maintenance Card */}
-          <CordelCard variant="ocre" useExtremeBorder={false} className="p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
-            <div className="flex flex-col gap-1">
-              <h4 className="text-xs uppercase font-extrabold tracking-wider text-cordel-wood flex items-center gap-1.5">
-                <span>🧹 {translate('systemAdmin.helloAssoDeduplicateTitle', 'Dédoublonnage HelloAsso & Purge du Journal')}</span>
-                <Tooltip text="Purge l'intégralité des écritures corrompues et reconstruit un Journal des Opérations unitaire et dédupliqué." />
-              </h4>
-              <p className="text-[10px] opacity-75 font-semibold leading-relaxed">
-                {translate('systemAdmin.helloAssoDeduplicateDesc', "Supprime les écritures HelloAsso éclatées ou dupliquées et reconstruit une écriture unique par paiement réel (Catégorie Cotisations, Marie 100 €, Yann 145 €, Hélène 145 € + Don 5 €).")}
-              </p>
-            </div>
-            <CordelButton 
-              type="button" 
-              variant="default" 
-              onClick={handleCleanHelloAssoDuplicates}
-              disabled={cleaningDuplicates}
-              useExtremeBorder={true}
-              className="py-2.5 px-4 text-xs font-black uppercase tracking-wider shrink-0 !bg-cordel-wood !text-cordel-bg-light"
-            >
-              {cleaningDuplicates ? "Assainissement..." : "🧹 Purger & Assainir le Journal"}
-            </CordelButton>
-          </CordelCard>
+          <SystemMaintenanceCards
+            t={t}
+            translate={translate}
+            onForceUpdate={handleForceUpdate}
+            onCleanHelloAssoDuplicates={handleCleanHelloAssoDuplicates}
+            cleaningDuplicates={cleaningDuplicates}
+          />
 
           {/* Global Statistics Card */}
           <CordelCard variant="default" useExtremeBorder={true} className="py-4">
@@ -636,6 +576,9 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
             return (
               <SystemUserList
                 usersList={usersList}
+                currentUserProfile={profileData}
+                permissionsMatrice={permissionsMatrice || propPermissionsMatrice}
+                effectiveCallerTags={propEffectiveCallerTags || resolveEffectiveUserTags(profileData?.tags || [], availableTags)}
                 draftRoles={draftRoles}
                 draftTags={draftTags}
                 draftFields={draftFields}
@@ -648,6 +591,7 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
                 availableTags={availableTags}
                 fieldsConfig={fieldsConfig}
                 associationName={associationName}
+                associationSettings={associationSettings}
                 instrumentsDisponibles={instrumentsDisponibles}
                 linkedInstruments={linkedInstruments}
                 handleRoleChange={handleRoleChange}

@@ -13,7 +13,7 @@
  */
 
 import * as realAuth from '@firebase/auth';
-import { isDemoMode, getDemoAuthUser, exitDemoMode } from './demoManager';
+import { isDemoMode, getDemoAuthUser, exitDemoMode } from './demoManager.js';
 
 // Réexportation intégrale de l'API Auth originale
 export * from '@firebase/auth';
@@ -81,4 +81,37 @@ export const signInWithPopup = async (authInstance, provider) => {
   }
 
   return realAuth.signInWithPopup(authInstance, provider);
+};
+
+/**
+ * Interception de createUserWithEmailAndPassword()
+ */
+export const createUserWithEmailAndPassword = async (authInstance, email, password) => {
+  if (isDemoMode()) {
+    return Promise.resolve({ user: getDemoAuthUser() });
+  }
+
+  return realAuth.createUserWithEmailAndPassword(authInstance, email, password);
+};
+
+/**
+ * Interception de signInWithRedirect()
+ */
+export const signInWithRedirect = async (authInstance, provider) => {
+  if (isDemoMode()) {
+    return Promise.resolve({ user: getDemoAuthUser() });
+  }
+
+  return realAuth.signInWithRedirect(authInstance, provider);
+};
+
+/**
+ * Interception de getRedirectResult()
+ */
+export const getRedirectResult = async (authInstance) => {
+  if (isDemoMode()) {
+    return Promise.resolve(null);
+  }
+
+  return realAuth.getRedirectResult(authInstance);
 };

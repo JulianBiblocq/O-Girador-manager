@@ -215,10 +215,10 @@ function formatUppercaseLastName(str) {
 /**
  * Normalise un nom de payeur au format canonique : [Prénom Capitalisé] [NOM MAJUSCULE].
  * Exemples :
- * - "Jean-pierre LE DEVEHAT" -> "Jean-Pierre LE DEVEHAT"
- * - "Jean pierre LE DEVEHAT" -> "Jean-Pierre LE DEVEHAT"
- * - "Isabelle Touchefeu" -> "Isabelle TOUCHEFEU"
- * - "Marie de Fontaine" -> "Marie DE FONTAINE"
+ * - "Jean-pierre DUPONT" -> "Jean-Pierre DUPONT"
+ * - "Jean pierre DUPONT" -> "Jean-Pierre DUPONT"
+ * - "Camille Martin" -> "Camille MARTIN"
+ * - "Claire de la Tour" -> "Claire DE LA TOUR"
  *
  * @param {Object|string} input Objet { firstName, lastName, fullName } ou chaîne complète
  * @returns {string} Nom normalisé
@@ -239,7 +239,7 @@ function formatNormalizedPayerName(input) {
       fName = tokens[0];
       lName = tokens[1];
     } else {
-      // 3 mots ou plus : ex: "Jean-pierre LE DEVEHAT" ou "Marie de Fontaine"
+      // 3 mots ou plus (nom composé ou particule)
       const upperIdx = tokens.findIndex((t, idx) => idx > 0 && t === t.toUpperCase() && t.length > 1 && !/^[0-9]+$/.test(t));
       if (upperIdx > 0) {
         fName = tokens.slice(0, upperIdx).join(' ');

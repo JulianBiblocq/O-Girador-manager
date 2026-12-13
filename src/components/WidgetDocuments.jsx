@@ -12,7 +12,7 @@ import DocumentViewerModal from './documents/DocumentViewerModal';
 import VaralCategoryRope from './documents/varal/VaralCategoryRope';
 import VaralCategoryEditModal from './documents/varal/VaralCategoryEditModal';
 import VaralHeaderBar from './documents/varal/VaralHeaderBar';
-import { filterVaralCategoriesWithHiddenToggle } from '../utils/varalVisibilityUtils';
+import { filterVaralCategoriesWithHiddenToggle, resolveVaralCanWrite } from '../utils/varalVisibilityUtils';
 import { sortProjectRopeDocuments } from '../utils/projectVaralUtils';
 import DocStatusSelector from './documents/varal/DocStatusSelector';
 import { resolveLiveVaralDocument } from '../utils/resolveLiveVaralDoc';
@@ -53,13 +53,14 @@ export default function WidgetDocuments(props) {
   const activeRole = isSimulating && effectiveProfile ? (effectiveProfile.role || 'membre') : role;
   const activeIsSystemAdmin = isSimulating && effectiveProfile ? Boolean(effectiveProfile.isSystemAdmin) : isSystemAdmin;
   const activeUserTags = isSimulating && effectiveUserTags ? effectiveUserTags : userTags;
-  const activeCanWrite = isSimulating ? false : canWrite;
+  const activeCanWrite = resolveVaralCanWrite({ user, profileData, activeProfile, canWrite, isSimulating });
 
-  // Redirection immédiate vers la vue en liste sobre à 2 volets pour le Secrétariat
-  if (poleId === 'secretariat') {
+  // Redirection immédiate vers la vue en liste sobre à 2 volets pour le Secrétariat et la Gouvernance
+  if (poleId === 'secretariat' || poleId === 'gouvernance') {
     return (
       <SecretariatDocumentsView
         groupId={groupId}
+        poleId={poleId}
         role={activeRole}
         isSystemAdmin={activeIsSystemAdmin}
         canWrite={activeCanWrite}
@@ -87,20 +88,16 @@ export default function WidgetDocuments(props) {
  * Contenu principal du Varal Cordel avec tous ses hooks et états locaux.
  */
 function VaralWidgetContent({
-
-
   groupId,
   user,
   profileData,
   poleId = null,
-
-  canWrite = false,
   onNavigateToView = null,
   activeProfile,
   activeRole,
   activeIsSystemAdmin,
   activeUserTags,
-  activeCanWrite,
+  activeCanWrite = false,
   targetEventId = null
 }) {
   const { t } = useTranslation();
@@ -297,7 +294,7 @@ function VaralWidgetContent({
         title={t('widgetDocuments.title')}
         loading={loading}
         isAuthorized={isAuthorized}
-        canWrite={canWrite}
+        canWrite={activeCanWrite}
         isAdding={isAdding}
         poleId={poleId}
         hiddenCordsCount={hiddenCordsCount}
@@ -363,7 +360,7 @@ function VaralWidgetContent({
               documents={Object.values(groupedDocs).flat()}
               groupId={groupId}
               categories={displayedCategories}
-              canWrite={canWrite || isAuthorized}
+              canWrite={activeCanWrite || isAuthorized}
               onSelectDoc={handleSelectDoc}
               onEditDoc={setDocumentToEdit}
               onDeleteDoc={handleDelete}
@@ -374,7 +371,7 @@ function VaralWidgetContent({
               documents={Object.values(groupedDocs).flat()}
               groupId={groupId}
               categories={displayedCategories}
-              canWrite={canWrite || isAuthorized}
+              canWrite={activeCanWrite || isAuthorized}
               onSelectDoc={handleSelectDoc}
               onEditDoc={setDocumentToEdit}
               onDeleteDoc={handleDelete}
@@ -385,7 +382,7 @@ function VaralWidgetContent({
               documents={Object.values(groupedDocs).flat()}
               groupId={groupId}
               categories={displayedCategories}
-              canWrite={canWrite || isAuthorized}
+              canWrite={activeCanWrite || isAuthorized}
               onSelectDoc={handleSelectDoc}
               onEditDoc={setDocumentToEdit}
               onDeleteDoc={handleDelete}
@@ -395,7 +392,7 @@ function VaralWidgetContent({
             <WorkshopDocumentsTable
               documents={Object.values(groupedDocs).flat()}
               categories={displayedCategories}
-              canWrite={canWrite || isAuthorized}
+              canWrite={activeCanWrite || isAuthorized}
               onOpenAdd={() => {
                 setSelectedCategoryForAdd(displayedCategories[0] || null);
                 setDocumentToEdit(null);
@@ -448,7 +445,7 @@ function VaralWidgetContent({
                     isWeeklyManuallyPinned={category.id === 'Culture' && isWeeklyManuallyPinned}
                     isAuthorized={isAuthorized}
                     canSeeHidden={canSeeHidden}
-                    canWrite={canWrite}
+                    canWrite={activeCanWrite}
                     canDeposit={canDepositOnCategory(category)}
                     canManageDoc={canManageDoc}
                     allEventsMap={allEventsMap}

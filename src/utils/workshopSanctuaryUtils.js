@@ -1,5 +1,6 @@
 import { resolvePupitreForInstrument } from './tagUtils.js';
 import { getEffectiveEventVotes } from './pollVoteUtils.js';
+import { isMemberEligibleForPollTargetPupitres } from './pollAllocationUtils.js';
 
 /** Politiques SaaS de gestion des votants hors-pupitre sur les ateliers par pupitre. */
 export const WORKSHOP_OTHER_PUPITRES_POLICIES = { RECONFIRM: 'reconfirm', STRICT: 'strict' };
@@ -50,9 +51,22 @@ export function resolveEventTargetPupitres(event, pupitresList = [], linkedInstr
   return [];
 }
 
-/** Vérifie si le pupitre principal d'un membre correspond à l'un des pupitres cibles (avec pupitres liés). */
-export function doesMemberMatchTargetPupitres(user, targetPupitres = [], pupitresList = [], linkedInstruments = [], fallbackEntry = null) {
+/**
+ * Vérifie si un membre correspond à l'un des pupitres cibles (titulaire par défaut,
+ * ou titulaire + secondaires/renforts lorsque `includeSecondaries === true`).
+ */
+export function doesMemberMatchTargetPupitres(
+  user,
+  targetPupitres = [],
+  pupitresList = [],
+  linkedInstruments = [],
+  fallbackEntry = null,
+  { includeSecondaries = false } = {}
+) {
   if (!Array.isArray(targetPupitres) || targetPupitres.length === 0) return true;
+  if (includeSecondaries && user && isMemberEligibleForPollTargetPupitres(user, targetPupitres, linkedInstruments)) {
+    return true;
+  }
   const rawPrimary = resolveMemberPrimaryInstrument(user, fallbackEntry);
   if (!rawPrimary) return false;
   const pool = Array.from(new Set([...(pupitresList || []), ...targetPupitres]));

@@ -3,6 +3,8 @@
  * la cloche de notifications internes (NotificationCenter) et le routeur React (App.jsx).
  */
 
+import { resolveTreasuryNavigationTarget } from './treasuryAccessUtils.js';
+
 export const CUSTOM_EXTERNAL_LINK_VALUE = '__custom_external__';
 
 /**
@@ -30,8 +32,6 @@ export const INTERNAL_APP_ROUTE_PREFIXES = [
   '/adhesions', '/cotisations', '/repertoire', '/pedagogie', '/inventaire',
   '/orders', '/commandes', '/documents', '/reunions', '/studio'
 ];
-
-const TREASURY_TABS = ['frais-km', 'cotisations', 'commandes', 'events-finances', 'operations-diverses', 'reports-exports', 'dashboard-finance'];
 
 /**
  * Vérifie si un lien d'action correspond à une URL externe (http:// ou https://).
@@ -73,7 +73,7 @@ export function extractDeepLinkTarget(rawUrlOrPath) {
  * Table de correspondance unifiée des destinations internes (Mégaphone, Cloche NotificationCenter et Deep Linking)
  * vers les identifiants réels de Pôles, d'Onglets et de paramètres contextuels React dans Organizador.
  */
-export function resolveInternalDestination(rawInput, { hasAccessTresorerie = true } = {}) {
+export function resolveInternalDestination(rawInput, { hasAccessTresorerie = true, canAccessTreasuryTab = null } = {}) {
   if (!rawInput || typeof rawInput !== 'string' || isExternalActionLink(rawInput)) return null;
 
   const { pathname, searchParams } = extractDeepLinkTarget(rawInput);
@@ -101,36 +101,31 @@ export function resolveInternalDestination(rawInput, { hasAccessTresorerie = tru
     return { poleId: 'mon-espace', tabId: 'forum', viewName: 'forum', threadId, forumInitialTab, conversationId, chatUserId, searchParams };
   }
 
-  // 3. Destinations par segment ou paramètre explicite ?pole=...
-  switch (baseSegment || poleParam) {
+  const segmentKey = baseSegment || poleParam;
+  const directMemberTab =
+    { documents: 'varal', parcours: 'mon-parcours', 'mon-vestiaire': 'vestiaire' }[segmentKey] ||
+    (['varal', 'trombinoscope', 'mon-parcours', 'materiel', 'vestiaire'].includes(segmentKey) ? segmentKey : null);
+  if (directMemberTab) {
+    return { poleId: 'mon-espace', tabId: directMemberTab, viewName: directMemberTab, searchParams };
+  }
+
+  switch (segmentKey) {
     case 'profil':
     case 'profile':
       return { poleId: 'mon-espace', tabId: 'profil', viewName: 'profil', scrollToId: tabParam === 'frais' ? 'member-expense-section' : null, searchParams };
-    case 'varal':
-    case 'documents':
-      return { poleId: 'mon-espace', tabId: 'varal', viewName: 'varal', searchParams };
-    case 'trombinoscope':
-      return { poleId: 'mon-espace', tabId: 'trombinoscope', viewName: 'trombinoscope', searchParams };
-    case 'mon-parcours':
-    case 'parcours':
-      return { poleId: 'mon-espace', tabId: 'mon-parcours', viewName: 'mon-parcours', searchParams };
-    case 'materiel':
-      return { poleId: 'mon-espace', tabId: 'materiel', viewName: 'materiel', searchParams };
-    case 'vestiaire':
-    case 'mon-vestiaire':
-      return { poleId: 'mon-espace', tabId: 'vestiaire', viewName: 'vestiaire', searchParams };
     case 'frais-km':
-      return hasAccessTresorerie
-        ? { poleId: 'tresorerie', tabId: 'frais-km', viewName: 'kilometric-reimbursement', searchParams }
-        : { poleId: 'mon-espace', tabId: 'profil', viewName: 'profil', scrollToId: 'member-expense-section', searchParams };
     case 'treasury':
     case 'tresorerie':
     case 'cotisations':
     case 'cotisation':
     case 'adhesions':
-      return hasAccessTresorerie
-        ? { poleId: 'tresorerie', tabId: TREASURY_TABS.includes(tabParam) ? tabParam : 'dashboard-finance', viewName: 'treasury', searchParams }
-        : { poleId: 'mon-espace', tabId: 'cotisation', viewName: 'cotisation', searchParams };
+      return resolveTreasuryNavigationTarget({
+        segment: baseSegment || poleParam,
+        tabParam,
+        searchParams,
+        hasAccessTresorerie,
+        canAccessTreasuryTab
+      });
     case 'mestre': {
       const mTab = (tabParam === 'casting' || tabParam === 'orientation' || tabParam === 'mestre-orientation')
         ? 'mestre-orientation'

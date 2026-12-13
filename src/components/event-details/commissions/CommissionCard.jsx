@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import CommissionVaralAction from './CommissionVaralAction';
 import { consolidateVolunteerShifts, computeVolunteerCoverage } from '../../../utils/volunteerShiftUtils';
+import { useTranslation } from '../../LanguageContext';
 
 /**
- * Carte d'affichage Cordel d'une commission
+ * Carte d'affichage Cordel d'une commission.
  * Présente le binôme référent, la jauge locale de jalons, la couverture bénévole consolidée et les actions.
  */
 export default function CommissionCard({
@@ -11,7 +12,16 @@ export default function CommissionCard({
   volunteerCoverage = null, canManage = false, onManage, onView, onNavigateToView,
   getOrCreateCommissionThread, openOrCreateCommissionThread, userProfile = null, onCloseHub = null
 }) {
-  const { id, titre = 'Commission sans titre', icone = '📋', description = '', referentsIds = [], jalons = [], budget = {} } = commission;
+  const { t } = useTranslation();
+  const {
+    id,
+    titre = t('eventCommissionsUi.untitledCommission'),
+    icone = '📋',
+    description = '',
+    referentsIds = [],
+    jalons = [],
+    budget = {}
+  } = commission;
   const [isOpeningForum, setIsOpeningForum] = useState(false);
 
   const effVolCoverage = useMemo(() => {
@@ -27,7 +37,7 @@ export default function CommissionCard({
     try {
       setIsOpeningForum(true);
       const fn = openOrCreateCommissionThread || getOrCreateCommissionThread;
-      const evTitle = event?.titre || event?.title || 'Événement';
+      const evTitle = event?.titre || event?.title || t('eventCommissionsUi.eventFallback');
       let targetThreadId = safeComm?.threadId;
       if (typeof fn === 'function') {
         targetThreadId = await fn(event?.id, safeComm, evTitle, { userProfile, groupId: groupId || event?.groupId });
@@ -77,36 +87,42 @@ export default function CommissionCard({
 
       <div className="flex flex-col gap-1.5 pt-1 border-t border-dashed border-cordel-master-dark/15 text-xs">
         <div className="flex items-center justify-between gap-2 text-[10px]">
-          <span className="uppercase font-bold text-encre-noire/60">Binôme référent :</span>
+          <span className="uppercase font-bold text-encre-noire/60">
+            {t('eventCommissionsUi.cardReferentPairLabel')}
+          </span>
           <div className="flex items-center gap-1">
             {referentsIds.length === 0 ? (
-              <span className="italic text-encre-noire/50">Non assigné</span>
+              <span className="italic text-encre-noire/50">{t('eventCommissionsUi.unassigned')}</span>
             ) : referentsIds.slice(0, 2).map((refId) => {
               const u = usersMap[refId] || {};
-              const name = u.nom || u.displayName || u.prenom || 'Adhérent';
+              const name = u.nom || u.displayName || u.prenom || t('eventCommissionsUi.memberFallback');
               return <span key={refId} className="px-1.5 py-0.5 bg-[var(--cordel-bg)] border border-encre-noire/25 rounded text-[9.5px] font-bold truncate max-w-[100px]" title={name}>👤 {name}</span>;
             })}
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-2 text-[10px]">
-          <span className="uppercase font-bold text-encre-noire/60">Prochain jalon :</span>
+          <span className="uppercase font-bold text-encre-noire/60">
+            {t('eventCommissionsUi.cardNextMilestoneLabel')}
+          </span>
           {nextJalon ? (
             <span className={`font-black flex items-center gap-1 ${nextJalon.deadline < today ? 'text-[var(--color-cordel-rouge)]' : 'text-encre-noire'}`}>
               <span>{nextJalon.deadline < today ? '⚠️' : '🗓️'}</span><span>{nextJalon.deadline}</span>
             </span>
-          ) : <span className="opacity-60 font-medium">Aucun jalon en attente</span>}
+          ) : <span className="opacity-60 font-medium">{t('eventCommissionsUi.cardNoPendingMilestone')}</span>}
         </div>
 
         {effVolCoverage.shiftsCount > 0 && (
           <div className="flex items-center justify-between gap-2 text-[10px] pt-0.5">
-            <span className="uppercase font-bold text-encre-noire/60">🤝 Bénévoles :</span>
+            <span className="uppercase font-bold text-encre-noire/60">
+              🤝 {t('eventCommissionsUi.cardVolunteersLabel')}
+            </span>
             <span className={`px-1.5 py-0.5 rounded font-black border border-encre-noire/30 text-white ${
               effVolCoverage.isComplete ? 'bg-[var(--color-cordel-vert)]' : 'bg-[var(--color-cordel-ocre)]'
             }`}>
               {effVolCoverage.totalRequired > 0
-                ? `${effVolCoverage.filledPosts} / ${effVolCoverage.totalRequired} postes pourvus`
-                : `${effVolCoverage.totalInscrits} inscrit(s)`}
+                ? t('eventCommissionsUi.cardVolunteersRatio', { filled: effVolCoverage.filledPosts, required: effVolCoverage.totalRequired })
+                : t('eventCommissionsUi.volunteersRegisteredCount', { count: effVolCoverage.totalInscrits })}
             </span>
           </div>
         )}
@@ -117,15 +133,16 @@ export default function CommissionCard({
           {event && <CommissionVaralAction event={event} commission={commission} usersMap={usersMap} groupId={groupId} variant="compact" className="w-full col-span-1 sm:w-auto" />}
           {onNavigateToView && (
             <button type="button" disabled={isOpeningForum} onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleOpenThread(commission); }} className="w-full sm:w-auto col-span-1 px-2 py-1.5 text-[10px] font-black rounded border border-encre-noire bg-cordel-bg hover:bg-[var(--theme-hover-bg)] cursor-pointer shadow-xs flex items-center justify-center gap-1 text-encre-noire disabled:opacity-50 truncate">
-              <span className="shrink-0">{isOpeningForum ? '⏳' : '💬'}</span><span className="truncate">Salon Débat</span>
+              <span className="shrink-0">{isOpeningForum ? '⏳' : '💬'}</span>
+              <span className="truncate">{t('eventCommissionsUi.cardDebateChannelBtn')}</span>
             </button>
           )}
           <button type="button" onClick={() => onView && onView(commission)} className="w-full sm:w-auto col-span-1 px-2 py-1.5 text-[10px] font-black uppercase tracking-wider rounded border border-encre-noire bg-cordel-bg hover:bg-[var(--theme-hover-bg)] cursor-pointer shadow-xs flex items-center justify-center truncate">
-            👁️ Consulter
+            👁️ {t('eventCommissionsUi.cardViewBtn')}
           </button>
           {canManage && (
             <button type="button" onClick={() => onManage && onManage(commission)} className="w-full sm:w-auto col-span-1 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded border-2 border-encre-noire bg-[var(--color-cordel-vert)] text-white hover:brightness-105 cursor-pointer shadow-[1.5px_1.5px_0px_0px_#181716] flex items-center justify-center truncate">
-              ✏️ Gérer
+              ✏️ {t('eventCommissionsUi.cardManageBtn')}
             </button>
           )}
         </div>

@@ -32,7 +32,7 @@ export default function CommissionHubHeader({
           <div className="flex flex-col min-w-0 flex-1">
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
               <h2 className="text-xs sm:text-base font-black uppercase tracking-wide truncate">
-                Tour de Contrôle — {event?.title || event?.titre || 'Événement'}
+                {t('eventCommissionsUi.hubTitlePrefix')} {event?.title || event?.titre || t('eventCommissionsUi.eventFallback')}
               </h2>
               {countdownText && (
                 <span className="px-2 py-0.5 rounded text-[9.5px] sm:text-[10px] font-black border border-[var(--theme-border)] bg-[var(--color-cordel-ocre)] text-white shrink-0">
@@ -46,7 +46,7 @@ export default function CommissionHubHeader({
               )}
             </div>
             <p className="text-[9.5px] sm:text-[10px] opacity-70 truncate">
-              Coordination générale des chantiers et des commissions associatives
+              {t('eventCommissionsUi.hubSubtitle')}
             </p>
           </div>
         </div>
@@ -67,12 +67,12 @@ export default function CommissionHubHeader({
         )}
         {canDepositVaral && (
           <button type="button" onClick={onOpenVaralDeposit} className="flex-1 sm:flex-initial px-3 py-1.5 font-black text-xs rounded border border-[var(--theme-border)] bg-[var(--color-cordel-ocre)] text-white hover:opacity-90 shadow-xs flex items-center justify-center gap-1 cursor-pointer">
-            <span>📜 Présenter / Ajouter au Varal</span>
+            <span>📜 {t('eventCommissionsUi.hubAddVaralBtn')}</span>
           </button>
         )}
         {canCreate && (
           <button type="button" onClick={onOpenCreate} className="flex-1 sm:flex-initial px-3 py-1.5 font-black text-xs rounded border border-[var(--theme-border)] bg-[var(--color-cordel-vert)] text-white hover:opacity-90 shadow-xs flex items-center justify-center gap-1 cursor-pointer">
-            <span>+</span><span>Nouvelle commission</span>
+            <span>+</span><span>{t('eventCommissionsUi.hubNewCommissionBtn')}</span>
           </button>
         )}
         <button type="button" onClick={onClose} className="hidden sm:flex w-8 h-8 rounded border border-[var(--theme-border)] bg-[var(--theme-input-bg)] items-center justify-center font-black text-sm shrink-0 cursor-pointer">✕</button>

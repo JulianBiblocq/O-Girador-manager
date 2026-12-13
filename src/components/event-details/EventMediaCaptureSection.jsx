@@ -15,17 +15,17 @@ import { publishRehearsalVideoToQuilombo } from '../../services/quilomboForumSer
 import EcoVideoCaptureModal from '../forum/video/EcoVideoCaptureModal';
 import { useTranslation } from '../LanguageContext';
 
-function formatShortEventDate(rawDate) {
+function formatShortEventDate(rawDate, dateLocale) {
   if (!rawDate) return '';
   const d = new Date(rawDate);
   if (Number.isNaN(d.getTime())) return String(rawDate).slice(0, 10);
-  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return d.toLocaleDateString(dateLocale, { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 export default function EventMediaCaptureSection({
   event, groupId = '', user = null, profileData = null, pupitresList = [], linkedInstruments = [], onToastMessage = null
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [pinnedFeedback, setPinnedFeedback] = useState('');
 
@@ -45,7 +45,7 @@ export default function EventMediaCaptureSection({
   if (!event || (!showQuilomboCapture && !youtubeMedia)) return null;
 
   const effectiveGroupId = event.groupId || groupId || profileData?.groupId || '';
-  const shortDate = formatShortEventDate(event.date || event.dateDebut);
+  const shortDate = formatShortEventDate(event.date || event.dateDebut, locale === 'pt' ? 'pt-BR' : 'fr-FR');
   const baseEventTitle = event.titre || event.title || t('quilombo.rehearsalFallbackTitle');
   const defaultVideoTitle = shortDate ? `${baseEventTitle} — ${shortDate}` : baseEventTitle;
 
@@ -75,7 +75,7 @@ export default function EventMediaCaptureSection({
         </div>
         {youtubeMedia && (
           <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--color-cordel-vert)] text-white border border-encre-noire">
-            {youtubeMedia.isPlaylistOnly ? '📑 Playlist YouTube' : '🎬 Vidéo YouTube'}
+            {youtubeMedia.isPlaylistOnly ? t('agendaUi.youtubePlaylistBadge') : t('agendaUi.youtubeVideoBadge')}
           </span>
         )}
       </div>

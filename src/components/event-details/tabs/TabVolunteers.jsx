@@ -52,8 +52,8 @@ export default function TabVolunteers({
   const shiftsById = useMemo(() => Object.fromEntries(consolidatedShifts.map((s) => [s.id, s])), [consolidatedShifts]);
   const commissionFilters = useMemo(() => {
     const map = new Map();
-    (commissions || []).forEach((c) => { if (c?.id) map.set(c.id, { id: c.id, label: `${c.icone || '📋'} ${c.titre || 'Commission'}` }); });
-    consolidatedShifts.forEach((s) => { if (s.commissionId && !map.has(s.commissionId)) map.set(s.commissionId, { id: s.commissionId, label: `📋 ${s.commissionTitre || 'Commission'}` }); });
+    (commissions || []).forEach((c) => { if (c?.id) map.set(c.id, { id: c.id, label: `${c.icone || '📋'} ${c.titre || tr('eventDetailsUi.commissionFallback')}` }); });
+    consolidatedShifts.forEach((s) => { if (s.commissionId && !map.has(s.commissionId)) map.set(s.commissionId, { id: s.commissionId, label: `📋 ${s.commissionTitre || tr('eventDetailsUi.commissionFallback')}` }); });
     return Array.from(map.values()).filter((cf) => consolidatedShifts.some((s) => s.commissionId === cf.id));
   }, [commissions, consolidatedShifts]);
 

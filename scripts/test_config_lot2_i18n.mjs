@@ -83,7 +83,6 @@ const TARGET_FILES = [
   // 2. Configuration Métier : Communication, E-mails & Relances
   'src/components/association-settings/TabDocuments.jsx',
   'src/components/association-settings/TabAutomations.jsx',
-  'src/components/association-settings/blocks/SequenceurLinkBlock.jsx',
   'src/components/association-settings/TabConfigComms.jsx'
 ];
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Écran d'information sobre affiché aux membres archivés ou suspendus.
@@ -8,6 +9,7 @@ import CordelButton from '../CordelButton';
  * tout en fournissant les instructions et le bouton de déconnexion.
  */
 export default function ArchivedAccountScreen({ profileData, branding, onSignOut }) {
+  const { t } = useTranslation();
   const logoSrc = branding?.logoUrl || '/og-girador-frame.svg';
 
   return (
@@ -17,7 +19,7 @@ export default function ArchivedAccountScreen({ profileData, branding, onSignOut
         {logoSrc && (
           <img
             src={logoSrc}
-            alt="Logo Association"
+            alt={t('authScreens.archived.logoAlt')}
             className="max-w-xs max-h-28 object-contain w-auto h-auto mb-1 select-none"
           />
         )}
@@ -30,7 +32,7 @@ export default function ArchivedAccountScreen({ profileData, branding, onSignOut
 
           <div className="flex flex-col gap-1.5 text-center">
             <h2 className="font-black text-lg sm:text-xl uppercase tracking-wider text-cordel-wood">
-              Compte actuellement archivé
+              {t('authScreens.archived.title')}
             </h2>
             {profileData?.prenom && (
               <p className="text-xs font-bold text-cordel-master-dark">
@@ -41,9 +43,7 @@ export default function ArchivedAccountScreen({ profileData, branding, onSignOut
 
           {/* Message officiel */}
           <div className="p-4 bg-stone-100/90 dark:bg-stone-900/30 border-2 border-dashed border-cordel-master-dark/20 rounded-[6px_10px_8px_12px] text-xs text-cordel-master-dark font-medium leading-relaxed text-left w-full">
-            <p>
-              Ton accès à l'espace membre de l'association est suspendu pour la saison en cours. Si tu souhaites réintégrer la troupe ou s'il s'agit d'une erreur, contacte directement le bureau ou le Mestre.
-            </p>
+            <p>{t('authScreens.archived.message')}</p>
           </div>
 
           {/* Bouton de déconnexion */}
@@ -54,13 +54,13 @@ export default function ArchivedAccountScreen({ profileData, branding, onSignOut
               onClick={onSignOut}
               className="w-full py-3 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-[2px_2px_0px_0px_#181716]"
             >
-              🚪 Se déconnecter
+              🚪 {t('authScreens.archived.signOutBtn')}
             </CordelButton>
           </div>
         </CordelCard>
 
         <p className="text-[10px] text-cordel-master-dark/60 font-semibold uppercase tracking-widest">
-          O Girador Manager • Espace Membre
+          {t('authScreens.archived.footer')}
         </p>
       </div>
     </div>

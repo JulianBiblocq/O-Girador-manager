@@ -8,6 +8,7 @@
 
 import React, { useState, useEffect } from 'react';
 import CordelButton from '../CordelButton';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * @param {boolean} isOpen Indique si la modale est visible
@@ -29,6 +30,7 @@ export default function LateRegistrationModal({
   includesPercussion = true,
   submitting = false
 }) {
+  const { t } = useTranslation();
   const [message, setMessage] = useState('');
   const [instrument, setInstrument] = useState(defaultInstrument || 'Autre');
 
@@ -85,7 +87,7 @@ export default function LateRegistrationModal({
             </span>
             <div className="flex flex-col">
               <h3 id="late-reg-modal-title" className="text-sm font-black uppercase tracking-wider text-cordel-wood">
-                Demande de place de dernière minute
+                {t('agendaUi.lateRegTitle')}
               </h3>
               {eventName && (
                 <span className="text-[11px] font-bold text-cordel-master-dark/80 truncate max-w-[280px]">
@@ -99,7 +101,7 @@ export default function LateRegistrationModal({
             onClick={onClose}
             disabled={submitting}
             className="text-stone-500 hover:text-encre-noire p-1 text-sm font-black cursor-pointer transition-colors"
-            title="Fermer"
+            title={t('common.close')}
           >
             ✕
           </button>
@@ -108,8 +110,7 @@ export default function LateRegistrationModal({
         {/* Message d'information bienveillant */}
         <div className="p-3 bg-emerald-500/10 dark:bg-emerald-950/20 border-2 border-dashed border-[#2d6a4f]/30 rounded-[6px_8px_6px_8px] text-xs leading-relaxed text-encre-noire">
           <p className="font-medium">
-            Les inscriptions sont closes et les pupitres sont en cours de calage.
-            Tu peux faire une demande pour voir s'il reste une place disponible ou s'il y a eu un désistement.
+            {t('agendaUi.lateRegNotice')}
           </p>
         </div>
 
@@ -119,7 +120,7 @@ export default function LateRegistrationModal({
           {includesPercussion && instrumentsDisponibles.length > 0 && (
             <div className="flex flex-col gap-1">
               <label htmlFor="late-reg-instrument" className="text-[11px] font-black uppercase tracking-wide text-cordel-wood">
-                Pupitre / Instrument souhaité :
+                {t('agendaUi.lateRegInstrumentLabel')}
               </label>
               <select
                 id="late-reg-instrument"
@@ -140,7 +141,7 @@ export default function LateRegistrationModal({
           {/* Message libre pour l'organisation */}
           <div className="flex flex-col gap-1">
             <label htmlFor="late-reg-message" className="text-[11px] font-black uppercase tracking-wide text-cordel-wood">
-              Ton message pour l'organisation (disponibilité, instrument, transport...) :
+              {t('agendaUi.lateRegMessageLabel')}
             </label>
             <textarea
               id="late-reg-message"
@@ -148,7 +149,7 @@ export default function LateRegistrationModal({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               disabled={submitting}
-              placeholder="Ex : Je suis finalement disponible, j'ai mon alfaia et je peux covoiturer si besoin..."
+              placeholder={t('agendaUi.lateRegMessagePlaceholder')}
               className="w-full text-xs font-semibold p-2.5 rounded-[4px_6px_5px_4px] bg-cordel-bg-light border-2 border-encre-noire/40 focus:border-encre-noire outline-none resize-none leading-relaxed text-encre-noire"
             />
           </div>
@@ -161,7 +162,7 @@ export default function LateRegistrationModal({
               disabled={submitting}
               className="px-3.5 py-2 text-xs font-bold text-encre-noire/75 hover:text-encre-noire hover:bg-black/5 rounded cursor-pointer transition-colors"
             >
-              Fermer
+              {t('common.close')}
             </button>
             <CordelButton
               type="submit"
@@ -170,7 +171,7 @@ export default function LateRegistrationModal({
               disabled={submitting}
               className="px-4 py-2 text-xs font-black uppercase tracking-wider"
             >
-              {submitting ? "Envoi..." : "Envoyer ma demande de place"}
+              {submitting ? t('agendaUi.lateRegSending') : t('agendaUi.lateRegSubmitBtn')}
             </CordelButton>
           </div>
         </form>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import { canonicalizeGroupId } from '../../utils/tenantUtils';
 import { isMemberArchived } from '../../utils/memberUtils';
 
@@ -21,7 +22,7 @@ export default function VolunteerReferentsSelector({
   const selectedIds = useMemo(() => (Array.isArray(value) ? value.filter(Boolean).slice(0, 2) : []), [value]);
 
   useEffect(() => {
-    if (allUsers.length > 0 || !groupId) return undefined;
+    if (allUsers.length > 0 || !groupId || (!auth?.currentUser?.uid && !isDemoMode())) return undefined;
     let active = true;
     const cleanGroup = canonicalizeGroupId(groupId) || String(groupId).trim();
     if (!cleanGroup) return undefined;
@@ -74,7 +75,7 @@ export default function VolunteerReferentsSelector({
             return (
               <span key={uid} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--color-cordel-vert)] text-white text-[10.5px] font-bold border border-[var(--theme-border)]">
                 <span>🤝 {m?.label || uid}{m?.phone ? ` (${m.phone})` : ''}</span>
-                <button type="button" disabled={saving} onClick={() => handleRemove(uid)} className="font-black cursor-pointer ml-0.5" title="Retirer">×</button>
+                <button type="button" disabled={saving} onClick={() => handleRemove(uid)} className="font-black cursor-pointer ml-0.5" title={t('agendaUi.removePieceBtn')}>×</button>
               </span>
             );
           })}

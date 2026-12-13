@@ -56,7 +56,8 @@ console.log('\n▶️ Test 4 : Contrôle statique de App.jsx (Routage et sécuri
 const appContent = fs.readFileSync(path.resolve('src/App.jsx'), 'utf-8');
 assert('Import paresseux de MemberRepertoireView', appContent.includes('MemberRepertoireView = lazyWithRetry'));
 assert('Onglet repertoire déclaré dans POLES_CONFIG', appContent.includes("id: 'repertoire'") && appContent.includes("labelKey: 'tabRepertoire'"));
-assert('Règle de visibilité isModuleEnabled pour repertoire', appContent.includes("tabId === 'repertoire'"));
+const moduleAccessContent = fs.readFileSync(path.resolve('src/utils/moduleAccessUtils.js'), 'utf-8');
+assert('Règle de visibilité isModuleEnabled pour repertoire', moduleAccessContent.includes("tabId === 'repertoire'"));
 assert('Navigation handleNavigateToView pour repertoire', appContent.includes("case 'repertoire':"));
 assert('Rendu conditionnel currentTab === repertoire', appContent.includes("currentTab === 'repertoire'"));
 

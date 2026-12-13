@@ -5,12 +5,16 @@ import XiloAvatar from '../XiloAvatar';
 import Tooltip from '../Tooltip';
 import { XiloMegaphone } from '../XiloIcons';
 import { useInstrumentColor } from '../../hooks/useInstrumentColor';
-import EventTransportSelector from './EventTransportSelector';
+import EventRsvpTransportBlock from './EventRsvpTransportBlock';
 import RSVPAccordionSection from './RSVPAccordionSection';
+import { getUniverseDefaultInstruments } from '../../constants/universeDefaults';
+import { resolveBulkyUniverseId } from '../../utils/carpoolBulkyUtils';
 import { getInstrumentIconPath } from '../../utils/instrumentUtils';
 import LateCancellationModal from '../agenda/LateCancellationModal';
 import LateRegistrationModal from '../agenda/LateRegistrationModal';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
+import EventRsvpAdminForms from './EventRsvpAdminForms';
 import { checkRegistrationDeadlinePassed } from '../../hooks/useEventRSVP';
 import { resolveParticipantInstrument } from '../../utils/tagUtils';
 
@@ -25,14 +29,24 @@ export default function EventRSVPSection({
   handleRequestRegistrationChange, handleCancelRegistrationChangeRequest, handleProcessRegistrationChangeRequest,
   handleLateCancellation, handleLateRegistration, handleCancelLateRegistration, _isRegistrationDeadlinePassed, t,
   agendaRequireInstrument = false, agendaEnableMaybeStatus = true, handleAddInviteExterne, handleRemoveInviteExterne,
-  instrumentsDisponibles = ["Alfaia", "Caixa", "Tarol", "Gonguê", "Agbê", "Mineiro", "Timbal", "Chant", "Danse"],
+  instrumentsDisponibles,
   besoinTransportInstrument = false, setBesoinTransportInstrument, enableCarpool = true, _dependents = [],
   familyMembers = [], familyResponses = {}, handleToggleFamilyMemberSelection, handleFamilyMemberStatusChange,
-  handleFamilyMemberInstrumentChange, handleFamilySave, handleAddToGoogleCalendar, handleDownloadIcs, mode
+  handleFamilyMemberInstrumentChange, handleFamilySave, handleAddToGoogleCalendar, handleDownloadIcs, mode,
+  universeId
 }) {
-  const { t: contextT } = useTranslation();
+  const { t: contextT, locale } = useTranslation();
   const tr = typeof t === 'function' ? t : contextT;
+  const dateLocale = locale === 'pt' ? 'pt-BR' : 'fr-FR';
+  const { leaderLabel } = useTerminologyContext();
   const { getColorForInstrument } = useInstrumentColor(profileData?.groupId);
+  const currentUniverse = resolveBulkyUniverseId(universeId, event?.universeId, event?.universe, profileData?.universe);
+  const effectiveInstruments = useMemo(
+    () => (Array.isArray(instrumentsDisponibles) && instrumentsDisponibles.length > 0
+      ? instrumentsDisponibles
+      : getUniverseDefaultInstruments(currentUniverse)),
+    [instrumentsDisponibles, currentUniverse]
+  );
 
   const [isInviteFormOpen, setIsInviteFormOpen] = useState(false);
   const [inviteNom, setInviteNom] = useState('');
@@ -139,10 +153,10 @@ export default function EventRSVPSection({
 
   // Initialiser guest instrument to first option when list is loaded
   React.useEffect(() => {
-    if (instrumentsDisponibles && instrumentsDisponibles.length > 0 && !inviteInstrument) {
-      setInviteInstrument(instrumentsDisponibles[0]);
+    if (effectiveInstruments && effectiveInstruments.length > 0 && !inviteInstrument) {
+      setInviteInstrument(effectiveInstruments[0]);
     }
-  }, [instrumentsDisponibles, inviteInstrument]);
+  }, [effectiveInstruments, inviteInstrument]);
 
   const onSubmitInvite = async (e) => {
     if (e) e.preventDefault();
@@ -167,10 +181,10 @@ export default function EventRSVPSection({
         <div className="flex flex-col gap-4">
           <CordelCard variant="default" useExtremeBorder={false} className="flex flex-col gap-2 text-center py-5 px-4">
             <h4 className="font-bold text-xs uppercase tracking-wider text-cordel-wood flex items-center justify-center gap-2">
-              <XiloMegaphone size={14} className="text-cordel-wood" /> Événement à titre informatif
+              <XiloMegaphone size={14} className="text-cordel-wood" /> {tr('eventRsvpUi.informativeTitle')}
             </h4>
             <p className="text-xs text-cordel-master-dark/80 font-medium leading-relaxed">
-              Cet événement est publié à titre d'information. Aucune réponse de présence (Présent / Absent) n'est demandée.
+              {tr('eventRsvpUi.informativeDesc')}
             </p>
           </CordelCard>
 
@@ -181,7 +195,7 @@ export default function EventRSVPSection({
               onClick={() => setIsCalendarMenuOpen(!isCalendarMenuOpen)}
               className="w-full py-3 text-xs font-bold uppercase tracking-wider bg-cordel-bg-light text-encre-noire border-2 border-encre-noire rounded-[8px_12px_9px_11px] shadow-[2.5px_2.5px_0px_0px_#181716] hover:bg-cordel-hover active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:scale-[1.01] transition-all flex items-center justify-center gap-1.5 cursor-pointer h-full min-h-[46px]"
             >
-              📅 Ajouter à mon agenda
+              📅 {tr('agenda.btnAddToCalendar')}
             </button>
             
             {isCalendarMenuOpen && (
@@ -199,7 +213,7 @@ export default function EventRSVPSection({
                      }}
                      className="w-full px-4 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-cordel-hover cursor-pointer text-left"
                   >
-                    Google Calendar
+                    {tr('eventDetailsUi.googleCalendarLabel')}
                   </button>
                   <button
                      type="button"
@@ -224,17 +238,17 @@ export default function EventRSVPSection({
             </h4>
             {existingResponse && (
               <div className="text-xs font-bold text-encre-noire mb-1 text-left flex items-center gap-1.5 flex-wrap">
-                <span>Votre réponse enregistrée :</span>
+                <span>{tr('eventRsvpUi.savedResponseLabel')}</span>
                 <span className={`px-2 py-0.5 rounded text-[10px] uppercase font-black ${
                   existingResponse.status === 'present' ? 'bg-[var(--color-cordel-vert)] text-white' :
                   existingResponse.status === 'absent' ? 'bg-cordel-wood text-white' :
                   existingResponse.status === 'confirm' ? 'bg-orange-500 text-white' :
                   existingResponse.status === 'en_attente_tardive' ? 'bg-[var(--color-cordel-ocre)] text-white' : 'bg-neutral-200'
                 }`}>{
-                  existingResponse.status === 'present' ? (tr('agenda.present') || 'Présent') :
-                  existingResponse.status === 'absent' ? (tr('agenda.absent') || 'Absent') :
-                  existingResponse.status === 'confirm' ? (tr('agenda.confirm') || 'À confirmer') :
-                  existingResponse.status === 'en_attente_tardive' ? (tr('agenda.waitingResponse') || 'Demande tardive en attente') :
+                  existingResponse.status === 'present' ? tr('agenda.present') :
+                  existingResponse.status === 'absent' ? tr('agenda.absent') :
+                  existingResponse.status === 'confirm' ? tr('agenda.confirm') :
+                  existingResponse.status === 'en_attente_tardive' ? tr('agenda.waitingResponse') :
                   existingResponse.status
                 }</span>
                 {existingResponse.instrumentChoisi && (
@@ -243,7 +257,7 @@ export default function EventRSVPSection({
               </div>
             )}
             <div className="text-xs font-extrabold text-amber-800 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 p-3.5 rounded-[6px_10px_8px_12px] border-2 border-dashed border-amber-600/30 flex flex-col items-center justify-center gap-1 leading-relaxed">
-              <span>{t('eventDetails.registrationClosed') || "🔒 Les inscriptions pour cet événement sont closes."}</span>
+              <span>{tr('eventDetails.registrationClosed')}</span>
             </div>
 
             {/* Sas bienveillant : Inscription ou Désistement tardif */}
@@ -251,7 +265,7 @@ export default function EventRSVPSection({
               <div className="text-xs font-bold text-encre-noire bg-amber-50/90 dark:bg-amber-950/30 p-3.5 rounded-[6px_10px_8px_12px] border-2 border-dashed border-[var(--color-cordel-ocre)] flex flex-col gap-2.5 text-left">
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--color-cordel-ocre)] uppercase tracking-wider font-extrabold text-[11px] flex items-center gap-1.5">
-                    <span>⏳</span> Demande de place de dernière minute en attente
+                    <span>⏳</span> {tr('eventRsvpUi.latePendingTitle')}
                   </span>
                   {handleCancelLateRegistration && (
                     <button
@@ -260,16 +274,16 @@ export default function EventRSVPSection({
                       disabled={submittingLateAction}
                       className="text-cordel-wood underline hover:opacity-80 text-[10px] font-bold cursor-pointer"
                     >
-                      Annuler ma demande
+                      {tr('eventRsvpUi.cancelMyRequestBtn')}
                     </button>
                   )}
                 </div>
                 <p className="text-[11px] text-cordel-master-dark/85 leading-relaxed font-normal">
-                  Votre demande de place a bien été transmise aux organisateurs et au Mestre. Vous recevrez une alerte dès son arbitrage en régie.
+                  {tr('eventRsvpUi.latePendingDesc', { leader: leaderLabel })}
                 </p>
                 {existingResponse.instrumentChoisi && (
                   <p className="text-[11px] font-semibold text-encre-noire">
-                    Pupitre / Instrument souhaité : <strong className="text-cordel-wood">{existingResponse.instrumentChoisi}</strong>
+                    {tr('agendaUi.lateRegInstrumentLabel')} <strong className="text-cordel-wood">{existingResponse.instrumentChoisi}</strong>
                   </p>
                 )}
                 {existingResponse.message && (
@@ -282,7 +296,7 @@ export default function EventRSVPSection({
               /* Cas 1 : Le membre est inscrit Présent mais doit se désister après la date limite */
               <div className="flex flex-col gap-2.5 text-left bg-stone-50 dark:bg-stone-900/40 p-3.5 rounded-[6px_10px_8px_12px] border border-encre-noire/15">
                 <p className="text-[11px] text-cordel-master-dark/85 leading-relaxed">
-                  Vous êtes actuellement inscrit(e) parmi les membres présents pour cette sortie. Un imprévu ? Vous pouvez signaler votre désistement avec un mot pour l'organisation.
+                  {tr('eventRsvpUi.lateCancelCardDesc')}
                 </p>
                 <CordelButton
                   type="button"
@@ -290,7 +304,7 @@ export default function EventRSVPSection({
                   onClick={() => setIsLateCancellationOpen(true)}
                   className="w-full py-2.5 font-bold uppercase tracking-wider text-xs flex items-center justify-center gap-2 cursor-pointer mt-1"
                 >
-                  <span>⚠️</span> Signaler un désistement tardif
+                  <span>⚠️</span> {tr('eventRsvpUi.lateCancelCardBtn')}
                 </CordelButton>
               </div>
             ) : (
@@ -298,11 +312,11 @@ export default function EventRSVPSection({
               <div className="flex flex-col gap-2.5 text-left bg-stone-50 dark:bg-stone-900/40 p-3.5 rounded-[6px_10px_8px_12px] border border-encre-noire/15">
                 {existingResponse?.motifAnnulationTardive && (
                   <div className="text-[11px] italic text-cordel-wood bg-red-50 dark:bg-red-950/20 p-2 rounded border border-dashed border-cordel-wood/30">
-                    Désistement précédent : « {existingResponse.motifAnnulationTardive} »
+                    {tr('eventRsvpUi.previousCancelReason', { reason: existingResponse.motifAnnulationTardive })}
                   </div>
                 )}
                 <p className="text-[11px] text-cordel-master-dark/85 leading-relaxed">
-                  Les pupitres sont en cours de calage, mais vous pouvez déposer une demande pour voir s'il reste une place disponible ou s'il y a eu un désistement.
+                  {tr('eventRsvpUi.lateRegCardDesc')}
                 </p>
                 <CordelButton
                   type="button"
@@ -310,7 +324,7 @@ export default function EventRSVPSection({
                   onClick={() => setIsLateRegistrationOpen(true)}
                   className="w-full py-2.5 font-bold uppercase tracking-wider text-xs flex items-center justify-center gap-2 cursor-pointer mt-1"
                 >
-                  <span>📩</span> Demander une place de dernière minute
+                  <span>📩</span> {tr('eventRsvpUi.lateRegCardBtn')}
                 </CordelButton>
               </div>
             )}
@@ -320,7 +334,7 @@ export default function EventRSVPSection({
               <div className="text-xs font-bold text-encre-noire bg-amber-50/90 dark:bg-amber-950/30 p-3 rounded-[6px_10px_8px_12px] border-2 border-dashed border-[var(--color-cordel-ocre)] flex flex-col gap-2 text-left">
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--color-cordel-ocre)] uppercase tracking-wider font-extrabold text-[10px] flex items-center gap-1">
-                    <span>⏳</span> {tr('agenda.waitingResponse') || "Demande en attente de réponse du bureau"}
+                    <span>⏳</span> {tr('agenda.waitingResponse')}
                   </span>
                   {handleCancelRegistrationChangeRequest && (
                     <button
@@ -328,12 +342,12 @@ export default function EventRSVPSection({
                       onClick={() => handleCancelRegistrationChangeRequest(userPendingRequest.id)}
                       className="text-cordel-wood underline hover:opacity-80 text-[10px] font-semibold cursor-pointer"
                     >
-                      Annuler
+                      {tr('common.cancel')}
                     </button>
                   )}
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  Passage demandé : <strong className="uppercase">{userPendingRequest.requestedStatus === 'present' ? `✅ ${tr('agenda.present') || 'Présent'}` : `❌ ${tr('agenda.absent') || 'Absent'}`}</strong>
+                  {tr('eventRsvpUi.requestedChangePrefix')} <strong className="uppercase">{userPendingRequest.requestedStatus === 'present' ? `✅ ${tr('agenda.present')}` : `❌ ${tr('agenda.absent')}`}</strong>
                   {userPendingRequest.instrumentChoisi && <span className="ml-1">({userPendingRequest.instrumentChoisi})</span>}
                 </p>
                 {userPendingRequest.message && (
@@ -352,7 +366,7 @@ export default function EventRSVPSection({
               onClick={() => setIsCalendarMenuOpen(!isCalendarMenuOpen)}
               className="w-full py-3 text-xs font-bold uppercase tracking-wider bg-cordel-bg-light text-encre-noire border-2 border-encre-noire rounded-[8px_12px_9px_11px] shadow-[2.5px_2.5px_0px_0px_#181716] hover:bg-cordel-hover active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:scale-[1.01] transition-all flex items-center justify-center gap-1.5 cursor-pointer h-full min-h-[46px]"
             >
-              📅 Ajouter à mon agenda
+              📅 {tr('agenda.btnAddToCalendar')}
             </button>
             
             {isCalendarMenuOpen && (
@@ -370,7 +384,7 @@ export default function EventRSVPSection({
                      }}
                      className="w-full px-4 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-cordel-hover cursor-pointer text-left"
                   >
-                     🔵 Google Agenda
+                     🔵 {tr('eventDetailsUi.googleCalendarLabel')}
                   </button>
                   <div className="border-t border-dashed border-encre-noire/15 my-0.5" />
                   <button
@@ -412,8 +426,8 @@ export default function EventRSVPSection({
                       : existingResponse.status === 'absent'
                       ? `✕ ${tr('agenda.absent') || 'Absent'}`
                       : existingResponse.status === 'pending_reconfirm'
-                      ? '🥁 À re-confirmer'
-                      : `⏳ ${tr('agenda.confirm') || 'À confirmer'}`}
+                      ? `🥁 ${tr('agendaUi.pendingReconfirmBadge')}`
+                      : `⏳ ${tr('agenda.confirm')}`}
                   </span>
                   {existingResponse.instrumentChoisi && (
                     <span className="text-[10px] font-semibold text-cordel-master-dark/80">
@@ -429,14 +443,14 @@ export default function EventRSVPSection({
               <div className="flex flex-col gap-3 p-3 bg-cordel-bg-light/80 border-2 border-dashed border-cordel-master-dark/30 rounded-[6px_10px_8px_12px]">
                 <div className="flex items-center justify-between">
                   <h5 className="font-extrabold text-[11px] uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
-                    <span>👨‍👩‍👧‍👦</span> Inscription Famille (Comptes rattachés)
+                    <span>👨‍👩‍👧‍👦</span> {tr('eventRsvpUi.familyRsvpTitle')}
                   </h5>
                 </div>
 
                 <div className="flex flex-col gap-2.5">
                   {familyMembers.map((m) => {
                     const mResp = familyResponses[m.id] || { selected: false, status: 'absent', instrumentChoisi: 'Autre' };
-                    const mName = m.isParent ? `${m.prenom} ${m.nom} (Moi)` : `${m.prenom} ${m.nom}`;
+                    const mName = m.isParent ? `${m.prenom} ${m.nom} (${tr('eventRsvpUi.meSuffix')})` : `${m.prenom} ${m.nom}`;
                     const isChecked = mResp.selected;
 
                     const mMusicLevel = m.niveauMusique || m.niveau || 'aucun';
@@ -499,7 +513,7 @@ export default function EventRSVPSection({
                         {/* Instrument Selector for Family Member (conditionné à includesPercussion) */}
                         {mResp.status !== 'absent' && (event.includesPercussion !== false) && (
                           <div className="flex items-center gap-2 pl-6 text-[10px] select-none">
-                            <span className="font-bold text-cordel-master-dark">Instrument :</span>
+                            <span className="font-bold text-cordel-master-dark">{tr('eventRsvpUi.instrumentLabel')}</span>
                             <select
                               value={mResp.instrumentChoisi || m.instrument || 'Autre'}
                               onChange={(e) => handleFamilyMemberInstrumentChange && handleFamilyMemberInstrumentChange(m.id, e.target.value)}
@@ -513,14 +527,14 @@ export default function EventRSVPSection({
                                     let label = inst;
                                     if (isPolyvalent) {
                                        if (inst.toLowerCase() === 'danse') {
-                                           label = "💃 Danse";
+                                           label = `💃 ${tr('agendaFilter.dance')}`;
                                        } else {
-                                           label = `🥁 Percussion : ${label}`;
+                                           label = `🥁 ${tr('agendaFilter.percussion')} : ${label}`;
                                        }
                                     }
                                     return <option key={inst} value={inst}>{label}</option>;
                                   })
-                                : (instrumentsDisponibles || []).map((inst) => (
+                                : effectiveInstruments.map((inst) => (
                                     <option key={inst} value={inst}>{inst}</option>
                                   ))}
                             </select>
@@ -538,7 +552,7 @@ export default function EventRSVPSection({
                   disabled={saving || event.status === 'annule'}
                   className="w-full mt-1 py-2 font-extrabold uppercase tracking-wider text-xs flex items-center justify-center gap-1.5"
                 >
-                  💾 {saving ? "Enregistrement..." : "Valider l'inscription de la famille"}
+                  💾 {saving ? tr('common.saving') : tr('eventRsvpUi.validateFamilyBtn')}
                 </CordelButton>
               </div>
             )}
@@ -596,33 +610,33 @@ export default function EventRSVPSection({
             {/* Cancellation warning message */}
             {event.status === 'annule' && (
               <div className="text-[11px] font-extrabold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/20 p-2.5 rounded border border-dashed border-red-500/30 flex items-center justify-center gap-1.5 mt-1 select-none">
-                🚫 Les inscriptions sont fermées car cet événement a été annulé.
+                🚫 {tr('eventRsvpUi.cancelledClosedNotice')}
               </div>
             )}
 
             {/* Restriction warning message */}
             {(isMusicLevelRestricted || isPrestationRestricted) && (
               <div className="text-[11px] font-extrabold text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/20 p-3 rounded border border-dashed border-amber-600/30 flex items-center justify-center gap-1.5 mt-1 select-none text-center leading-relaxed">
-                🔒 Inscription restreinte. Rendez-vous dans la section 'Discussions et questions logistiques' en bas de page pour échanger avec l'organisation.
+                🔒 {tr('eventRsvpUi.restrictedContactNotice')}
               </div>
             )}
 
             {/* Dance restriction warning message */}
             {isDanceLevelRestricted && (
               <div className="text-[11px] font-extrabold text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/20 p-3 rounded border border-dashed border-amber-600/30 flex items-center justify-center gap-1.5 mt-1 select-none text-center leading-relaxed">
-                🚫 {tr('agenda.reservedConfirmedNotice') || "Ce créneau horaire ou cet événement est réservé aux niveaux confirmés."}
+                🚫 {tr('agenda.reservedConfirmedNotice')}
               </div>
             )}
 
             {/* Validation pending / refused warning message */}
             {existingResponse?.status === 'pending' && (
               <div className="text-[11px] font-extrabold text-yellow-700 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-950/20 p-2.5 rounded border border-dashed border-yellow-500/30 flex items-center justify-center gap-1.5 mt-1 select-none">
-                ⏳ Votre inscription est en attente de validation par l'administrateur.
+                ⏳ {tr('eventRsvpUi.pendingAdminValidation')}
               </div>
             )}
             {existingResponse?.status === 'refused' && (
               <div className="text-[11px] font-extrabold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/20 p-2.5 rounded border border-dashed border-red-500/30 flex items-center justify-center gap-1.5 mt-1 select-none">
-                🚫 Votre inscription a été refusée par l'administrateur.
+                🚫 {tr('eventRsvpUi.refusedAdminNotice')}
               </div>
             )}
 
@@ -633,16 +647,16 @@ export default function EventRSVPSection({
                 {/* Choice of Instrument for Polyvalents or locked notice */}
                 <div className="flex flex-col gap-2">
                   <h4 className="font-bold text-xs uppercase tracking-wider text-cordel-wood">
-                    {tr('agenda.instrumentChoiceTitle') || "Choix d'Instrument"}
+                    {tr('agenda.instrumentChoiceTitle')}
                   </h4>
                   {isInstrumentLocked ? (
                     <div className="text-[11px] font-extrabold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/20 p-2.5 rounded border border-dashed border-blue-500/30 flex items-center justify-center gap-1.5 select-none leading-relaxed">
-                      Le Mestre a défini ton instrument pour cette date : {instrumentChoisi}
+                      {tr('eventRsvpUi.leaderAssignedInstrument', { leader: leaderLabel, instrument: instrumentChoisi })}
                     </div>
                   ) : (
                     <div className="flex flex-col gap-1 text-left">
                       <label className="text-[9px] uppercase font-extrabold tracking-wider text-cordel-master-dark">
-                        {tr('agenda.instrumentChoiceQuestion') || "Avec quel instrument vas-tu jouer pour cet événement ?"}
+                        {tr('agenda.instrumentChoiceQuestion')}
                       </label>
                       <select
                         value={instrumentChoisi}
@@ -665,9 +679,9 @@ export default function EventRSVPSection({
                             let label = pupitreName ? `${inst} (${pupitreName})` : inst;
                             if (isPolyvalent) {
                                if (inst.toLowerCase() === 'danse') {
-                                   label = "💃 Danse";
+                                   label = `💃 ${tr('agendaFilter.dance')}`;
                                } else {
-                                   label = `🥁 Percussion : ${label}`;
+                                   label = `🥁 ${tr('agendaFilter.percussion')} : ${label}`;
                                }
                             }
                             return (
@@ -686,38 +700,16 @@ export default function EventRSVPSection({
 
             {/* Déplacement & Transport convoi */}
             {status === 'present' && enableCarpool && (
-              <div className="flex flex-col gap-3.5 border-t border-dashed border-cordel-master-dark/20 pt-4 mt-2">
-                <EventTransportSelector 
-                  value={transport}
-                  onChange={(newTransport) => {
-                    handleSave(null, status, { transport: newTransport });
-                  }}
-                  disabled={saving}
-                />
-
-                {/* Option transport d'instrument encombrant (accessible même si autonome) */}
-                <div className="flex flex-col gap-1">
-                  <label className="flex items-start gap-2.5 cursor-pointer select-none p-2.5 rounded border border-dashed border-cordel-master-dark/15 bg-cordel-bg-light/50 hover:bg-cordel-bg-light transition-colors">
-                    <input
-                      type="checkbox"
-                      checked={besoinTransportInstrument}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setBesoinTransportInstrument(checked);
-                        handleSave(null, status, { besoinTransportInstrument: checked });
-                      }}
-                      disabled={saving}
-                      className="w-4 h-4 border border-encre-noire bg-white rounded mt-0.5 shrink-0 accent-cordel-wood"
-                    />
-                    <span className="text-[11px] font-bold text-encre-noire leading-snug">
-                      🥁 {tr('agenda.bulkyInstrumentNotice') || "J'ai besoin qu'on transporte mon Alfaia / instrument encombrant dans le convoi"}
-                      <span className="block text-[9px] font-semibold text-cordel-master-dark/70 mt-0.5">
-                        {tr('agenda.bulkyInstrumentDesc') || "Cochez cette case si vous vous déplacez par vos propres moyens ou cherchez une place mais devez confier un gros fût au convoi."}
-                      </span>
-                    </span>
-                  </label>
-                </div>
-              </div>
+              <EventRsvpTransportBlock
+                transport={transport}
+                saving={saving}
+                besoinTransportInstrument={besoinTransportInstrument}
+                setBesoinTransportInstrument={setBesoinTransportInstrument}
+                handleSave={handleSave}
+                status={status}
+                universeId={currentUniverse}
+                t={tr}
+              />
             )}
           </CordelCard>
 
@@ -743,7 +735,7 @@ export default function EventRSVPSection({
                 onClick={() => setIsCalendarMenuOpen(!isCalendarMenuOpen)}
                 className="w-full py-3 text-xs font-bold uppercase tracking-wider bg-cordel-bg-light text-encre-noire border-2 border-encre-noire rounded-[8px_12px_9px_11px] shadow-[2.5px_2.5px_0px_0px_#181716] hover:bg-cordel-hover active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:scale-[1.01] transition-all flex items-center justify-center gap-1.5 cursor-pointer h-full min-h-[46px]"
               >
-                📅 Ajouter à mon agenda
+                📅 {tr('agenda.btnAddToCalendar')}
               </button>
               
               {isCalendarMenuOpen && (
@@ -761,7 +753,7 @@ export default function EventRSVPSection({
                        }}
                        className="w-full px-4 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-cordel-hover cursor-pointer text-left"
                     >
-                       🔵 Google Agenda
+                       🔵 {tr('eventDetailsUi.googleCalendarLabel')}
                     </button>
                     <div className="border-t border-dashed border-encre-noire/15 my-0.5" />
                     <button
@@ -787,10 +779,10 @@ export default function EventRSVPSection({
   const getDietaryTooltipText = (userObj) => {
     if (!userObj) return null;
     const restrictions = Array.isArray(userObj.dietaryRestrictions) && userObj.dietaryRestrictions.length > 0
-      ? `Régime : ${userObj.dietaryRestrictions.join(', ')}`
+      ? `${tr('agenda.dietLabel')} ${userObj.dietaryRestrictions.join(', ')}`
       : null;
     const allergies = userObj.allergies && userObj.allergies.trim()
-      ? `Allergies : ${userObj.allergies.trim()}`
+      ? `${tr('agenda.allergiesLabel')} ${userObj.allergies.trim()}`
       : null;
     if (!restrictions && !allergies) return null;
     return [restrictions, allergies].filter(Boolean).join(' | ');
@@ -798,7 +790,7 @@ export default function EventRSVPSection({
 
   // Résolution multi-critères fiable et anti-scintillement des informations de chaque participant
   const resolveMemberInfo = (userId, fallbackName = '') => {
-    if (!userId && !fallbackName) return { id: '', prenom: 'Membre', nom: '', instrument: 'Autre' };
+    if (!userId && !fallbackName) return { id: '', prenom: tr('eventDetailsUi.memberFallback'), nom: '', instrument: 'Autre' };
 
     // 1. Profil de l'utilisateur connecté (source de vérité immédiate et stable)
     if (user?.uid && (userId === user.uid || (fallbackName && `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim().toLowerCase() === fallbackName.trim().toLowerCase()))) {
@@ -842,7 +834,7 @@ export default function EventRSVPSection({
         });
       }
       if (u.allergies && u.allergies.trim()) {
-        const name = `${u.prenom || ''} ${u.nom || ''}`.trim() || 'Membre';
+        const name = `${u.prenom || ''} ${u.nom || ''}`.trim() || tr('eventDetailsUi.memberFallback');
         specificAllergies.push(`${name} (${u.allergies.trim()})`);
       }
     });
@@ -878,17 +870,17 @@ export default function EventRSVPSection({
         {isAuthorized && dietarySummary.hasAny && (
           <div className="bg-amber-50/90 dark:bg-amber-950/30 border-2 border-dashed border-amber-500/40 p-2.5 rounded text-left text-xs mb-3 flex flex-col gap-1">
             <div className="flex items-center gap-1.5 font-black text-amber-900 dark:text-amber-300 uppercase text-[11px]">
-              <span>🍽️</span> {tr('agenda.mealsAndDietTitle') || "Logistique repas & spécificités"} ({dietarySummary.totalWithDiet} membre{dietarySummary.totalWithDiet > 1 ? 's' : ''})
+              <span>🍽️</span> {tr('agenda.mealsAndDietTitle')} ({tr('eventRsvpUi.memberCountBadge', { count: dietarySummary.totalWithDiet })})
             </div>
             <div className="text-[11px] text-amber-900 dark:text-amber-200 leading-snug">
               {dietarySummary.restrictionParts.length > 0 && (
                 <span className="font-extrabold mr-3">
-                  {tr('agenda.dietLabel') || "Régimes :"} {dietarySummary.restrictionParts.join(', ')}
+                  {tr('agenda.dietLabel')} {dietarySummary.restrictionParts.join(', ')}
                 </span>
               )}
               {dietarySummary.specificAllergies.length > 0 && (
                 <span className="font-bold text-red-800 dark:text-red-300">
-                  ⚠️ {tr('agenda.allergiesLabel') || "Allergies :"} {dietarySummary.specificAllergies.join(' | ')}
+                  ⚠️ {tr('agenda.allergiesLabel')} {dietarySummary.specificAllergies.join(' | ')}
                 </span>
               )}
             </div>
@@ -900,7 +892,7 @@ export default function EventRSVPSection({
           <div className="flex flex-col gap-2 p-3 bg-amber-50/80 dark:bg-amber-950/30 border-2 border-dashed border-[var(--color-cordel-ocre)]/50 rounded-[6px_10px_8px_12px] text-xs text-left mb-3">
             <div className="flex items-center justify-between">
               <strong className="text-[var(--color-cordel-ocre)] flex items-center gap-1.5 font-bold uppercase tracking-wider text-[11px]">
-                <span>📬</span> Demandes de modification d'inscription reçues ({pendingModificationRequests.length})
+                <span>📬</span> {tr('eventRsvpUi.modRequestsReceivedTitle', { count: pendingModificationRequests.length })}
               </strong>
             </div>
             <div className="flex flex-col gap-2 mt-1">
@@ -911,10 +903,10 @@ export default function EventRSVPSection({
                     <div>
                       <span className="font-bold text-encre-noire text-xs">{req.userName}</span>
                       <div className="text-[10px] text-encre-noire/75">
-                        Souhaite passer à : <span className={`font-black uppercase px-1 py-0.5 rounded text-[9px] ${
+                        {tr('eventRsvpUi.wantsToSwitchTo')} <span className={`font-black uppercase px-1 py-0.5 rounded text-[9px] ${
                           req.requestedStatus === 'present' ? 'bg-[var(--color-cordel-vert)] text-white' : 'bg-cordel-wood text-white'
                         }`}>
-                          {req.requestedStatus === 'present' ? `✅ ${tr('agenda.present') || 'Présent'}` : `❌ ${tr('agenda.absent') || 'Absent'}`}
+                          {req.requestedStatus === 'present' ? `✅ ${tr('agenda.present')}` : `❌ ${tr('agenda.absent')}`}
                         </span>
                         {req.instrumentChoisi && <span className="ml-1.5 italic font-medium">({req.instrumentChoisi})</span>}
                         {req.message && <span className="ml-1.5 opacity-80">« {req.message} »</span>}
@@ -926,17 +918,17 @@ export default function EventRSVPSection({
                       type="button"
                       onClick={() => handleProcessRegistrationChangeRequest && handleProcessRegistrationChangeRequest(req, 'accept')}
                       className="px-2 py-1 text-[10px] font-bold uppercase rounded bg-[var(--color-cordel-vert)] text-white hover:opacity-90 shadow-sm cursor-pointer"
-                      title="Valider cette modification d'inscription"
+                      title={tr('eventRsvpUi.acceptModTitle')}
                     >
-                      ✓ Accepter
+                      ✓ {tr('eventRsvpUi.acceptBtn')}
                     </button>
                     <button
                       type="button"
                       onClick={() => handleProcessRegistrationChangeRequest && handleProcessRegistrationChangeRequest(req, 'reject')}
                       className="px-2 py-1 text-[10px] font-bold uppercase rounded bg-cordel-wood text-white hover:opacity-90 shadow-sm cursor-pointer"
-                      title="Refuser cette demande"
+                      title={tr('eventRsvpUi.rejectModTitle')}
                     >
-                      ✗ Refuser
+                      ✗ {tr('eventReportUi.refuseBtn')}
                     </button>
                   </div>
                 </div>
@@ -948,7 +940,7 @@ export default function EventRSVPSection({
         {/* Liste des Présents (Groupée par pupitre si percussion, ou liste simple) */}
         {(event.includesPercussion !== false) ? (
           Object.keys(presentsByInstrument).length === 0 ? (
-            <p className="text-[11px] italic opacity-60">Aucun membre présent pour le moment.</p>
+            <p className="text-[11px] italic opacity-60">{tr('eventRsvpUi.noPresentYet')}</p>
           ) : (
             <div className="flex flex-col gap-2.5 theme-inner-panel p-3.5 rounded text-left">
               {Object.keys(presentsByInstrument).map(inst => {
@@ -990,12 +982,12 @@ export default function EventRSVPSection({
                                {u.isInvite ? u.prenom : `${resolved.prenom || u.prenom} ${resolved.nom || u.nom}`}
                                {u.isInvite && (
                                  <span className="ml-1 px-1 py-0.5 text-[8px] font-extrabold uppercase border border-amber-600/30 text-amber-700 bg-amber-50 dark:bg-amber-950/20 dark:text-amber-400 rounded-sm inline-block select-none leading-none">
-                                   [Invité]
+                                   [{tr('eventRsvpUi.guestTag')}]
                                  </span>
                                )}
                                {dietaryText && (
                                  <Tooltip text={dietaryText} position="top">
-                                   <span className="cursor-help text-xs select-none" role="img" aria-label="Préférences alimentaires & allergies">
+                                   <span className="cursor-help text-xs select-none" role="img" aria-label={tr('eventRsvpUi.dietaryAriaLabel')}>
                                      🍽️
                                    </span>
                                  </Tooltip>
@@ -1007,7 +999,7 @@ export default function EventRSVPSection({
                                    type="button"
                                    onClick={() => handleRemoveInviteExterne(u.id)}
                                    className="text-red-600 hover:text-red-800 text-[10px] font-black cursor-pointer ml-1.5 border-l border-encre-noire/15 pl-1.5"
-                                   title="Retirer cet invité"
+                                   title={tr('eventRsvpUi.removeGuestTitle')}
                                  >
                                    🗑️
                                  </button>
@@ -1017,7 +1009,7 @@ export default function EventRSVPSection({
                                      type="button"
                                      onClick={() => handleManualUnregister(u.id)}
                                      className="text-red-600 hover:text-red-800 text-[10px] font-black cursor-pointer ml-1.5 border-l border-encre-noire/15 pl-1.5"
-                                     title="Désinscrire ce membre"
+                                     title={tr('eventRsvpUi.unregisterMemberTitle')}
                                    >
                                      ✕
                                    </button>
@@ -1037,7 +1029,7 @@ export default function EventRSVPSection({
           <div className="flex flex-col gap-3.5 theme-inner-panel p-3.5 rounded text-xs text-left">
             <div>
               <strong className="text-[var(--color-cordel-vert)] block border-b border-dashed border-[#2d6a4f]/20 pb-0.5 mb-1">
-                ✅ Présents ({((event.inscriptions || []).filter(i => i.status === 'present').length) + ((event.invitesExternes || []).length)})
+                ✅ {tr('eventRsvpUi.presentsHeader', { count: ((event.inscriptions || []).filter(i => i.status === 'present').length) + ((event.invitesExternes || []).length) })}
               </strong>
               <div className="flex flex-wrap gap-1.5 items-center mt-1">
                 {(event.inscriptions || []).filter(i => i.status === 'present').map(i => {
@@ -1054,7 +1046,7 @@ export default function EventRSVPSection({
                         {i.userName}
                         {dietaryText && (
                           <Tooltip text={dietaryText} position="top">
-                            <span className="cursor-help text-xs select-none" role="img" aria-label="Préférences alimentaires & allergies">
+                            <span className="cursor-help text-xs select-none" role="img" aria-label={tr('eventRsvpUi.dietaryAriaLabel')}>
                               🍽️
                             </span>
                           </Tooltip>
@@ -1065,7 +1057,7 @@ export default function EventRSVPSection({
                           type="button"
                           onClick={() => handleManualUnregister(i.userId)}
                           className="text-red-600 hover:text-red-800 text-[10px] font-black cursor-pointer ml-1.5 border-l border-encre-noire/15 pl-1.5"
-                          title="Désinscrire ce membre"
+                          title={tr('eventRsvpUi.unregisterMemberTitle')}
                         >
                           ✕
                         </button>
@@ -1083,7 +1075,7 @@ export default function EventRSVPSection({
                     <span>
                       {i.nom} <span className="text-[10px] opacity-75 font-normal">({i.fonction})</span>
                       <span className="ml-1 px-1 py-0.5 text-[8px] font-extrabold uppercase border border-amber-600/30 text-amber-700 bg-amber-50 dark:bg-amber-950/20 dark:text-amber-400 rounded-sm inline-block select-none leading-none">
-                        [Invité]
+                        [{tr('eventRsvpUi.guestTag')}]
                       </span>
                     </span>
                     {isAuthorized && (
@@ -1091,14 +1083,14 @@ export default function EventRSVPSection({
                         type="button"
                         onClick={() => handleRemoveInviteExterne(i.id)}
                         className="text-red-600 hover:text-red-800 text-[10px] font-black cursor-pointer ml-1.5 border-l border-encre-noire/15 pl-1.5"
-                        title="Retirer cet invité"
+                        title={tr('eventRsvpUi.removeGuestTitle')}
                       >
                         🗑️
                       </button>
                     )}
                   </div>
                 ))}
-                {(event.inscriptions || []).filter(i => i.status === 'present').length === 0 && (event.invitesExternes || []).length === 0 && <span className="opacity-60 italic">Aucun présent</span>}
+                {(event.inscriptions || []).filter(i => i.status === 'present').length === 0 && (event.invitesExternes || []).length === 0 && <span className="opacity-60 italic">{tr('eventRsvpUi.noPresent')}</span>}
               </div>
             </div>
           </div>
@@ -1112,7 +1104,7 @@ export default function EventRSVPSection({
             {/* Suivi Administratif des Présences */}
             <div className="flex items-center justify-between px-1">
               <span className="text-[10px] uppercase font-bold tracking-wider text-cordel-wood/80">
-                🔒 {tr('agenda.adminAttendanceTitle') || "Suivi administratif des présences"}
+                🔒 {tr('agenda.adminAttendanceTitle')}
               </span>
               <div className="flex items-center gap-1.5 text-[9px] font-bold">
                 <button
@@ -1120,27 +1112,27 @@ export default function EventRSVPSection({
                   onClick={() => handleToggleAllSections(true)}
                   className="px-1.5 py-0.5 rounded bg-cordel-bg-light border border-cordel-master-dark/20 hover:bg-stone-200 text-cordel-master-dark cursor-pointer transition-colors"
                 >
-                  ▼ {tr('agenda.expandAll') || "Tout déplier"}
+                  ▼ {tr('agenda.expandAll')}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleToggleAllSections(false)}
                   className="px-1.5 py-0.5 rounded bg-cordel-bg-light border border-cordel-master-dark/20 hover:bg-stone-200 text-cordel-master-dark cursor-pointer transition-colors"
                 >
-                  ▲ {tr('agenda.collapseAll') || "Tout replier"}
+                  ▲ {tr('agenda.collapseAll')}
                 </button>
               </div>
             </div>
 
             {/* 1. Accordéon Absents */}
             <RSVPAccordionSection
-              title="Absents"
+              title={tr('eventRsvpUi.absentsSectionTitle')}
               count={(event.inscriptions || []).filter(i => i.status === 'absent').length}
               icon="❌"
               colorVariant="rouge"
               isExpanded={expandedSections.absents}
               onToggle={() => toggleSection('absents')}
-              emptyText="Aucun absent"
+              emptyText={tr('eventRsvpUi.noAbsent')}
             >
               <div className="flex flex-wrap gap-1.5 items-center">
                 {(event.inscriptions || []).filter(i => i.status === 'absent').map(i => {
@@ -1152,7 +1144,10 @@ export default function EventRSVPSection({
                       {i.motifAnnulationTardive && (
                         <span 
                           className="text-[9px] font-semibold text-cordel-wood bg-red-100 dark:bg-red-950/40 px-1.5 py-0.5 rounded border border-red-300 dark:border-red-800/60 max-w-[150px] truncate"
-                          title={`Désistement tardif : ${i.motifAnnulationTardive}${i.dateAnnulationTardive ? ` (${new Date(i.dateAnnulationTardive).toLocaleDateString()})` : ''}`}
+                          title={tr('eventRsvpUi.lateCancellationTooltip', {
+                            reason: i.motifAnnulationTardive,
+                            date: i.dateAnnulationTardive ? ` (${new Date(i.dateAnnulationTardive).toLocaleDateString(dateLocale)})` : ''
+                          })}
                         >
                           ⚠️ « {i.motifAnnulationTardive} »
                         </span>
@@ -1162,15 +1157,15 @@ export default function EventRSVPSection({
                           type="button"
                           onClick={() => handleUpdateStatus && handleUpdateStatus(i.userId, 'present')}
                           className="text-[var(--color-cordel-vert)] hover:text-white text-[9px] font-black cursor-pointer px-1 py-0.5 bg-[var(--color-cordel-vert)]/10 hover:bg-[var(--color-cordel-vert)] border border-[#2d6a4f]/30 rounded transition-colors"
-                          title="Passer ce membre en Présent"
+                          title={tr('eventRsvpUi.markMemberPresentTitle')}
                         >
-                          ✓ {tr('agenda.present') || 'Présent'}
+                          ✓ {tr('agenda.present')}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleManualUnregister(i.userId)}
                           className="text-cordel-wood hover:text-red-800 text-[10px] font-black cursor-pointer ml-0.5"
-                          title="Désinscrire ce membre"
+                          title={tr('eventRsvpUi.unregisterMemberTitle')}
                         >
                           ✕
                         </button>
@@ -1179,7 +1174,7 @@ export default function EventRSVPSection({
                   );
                 })}
                 {(event.inscriptions || []).filter(i => i.status === 'absent').length === 0 && (
-                  <span className="opacity-60 italic">Aucun absent</span>
+                  <span className="opacity-60 italic">{tr('eventRsvpUi.noAbsent')}</span>
                 )}
               </div>
             </RSVPAccordionSection>
@@ -1187,13 +1182,13 @@ export default function EventRSVPSection({
             {/* 2. Accordéon À confirmer (si option activée dans la config) */}
             {agendaEnableMaybeStatus && (
               <RSVPAccordionSection
-                title={tr('agenda.confirm') || "À confirmer"}
+                title={tr('agenda.confirm')}
                 count={(event.inscriptions || []).filter(i => i.status === 'confirm').length}
                 icon="⏳"
                 colorVariant="ocre"
                 isExpanded={expandedSections.confirm}
                 onToggle={() => toggleSection('confirm')}
-                emptyText="Aucun membre en attente de confirmation"
+                emptyText={tr('eventRsvpUi.noPendingConfirm')}
               >
                 <div className="flex flex-wrap gap-1.5 items-center">
                   {(event.inscriptions || []).filter(i => i.status === 'confirm').map(i => {
@@ -1203,20 +1198,20 @@ export default function EventRSVPSection({
                         <XiloAvatar src={userInfo.photoURL} name={i.userName} size={18} />
                         <span>{i.userName}</span>
                         <div className="flex items-center gap-1 ml-1.5 border-l border-encre-noire/15 pl-1.5">
-                          <button type="button" onClick={() => handleUpdateStatus && handleUpdateStatus(i.userId, 'present')} className="text-[var(--color-cordel-vert)] hover:text-white text-[9px] font-black cursor-pointer px-1 py-0.5 bg-[var(--color-cordel-vert)]/10 hover:bg-[var(--color-cordel-vert)] border border-[#2d6a4f]/30 rounded transition-colors" title="Valider en Présent">✓</button>
-                          <button type="button" onClick={() => handleUpdateStatus && handleUpdateStatus(i.userId, 'absent')} className="text-cordel-wood hover:text-white text-[9px] font-black cursor-pointer px-1 py-0.5 bg-cordel-wood/10 hover:bg-cordel-wood border border-cordel-wood/30 rounded transition-colors" title="Marquer comme Absent">✗</button>
-                          <button type="button" onClick={() => handleManualUnregister(i.userId)} className="text-cordel-wood hover:text-red-800 text-[10px] font-black cursor-pointer ml-0.5" title="Désinscrire ce membre">✕</button>
+                          <button type="button" onClick={() => handleUpdateStatus && handleUpdateStatus(i.userId, 'present')} className="text-[var(--color-cordel-vert)] hover:text-white text-[9px] font-black cursor-pointer px-1 py-0.5 bg-[var(--color-cordel-vert)]/10 hover:bg-[var(--color-cordel-vert)] border border-[#2d6a4f]/30 rounded transition-colors" title={tr('eventRsvpUi.validateAsPresentTitle')}>✓</button>
+                          <button type="button" onClick={() => handleUpdateStatus && handleUpdateStatus(i.userId, 'absent')} className="text-cordel-wood hover:text-white text-[9px] font-black cursor-pointer px-1 py-0.5 bg-cordel-wood/10 hover:bg-cordel-wood border border-cordel-wood/30 rounded transition-colors" title={tr('eventRsvpUi.markAsAbsentTitle')}>✗</button>
+                          <button type="button" onClick={() => handleManualUnregister(i.userId)} className="text-cordel-wood hover:text-red-800 text-[10px] font-black cursor-pointer ml-0.5" title={tr('eventRsvpUi.unregisterMemberTitle')}>✕</button>
                         </div>
                       </div>
                     );
                   })}
-                  {(event.inscriptions || []).filter(i => i.status === 'confirm').length === 0 && <span className="opacity-60 italic">Aucun membre en attente de confirmation</span>}
+                  {(event.inscriptions || []).filter(i => i.status === 'confirm').length === 0 && <span className="opacity-60 italic">{tr('eventRsvpUi.noPendingConfirm')}</span>}
                 </div>
               </RSVPAccordionSection>
             )}
 
             {(event.inscriptions || []).some((i) => i.status === 'pending_reconfirm') && (
-              <RSVPAccordionSection title="En attente de re-confirmation (hors pupitre)" count={(event.inscriptions || []).filter((i) => i.status === 'pending_reconfirm').length} icon="🥁" colorVariant="ocre" isExpanded={Boolean(expandedSections.reconfirm)} onToggle={() => toggleSection('reconfirm')} emptyText="Aucun membre">
+              <RSVPAccordionSection title={tr('eventRsvpUi.pendingReconfirmSectionTitle')} count={(event.inscriptions || []).filter((i) => i.status === 'pending_reconfirm').length} icon="🥁" colorVariant="ocre" isExpanded={Boolean(expandedSections.reconfirm)} onToggle={() => toggleSection('reconfirm')} emptyText={tr('eventRsvpUi.noMember')}>
                 <div className="flex flex-wrap gap-1.5 items-center">
                   {(event.inscriptions || []).filter((i) => i.status === 'pending_reconfirm').map((i) => {
                     const uInfo = resolveMemberInfo(i.userId, i.userName);
@@ -1226,8 +1221,8 @@ export default function EventRSVPSection({
                         <span>{i.userName}</span>
                         {i.instrumentChoisi && <span className="text-[10px] opacity-75 font-normal">({i.instrumentChoisi})</span>}
                         <div className="flex items-center gap-1 ml-1.5 border-l border-encre-noire/15 pl-1.5 font-bold">
-                          <button type="button" onClick={() => handleUpdateStatus && handleUpdateStatus(i.userId, 'present')} className="text-[var(--color-cordel-vert)] hover:text-white text-[9px] font-black cursor-pointer px-1.5 py-0.5 bg-[var(--color-cordel-vert)]/10 hover:bg-[var(--color-cordel-vert)] border border-[#2d6a4f]/30 rounded transition-colors" title="Confirmer en Présent">✓</button>
-                          <button type="button" onClick={() => handleManualUnregister(i.userId)} className="text-cordel-wood hover:text-red-800 text-[10px] font-black cursor-pointer ml-0.5" title="Retirer">✕</button>
+                          <button type="button" onClick={() => handleUpdateStatus && handleUpdateStatus(i.userId, 'present')} className="text-[var(--color-cordel-vert)] hover:text-white text-[9px] font-black cursor-pointer px-1.5 py-0.5 bg-[var(--color-cordel-vert)]/10 hover:bg-[var(--color-cordel-vert)] border border-[#2d6a4f]/30 rounded transition-colors" title={tr('eventRsvpUi.confirmAsPresentTitle')}>✓</button>
+                          <button type="button" onClick={() => handleManualUnregister(i.userId)} className="text-cordel-wood hover:text-red-800 text-[10px] font-black cursor-pointer ml-0.5" title={tr('agendaUi.removePieceBtn')}>✕</button>
                         </div>
                       </div>
                     );
@@ -1237,15 +1232,14 @@ export default function EventRSVPSection({
             )}
 
             {/* 3. Accordéon En attente de validation */}
-            {/* title="En attente de validation" */}
             <RSVPAccordionSection
-              title={tr('agenda.awaitingValidation') || "En attente de validation"}
+              title={tr('agenda.awaitingValidation')}
               count={(event.inscriptions || []).filter(i => i.status === 'pending' || i.status === 'en_attente_tardive').length}
               icon="⏳"
               colorVariant="yellow"
               isExpanded={expandedSections.pending}
               onToggle={() => toggleSection('pending')}
-              emptyText="Aucune inscription en attente"
+              emptyText={tr('eventRsvpUi.noPendingRegistration')}
             >
               <div className="flex flex-wrap gap-1.5 items-center">
                 {(event.inscriptions || []).filter(i => i.status === 'pending' || i.status === 'en_attente_tardive').map(i => {
@@ -1256,15 +1250,15 @@ export default function EventRSVPSection({
                       <XiloAvatar src={userInfo.photoURL} name={i.userName} size={18} />
                       <span>{i.userName}</span>
                       {isLate && (
-                        <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500 text-white" title={i.message || 'Demande tardive'}>
-                          Tardive
+                        <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500 text-white" title={i.message || tr('eventRsvpUi.lateRequestFallbackTitle')}>
+                          {tr('eventRsvpUi.lateBadge')}
                         </span>
                       )}
                       {i.instrumentChoisi && (
                         <span className="text-[10px] opacity-75 font-normal">({i.instrumentChoisi})</span>
                       )}
                       {i.message && (
-                        <span className="text-[10px] italic text-cordel-master-dark/80 max-w-[140px] truncate" title={`Message : ${i.message}`}>
+                        <span className="text-[10px] italic text-cordel-master-dark/80 max-w-[140px] truncate" title={`${tr('eventRsvpUi.messagePrefix')} ${i.message}`}>
                           « {i.message} »
                         </span>
                       )}
@@ -1273,7 +1267,7 @@ export default function EventRSVPSection({
                           type="button"
                           onClick={() => handleValidatePending(i.userId, 'present')}
                           className="text-[var(--color-cordel-vert)] hover:text-white text-[10px] font-black cursor-pointer px-1.5 py-0.5 bg-[var(--color-cordel-vert)]/10 hover:bg-[var(--color-cordel-vert)] border border-[#2d6a4f]/30 rounded transition-colors"
-                          title="Valider l'inscription"
+                          title={tr('eventRsvpUi.validateRegistrationBtn')}
                         >
                           ✓
                         </button>
@@ -1281,7 +1275,7 @@ export default function EventRSVPSection({
                           type="button"
                           onClick={() => handleValidatePending(i.userId, 'refused')}
                           className="text-[var(--theme-primary)] hover:text-white text-[10px] font-black cursor-pointer px-1.5 py-0.5 bg-[var(--theme-primary)]/10 hover:bg-[var(--theme-primary)] border border-[var(--theme-primary)]/30 rounded transition-colors"
-                          title="Refuser l'inscription"
+                          title={tr('eventRsvpUi.refuseRegistrationTitle')}
                         >
                           ✗
                         </button>
@@ -1289,7 +1283,7 @@ export default function EventRSVPSection({
                           type="button"
                           onClick={() => handleManualUnregister(i.userId)}
                           className="text-[var(--theme-primary)] hover:text-red-900 text-[10px] font-black cursor-pointer ml-1 pl-1 border-l border-encre-noire/15"
-                          title="Désinscrire ce membre"
+                          title={tr('eventRsvpUi.unregisterMemberTitle')}
                         >
                           ✕
                         </button>
@@ -1298,20 +1292,20 @@ export default function EventRSVPSection({
                   );
                 })}
                 {(event.inscriptions || []).filter(i => i.status === 'pending' || i.status === 'en_attente_tardive').length === 0 && (
-                  <span className="opacity-60 italic">Aucune inscription en attente</span>
+                  <span className="opacity-60 italic">{tr('eventRsvpUi.noPendingRegistration')}</span>
                 )}
               </div>
             </RSVPAccordionSection>
 
             {/* 4. Accordéon Inscriptions refusées */}
             <RSVPAccordionSection
-              title={tr('agenda.rejectedRegistrations') || "Inscriptions refusées"}
+              title={tr('agenda.rejectedRegistrations')}
               count={(event.inscriptions || []).filter(i => i.status === 'refused').length}
               icon="🚫"
               colorVariant="neutral"
               isExpanded={expandedSections.refused}
               onToggle={() => toggleSection('refused')}
-              emptyText="Aucune inscription refusée"
+              emptyText={tr('eventRsvpUi.noRefusedRegistration')}
             >
               <div className="flex flex-wrap gap-1.5 items-center">
                 {(event.inscriptions || []).filter(i => i.status === 'refused').map(i => {
@@ -1325,7 +1319,7 @@ export default function EventRSVPSection({
                           type="button"
                           onClick={() => handleValidatePending(i.userId, 'present')}
                           className="text-[var(--color-cordel-vert)] hover:text-white text-[10px] font-black cursor-pointer px-1.5 py-0.5 bg-[var(--color-cordel-vert)]/10 hover:bg-[var(--color-cordel-vert)] border border-[#2d6a4f]/30 rounded transition-colors"
-                          title="Valider/Rétablir l'inscription"
+                          title={tr('eventRsvpUi.restoreRegistrationTitle')}
                         >
                           ✓
                         </button>
@@ -1333,7 +1327,7 @@ export default function EventRSVPSection({
                           type="button"
                           onClick={() => handleManualUnregister(i.userId)}
                           className="text-[var(--theme-primary)] hover:text-red-900 text-[10px] font-black cursor-pointer ml-1.5 border-l border-encre-noire/15 pl-1.5 font-black"
-                          title="Désinscrire ce membre"
+                          title={tr('eventRsvpUi.unregisterMemberTitle')}
                         >
                           ✕
                         </button>
@@ -1342,25 +1336,24 @@ export default function EventRSVPSection({
                   );
                 })}
                 {(event.inscriptions || []).filter(i => i.status === 'refused').length === 0 && (
-                  <span className="opacity-60 italic">Aucune inscription refusée</span>
+                  <span className="opacity-60 italic">{tr('eventRsvpUi.noRefusedRegistration')}</span>
                 )}
               </div>
             </RSVPAccordionSection>
 
             {/* 5. Accordéon Sans réponse */}
-            {/* title="Sans réponse" */}
             <RSVPAccordionSection
-              title={tr('agenda.noResponse') || "Sans réponse"}
+              title={tr('agenda.noResponse')}
               count={unansweredUsers?.length || 0}
               icon="❓"
               colorVariant="neutral"
               isExpanded={expandedSections.unanswered}
               onToggle={() => toggleSection('unanswered')}
-              emptyText="Tous les membres ont répondu ! 🎉"
+              emptyText={tr('eventRsvpUi.allMembersResponded')}
             >
               <div className="flex flex-wrap gap-1.5 items-center">
                 {(unansweredUsers || []).map(u => {
-                  const name = u.displayNameFormatted || `${u.prenom || ''} ${u.nom || ''}`.trim() || u.email || 'Membre';
+                  const name = u.displayNameFormatted || `${u.prenom || ''} ${u.nom || ''}`.trim() || u.email || tr('eventDetailsUi.memberFallback');
                   return (
                     <div 
                       key={u.id || u.uid || name} 
@@ -1378,33 +1371,32 @@ export default function EventRSVPSection({
                           type="button"
                           onClick={() => handleUpdateStatus && handleUpdateStatus(u.id || u.uid, 'present')}
                           className="text-[var(--color-cordel-vert)] hover:text-white text-[9px] font-black cursor-pointer px-1.5 py-0.5 bg-[var(--color-cordel-vert)]/10 hover:bg-[var(--color-cordel-vert)] border border-[#2d6a4f]/30 rounded transition-colors"
-                          title="Marquer ce membre comme Présent"
+                          title={tr('eventRsvpUi.markMemberPresentTitle')}
                         >
-                          ✓ {tr('agenda.present') || 'Présent'}
+                          ✓ {tr('agenda.present')}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleUpdateStatus && handleUpdateStatus(u.id || u.uid, 'absent')}
                           className="text-cordel-wood hover:text-white text-[9px] font-black cursor-pointer px-1.5 py-0.5 bg-cordel-wood/10 hover:bg-cordel-wood border border-cordel-wood/30 rounded transition-colors"
-                          title="Marquer ce membre comme Absent"
+                          title={tr('eventRsvpUi.markAsAbsentTitle')}
                         >
-                          ✗ {tr('agenda.absent') || 'Absent'}
+                          ✗ {tr('agenda.absent')}
                         </button>
                       </div>
                     </div>
                   );
                 })}
                 {(unansweredUsers || []).length === 0 && (
-                  <span className="opacity-60 italic text-xs">Tous les membres ont répondu ! 🎉</span>
+                  <span className="opacity-60 italic text-xs">{tr('eventRsvpUi.allMembersResponded')}</span>
                 )}
               </div>
             </RSVPAccordionSection>
 
             {/* 6. Accordéon Gestion des instruments par Mestre */}
-            {/* title="Gestion des instruments par Mestre" */}
             {(event.includesPercussion !== false) && (event.inscriptions || []).filter(i => i.status === 'present').length > 0 && (
               <RSVPAccordionSection
-                title={tr('agenda.restaurantInstruments') || "Gestion des instruments du resto"}
+                title={tr('agenda.restaurantInstruments')}
                 count={(event.inscriptions || []).filter(i => i.status === 'present').length}
                 icon="🛠️"
                 colorVariant="ocre"
@@ -1457,7 +1449,7 @@ export default function EventRSVPSection({
                                 onChange={(e) => handleUpdateMemberInstrument(ins.userId, currentInst, e.target.checked)}
                                 className="scale-95 cursor-pointer"
                               />
-                              <span>Imposer</span>
+                              <span>{tr('eventRsvpUi.imposeInstrumentLabel')}</span>
                             </label>
                           </div>
                         </div>
@@ -1470,211 +1462,31 @@ export default function EventRSVPSection({
         )}
 
         {isAuthorized && (
-          <div className="mt-4 pt-4 border-t border-dashed border-cordel-master-dark/15 text-left flex flex-col gap-3">
-            {!isManualRegisterOpen && !isInviteFormOpen ? (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsManualRegisterOpen(true);
-                    if (unregisteredUsers.length > 0) {
-                      const firstUser = unregisteredUsers[0];
-                      setSelectedManualUserId(firstUser.id);
-                      setSelectedManualInstrument(firstUser.instrument || 'Autre');
-                    }
-                  }}
-                  className="theme-btn text-[10px] font-black uppercase tracking-wider py-1.5 px-3 rounded-[4px_6px_3px_5px] flex items-center gap-1.5 hover:bg-cordel-hover cursor-pointer"
-                >
-                  ➕ {tr('agenda.btnAddMemberAttendance') || "Inscrire un membre"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsInviteFormOpen(true)}
-                  className="theme-btn text-[10px] font-black uppercase tracking-wider py-1.5 px-3 rounded-[4px_6px_3px_5px] flex items-center gap-1.5 hover:bg-cordel-hover cursor-pointer"
-                >
-                  👤 {tr('agenda.btnAddExternalGuest') || "Ajouter un invité extérieur"}
-                </button>
-              </div>
-            ) : isManualRegisterOpen ? (
-              <form onSubmit={handleManualRegister} className="flex flex-col gap-3 bg-white/40 dark:bg-black/20 p-3.5 rounded border border-dashed border-encre-noire/15">
-                <div className="flex justify-between items-center border-b border-dashed border-encre-noire/10 pb-1.5">
-                  <span className="font-bold text-[10px] uppercase tracking-widest text-cordel-wood">
-                    Inscrire un membre à sa place
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsManualRegisterOpen(false);
-                      setSelectedManualUserId('');
-                      setSelectedManualInstrument('');
-                    }}
-                    className="text-red-600 hover:text-red-800 text-[10px] font-black cursor-pointer"
-                  >
-                    Annuler
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Select Member */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-bold uppercase tracking-wider text-cordel-master-dark">
-                      Membre
-                    </label>
-                    <select
-                      value={selectedManualUserId}
-                      onChange={(e) => {
-                        const uid = e.target.value;
-                        setSelectedManualUserId(uid);
-                        const usr = unregisteredUsers.find(u => u.id === uid);
-                        if (usr) {
-                          setSelectedManualInstrument(usr.instrument || 'Autre');
-                        }
-                      }}
-                      className="theme-input text-[11px] font-bold py-1.5 px-2 bg-cordel-bg-light"
-                      required
-                    >
-                      <option value="" disabled>Sélectionner un membre...</option>
-                      {unregisteredUsers.length === 0 ? (
-                        <option disabled>Tous les membres sont déjà présents</option>
-                      ) : (
-                        unregisteredUsers.map(u => {
-                          const statusSuffix = u.currentStatus === 'absent' 
-                            ? ' — [❌ Absent]' 
-                            : u.currentStatus === 'confirm' 
-                            ? ' — [⏳ À confirmer]' 
-                            : u.currentStatus === 'pending'
-                            ? ' — [⏳ En attente]'
-                            : '';
-                          const instSuffix = u.instrument ? ` (🎵 ${u.instrument})` : '';
-                          return (
-                            <option key={u.id} value={u.id}>
-                              {u.displayNameFormatted || `${u.prenom || ''} ${u.nom || ''}`.trim() || u.displayName || u.email}{statusSuffix}{instSuffix}
-                            </option>
-                          );
-                        })
-                      )}
-                    </select>
-                  </div>
-
-                  {/* Select Instrument/Role */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-bold uppercase tracking-wider text-cordel-master-dark">
-                      Instrument / Rôle
-                    </label>
-                    <select
-                      value={selectedManualInstrument}
-                      onChange={(e) => setSelectedManualInstrument(e.target.value)}
-                      className="theme-input text-[11px] font-bold py-1.5 px-2 bg-cordel-bg-light"
-                      required
-                    >
-                      <option value="" disabled>Sélectionner un instrument/rôle...</option>
-                      {(() => {
-                        const targetUser = unregisteredUsers.find(u => u.id === selectedManualUserId);
-                        const opts = getMemberInstrumentOptions(targetUser);
-                        return opts.map(inst => {
-                          const pupitreName = getPupitreName(inst);
-                          return (
-                            <option key={inst} value={inst}>
-                              {pupitreName ? `${inst} (${pupitreName})` : inst}
-                            </option>
-                          );
-                        });
-                      })()}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2 mt-1">
-                  <button
-                    type="submit"
-                    disabled={savingManualRegistration || !selectedManualUserId || !selectedManualInstrument}
-                    className="theme-btn theme-stamp-badge theme-stamp-badge-wood text-[10px] font-black uppercase tracking-wider py-1.5 px-3 cursor-pointer disabled:opacity-50"
-                  >
-                    {savingManualRegistration ? "Validation..." : "Valider l'inscription"}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <form onSubmit={onSubmitInvite} className="flex flex-col gap-3 bg-white/40 dark:bg-black/20 p-3.5 rounded border border-dashed border-encre-noire/15">
-                <div className="flex justify-between items-center border-b border-dashed border-encre-noire/10 pb-1.5">
-                  <span className="font-bold text-[10px] uppercase tracking-widest text-cordel-wood">
-                    Ajouter un invité extérieur
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsInviteFormOpen(false);
-                      setInviteNom('');
-                      setInviteFonction('');
-                    }}
-                    className="text-red-600 hover:text-red-800 text-[10px] font-black cursor-pointer"
-                  >
-                    Annuler
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Guest Name */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-bold uppercase tracking-wider text-cordel-master-dark">
-                      Nom
-                    </label>
-                    <input
-                      type="text"
-                      value={inviteNom}
-                      onChange={(e) => setInviteNom(e.target.value)}
-                      className="theme-input text-[11px] font-bold py-1.5 px-2 bg-cordel-bg-light"
-                      placeholder="Ex: Jean Dupont"
-                      required
-                    />
-                  </div>
-
-                  {/* Guest Function */}
-                  <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-bold uppercase tracking-wider text-cordel-master-dark">
-                      Fonction
-                    </label>
-                    <input
-                      type="text"
-                      value={inviteFonction}
-                      onChange={(e) => setInviteFonction(e.target.value)}
-                      className="theme-input text-[11px] font-bold py-1.5 px-2 bg-cordel-bg-light"
-                      placeholder="Ex: Musicien remplaçant"
-                      required
-                    />
-                  </div>
-
-                  {/* Guest Instrument/Pupitre */}
-                  <div className="flex flex-col gap-1 sm:col-span-2">
-                    <label className="text-[9px] font-bold uppercase tracking-wider text-cordel-master-dark">
-                      Pupitre / Instrument
-                    </label>
-                    <select
-                      value={inviteInstrument}
-                      onChange={(e) => setInviteInstrument(e.target.value)}
-                      className="theme-input text-[11px] font-bold py-1.5 px-2 bg-cordel-bg-light w-full"
-                      required
-                    >
-                      {instrumentsDisponibles.map(inst => (
-                        <option key={inst} value={inst}>{inst}</option>
-                      ))}
-                      <option value="Autre">Autre</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2 mt-1">
-                  <button
-                    type="submit"
-                    disabled={addingInvite || !inviteNom.trim() || !inviteFonction.trim()}
-                    className="theme-btn theme-stamp-badge theme-stamp-badge-wood text-[10px] font-black uppercase tracking-wider py-1.5 px-3 cursor-pointer disabled:opacity-50"
-                  >
-                    {addingInvite ? "Ajout..." : "+ Ajouter"}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
+          <EventRsvpAdminForms
+            isManualRegisterOpen={isManualRegisterOpen}
+            setIsManualRegisterOpen={setIsManualRegisterOpen}
+            isInviteFormOpen={isInviteFormOpen}
+            setIsInviteFormOpen={setIsInviteFormOpen}
+            unregisteredUsers={unregisteredUsers}
+            selectedManualUserId={selectedManualUserId}
+            setSelectedManualUserId={setSelectedManualUserId}
+            selectedManualInstrument={selectedManualInstrument}
+            setSelectedManualInstrument={setSelectedManualInstrument}
+            savingManualRegistration={savingManualRegistration}
+            handleManualRegister={handleManualRegister}
+            getMemberInstrumentOptions={getMemberInstrumentOptions}
+            getPupitreName={getPupitreName}
+            inviteNom={inviteNom}
+            setInviteNom={setInviteNom}
+            inviteFonction={inviteFonction}
+            setInviteFonction={setInviteFonction}
+            inviteInstrument={inviteInstrument}
+            setInviteInstrument={setInviteInstrument}
+            addingInvite={addingInvite}
+            onSubmitInvite={onSubmitInvite}
+            effectiveInstruments={effectiveInstruments}
+            tr={tr}
+          />
         )}
       </CordelCard>
     );
@@ -1695,7 +1507,7 @@ export default function EventRSVPSection({
         onClose={() => setIsLateRegistrationOpen(false)}
         onConfirm={onConfirmLateRegistration}
         saving={submittingLateAction}
-        instrumentsDisponibles={instrumentsDisponibles}
+        instrumentsDisponibles={effectiveInstruments}
         defaultInstrument={instrumentChoisi || profileData?.instrument || profileData?.instrumentsJoues?.[0] || 'Autre'}
         includesPercussion={event?.includesPercussion !== false}
       />

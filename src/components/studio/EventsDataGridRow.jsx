@@ -268,7 +268,7 @@ function EventsDataGridRow({
         />
       </td>
 
-      {/* 12. Inclut perc (Interactive Basculer avec fallback strict) */}
+      {/* 12. Inclut section principale (Interactive Basculer avec fallback strict) */}
       <td className="p-2 border-r border-[var(--encre-noire)]/10 text-center select-none min-w-[95px]">
         <div className="flex items-center justify-center gap-1.5">
           <EventToggleSwitch
@@ -276,13 +276,13 @@ function EventsDataGridRow({
             onChange={() => onToggleField(event.id, 'includesPercussion', event.includesPercussion !== false)}
             disabled={isUpdatingRow && updatingField === 'includesPercussion'}
             activeColor="bg-amber-600 dark:bg-amber-500"
-            label={`Toggle Percussion pour ${event.titre}`}
+            label={`Toggle Section principale pour ${event.titre}`}
           />
-          <img src="/icones/alfaia.svg" alt={t('studio.photos.percussion')} className="w-3.5 h-3.5 object-contain dark:invert shrink-0 opacity-80" />
+          <span className="text-xs shrink-0" aria-hidden="true">🎵</span>
         </div>
       </td>
 
-      {/* 13. Inclut danse (Interactive Basculer avec fallback strict) */}
+      {/* 13. Inclut section mouvement / scène (Interactive Basculer avec fallback strict) */}
       <td className="p-2 border-r border-[var(--encre-noire)]/10 text-center select-none min-w-[95px]">
         <div className="flex items-center justify-center gap-1.5">
           <EventToggleSwitch
@@ -290,9 +290,9 @@ function EventsDataGridRow({
             onChange={() => onToggleField(event.id, 'includesDance', event.includesDance !== false)}
             disabled={isUpdatingRow && updatingField === 'includesDance'}
             activeColor="bg-pink-600 dark:bg-pink-500"
-            label={`Toggle Danse pour ${event.titre}`}
+            label={`Toggle Section mouvement pour ${event.titre}`}
           />
-          <span className="text-xs shrink-0">💃</span>
+          <span className="text-xs shrink-0" aria-hidden="true">🎭</span>
         </div>
       </td>
 

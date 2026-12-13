@@ -2,12 +2,14 @@ import React from 'react';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import PostTrialWishesCard from './PostTrialWishesCard';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Écran d'attente affiché aux membres nouvellement inscrits dont le compte (isNew === true)
  * n'a pas encore été validé par un administrateur / le bureau de l'association.
  */
 export default function PendingValidationScreen({ profileData, branding, onSignOut }) {
+  const { t } = useTranslation();
   const logoSrc = branding?.logoUrl || '/og-girador-frame.svg';
 
   const handleReload = () => {
@@ -21,7 +23,7 @@ export default function PendingValidationScreen({ profileData, branding, onSignO
         {logoSrc && (
           <img
             src={logoSrc}
-            alt="Logo Association"
+            alt={t('authScreens.pending.logoAlt')}
             className="max-w-xs max-h-32 object-contain w-auto h-auto mb-2 select-none"
           />
         )}
@@ -33,16 +35,17 @@ export default function PendingValidationScreen({ profileData, branding, onSignO
           </div>
 
           <h2 className="font-black text-base sm:text-lg uppercase tracking-wider text-cordel-wood">
-            Compte en attente de validation par le bureau
+            {t('authScreens.pending.title')}
           </h2>
 
           <p className="text-xs text-cordel-master-dark font-medium leading-relaxed">
-            Bonjour <strong className="text-encre-noire">{profileData?.prenom} {profileData?.nom}</strong>, votre profil a été enregistré avec succès !
+            {t('authScreens.pending.greetingPrefix')}{' '}
+            <strong className="text-encre-noire">{profileData?.prenom} {profileData?.nom}</strong>,{' '}
+            {t('authScreens.pending.greetingSuffix')}
           </p>
 
           <div className="p-3.5 bg-amber-50/90 dark:bg-amber-950/20 border-2 border-dashed border-amber-600/30 rounded text-xs text-amber-900 dark:text-amber-300 font-bold leading-relaxed text-left w-full">
-            <span>ℹ️</span> Votre demande d'inscription est en cours d'examen par l'équipe d'administration de l'association. 
-            Vous aurez accès à l'ensemble de l'Espace Membre dès que votre compte aura été validé.
+            <span>ℹ️</span> {t('authScreens.pending.infoText')}
           </div>
 
           {/* Boutons d'action : Vérifier / Se Déconnecter */}
@@ -53,7 +56,7 @@ export default function PendingValidationScreen({ profileData, branding, onSignO
               onClick={handleReload}
               className="flex-1 py-2.5 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5"
             >
-              🔄 Vérifier mon statut
+              🔄 {t('authScreens.pending.checkStatusBtn')}
             </CordelButton>
 
             <CordelButton
@@ -62,7 +65,7 @@ export default function PendingValidationScreen({ profileData, branding, onSignO
               onClick={onSignOut}
               className="flex-1 py-2.5 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5"
             >
-              🚪 Se déconnecter
+              🚪 {t('authScreens.pending.signOutBtn')}
             </CordelButton>
           </div>
         </CordelCard>
@@ -73,7 +76,7 @@ export default function PendingValidationScreen({ profileData, branding, onSignO
         </div>
 
         <p className="text-[10px] text-cordel-master-dark/60 font-semibold uppercase tracking-widest">
-          O Girador Manager • Secrétariat & Administration
+          {t('authScreens.pending.footer')}
         </p>
       </div>
     </div>

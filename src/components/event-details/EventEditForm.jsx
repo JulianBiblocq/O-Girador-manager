@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import EventFormFields from '../agenda/EventFormFields';
@@ -39,14 +40,18 @@ export default function EventEditForm({
   t,
   groupId,
   defaultDropUrl = '',
-  pupitresList = []
+  pupitresList = [],
+  isReunionOnly = false,
+  onToast = null
 }) {
+  const { t: contextT } = useTranslation();
+  const tr = typeof t === 'function' ? t : contextT;
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [varalPhotos, setVaralPhotos] = useState([]);
 
-  // Chargement en temps réel des photos du Varal pour sélection directe
+  // Chargement en temps réel des photos du Varal pour sélection directe (garde auth/démo)
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || (!auth?.currentUser?.uid && !isDemoMode())) return;
     const docsRef = collection(db, 'documents');
     const q = query(docsRef, where('groupId', '==', groupId));
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -65,7 +70,7 @@ export default function EventEditForm({
         if (candidateUrl && (isExplicitImage || hasImageExt || isStorageImage)) {
           photos.push({
             id: docSnap.id,
-            titre: data.titre || data.nom || 'Photo Varal',
+            titre: data.titre || data.nom || tr('eventDetailsUi.varalPhotoFallback'),
             fileUrl: candidateUrl,
             categorie: data.categorie || data.categoryId || 'Varal',
             dateAjout: data.dateAjout || data.date || ''
@@ -79,9 +84,6 @@ export default function EventEditForm({
     });
     return () => unsubscribe();
   }, [groupId]);
-
-  const { t: contextT } = useTranslation();
-  const tr = typeof t === 'function' ? t : contextT;
 
   const translate = (key, fallback) => {
     if (typeof tr === 'function') {
@@ -101,7 +103,7 @@ export default function EventEditForm({
       if (name && !seen.has(name)) {
         seen.add(name);
         const label = item.targetCategory ? `${name} (${item.targetCategory})` : name;
-        list.push({ id: item.id || name, name, displayName: label, category: item.targetCategory || 'Vestiaire' });
+        list.push({ id: item.id || name, name, displayName: label, category: item.targetCategory || tr('agendaUi.wardrobeCategory') });
       }
     });
 
@@ -110,7 +112,7 @@ export default function EventEditForm({
       if (name && !seen.has(name)) {
         seen.add(name);
         const label = dc.included ? `${name} (${dc.included})` : name;
-        list.push({ id: dc.id || name, name, displayName: label, category: 'Paramètres' });
+        list.push({ id: dc.id || name, name, displayName: label, category: tr('agendaUi.settingsCategory') });
       }
     });
 
@@ -126,9 +128,9 @@ export default function EventEditForm({
     <form onSubmit={handleSaveEvent} className="flex flex-col gap-4 text-left">
       <CordelCard variant="default" useExtremeBorder={true} className="py-5 px-6 text-left">
         <h3 className="panel-title text-base font-bold mb-4 text-cordel-wood flex items-center justify-between">
-          <span>{translate('widgetAgenda.editEventTitle', "Modifier l'événement")}</span>
+          <span>{tr('widgetAgenda.editEventTitle')}</span>
           <span className="text-xs font-normal opacity-75 text-[var(--encre-noire)]">
-            Mode Édition
+            {tr('eventDetailsUi.editModeBadge')}
           </span>
         </h3>
 
@@ -138,7 +140,8 @@ export default function EventEditForm({
           eventTypeConfigs={eventTypeConfigs || rawEditConfig} defaultLocationsByEventType={defaultLocationsByEventType}
           lieuxImportants={lieuxImportants} associationEventTypes={associationEventTypes} adresseLocal={adresseLocal}
           combinedCostumeOptions={combinedCostumeOptions} customCategories={customCategories} createConfig={editConfig}
-          groupId={groupId} defaultDropUrl={defaultDropUrl} pupitresList={pupitresList} allUsers={allUsers} t={t}
+          groupId={groupId} defaultDropUrl={defaultDropUrl} pupitresList={pupitresList} allUsers={allUsers}
+          isReunionOnly={isReunionOnly} onToast={onToast} t={t}
         />
 
         {/* Section Feuille de route / Roadbook */}
@@ -148,6 +151,7 @@ export default function EventEditForm({
           allUsers={allUsers}
           pupitresList={pupitresList}
           groupId={groupId || editForm.groupId}
+          onToast={onToast}
           t={t}
         />
 
@@ -163,6 +167,7 @@ export default function EventEditForm({
             varalPhotos={varalPhotos}
             savingEvent={savingEvent}
             translate={translate}
+            onToast={onToast}
             tr={tr}
           />
         )}

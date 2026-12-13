@@ -1,13 +1,12 @@
-import { doc, writeBatch } from 'firebase/firestore';
-import { getMemberPrimaryPupitre } from './pollAllocationUtils';
-import { getEffectiveEventVotes } from './pollVoteUtils';
-import { isMemberArchived } from './memberUtils';
-import { notifyMembersByTag } from './inAppNotificationService';
+import { httpsCallable } from 'firebase/functions';
+import { functions } from '../firebase.js';
+import { resolveMemberPollPupitres } from './pollAllocationUtils.js';
+import { getEffectiveEventVotes } from './pollVoteUtils.js';
+import { isMemberArchived } from './memberUtils.js';
+import { notifyMembersByTag } from './inAppNotificationService.js';
 
-/**
- * Normalise une clé de pupitre pour construire un champ booléen sûr dans Firestore.
- */
-function buildPupitreNotifiedFieldKey(pupitre = '') {
+/** Normalise une clé de pupitre pour construire un champ booléen sûr dans Firestore. */
+export function buildPupitreNotifiedFieldKey(pupitre = '') {
   const slug = String(pupitre || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -17,11 +16,11 @@ function buildPupitreNotifiedFieldKey(pupitre = '') {
 }
 
 /**
- * Vérifie après un vote sur un sondage 'pupitre_dispatch' si 100 % des membres actifs
- * du pupitre du votant ont répondu ('dispo' ou 'indispo') et notifie immédiatement le Mestre.
+ * Vérifie après un vote sur un sondage `pupitre_dispatch` si 100 % des membres actifs titulaires
+ * (`primary`) du pupitre du votant ont répondu (`dispo` ou `indispo`), réclame atomiquement
+ * le verrou via `manageEventPoll` (`claim_full_pupitre_quorum`) et notifie la Mestria / le Bureau.
  */
 export async function checkAndNotifyFullPupitreParticipation({
-  db,
   pollOptions = [],
   event = {},
   voterUid,
@@ -30,23 +29,27 @@ export async function checkAndNotifyFullPupitreParticipation({
   effectiveAllUsers = [],
   pupitresList = [],
   linkedInstruments = [],
-  formatDate
+  formatDate,
+  callManageEventPoll = null,
+  notifyMembersByTagFn = notifyMembersByTag
 }) {
   try {
-    if (!db || !voterUid || !Array.isArray(pollOptions) || pollOptions.length === 0) return false;
+    if (!voterUid || !Array.isArray(pollOptions) || pollOptions.length === 0) return false;
     const isDispatch = (event.pollMode || pollOptions[0]?.pollMode) === 'pupitre_dispatch';
     if (!isDispatch) return false;
 
-    const targetPupitres = Array.isArray(event.pollTargetPupitres) && event.pollTargetPupitres.length > 0
-      ? event.pollTargetPupitres
-      : (Array.isArray(pollOptions[0]?.pollTargetPupitres) && pollOptions[0].pollTargetPupitres.length > 0
+    const targetPupitres =
+      Array.isArray(event.pollTargetPupitres) && event.pollTargetPupitres.length > 0
+        ? event.pollTargetPupitres
+        : Array.isArray(pollOptions[0]?.pollTargetPupitres) && pollOptions[0].pollTargetPupitres.length > 0
           ? pollOptions[0].pollTargetPupitres
-          : pupitresList);
+          : pupitresList;
 
     const voterProfile = effectiveAllUsers.find((u) => (u.id || u.uid) === voterUid);
     if (!voterProfile) return false;
 
-    const voterPupitre = getMemberPrimaryPupitre(voterProfile, targetPupitres, linkedInstruments);
+    // Seul un membre titulaire (`primary`) du pupitre peut déclencher le quorum 100 %
+    const { primaryPupitre: voterPupitre } = resolveMemberPollPupitres(voterProfile, targetPupitres, linkedInstruments);
     if (!voterPupitre || !targetPupitres.includes(voterPupitre)) return false;
 
     const notifiedKey = buildPupitreNotifiedFieldKey(voterPupitre);
@@ -55,14 +58,16 @@ export async function checkAndNotifyFullPupitreParticipation({
     );
     if (alreadyNotified) return false;
 
-    const activePupitreMembers = effectiveAllUsers.filter((u) => {
-      if (!u || isMemberArchived(u)) return false;
+    // Effectif quorum calculé strictement sur les titulaires actifs (les renforts ne bloquent jamais)
+    const activeTitularMembers = effectiveAllUsers.filter((u) => {
+      if (!u || isMemberArchived(u) || u.isNew === true || u.pending === true) return false;
       const uid = u.id || u.uid;
       if (!uid) return false;
-      return getMemberPrimaryPupitre(u, targetPupitres, linkedInstruments) === voterPupitre;
+      const resolved = resolveMemberPollPupitres(u, targetPupitres, linkedInstruments);
+      return resolved.primaryPupitre === voterPupitre;
     });
 
-    const totalMembers = activePupitreMembers.length;
+    const totalMembers = activeTitularMembers.length;
     if (totalMembers === 0) return false;
 
     const openOptions = pollOptions.filter((opt) => !opt.status || opt.status === 'sondage');
@@ -73,46 +78,56 @@ export async function checkAndNotifyFullPupitreParticipation({
       return getEffectiveEventVotes(opt);
     };
 
-    const allHaveVoted = activePupitreMembers.every((member) => {
+    const allHaveVoted = activeTitularMembers.every((member) => {
       const uid = member.id || member.uid;
       return openOptions.some((opt) => {
         const v = getVotesForOpt(opt)?.[uid];
         return v === 'dispo' || v === 'indispo';
       });
     });
-
     if (!allHaveVoted) return false;
 
     let bestOpt = openOptions[0];
     let bestCount = -1;
     openOptions.forEach((opt) => {
       const votes = getVotesForOpt(opt);
-      const count = activePupitreMembers.filter((m) => votes?.[m.id || m.uid] === 'dispo').length;
+      const count = activeTitularMembers.filter((m) => votes?.[m.id || m.uid] === 'dispo').length;
       if (count > bestCount) {
         bestCount = count;
         bestOpt = opt;
       }
     });
 
-    const bestDateLabel = typeof formatDate === 'function'
-      ? formatDate(bestOpt.dateDebut || bestOpt.date)
-      : (bestOpt.dateDebut || bestOpt.date || 'Créneau');
+    const bestDateLabel =
+      typeof formatDate === 'function'
+        ? formatDate(bestOpt.dateDebut || bestOpt.date)
+        : bestOpt.dateDebut || bestOpt.date || 'Créneau';
 
-    const batch = writeBatch(db);
-    openOptions.forEach((opt) => {
-      batch.update(doc(db, 'events', opt.id), { [notifiedKey]: true });
-    });
-    await batch.commit();
+    const groupId = event.groupId || pollOptions[0]?.groupId || '';
+    const pollGroupId = event.pollGroupId || pollOptions[0]?.pollGroupId || '';
+    const claimPayload = {
+      action: 'claim_full_pupitre_quorum',
+      groupId,
+      pollGroupId,
+      eventId: event.id || openOptions[0]?.id || '',
+      pupitre: voterPupitre
+    };
 
-    const groupId = event.groupId || pollOptions[0]?.groupId;
-    if (groupId) {
-      await notifyMembersByTag({
+    const claimResult =
+      typeof callManageEventPoll === 'function'
+        ? await callManageEventPoll(claimPayload)
+        : (await httpsCallable(functions, 'manageEventPoll')(claimPayload))?.data;
+
+    if (!claimResult?.claimed) return false;
+
+    if (groupId && typeof notifyMembersByTagFn === 'function') {
+      await notifyMembersByTagFn({
         groupId,
-        targetTags: ['Mestre', 'mestre', 'CA', 'Bureau'],
+        tags: ['Mestre', 'mestre', 'Bureau', 'bureau', 'Admin', 'admin'],
         title: `🎯 Pupitre ${voterPupitre} : 100 % ont voté !`,
-        message: `Tous les joueurs de ${voterPupitre} (${totalMembers}/${totalMembers}) ont répondu sur ${event.titre || 'le sondage'}. Meilleur créneau : ${bestDateLabel} (${bestCount} dispo). Clique pour valider ce créneau.`,
-        type: 'poll_pupitre_100',
-        targetUrl: `/app/agenda?eventId=${event.id}`
+        message: `Tous les titulaires de ${voterPupitre} (${totalMembers}/${totalMembers}) ont répondu sur ${event.titre || 'le sondage'}. Meilleur créneau : ${bestDateLabel} (${bestCount} dispo).`,
+        targetUrl: `/app/agenda?eventId=${event.id || openOptions[0]?.id || ''}`,
+        icon: '🎯'
       });
     }
     return true;

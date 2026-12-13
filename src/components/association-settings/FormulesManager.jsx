@@ -124,78 +124,51 @@ export default function FormulesManager({ formules = [], onChangeFormules, savin
     setUploadError(null);
   };
 
-  // Téléversement de l'image de fond de carte
-  const handleImageUpload = async (e) => {
+  // Téléversement sécurisé d'une image de formule sous associations/{groupId}/formules/...
+  const uploadFormuleAsset = async (e, { prefix = '', setBusy, onUploaded }) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const cleanGroupId = String(groupId || '').trim();
+    if (!cleanGroupId) {
+      setUploadError("Identifiant d'association manquant : téléversement bloqué par sécurité.");
+      e.target.value = '';
+      return;
+    }
     if (!file.type.startsWith('image/')) {
       setUploadError(t('vitrine.admin.recruitment.formulesManager.leFichierSelectionneDoitEtre'));
+      e.target.value = '';
       return;
     }
 
-    setUploadingImage(true);
+    setBusy(true);
     setUploadError(null);
-
     try {
       const cleanFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const storagePath = groupId
-        ? `associations/${groupId}/formules/${Date.now()}_${cleanFileName}`
-        : `formules/${Date.now()}_${cleanFileName}`;
-
+      const storagePath = `associations/${cleanGroupId}/formules/${prefix}${Date.now()}_${cleanFileName}`;
       const imgRef = storageRef(storage, storagePath);
       const snapshot = await uploadBytes(imgRef, file, { contentType: file.type || 'image/jpeg' });
       const downloadUrl = await getDownloadURL(snapshot.ref);
-
-      setFormState(prev => ({
-        ...prev,
-        backgroundImageUrl: downloadUrl,
-        imageUrl: downloadUrl
-      }));
+      onUploaded(downloadUrl);
     } catch (err) {
       console.error("Erreur lors du téléversement vers Firebase Storage :", err);
       setUploadError(t('vitrine.admin.recruitment.formulesManager.uneErreurEstSurvenuePendant'));
     } finally {
-      setUploadingImage(false);
+      setBusy(false);
       e.target.value = '';
     }
   };
 
-  // Téléversement de la photo d'illustration HD pour la modale
-  const handleModalImageUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleImageUpload = (e) => uploadFormuleAsset(e, {
+    setBusy: setUploadingImage,
+    onUploaded: (url) => setFormState((prev) => ({ ...prev, backgroundImageUrl: url, imageUrl: url }))
+  });
 
-    if (!file.type.startsWith('image/')) {
-      setUploadError(t('vitrine.admin.recruitment.formulesManager.leFichierSelectionneDoitEtre'));
-      return;
-    }
-
-    setUploadingModalImage(true);
-    setUploadError(null);
-
-    try {
-      const cleanFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const storagePath = groupId
-        ? `associations/${groupId}/formules/modal_${Date.now()}_${cleanFileName}`
-        : `formules/modal_${Date.now()}_${cleanFileName}`;
-
-      const imgRef = storageRef(storage, storagePath);
-      const snapshot = await uploadBytes(imgRef, file, { contentType: file.type || 'image/jpeg' });
-      const downloadUrl = await getDownloadURL(snapshot.ref);
-
-      setFormState(prev => ({
-        ...prev,
-        modalImageUrl: downloadUrl
-      }));
-    } catch (err) {
-      console.error("Erreur lors du téléversement vers Firebase Storage :", err);
-      setUploadError(t('vitrine.admin.recruitment.formulesManager.uneErreurEstSurvenuePendant'));
-    } finally {
-      setUploadingModalImage(false);
-      e.target.value = '';
-    }
-  };
+  const handleModalImageUpload = (e) => uploadFormuleAsset(e, {
+    prefix: 'modal_',
+    setBusy: setUploadingModalImage,
+    onUploaded: (url) => setFormState((prev) => ({ ...prev, modalImageUrl: url }))
+  });
 
   // Suppression de l'image d'arrière-plan
   const handleRemoveImage = () => {

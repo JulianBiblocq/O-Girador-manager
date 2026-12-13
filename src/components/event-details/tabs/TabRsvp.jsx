@@ -54,7 +54,7 @@ export default function TabRsvp({
     return (
       <CordelCard variant="default" useExtremeBorder={true} className="py-5 px-5 bg-amber-50/80 border-dashed text-center">
         <p className="text-xs font-bold text-amber-950 leading-relaxed">
-          🔒 L&apos;ordre du jour et le compte-rendu de cette réunion sont réservés aux membres du {targetGroupLabel}.
+          🔒 {tr('eventReportUi.restrictedReportNotice', { group: targetGroupLabel })}
         </p>
       </CordelCard>
     );
@@ -88,7 +88,7 @@ export default function TabRsvp({
         isReunion && !canParticipateReunion ? (
           <CordelCard variant="default" useExtremeBorder={true} className="py-3.5 px-5 bg-amber-50/75 border-dashed">
             <p className="text-xs font-bold text-amber-950">
-              👁️ Réunion transparente : tous les adhérents peuvent consulter l&apos;ordre du jour et le compte-rendu ci-dessous, mais seuls les membres du <strong>{targetGroupLabel}</strong> peuvent émarger.
+              👁️ {tr('eventDetailsUi.transparentReunionNotice', { group: targetGroupLabel })}
             </p>
           </CordelCard>
         ) : (
@@ -113,7 +113,7 @@ export default function TabRsvp({
                     : existingResponse.status === 'absent'
                     ? `❌ ${tr('agenda.absent')}`
                     : existingResponse.status === 'pending_reconfirm'
-                    ? '🥁 À re-confirmer'
+                    ? `🥁 ${tr('agendaUi.pendingReconfirmBadge')}`
                     : (existingResponse.status === 'busy' || existingResponse.status === 'occupe')
                     ? `⛔ ${tr('agenda.statusBusy') || 'Occupé'}`
                     : `⏳ ${tr('agenda.confirm')}`}
@@ -154,6 +154,7 @@ export default function TabRsvp({
               handleFamilyMemberInstrumentChange={handleFamilyMemberInstrumentChange}
               handleFamilySave={handleFamilySave} handleAddToGoogleCalendar={handleAddToGoogleCalendar}
               handleDownloadIcs={handleDownloadIcs} mode="rsvp"
+              universeId={event?.universeId || event?.universe || currentConfig?.universe || 'maracatu'}
             />
           </CordelCard>
         )
@@ -191,9 +192,9 @@ export default function TabRsvp({
             <div className="flex items-center gap-2.5">
               <span className="text-xl">📸</span>
               <div className="flex flex-col text-left">
-                <span className="font-black text-xs uppercase tracking-wide text-cordel-wood">Boîte à Souvenirs & Vidéos</span>
+                <span className="font-black text-xs uppercase tracking-wide text-cordel-wood">{tr('agenda.mediaBoxTitle')}</span>
                 <span className="text-[11px] text-encre-noire/70">
-                  {tr('agenda.mediaBoxDesc') || 'Partagez vos photos de la prestation ou faites flasher le QR Code aux spectateurs !'}
+                  {tr('agenda.mediaBoxDesc')}
                 </span>
               </div>
             </div>
@@ -201,9 +202,9 @@ export default function TabRsvp({
               type="button"
               onClick={onOpenQrCodeModal}
               className="text-[10px] font-black uppercase bg-amber-300 hover:bg-amber-200 text-encre-noire border border-encre-noire px-3 py-1.5 rounded shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer flex items-center gap-1 shrink-0 select-none"
-              title="Afficher le QR Code de dépôt de médias"
+              title={tr('eventDetailsUi.showMediaQrTooltip')}
             >
-              <span>📱</span> <span>{tr('agenda.btnViewQrCode') || 'Voir le QR Code'}</span>
+              <span>📱</span> <span>{tr('agenda.btnViewQrCode')}</span>
             </button>
           </div>
         </CordelCard>

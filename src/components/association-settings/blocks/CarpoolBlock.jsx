@@ -3,16 +3,18 @@ import CordelCard from '../../CordelCard';
 import VehicleFleetSection from './VehicleFleetSection';
 import DepartureLocationAccordion from './DepartureLocationAccordion';
 import { useTranslation } from '../../LanguageContext';
+import { resolveBulkyUniverseId } from '../../../utils/carpoolBulkyUtils';
 
 /**
  * Bloc de gestion des convois et de la flotte de véhicules
- * - Démarrage direct sur la flotte de véhicules (conducteur, places, capacité Alfaias, attelage)
+ * - Démarrage direct sur la flotte de véhicules (conducteur, places, capacité coffre, attelage)
  * - Carte GPS et point de départ repliés dans un accordéon compact fermé par défaut
  * - Les barèmes financiers (€/km) sont gérés au niveau de la Trésorerie
  */
-export default function CarpoolBlock({ formData = {}, handleChange, saving = false, groupId }) {
+export default function CarpoolBlock({ formData = {}, handleChange, saving = false, groupId, universeId }) {
   const { t } = useTranslation();
   const effectiveGroupId = groupId || formData.groupId || formData.id || '';
+  const currentUniverse = resolveBulkyUniverseId(universeId, formData.universeId, formData.universe);
 
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="py-4 px-5">
@@ -33,7 +35,7 @@ export default function CarpoolBlock({ formData = {}, handleChange, saving = fal
         {/* 1. Tableau récapitulatif de la flotte de véhicules en premier plan */}
         {effectiveGroupId ? (
           <div className="flex flex-col gap-2">
-            <VehicleFleetSection groupId={effectiveGroupId} />
+            <VehicleFleetSection groupId={effectiveGroupId} universeId={currentUniverse} />
           </div>
         ) : (
           <div className="p-4 text-center text-xs font-bold text-cordel-master-dark/60 bg-cordel-bg-light border border-dashed border-cordel-master-dark/20 rounded">

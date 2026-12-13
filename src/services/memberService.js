@@ -1,5 +1,8 @@
-import { collection, doc, setDoc, deleteDoc, query, where, getDocs, arrayUnion } from 'firebase/firestore';
-import { db } from '../firebase';
+import { collection, doc, setDoc } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '../firebase';
+import { isDemoMode, getDemoProfileData } from '../demo/demoManager';
+import { getStoredGroupId } from '../hooks/useGroupContext';
 import { canonicalizeGroupId, isValidTenantIdentifier, resolveCanonicalGroupFromFirestore } from '../utils/tenantUtils';
 
 /**
@@ -62,61 +65,43 @@ export async function createManualMember(memberData, groupId, authorProfile) {
 }
 
 /**
- * Réconcilie automatiquement un compte Auth utilisateur avec une fiche membre pré-existante
- * créée manuellement par le Bureau avec la même adresse e-mail (uniquement si un groupId valide existe).
+ * Résout l'identifiant d'association actif à transmettre lors d'une réconciliation serveur.
+ */
+function resolveRequestedGroupId(explicitGroupId) {
+  if (explicitGroupId && String(explicitGroupId).trim()) {
+    return canonicalizeGroupId(explicitGroupId);
+  }
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search || '');
+    const fromUrl = params.get('groupe') || params.get('group') || params.get('assoc') || params.get('tenant');
+    if (fromUrl && fromUrl.trim()) return canonicalizeGroupId(fromUrl);
+  }
+  const stored = getStoredGroupId();
+  return stored ? canonicalizeGroupId(stored) : '';
+}
+
+/**
+ * Réconcilie atomiquement un compte Auth utilisateur avec une fiche membre pré-créée
+ * manuellement par le Bureau via la Cloud Function `reconcileManualMemberOnLogin`.
  */
 export async function reconcilePreExistingMember(authUser, groupId = null) {
   if (!authUser?.uid || !authUser?.email) return null;
-  const cleanEmail = authUser.email.trim().toLowerCase();
 
+  if (isDemoMode()) {
+    return getDemoProfileData();
+  }
+
+  const requestedGroupId = resolveRequestedGroupId(groupId);
   try {
-    const usersRef = collection(db, 'users');
-    const snapshot = await getDocs(query(usersRef, where('email', '==', cleanEmail)));
-    if (snapshot.empty) return null;
-
-    const preExistingDoc = snapshot.docs.find((d) => d.id !== authUser.uid);
-    if (!preExistingDoc) return null;
-
-    const preExistingData = preExistingDoc.data();
-    const rawCandidate = preExistingData.groupId || groupId || '';
-    if (!isValidTenantIdentifier(rawCandidate)) return null;
-
-    const resolved = await resolveCanonicalGroupFromFirestore(db, rawCandidate, { persistLastTenant: true });
-    const canonicalGroup = resolved.canonicalId || canonicalizeGroupId(rawCandidate);
-    if (!canonicalGroup) return null;
-
-    const preTokens = Array.isArray(preExistingData.fcmTokens)
-      ? preExistingData.fcmTokens.filter(Boolean)
-      : [];
-    const unifiedPayload = {
-      ...preExistingData,
-      uid: authUser.uid,
-      id: authUser.uid,
-      email: cleanEmail,
-      groupId: canonicalGroup,
-      isNew: false,
-      statutActuel: 'active',
-      status: 'active',
-      reconciledAt: new Date().toISOString(),
-      reconciledFromDocId: preExistingDoc.id
-    };
-    delete unifiedPayload.fcmTokens;
-    if (preTokens.length > 0) {
-      unifiedPayload.fcmTokens = arrayUnion(...preTokens);
-      unifiedPayload.pushOptInContract = true;
+    const reconcileFn = httpsCallable(functions, 'reconcileManualMemberOnLogin');
+    const response = await reconcileFn({ requestedGroupId });
+    const result = response?.data || {};
+    if (result.reconciled === true && result.profile) {
+      return result.profile;
     }
-
-    await setDoc(doc(db, 'users', authUser.uid), unifiedPayload, { merge: true });
-
-    try {
-      await deleteDoc(preExistingDoc.ref);
-    } catch (delErr) {
-      console.warn('memberService - Nettoyage ancien doc différé (droits non-admin) :', delErr?.message || delErr);
-    }
-
-    return unifiedPayload;
+    return null;
   } catch (err) {
-    console.error("memberService - Erreur lors de la réconciliation de l'adhérent :", err);
+    console.warn("memberService - Échec de la réconciliation serveur du membre :", err?.code || err?.message || err);
     return null;
   }
 }

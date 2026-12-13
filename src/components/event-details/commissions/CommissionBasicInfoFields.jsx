@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../../LanguageContext';
 
 const ICON_SUGGESTIONS = ['📋', '👗', '🎸', '🍽️', '🎪', '🎺', '🛠️', '🚗', '🎨', '📸'];
 
@@ -11,6 +12,8 @@ export default function CommissionBasicInfoFields({
   setFormData,
   allUsers = []
 }) {
+  const { t } = useTranslation();
+
   const handleToggleReferent = (userId) => {
     setFormData((prev) => {
       const current = Array.isArray(prev.referentsIds) ? prev.referentsIds : [];
@@ -29,7 +32,9 @@ export default function CommissionBasicInfoFields({
       {/* Titre & Icône */}
       <div className="flex gap-2">
         <div className="flex flex-col gap-1">
-          <label className="font-bold text-stone-700">Icône</label>
+          <label className="font-bold text-stone-700">
+            {t('eventCommissionsUi.fieldIconLabel')}
+          </label>
           <input
             type="text"
             maxLength={2}
@@ -40,11 +45,13 @@ export default function CommissionBasicInfoFields({
           />
         </div>
         <div className="flex-1 flex flex-col gap-1">
-          <label className="font-bold text-stone-700">Intitulé de la commission *</label>
+          <label className="font-bold text-stone-700">
+            {t('eventCommissionsUi.fieldTitleLabel')}
+          </label>
           <input
             type="text"
             required
-            placeholder="Ex : Costumes & Tenues, Restauration..."
+            placeholder={t('eventCommissionsUi.fieldTitlePlaceholder')}
             value={formData.titre ?? ''}
             onChange={(e) => setFormData((prev) => ({ ...prev, titre: e.target.value }))}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } }}
@@ -55,7 +62,9 @@ export default function CommissionBasicInfoFields({
 
       {/* Suggestions d'icônes */}
       <div className="flex items-center gap-1 flex-wrap">
-        <span className="text-[10px] text-stone-500 mr-1">Suggestions :</span>
+        <span className="text-[10px] text-stone-500 mr-1">
+          {t('eventCommissionsUi.fieldSuggestionsLabel')}
+        </span>
         {ICON_SUGGESTIONS.map((ico) => (
           <button
             key={ico}
@@ -73,7 +82,7 @@ export default function CommissionBasicInfoFields({
       {/* Binôme Référent (max 2) */}
       <div className="flex flex-col gap-1">
         <label className="font-bold text-stone-700">
-          Binôme référent ({formData.referentsIds?.length || 0}/2)
+          {t('eventCommissionsUi.fieldReferentPairLabel', { count: formData.referentsIds?.length || 0 })}
         </label>
         <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1.5 rounded border border-encre-noire/20 bg-white">
           {allUsers.map((u) => {
@@ -89,7 +98,7 @@ export default function CommissionBasicInfoFields({
                     : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'
                 }`}
               >
-                {u.prenom || u.name || 'Adhérent'} {u.nom || ''} {isSelected && '✓'}
+                {u.prenom || u.name || t('eventCommissionsUi.memberFallback')} {u.nom || ''} {isSelected && '✓'}
               </button>
             );
           })}
@@ -98,13 +107,15 @@ export default function CommissionBasicInfoFields({
 
       {/* Description générale 100 % contrôlée par l'état verrouillé */}
       <div className="flex flex-col gap-1">
-        <label className="font-bold text-stone-700">Résumé de la mission</label>
+        <label className="font-bold text-stone-700">
+          {t('eventCommissionsUi.fieldSummaryLabel')}
+        </label>
         <textarea
           rows={2}
           value={formData.description ?? ''}
           onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
           onKeyDown={(e) => e.stopPropagation()}
-          placeholder="Objectifs et responsabilités..."
+          placeholder={t('eventCommissionsUi.fieldSummaryPlaceholder')}
           className="p-2 rounded border border-encre-noire/30 bg-white text-xs select-text"
         />
       </div>
@@ -116,7 +127,7 @@ export default function CommissionBasicInfoFields({
           onChange={(e) => setFormData((prev) => ({ ...prev, isVolunteerCoordinator: e.target.checked }))}
           className="w-4 h-4 accent-[var(--color-cordel-vert)] rounded cursor-pointer"
         />
-        <span>🤝 Commission coordinatrice générale des bénévoles</span>
+        <span>🤝 {t('eventCommissionsUi.fieldVolunteerCoordCheckbox')}</span>
       </label>
     </div>
   );

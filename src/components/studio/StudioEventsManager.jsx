@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import React, { useState, useEffect, useRef } from 'react';
+import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
 import { db } from '../../firebase';
+import { updateAgendaEvent } from '../../services/agendaEventService';
 import CordelCard from '../CordelCard';
 import EventsDataGrid from './EventsDataGrid';
 import BatchRehearsalModal from '../agenda/BatchRehearsalModal';
@@ -22,6 +23,9 @@ export default function StudioEventsManager({ groupId, onBack }) {
   const [adresseLocal, setAdresseLocal] = useState('');
   const [saisonDebutMois, setSaisonDebutMois] = useState(9);
   const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
+  const notifTimerRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(notifTimerRef.current), []);
 
   // Real-time listener for events in the group
   useEffect(() => {
@@ -74,27 +78,22 @@ export default function StudioEventsManager({ groupId, onBack }) {
     setUpdatingField(fieldName);
 
     try {
-      const eventRef = doc(db, 'events', eventId);
       const updates = { [fieldName]: newValue };
       if (fieldName === 'lieuSimple' || fieldName === 'lieu') {
         updates.lieu = newValue;
         updates.lieuSimple = newValue;
       }
-      await updateDoc(eventRef, updates);
+      await updateAgendaEvent({ eventId, groupId, updates });
 
       const targetEvent = events.find(e => e.id === eventId);
-      setLastNotification({
-        message: `Événement "${targetEvent?.titre || 'Événement'}" - ${fieldName} mis à jour.`,
-        type: 'success'
-      });
-      setTimeout(() => setLastNotification(null), 3000);
+      clearTimeout(notifTimerRef.current);
+      setLastNotification({ message: `Événement "${targetEvent?.titre || 'Événement'}" - ${fieldName} mis à jour.`, type: 'success' });
+      notifTimerRef.current = setTimeout(() => setLastNotification(null), 3000);
     } catch (err) {
       console.error(`StudioEventsManager - Erreur mise à jour ${fieldName}:`, err);
-      setLastNotification({
-        message: "Erreur lors de la mise à jour dans la base de données.",
-        type: 'error'
-      });
-      setTimeout(() => setLastNotification(null), 4000);
+      clearTimeout(notifTimerRef.current);
+      setLastNotification({ message: "Erreur lors de la mise à jour dans la base de données.", type: 'error' });
+      notifTimerRef.current = setTimeout(() => setLastNotification(null), 4000);
     } finally {
       setUpdatingEventId(null);
       setUpdatingField(null);
@@ -173,11 +172,11 @@ export default function StudioEventsManager({ groupId, onBack }) {
               {t('secretariat.kpiTotal', { count: countTotal })}
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60 font-bold">
-              <img src="/icones/alfaia.svg" alt={t('studio.photos.perc')} className="w-3 h-3 object-contain dark:invert" />
-              {t('secretariat.kpiPerc', { count: countPercussion })}
+              <span>🎵</span>
+              {t('lot2.secretariatUi.kpiSections', { count: countPercussion })}
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-pink-100 dark:bg-pink-950/60 text-pink-900 dark:text-pink-200 border border-pink-300 dark:border-pink-700/60 font-bold">
-              💃 {t('secretariat.kpiDanse', { count: countDance })}
+              🎭 {t('lot2.secretariatUi.kpiMovement', { count: countDance })}
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700/60 font-bold">
               🔒 {t('secretariat.kpiValidation', { count: countValidation })}

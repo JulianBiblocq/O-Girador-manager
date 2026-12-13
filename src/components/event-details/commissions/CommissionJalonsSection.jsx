@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import useConfirm from '../../../hooks/useConfirm';
+import { useTranslation } from '../../LanguageContext';
 import CommissionJalonItem from './CommissionJalonItem';
 
 /**
- * Sous-composant du tiroir "Jalons & Rétro-planning"
+ * Sous-composant du tiroir « Jalons & Rétro-planning ».
  * Permet d'ajouter, modifier en ligne (titre, dates, notes) et supprimer des jalons.
  */
 export default function CommissionJalonsSection({
@@ -11,6 +12,7 @@ export default function CommissionJalonsSection({
   onChangeJalons,
   usersMap = {}
 }) {
+  const { t } = useTranslation();
   const confirm = useConfirm();
   const [newTitre, setNewTitre] = useState('');
   const [newDeadline, setNewDeadline] = useState('');
@@ -20,7 +22,6 @@ export default function CommissionJalonsSection({
 
   const today = new Date().toISOString().slice(0, 10);
 
-  // Gestionnaire d'ajout — bloque impérativement la propagation
   const handleAddJalon = (e) => {
     if (e) {
       e.preventDefault();
@@ -30,7 +31,7 @@ export default function CommissionJalonsSection({
 
     const newJalon = {
       id: `jalon_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      titre: (newTitre || '').trim() || 'Nouveau jalon',
+      titre: (newTitre || '').trim() || t('eventCommissionsUi.jalonDefaultTitle'),
       deadline: newDeadline || null,
       status: 'a_faire',
       assigneA: newAssigneA || '',
@@ -67,11 +68,11 @@ export default function CommissionJalonsSection({
 
   const handleDeleteJalon = async (jalonId) => {
     const ok = await confirm({
-      title: "Supprimer le jalon ?",
-      message: "Êtes-vous sûr de vouloir supprimer ce jalon du rétro-planning ?",
-      confirmLabel: "Supprimer",
-      cancelLabel: "Annuler",
-      variant: "danger"
+      title: t('eventCommissionsUi.jalonDeleteConfirmTitle'),
+      message: t('eventCommissionsUi.jalonDeleteConfirmMsg'),
+      confirmLabel: t('eventCommissionsUi.editModalDeleteBtn'),
+      cancelLabel: t('eventCommissionsUi.editModalCancelBtn'),
+      variant: 'danger'
     });
     if (!ok) return;
 
@@ -82,7 +83,11 @@ export default function CommissionJalonsSection({
     <div className="flex flex-col gap-3 p-3 bg-cordel-bg/50 rounded-lg border border-encre-noire/20">
       <div className="flex items-center justify-between">
         <h4 className="text-xs font-black uppercase text-encre-noire flex items-center gap-1.5">
-          <span>🎯</span> Jalons & Rétro-planning ({jalons.filter((j) => j.status === 'fait').length}/{jalons.length})
+          <span>🎯</span>{' '}
+          {t('eventCommissionsUi.jalonSectionTitle', {
+            done: jalons.filter((j) => j.status === 'fait').length,
+            total: jalons.length
+          })}
         </h4>
       </div>
 
@@ -90,7 +95,7 @@ export default function CommissionJalonsSection({
       <div className="flex flex-col gap-2 max-h-64 overflow-y-auto pr-1">
         {jalons.length === 0 ? (
           <p className="text-[11px] text-stone-500 italic p-2 text-center">
-            Aucun jalon défini pour le moment.
+            {t('eventCommissionsUi.jalonEmpty')}
           </p>
         ) : (
           jalons.map((jalon) => (
@@ -115,7 +120,7 @@ export default function CommissionJalonsSection({
             value={newTitre}
             onChange={(e) => setNewTitre(e.target.value)}
             onKeyDown={handleJalonKeyDown}
-            placeholder="Titre du jalon..."
+            placeholder={t('eventCommissionsUi.jalonTitlePlaceholder')}
             className="flex-1 min-w-[140px] text-xs px-2.5 py-1.5 rounded border border-encre-noire/30 bg-white focus:outline-none focus:border-encre-noire"
           />
           <input
@@ -130,7 +135,7 @@ export default function CommissionJalonsSection({
             value={newAssigneA}
             onChange={(e) => setNewAssigneA(e.target.value)}
             onKeyDown={handleJalonKeyDown}
-            placeholder="Responsable..."
+            placeholder={t('eventCommissionsUi.jalonOwnerPlaceholder')}
             className="w-28 text-xs px-2 py-1.5 rounded border border-encre-noire/30 bg-white"
           />
           <button
@@ -139,18 +144,19 @@ export default function CommissionJalonsSection({
             disabled={!newTitre.trim()}
             className="text-xs px-3 py-1.5 font-black rounded border border-encre-noire bg-[var(--color-cordel-vert)] text-white hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer shadow-xs"
           >
-            + Ajouter
+            {t('eventCommissionsUi.jalonAddBtn')}
           </button>
         </div>
 
-        {/* Accordéon discret pour notes et détails */}
         <div className="flex flex-col gap-1.5">
           <button
             type="button"
             onClick={() => setShowAddNotes(!showAddNotes)}
             className="self-start text-[10.5px] font-bold text-stone-600 hover:text-encre-noire flex items-center gap-1 cursor-pointer transition-colors"
           >
-            <span>{showAddNotes ? '▾ Masquer les notes' : '+ Ajouter des notes / détails'}</span>
+            <span>
+              {showAddNotes ? t('eventCommissionsUi.jalonHideNotesBtn') : t('eventCommissionsUi.jalonAddNotesBtn')}
+            </span>
           </button>
 
           {showAddNotes && (
@@ -166,7 +172,7 @@ export default function CommissionJalonsSection({
                   e.stopPropagation();
                 }
               }}
-              placeholder="Détails, horaires, ordre de passage (retours à la ligne supportés)..."
+              placeholder={t('eventCommissionsUi.jalonAddNotesPlaceholder')}
               rows={3}
               className="w-full text-xs p-2 rounded border border-encre-noire/30 bg-white focus:outline-none focus:border-encre-noire whitespace-pre-line"
             />

@@ -93,7 +93,7 @@ export default function LateCancellationModal({
             onClick={onClose}
             disabled={submitting}
             className="text-stone-500 hover:text-encre-noire p-1 text-sm font-black cursor-pointer transition-colors"
-            title="Fermer"
+            title={t('common.close')}
           >
             ✕
           </button>
@@ -102,8 +102,7 @@ export default function LateCancellationModal({
         {/* Message de sensibilisation bienveillant */}
         <div className="p-3 bg-amber-500/10 dark:bg-amber-950/20 border-2 border-dashed border-[#8b2a1a]/30 rounded-[6px_8px_6px_8px] text-xs leading-relaxed text-encre-noire">
           <p className="font-medium">
-            Les inscriptions sont désormais closes et l'organisation de la sortie a été calée avec toi.
-            Un désistement bouscule un peu l'équilibre de la troupe, mais nous savons bien que les imprévus arrivent !
+            {t('agendaUi.lateCancelNotice')}
           </p>
         </div>
 
@@ -111,7 +110,7 @@ export default function LateCancellationModal({
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <label htmlFor="late-cancel-message" className="text-[11px] font-black uppercase tracking-wide text-cordel-wood">
-              {t('agenda.absenceReasonTitle') || "Motif de l'absence"} (optionnel) :
+              {t('agenda.absenceReasonTitle')} {t('agendaUi.optionalTag')} :
             </label>
             <textarea
               id="late-cancel-message"
@@ -119,7 +118,7 @@ export default function LateCancellationModal({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               disabled={submitting}
-              placeholder={t('agenda.absenceReasonPlaceholder') || "Précise la raison de ton absence..."}
+              placeholder={t('agenda.absenceReasonPlaceholder')}
               className="w-full text-xs font-semibold p-2.5 rounded-[4px_6px_5px_4px] bg-cordel-bg-light border-2 border-encre-noire/40 focus:border-encre-noire outline-none resize-none leading-relaxed text-encre-noire"
             />
           </div>
@@ -132,7 +131,7 @@ export default function LateCancellationModal({
               disabled={submitting}
               className="px-3.5 py-2 text-xs font-bold text-encre-noire/75 hover:text-encre-noire hover:bg-black/5 rounded cursor-pointer transition-colors"
             >
-              Garder ma place
+              {t('agendaUi.lateCancelKeepSpot')}
             </button>
             <CordelButton
               type="submit"
@@ -141,7 +140,7 @@ export default function LateCancellationModal({
               disabled={submitting}
               className="px-4 py-2 text-xs font-black uppercase tracking-wider"
             >
-              {submitting ? "Enregistrement..." : (t('agenda.confirmAbsence') || "Confirmer l'absence")}
+              {submitting ? t('common.saving') : t('agenda.confirmAbsence')}
             </CordelButton>
           </div>
         </form>

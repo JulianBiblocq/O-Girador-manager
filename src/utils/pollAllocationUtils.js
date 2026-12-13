@@ -2,43 +2,77 @@ import { resolvePupitreForInstrument } from './tagUtils.js';
 import { isMemberArchived } from './memberUtils.js';
 import { getEffectiveEventVotes } from './pollVoteUtils.js';
 
-/** Résout le pupitre principal et les pupitres secondaires d'un adhérent */
-export function resolveMemberPollPupitres(user, targetPupitres = [], linkedInstruments = []) {
-  const rawPrimary = user?.instrumentPrincipal || user?.instrument ||
-    (Array.isArray(user?.instrumentsJoues) ? user.instrumentsJoues[0] : '') ||
-    (user?.pratiqueDanse ? 'Danse' : '');
-  const resolvedPrimary = resolvePupitreForInstrument(rawPrimary, targetPupitres, linkedInstruments);
-  const matchedPrimary = (targetPupitres || []).find(
-    (p) => p.toLowerCase().trim() === String(resolvedPrimary || '').toLowerCase().trim()
-  ) || '';
+const PLACEHOLDER_INSTRUMENTS = new Set(['en attente', 'en_attente', 'aucun', 'autre', 'none']);
 
-  const rawSec = [
+/** Vérifie qu'un libellé d'instrument correspond à une pratique réelle (hors valeurs d'attente). */
+export function isConcretePollInstrument(value) {
+  if (!value || typeof value !== 'string') return false;
+  const clean = value.trim().toLowerCase();
+  return Boolean(clean) && !PLACEHOLDER_INSTRUMENTS.has(clean);
+}
+
+/** Associe un libellé brut à l'un des pupitres cibles (insensible à la casse et aux pupitres liés). */
+function matchInstrumentToTargetPupitre(rawInst, targetPupitres = [], linkedInstruments = []) {
+  if (!isConcretePollInstrument(rawInst)) return '';
+  const resolved = resolvePupitreForInstrument(rawInst.trim(), targetPupitres, linkedInstruments);
+  const targetNorm = String(resolved || rawInst).toLowerCase().trim();
+  return (
+    (targetPupitres || []).find((p) => p.toLowerCase().trim() === targetNorm) || ''
+  );
+}
+
+/**
+ * Résout le pupitre principal (`primary`) et les pupitres secondaires / renforts (`secondaries`)
+ * d'un adhérent parmi une liste de pupitres cibles (Option 2 : `instrumentSecondaire`,
+ * `ancienInstrumentRenfort` si volontaire, autres `instrumentsJoues` actifs et `Danse`).
+ */
+export function resolveMemberPollPupitres(user, targetPupitres = [], linkedInstruments = []) {
+  const firstPlayed = Array.isArray(user?.instrumentsJoues) ? user.instrumentsJoues[0] : '';
+  const primaryCandidates = [user?.instrumentPrincipal, user?.instrument, firstPlayed];
+  const concretePrimary = primaryCandidates.find((c) => isConcretePollInstrument(c)) || '';
+  const isPureDancer = !concretePrimary && user?.pratiqueDanse === true;
+  const rawPrimary = concretePrimary || (isPureDancer ? 'Danse' : '');
+  const matchedPrimary = matchInstrumentToTargetPupitre(rawPrimary, targetPupitres, linkedInstruments);
+
+  const isVoluntaryRenfort =
+    user?.volontaireAncienInstrument === true || user?.accordRenfortAncienInstrument === true;
+  const rawSecondaries = [
     user?.instrumentSecondaire,
-    ...(Array.isArray(user?.instrumentsJoues) ? user.instrumentsJoues.slice(1) : []),
-    ...(user?.pratiqueDanse ? ['Danse'] : [])
-  ].filter(Boolean);
+    isVoluntaryRenfort ? user?.ancienInstrumentRenfort : '',
+    ...(user?.isNew !== true && Array.isArray(user?.instrumentsJoues) ? user.instrumentsJoues : []),
+    ...(user?.pratiqueDanse === true ? ['Danse'] : [])
+  ].filter((inst) => isConcretePollInstrument(inst));
 
   const secondarySet = new Set();
-  rawSec.forEach((inst) => {
-    const res = resolvePupitreForInstrument(inst, targetPupitres, linkedInstruments);
-    const match = (targetPupitres || []).find((p) => p.toLowerCase().trim() === String(res || '').toLowerCase().trim());
+  rawSecondaries.forEach((inst) => {
+    const match = matchInstrumentToTargetPupitre(inst, targetPupitres, linkedInstruments);
     if (match && match !== matchedPrimary) secondarySet.add(match);
   });
 
+  const secondaryPupitres = Array.from(secondarySet);
   return {
+    primary: matchedPrimary,
+    secondaries: secondaryPupitres,
     primaryPupitre: matchedPrimary,
     primaryInstrument: rawPrimary || matchedPrimary,
-    secondaryPupitres: Array.from(secondarySet)
+    secondaryPupitres
   };
 }
 
-/** Retourne le pupitre principal résolu d'un adhérent parmi une liste de pupitres cibles */
+/** Indique si un membre est éligible pour voter sur un sondage filtré par `targetPupitres` (titulaire OU renfort/secondaire). */
+export function isMemberEligibleForPollTargetPupitres(user, targetPupitres = [], linkedInstruments = []) {
+  if (!Array.isArray(targetPupitres) || targetPupitres.length === 0) return true;
+  const { primaryPupitre, secondaryPupitres } = resolveMemberPollPupitres(user, targetPupitres, linkedInstruments);
+  return Boolean(primaryPupitre || secondaryPupitres.length > 0);
+}
+
+/** Retourne le pupitre principal résolu d'un adhérent parmi une liste de pupitres cibles. */
 export function getMemberPrimaryPupitre(user, targetPupitres = [], linkedInstruments = []) {
   const { primaryPupitre, primaryInstrument } = resolveMemberPollPupitres(user, targetPupitres, linkedInstruments);
   return primaryPupitre || primaryInstrument || '';
 }
 
-/** Construit la matrice croisée (Dates x Pupitres) avec détails Indispo / Sans réponse */
+/** Construit la matrice croisée (Dates x Pupitres) avec titulaires, renforts/secondaires, Indispo et Sans réponse. */
 export function buildPollPupitreMatrix({ pollEvents = [], allUsers = [], targetPupitres = [], linkedInstruments = [] }) {
   const activeMembers = (allUsers || [])
     .filter((u) => u && !isMemberArchived(u))
@@ -46,7 +80,8 @@ export function buildPollPupitreMatrix({ pollEvents = [], allUsers = [], targetP
       const uid = u.id || u.uid;
       const { primaryPupitre, primaryInstrument, secondaryPupitres } = resolveMemberPollPupitres(u, targetPupitres, linkedInstruments);
       return {
-        id: uid, uid,
+        id: uid,
+        uid,
         name: `${u.prenom || ''} ${u.nom || ''}`.trim() || u.displayName || 'Membre',
         prenom: (u.prenom || u.displayName || 'Membre').trim(),
         photoURL: u.photoURL || '',
@@ -85,15 +120,22 @@ export function buildPollPupitreMatrix({ pollEvents = [], allUsers = [], targetP
       const count = availableMembers.length;
       const percentage = Math.round((count / Math.max(1, totalPupitre)) * 100);
       matrix[ev.id][p] = {
-        availableMembers, unavailableMembers, unansweredMembers, secondaryAvailableMembers,
-        count, totalPupitre, percentage, respondedCount, totallyUnansweredMembers
+        availableMembers,
+        unavailableMembers,
+        unansweredMembers,
+        secondaryAvailableMembers,
+        count,
+        totalPupitre,
+        percentage,
+        respondedCount,
+        totallyUnansweredMembers
       };
     });
   });
   return matrix;
 }
 
-/** Calcule par backtracking exact l'affectation optimale (1 créneau distinct par pupitre) */
+/** Calcule par backtracking exact l'affectation optimale (1 créneau distinct par pupitre). */
 export function computeOptimalPupitreAllocation(matrix = {}, pollEvents = [], targetPupitres = []) {
   const eventIds = (pollEvents || []).map((e) => e.id).filter(Boolean);
   const pupitres = (targetPupitres || []).filter(Boolean);
@@ -101,12 +143,19 @@ export function computeOptimalPupitreAllocation(matrix = {}, pollEvents = [], ta
     return { allocation: {}, byEventId: {}, totalPresents: 0, score: 0 };
   }
 
-  let bestScore = -1, bestPresents = 0, bestAllocation = {};
-  const currentAlloc = {}, usedDates = new Set();
+  let bestScore = -1;
+  let bestPresents = 0;
+  let bestAllocation = {};
+  const currentAlloc = {};
+  const usedDates = new Set();
 
   const backtrack = (idx, accScore, accPresents) => {
     if (idx === pupitres.length) {
-      if (accScore > bestScore) { bestScore = accScore; bestPresents = accPresents; bestAllocation = { ...currentAlloc }; }
+      if (accScore > bestScore) {
+        bestScore = accScore;
+        bestPresents = accPresents;
+        bestAllocation = { ...currentAlloc };
+      }
       return;
     }
     const p = pupitres[idx];
@@ -115,7 +164,9 @@ export function computeOptimalPupitreAllocation(matrix = {}, pollEvents = [], ta
       const evId = eventIds[i];
       if (!allowReuse && usedDates.has(evId)) continue;
       const cell = matrix?.[evId]?.[p] || { count: 0, totalPupitre: 0 };
-      const c = cell.count || 0, t = Math.max(1, cell.totalPupitre || 0), wasUsed = usedDates.has(evId);
+      const c = cell.count || 0;
+      const t = Math.max(1, cell.totalPupitre || 0);
+      const wasUsed = usedDates.has(evId);
       usedDates.add(evId);
       currentAlloc[p] = evId;
       backtrack(idx + 1, accScore + c + 0.01 * (c / t), accPresents + c);

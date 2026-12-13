@@ -23,6 +23,7 @@ export const DEFAULT_VARAL_CATEGORIES = [
 export const DEFAULT_POLE_ROPES = {
   pedagogie: ['Toadas', 'Culture'],
   secretariat: ['ComptesRendus', 'Administratif'],
+  gouvernance: ['ComptesRendus', 'Administratif'],
   studio: ['PhotosPrestations'],
   lutherie: ['TutosFabrication'],
   costumerie: ['TutosFabrication', 'Costumerie', 'TutosCostumes', 'PatronsCostumes']
@@ -88,8 +89,8 @@ export const isAdministrativeDoc = (docItem) => {
   if (docItem.categoryId === 'Administratif' || docItem.categorie === 'Administratif') return true;
   const titre = (docItem.titre || '').toLowerCase();
   return titre.includes('statut') || titre.includes('règlement') || titre.includes('reglement') ||
-    titre.includes('rib') || titre.includes('assurance') || titre.includes('conseil d\'administration') ||
-    titre.includes('bureau') || titre.includes('compo ca') || titre.includes('ca ') || titre.includes('administratif');
+    titre.includes('rib') || titre.includes('assurance') || titre.includes("conseil d'administration") ||
+    titre.includes('composition du bureau') || titre.includes('compo ca') || titre.includes('administratif');
 };
 
 /**
@@ -113,5 +114,54 @@ export const getDocType = (docItem) => {
   if (url.includes('.jpg') || url.includes('.jpeg') || url.includes('.png') || url.includes('.svg') || url.includes('.webp')) return 'image';
   if (url.startsWith('http') && !url.includes('.pdf')) return 'web';
   return 'pdf';
+};
+
+/**
+ * Résout l'identifiant de corde Varal par défaut à partir des catégories configurées
+ * de l'association (priorité à la première corde active réelle, repli 'Toadas' pour compatibilité).
+ */
+export const resolveDefaultVaralCategory = (varalCategories = [], fallbackId = 'Toadas') => {
+  if (Array.isArray(varalCategories) && varalCategories.length > 0) {
+    const firstActive = varalCategories.find((cat) => cat && cat.actif !== false && cat.id);
+    if (firstActive) return firstActive.id;
+    const firstAny = varalCategories.find((cat) => cat && cat.id);
+    if (firstAny) return firstAny.id;
+  }
+  return fallbackId;
+};
+
+/**
+ * Détermine la catégorie initiale d'un document dans le formulaire d'upload du Varal
+ * en respectant les cordes personnalisées de l'association active.
+ */
+export const resolveInitialDocumentCategory = ({
+  targetCategory = null,
+  varalCategories = [],
+  documentToEdit = null,
+  initialSharedData = null
+} = {}) => {
+  if (targetCategory) {
+    const matchById = varalCategories.find((c) => c.id === targetCategory);
+    if (matchById) return matchById.id;
+    const matchByName = varalCategories.find((c) => c.nom === targetCategory);
+    if (matchByName) return matchByName.id;
+    return targetCategory;
+  }
+  const fallbackCategory = resolveDefaultVaralCategory(varalCategories, 'Toadas');
+  if (!documentToEdit) {
+    if (initialSharedData?.file) {
+      const pdfCat = varalCategories.find((c) => c.id === 'Administratif' || c.id === 'ComptesRendus');
+      if (pdfCat) return pdfCat.id;
+    }
+    if (initialSharedData?.externalUrl) {
+      const vidCat = varalCategories.find((c) => c.id === 'TutorielsVideo' || c.id === 'PhotosPrestations');
+      if (vidCat) return vidCat.id;
+    }
+    return fallbackCategory;
+  }
+  const match = (documentToEdit.categoryId && varalCategories.find((c) => c.id === documentToEdit.categoryId))
+    || (documentToEdit.categorie && varalCategories.find((c) => c.nom === documentToEdit.categorie))
+    || (documentToEdit.categorie && varalCategories.find((c) => c.id === documentToEdit.categorie));
+  return match ? match.id : (documentToEdit.categoryId || documentToEdit.categorie || fallbackCategory);
 };
 

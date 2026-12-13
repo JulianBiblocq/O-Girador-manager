@@ -1,23 +1,24 @@
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
 
 const DAYS_OF_WEEK = [
-  { id: 1, label: 'Lun', full: 'Lundi' },
-  { id: 2, label: 'Mar', full: 'Mardi' },
-  { id: 3, label: 'Mer', full: 'Mercredi' },
-  { id: 4, label: 'Jeu', full: 'Jeudi' },
-  { id: 5, label: 'Ven', full: 'Vendredi' },
-  { id: 6, label: 'Sam', full: 'Samedi' },
-  { id: 0, label: 'Dim', full: 'Dimanche' }
+  { id: 1, key: 'agendaUi.dayShortMon' },
+  { id: 2, key: 'agendaUi.dayShortTue' },
+  { id: 3, key: 'agendaUi.dayShortWed' },
+  { id: 4, key: 'agendaUi.dayShortThu' },
+  { id: 5, key: 'agendaUi.dayShortFri' },
+  { id: 6, key: 'agendaUi.dayShortSat' },
+  { id: 0, key: 'agendaUi.dayShortSun' }
 ];
 
 /**
- * Formate une chaîne 'YYYY-MM-DD' en libellé convivial Cordel (ex: 'Jeu. 15 oct. 2026')
+ * Formate une chaîne 'YYYY-MM-DD' en libellé convivial Cordel sensible à la langue active.
  */
-function formatOccurrenceLabel(isoDateStr) {
+function formatOccurrenceLabel(isoDateStr, dateLocale) {
   if (!isoDateStr) return '';
   const [yyyy, mm, dd] = isoDateStr.split('-');
   const dateObj = new Date(Number(yyyy), Number(mm) - 1, Number(dd));
-  return dateObj.toLocaleDateString('fr-FR', {
+  return dateObj.toLocaleDateString(dateLocale, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -38,6 +39,8 @@ export default function BatchRehearsalDateSelector({
   selectedDates = [],
   setSelectedDates
 }) {
+  const { t, locale } = useTranslation();
+  const dateLocale = locale === 'pt' ? 'pt-BR' : 'fr-FR';
   const selectedCount = selectedDates.length;
   const totalCount = occurrences.length;
 
@@ -64,21 +67,25 @@ export default function BatchRehearsalDateSelector({
         <div className="flex items-center gap-2">
           <span className="text-base">📅</span>
           <h4 className="text-xs font-black uppercase tracking-wider text-cordel-wood">
-            2. Période &amp; Jour de Récurrence
+            {t('agendaUi.batchPeriodTitle')}
           </h4>
         </div>
 
         {/* Compteur dynamique */}
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-black border-2 border-encre-noire bg-amber-300 text-encre-noire shadow-2xs">
           <span>⚡</span>
-          <span>{selectedCount} répétition{selectedCount > 1 ? 's' : ''} sélectionnée{selectedCount > 1 ? 's' : ''}</span>
+          <span>
+            {selectedCount > 1
+              ? t('agendaUi.batchSelectedPlural', { count: selectedCount })
+              : t('agendaUi.batchSelectedSingular', { count: selectedCount })}
+          </span>
         </span>
       </div>
 
       {/* Choix du jour de la semaine */}
       <div>
         <label className="block text-[11px] font-black uppercase tracking-wider text-encre-noire/80 mb-1.5">
-          Jour de la semaine :
+          {t('agendaUi.batchWeekdayLabel')}
         </label>
         <div className="flex flex-wrap gap-1.5">
           {DAYS_OF_WEEK.map((d) => {
@@ -94,7 +101,7 @@ export default function BatchRehearsalDateSelector({
                     : 'bg-white hover:bg-amber-100 text-encre-noire/80'
                 }`}
               >
-                {d.label}
+                {t(d.key)}
               </button>
             );
           })}
@@ -105,7 +112,7 @@ export default function BatchRehearsalDateSelector({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className="block text-[11px] font-black uppercase tracking-wider text-encre-noire/80 mb-1">
-            Du (Date de début)
+            {t('agendaUi.batchStartDateLabel')}
           </label>
           <input
             type="date"
@@ -116,7 +123,7 @@ export default function BatchRehearsalDateSelector({
         </div>
         <div>
           <label className="block text-[11px] font-black uppercase tracking-wider text-encre-noire/80 mb-1">
-            Au (Date de fin)
+            {t('agendaUi.batchEndDateLabel')}
           </label>
           <input
             type="date"
@@ -131,7 +138,7 @@ export default function BatchRehearsalDateSelector({
       <div className="pt-2 border-t border-dashed border-cordel-master-dark/20 flex flex-col gap-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span className="text-[11px] font-black uppercase tracking-wider text-encre-noire">
-            Dates trouvées ({totalCount}) • Cliquez pour exclure une date (vacances, férié) :
+            {t('agendaUi.batchDatesFoundHint', { count: totalCount })}
           </span>
 
           <div className="flex items-center gap-1.5 self-end sm:self-auto">
@@ -140,21 +147,21 @@ export default function BatchRehearsalDateSelector({
               onClick={handleSelectAll}
               className="px-2 py-0.5 text-[10px] font-bold uppercase rounded border border-encre-noire/40 bg-white hover:bg-neutral-100 cursor-pointer"
             >
-              ✓ Tout cocher
+              ✓ {t('agendaUi.batchCheckAll')}
             </button>
             <button
               type="button"
               onClick={handleDeselectAll}
               className="px-2 py-0.5 text-[10px] font-bold uppercase rounded border border-encre-noire/40 bg-white hover:bg-neutral-100 cursor-pointer"
             >
-              ✗ Tout décocher
+              ✗ {t('agendaUi.batchUncheckAll')}
             </button>
           </div>
         </div>
 
         {totalCount === 0 ? (
           <div className="p-4 text-center bg-white/70 border border-dashed border-encre-noire/30 rounded text-xs font-bold text-cordel-master-dark/70">
-            Aucune occurrence trouvée pour ce jour sur la période sélectionnée. Ajustez les dates de début et de fin.
+            {t('agendaUi.batchNoOccurrences')}
           </div>
         ) : (
           <div className="max-h-44 overflow-y-auto pr-1 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 scrollbar-thin">
@@ -170,10 +177,10 @@ export default function BatchRehearsalDateSelector({
                       ? 'bg-white border-encre-noire text-encre-noire hover:border-emerald-800'
                       : 'bg-neutral-100 border-neutral-300 text-neutral-400 line-through opacity-60'
                   }`}
-                  title={isChecked ? "Cochée (Sera créée)" : "Exclue (Ne sera pas créée)"}
+                  title={isChecked ? t('agendaUi.batchDateCheckedTitle') : t('agendaUi.batchDateExcludedTitle')}
                 >
                   <span className="text-[11px] font-bold truncate capitalize">
-                    {formatOccurrenceLabel(dateStr)}
+                    {formatOccurrenceLabel(dateStr, dateLocale)}
                   </span>
                   <span className={`text-xs font-black shrink-0 ${isChecked ? 'text-[var(--color-cordel-vert)]' : 'text-neutral-400'}`}>
                     {isChecked ? '✓' : '✗'}

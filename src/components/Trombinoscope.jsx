@@ -125,7 +125,6 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
   useEffect(() => {
     if (!currentGroupId) {
       setTagsDisponibles([]);
-      setInstrumentsDisponibles(DEFAULT_INSTRUMENTS);
       setLinkedInstruments([]);
       return;
     }
@@ -140,11 +139,6 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
           const data = docSnap.data();
           if (Array.isArray(data.tagsDisponibles)) {
             setTagsDisponibles(data.tagsDisponibles);
-          }
-          if (Array.isArray(data.instrumentsDisponibles)) {
-            setInstrumentsDisponibles(data.instrumentsDisponibles);
-          } else {
-            setInstrumentsDisponibles(DEFAULT_INSTRUMENTS);
           }
           if (Array.isArray(data.linkedInstruments)) {
             const normalized = data.linkedInstruments.map(link => {

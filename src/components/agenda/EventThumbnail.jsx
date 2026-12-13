@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { getValidEventThumbnailUrl } from '../../utils/videoUtils';
 import { resolveEventStampKey } from '../../utils/eventStampUtils';
 import EventStampSVG from './EventStampSVG';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Composant d'affichage résilient pour la vignette ou miniature d'un événement :
@@ -11,6 +12,7 @@ import EventStampSVG from './EventStampSVG';
  * 3. Ajoute le badge Play filigrane si un lien vidéo est associé.
  */
 export default function EventThumbnail({ event, onSelect, className = '' }) {
+  const { t } = useTranslation();
   const [hasError, setHasError] = useState(false);
 
   if (!event) return null;
@@ -39,12 +41,12 @@ export default function EventThumbnail({ event, onSelect, className = '' }) {
         ${className}
       `}
       onClick={handleContainerClick}
-      title={videoUrl ? `Regarder la vidéo (${videoUrl})` : "Visuel de l'événement"}
+      title={videoUrl ? t('agendaUi.watchVideoTooltip', { url: videoUrl }) : t('agendaUi.eventVisualAlt')}
     >
       {thumbnailUrl ? (
         <img
           src={thumbnailUrl}
-          alt={event.titre || event.title || 'Visuel'}
+          alt={event.titre || event.title || t('agendaUi.eventVisualAlt')}
           width="64"
           height="64"
           loading="lazy"

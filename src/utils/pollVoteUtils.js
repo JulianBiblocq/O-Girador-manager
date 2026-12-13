@@ -1,18 +1,18 @@
 import { doc, updateDoc, deleteField } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { cleanFirestorePayload } from './firestoreUtils.js';
+import { isConcretePollInstrument, isMemberEligibleForPollTargetPupitres } from './pollAllocationUtils.js';
+import {
+  canUserParticipateInReunion,
+  resolveReunionPrivacyConfig,
+  getTargetGroupDisplayName
+} from './reunionPrivacyUtils.js';
 
 /**
- * Utilitaires de gestion des votes sur les sondages d'événements et d'ateliers.
- * Garantit zéro valeur `undefined` dans Firestore, utilise la notation pointée
- * `votes.${uid}` et assure un repli transparent sur `inscriptions` si les règles
- * de sécurité restreignent les membres standards au champ `inscriptions`.
+ * Utilitaires de gestion des votes et d'éligibilité sur les sondages d'événements et d'ateliers.
  */
 
-/**
- * Extrait le choix ('dispo' | 'indispo' | null) depuis une entrée de vote
- * (compatible format chaîne historique ou objet structuré).
- */
+/** Extrait le choix ('dispo' | 'indispo' | null) depuis une entrée de vote. */
 export function resolveVoteChoice(voteEntry) {
   if (!voteEntry) return null;
   if (typeof voteEntry === 'string') {
@@ -25,10 +25,7 @@ export function resolveVoteChoice(voteEntry) {
   return null;
 }
 
-/**
- * Construit une carte unifiée `{ [uid]: 'dispo' | 'indispo' }` pour un créneau de sondage
- * en fusionnant `eventDoc.votes` et le repli `eventDoc.inscriptions`.
- */
+/** Construit une carte unifiée `{ [uid]: 'dispo' | 'indispo' }` pour un créneau de sondage. */
 export function getEffectiveEventVotes(eventDoc) {
   const result = {};
   if (!eventDoc || typeof eventDoc !== 'object') return result;
@@ -46,10 +43,7 @@ export function getEffectiveEventVotes(eventDoc) {
     }
   });
 
-  // Fusionner les réponses issues du repli `inscriptions` sur les événements en mode sondage
-  const isPollEvent = Boolean(
-    eventDoc.isPoll || eventDoc.status === 'sondage' || eventDoc.pollGroupId
-  );
+  const isPollEvent = Boolean(eventDoc.isPoll || eventDoc.status === 'sondage' || eventDoc.pollGroupId);
   if (isPollEvent && Array.isArray(eventDoc.inscriptions)) {
     eventDoc.inscriptions.forEach((ins) => {
       const uid = ins?.userId;
@@ -75,19 +69,25 @@ export function getEffectiveEventVotes(eventDoc) {
   return result;
 }
 
-/**
- * Construit un payload de vote strictement nettoyé (aucune clé `undefined`).
- */
+/** Construit un payload de vote strictement nettoyé incluant `instrumentSecondaire` et `ancienInstrumentRenfort`. */
 export function buildSanitizedVotePayload(choice, user, profileData) {
-  const rawPrimaryInst =
-    profileData?.instrumentPrincipal ||
-    profileData?.instrument ||
-    (Array.isArray(profileData?.instrumentsJoues) ? profileData.instrumentsJoues[0] : '') ||
-    '';
-  const rawSecondaryInst =
-    profileData?.instrumentSecondaire ||
-    (Array.isArray(profileData?.instrumentsJoues) ? profileData.instrumentsJoues[1] : '') ||
-    '';
+  const firstPlayed = Array.isArray(profileData?.instrumentsJoues) ? profileData.instrumentsJoues[0] : '';
+  const primaryCandidates = [profileData?.instrumentPrincipal, profileData?.instrument, firstPlayed];
+  const rawPrimaryInst = primaryCandidates.find((c) => isConcretePollInstrument(c)) || '';
+
+  const isVoluntaryRenfort =
+    profileData?.volontaireAncienInstrument === true || profileData?.accordRenfortAncienInstrument === true;
+  const renfortInst = isVoluntaryRenfort && isConcretePollInstrument(profileData?.ancienInstrumentRenfort)
+    ? profileData.ancienInstrumentRenfort.trim()
+    : '';
+  const secondaryCandidates = [
+    profileData?.instrumentSecondaire,
+    renfortInst,
+    ...(profileData?.isNew !== true && Array.isArray(profileData?.instrumentsJoues)
+      ? profileData.instrumentsJoues.slice(1)
+      : [])
+  ];
+  const rawSecondaryInst = secondaryCandidates.find((c) => isConcretePollInstrument(c) && c !== rawPrimaryInst) || '';
 
   return cleanFirestorePayload({
     choice: choice || '',
@@ -97,16 +97,88 @@ export function buildSanitizedVotePayload(choice, user, profileData) {
     nom: profileData?.nom || '',
     instrument: rawPrimaryInst || '',
     instrumentSecondaire: rawSecondaryInst || '',
+    ancienInstrumentRenfort: renfortInst || '',
     updatedAt: new Date().toISOString()
   });
 }
 
 /**
- * Enregistre le vote d'un adhérent sur un créneau de sondage avec notation pointée
- * `votes.${user.uid}` et repli automatique sur `inscriptions` si nécessaire.
+ * Évalue l'éligibilité au vote d'un adhérent sur un sondage (réunion, étiquette, instrument ou `pollTargetPupitres`).
+ * Un membre est éligible sur un sondage filtré par pupitres dès que son `primary` OU l'un de ses `secondaries` (renfort inclus) correspond.
+ */
+export function evaluatePollVoteEligibility({
+  event = {},
+  profileData = null,
+  effectiveUserTags = [],
+  tagsDisponibles = [],
+  effectiveTargetPupitres = [],
+  isPupitreDispatch = false,
+  linkedInstruments = [],
+  t = null
+}) {
+  const tr = (key, vars, fallback) => (typeof t === 'function' ? t(key, vars) : fallback);
+
+  if (event?.type === 'reunion') {
+    const canVote = canUserParticipateInReunion(event, profileData, effectiveUserTags);
+    if (!canVote) {
+      const cfg = resolveReunionPrivacyConfig(event);
+      const groupLabel = getTargetGroupDisplayName(cfg.targetGroup, tagsDisponibles, true);
+      return {
+        eligible: false,
+        message: tr('pollSection.restrictedReunionGroup', { group: groupLabel }, `🔒 Ce sondage est réservé au groupe : ${groupLabel}.`)
+      };
+    }
+  }
+
+  const resType = event?.pollRestrictionType;
+  const target = event?.pollTarget;
+
+  if (resType === 'tag' && target) {
+    const userTags = Array.from(new Set([...(profileData?.tags || []), ...(effectiveUserTags || [])]));
+    const targetLower = String(target).toLowerCase();
+    const hasTag = userTags.some(
+      (tag) => String(typeof tag === 'object' ? (tag.id || tag.nomM || tag.nom || '') : tag).toLowerCase() === targetLower
+    );
+    if (!hasTag) {
+      return {
+        eligible: false,
+        message: tr('pollSection.restrictedTag', { target }, `🔒 Sondage réservé à l'étiquette « ${target} »`)
+      };
+    }
+  }
+
+  if (resType === 'instrument' && target) {
+    const playsTarget = isMemberEligibleForPollTargetPupitres(profileData, [target], linkedInstruments);
+    if (!playsTarget) {
+      return {
+        eligible: false,
+        message: tr('pollSection.restrictedInstrument', { target }, `🔒 Sondage réservé au pupitre « ${target} »`)
+      };
+    }
+  }
+
+  const explicitEventTargets = Array.isArray(event?.pollTargetPupitres) ? event.pollTargetPupitres.filter(Boolean) : [];
+  const filteredTargets = explicitEventTargets.length > 0
+    ? explicitEventTargets
+    : (isPupitreDispatch ? (effectiveTargetPupitres || []).filter(Boolean) : []);
+
+  if (filteredTargets.length > 0 && !isMemberEligibleForPollTargetPupitres(profileData, filteredTargets, linkedInstruments)) {
+    const pupitresText = filteredTargets.join(', ');
+    return {
+      eligible: false,
+      message: tr('pollSection.restrictedPupitres', { pupitres: pupitresText }, `🔒 Sondage réservé aux pupitres : ${pupitresText}`)
+    };
+  }
+
+  return { eligible: true, message: null };
+}
+
+/**
+ * Enregistre le vote d'un adhérent sur un créneau de sondage avec notation pointée `votes.${uid}`
+ * et repli sur `inscriptions`, puis retourne `{ nextVote, updatedVotes }` pour la détection quorum 100 %.
  */
 export async function submitPollVote({ optionEvent, user, profileData, choice }) {
-  if (!optionEvent?.id || !user?.uid) return;
+  if (!optionEvent?.id || !user?.uid) return null;
 
   const effectiveVotes = getEffectiveEventVotes(optionEvent);
   const currentChoice = effectiveVotes[user.uid] || null;
@@ -121,7 +193,6 @@ export async function submitPollVote({ optionEvent, user, profileData, choice })
       updatedAt: nowIso
     });
   } catch {
-    // Repli compatible avec la règle Firestore autorisant `inscriptions` à tous les membres du groupe
     const currentInscriptions = Array.isArray(optionEvent.inscriptions) ? [...optionEvent.inscriptions] : [];
     const filtered = currentInscriptions.filter((ins) => ins && ins.userId !== user.uid);
     if (nextChoice && cleanVote) {
@@ -135,6 +206,7 @@ export async function submitPollVote({ optionEvent, user, profileData, choice })
           pollVote: nextChoice,
           instrument: cleanVote.instrument || '',
           instrumentSecondaire: cleanVote.instrumentSecondaire || '',
+          ancienInstrumentRenfort: cleanVote.ancienInstrumentRenfort || '',
           instrumentChoisi: cleanVote.instrument || 'Autre',
           transport: null,
           places: 0,
@@ -148,5 +220,12 @@ export async function submitPollVote({ optionEvent, user, profileData, choice })
     }
     await updateDoc(eventRef, { inscriptions: cleanFirestorePayload(filtered) });
   }
-}
 
+  const updatedVotes = { ...effectiveVotes };
+  if (nextChoice) {
+    updatedVotes[user.uid] = nextChoice;
+  } else {
+    delete updatedVotes[user.uid];
+  }
+  return { nextVote: nextChoice, updatedVotes };
+}

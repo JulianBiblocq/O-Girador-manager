@@ -28,8 +28,7 @@ export default function MemberTabsVisibilityCard({ formData = {}, handleChange, 
 
     // Synchronisation transversale pour la compatibilité
     if (tabKey === 'repertoire') {
-      const currentFeatures = formData.features || {};
-      handleChange('features', { ...currentFeatures, repertoireEleves: isChecked });
+      handleChange('features', { ...(formData.features || {}), repertoireEleves: isChecked });
     }
     if (tabKey === 'monParcours') {
       handleChange('enableIndividualProgression', isChecked);
@@ -136,7 +135,7 @@ export default function MemberTabsVisibilityCard({ formData = {}, handleChange, 
       {/* Grille des 8 onglets membres */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 text-left">
         {tabsConfig.map(tab => {
-          const isExplicitlyChecked = memberTabsVisibility[tab.key] !== false;
+          const isExplicitlyChecked = tab.key === 'repertoire' ? memberTabsVisibility.repertoire === true : memberTabsVisibility[tab.key] !== false;
           const isVisible = tab.isParentActive && isExplicitlyChecked;
           const isParentBlocked = !tab.isParentActive;
 

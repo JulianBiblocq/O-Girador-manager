@@ -1,19 +1,21 @@
 import React, { useState } from 'react';
+import { useTranslation } from '../../LanguageContext';
 
 const STATUS_MATERIEL_OPTIONS = [
-  { value: 'a_trouver', label: 'À trouver', color: 'bg-amber-100 text-amber-900 border-[var(--color-cordel-ocre)]' },
-  { value: 'reserve', label: 'Réservé', color: 'bg-blue-100 text-blue-900 border-blue-400' },
-  { value: 'au_local', label: 'Au local', color: 'bg-emerald-100 text-emerald-900 border-[var(--color-cordel-vert)]' }
+  { value: 'a_trouver', labelKey: 'eventCommissionsUi.matOptionToFind', color: 'bg-amber-100 text-amber-900 border-[var(--color-cordel-ocre)]' },
+  { value: 'reserve', labelKey: 'eventCommissionsUi.matOptionReserved', color: 'bg-blue-100 text-blue-900 border-blue-400' },
+  { value: 'au_local', labelKey: 'eventCommissionsUi.matOptionAtLocal', color: 'bg-emerald-100 text-emerald-900 border-[var(--color-cordel-vert)]' }
 ];
 
 /**
- * Sous-composant du tiroir "Matériel & Outillage"
- * Checklist logistique des besoins matériels.
+ * Sous-composant du tiroir « Matériel & Outillage ».
+ * Checklist logistique des besoins matériels (valeurs de statut invariantes Firestore).
  */
 export default function CommissionMaterielSection({
   besoins = [],
   onChangeBesoins
 }) {
+  const { t } = useTranslation();
   const [article, setArticle] = useState('');
   const [quantite, setQuantite] = useState(1);
   const [apportePar, setApportePar] = useState('');
@@ -46,11 +48,15 @@ export default function CommissionMaterielSection({
     onChangeBesoins(besoins.filter((b) => b.id !== id));
   };
 
+  const sectionHeading = besoins.length > 1
+    ? t('eventCommissionsUi.materielSectionTitleMany', { count: besoins.length })
+    : t('eventCommissionsUi.materielSectionTitleOne', { count: besoins.length });
+
   return (
     <div className="flex flex-col gap-3 p-3 bg-cordel-bg/50 rounded-lg border border-encre-noire/20 text-xs">
       <div className="flex items-center justify-between">
         <h4 className="font-black uppercase text-encre-noire flex items-center gap-1.5">
-          <span>📦</span> Matériel & Outillage ({besoins.length} article{besoins.length > 1 ? 's' : ''})
+          <span>📦</span> {sectionHeading}
         </h4>
       </div>
 
@@ -58,7 +64,7 @@ export default function CommissionMaterielSection({
       <div className="flex flex-col gap-2 max-h-52 overflow-y-auto pr-1">
         {besoins.length === 0 ? (
           <p className="text-[11px] text-stone-500 italic p-2 text-center">
-            Aucun besoin matériel répertorié.
+            {t('eventCommissionsUi.materielEmpty')}
           </p>
         ) : (
           besoins.map((item) => {
@@ -81,14 +87,14 @@ export default function CommissionMaterielSection({
                     >
                       {STATUS_MATERIEL_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
-                          {opt.label}
+                          {t(opt.labelKey)}
                         </option>
                       ))}
                     </select>
                   </div>
                   {item.apportePar && (
                     <span className="text-[10px] text-stone-500 mt-0.5">
-                      Prévu par : {item.apportePar}
+                      {t('eventCommissionsUi.materielProvidedBy', { name: item.apportePar })}
                     </span>
                   )}
                 </div>
@@ -97,7 +103,7 @@ export default function CommissionMaterielSection({
                   type="button"
                   onClick={() => handleDeleteBesoin(item.id)}
                   className="text-stone-400 hover:text-[var(--color-cordel-rouge)] p-1 text-xs"
-                  title="Supprimer cet article"
+                  title={t('eventCommissionsUi.materielDeleteTitle')}
                 >
                   ✕
                 </button>
@@ -111,7 +117,7 @@ export default function CommissionMaterielSection({
       <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-encre-noire/10">
         <input
           type="text"
-          placeholder="Article (ex: Câble XLR 10m, Tonnelle)..."
+          placeholder={t('eventCommissionsUi.materielArticlePlaceholder')}
           value={article}
           onChange={(e) => setArticle(e.target.value)}
           onKeyDown={(e) => {
@@ -137,11 +143,11 @@ export default function CommissionMaterielSection({
             }
           }}
           className="w-14 px-1.5 py-1.5 rounded border border-encre-noire/30 bg-white text-xs"
-          title="Quantité"
+          title={t('eventCommissionsUi.materielQuantityTitle')}
         />
         <input
           type="text"
-          placeholder="Apporté par..."
+          placeholder={t('eventCommissionsUi.materielBroughtByPlaceholder')}
           value={apportePar}
           onChange={(e) => setApportePar(e.target.value)}
           onKeyDown={(e) => {
@@ -159,7 +165,7 @@ export default function CommissionMaterielSection({
           disabled={!article.trim()}
           className="px-3 py-1.5 font-black rounded border border-encre-noire bg-[var(--color-cordel-vert)] text-white hover:opacity-90 disabled:opacity-40 cursor-pointer"
         >
-          + Article
+          {t('eventCommissionsUi.materielAddBtn')}
         </button>
       </div>
     </div>

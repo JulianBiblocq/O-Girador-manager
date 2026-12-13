@@ -53,7 +53,7 @@ export default function CarpoolSearchersQueue({
               onClick={() => handleChercherPlace({ cherchePassager: false, chercheInstrument: true, doitRentrerDirect: doitRentrerDirectSearch })}
               className="text-[9px] font-black uppercase bg-cordel-bg-light hover:bg-cordel-hover border border-encre-noire px-2.5 py-1.5 rounded shadow-xs cursor-pointer flex-1 text-center"
             >
-              🥁 Place instrument seul
+              🥁 {t('eventCarpoolUi.searchInstrumentOnlyBtn')}
             </button>
             <button
               type="button"
@@ -73,7 +73,7 @@ export default function CarpoolSearchersQueue({
             onClick={handleAnnulerCherchePlace}
             className="text-[9px] font-black uppercase bg-neutral-200 hover:bg-neutral-300 border border-encre-noire px-2 py-1 rounded cursor-pointer"
           >
-            Annuler ma recherche
+            {t('eventCarpoolUi.cancelSearchBtn')}
           </button>
         </div>
       )}
@@ -92,7 +92,7 @@ export default function CarpoolSearchersQueue({
                 <span>⏳{icons} {p.nom}</span>
                 {p.doitRentrerDirect && (
                   <span className="text-[8px] font-black text-amber-900 bg-amber-200 border border-amber-400 px-1 py-0.2 rounded ml-1">
-                    ⚡ Impératif retour direct
+                    {t('eventCarpoolUi.directReturnSearcherBadge')}
                   </span>
                 )}
               </span>

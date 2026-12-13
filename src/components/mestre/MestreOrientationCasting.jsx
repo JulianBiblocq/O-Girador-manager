@@ -12,9 +12,14 @@ import {
   OFFICIAL_CASTING_CATEGORIES,
   sanitizeCastingCategories
 } from '../../utils/categoryUtils';
-import { getVoiceLabel, normalizeGroupNomenclature } from '../../constants/nomenclature';
 import { getInstrumentIconPath } from '../../utils/instrumentUtils';
+import {
+  resolvePupitreSpecialtiesMap,
+  buildMemberPupitreRolesPatch
+} from '../../utils/pupitreSpecialtiesUtils';
+import { buildMemberInstrumentValidationPatch } from '../../utils/memberInstrumentAssignmentUtils';
 import CastingAssignmentModal from './CastingAssignmentModal';
+import CastingPupitreRolesInline from './CastingPupitreRolesInline';
 import {
   CastingInstrumentLevelSelect,
   CastingDanceLevelSelect
@@ -117,7 +122,7 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
   const [searchTerm, setSearchTerm] = useState('');
   const [showPendingOnly, setShowPendingOnly] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [groupNomenclature, setGroupNomenclature] = useState({});
+  const [associationSettings, setAssociationSettings] = useState({});
   const [selectedPupitreFilter, setSelectedPupitreFilter] = useState(null);
   const [selectedMemberForAssignment, setSelectedMemberForAssignment] = useState(null);
   const [activeSubTab, setActiveSubTab] = useState('pupitres'); // 'pupitres' | 'vocal'
@@ -178,10 +183,7 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
         }
 
         setCustomCategories(sanitizeCastingCategories(getCustomCategories(data)));
-
-        if (data.groupNomenclature) {
-          setGroupNomenclature(normalizeGroupNomenclature(data.groupNomenclature));
-        }
+        setAssociationSettings(data);
       }
     }, (error) => {
       console.error("MestreOrientationCasting - Erreur de chargement des instruments :", error);
@@ -270,6 +272,10 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
   const pupitresList = useMemo(() => {
     return computePupitresList(basePercussions, linkedInstruments);
   }, [basePercussions, linkedInstruments]);
+
+  const specialtiesMap = useMemo(() => {
+    return resolvePupitreSpecialtiesMap(associationSettings);
+  }, [associationSettings]);
 
   // Résout le nom du pupitre associé à un instrument (gère les liaisons et équivalences)
   const resolvePupitreForInstrument = useCallback((instName) => {
@@ -570,20 +576,19 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     setSaving(true);
     try {
       const userRef = doc(db, 'users', memberId);
+      const member = members.find((m) => m.id === memberId) || {};
       const updatePayload = {
-        instrument: newInstrument,
-        instrumentPrincipal: newInstrument,
+        ...buildMemberInstrumentValidationPatch({
+          memberDoc: member,
+          nextPrimary: newInstrument,
+          specialtiesMap,
+          clearWishes: false
+        }),
         souhaiteChangerInstrument: false
       };
-      
-      const member = members.find(m => m.id === memberId);
-      if (member) {
-         const secInst = member.instrumentSecondaire || '';
-         updatePayload.instrumentsJoues = Array.from(new Set([newInstrument, secInst].filter(Boolean)));
-      }
 
       await updateDoc(userRef, updatePayload);
-      setMembers(prev => prev.map(m => m.id === memberId ? { ...m, ...updatePayload } : m));
+      setMembers((prev) => prev.map((m) => (m.id === memberId ? { ...m, ...updatePayload } : m)));
     } catch (err) {
       console.error(err);
       alert(t('mestre.casting.errSave'));
@@ -732,38 +737,16 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     }
   };
 
-  const handleToggleAlfaiaCompetence = async (member, voiceName) => {
+  const handleUpdatePupitreRoles = async (member, pupitreName, nextRoles) => {
+    if (!member?.id || !pupitreName) return;
     setSaving(true);
     try {
-      let currentList = member.competencesAlfaia;
-      
-      // Initialisation si vide basée sur l'ensemble des instruments renseignés
-      if (!currentList || currentList.length === 0) {
-        const histInst = `${member.instrumentPrincipal || member.instrument || ''} ${member.instrumentSecondaire || ''} ${member.instrumentSaison || ''}`.toLowerCase();
-        if (histInst.includes('meian') || histInst.includes('meiao') || histInst.includes('meião')) {
-          currentList = ['meião'];
-        } else if (histInst.includes('repique')) {
-          currentList = ['repique'];
-        } else {
-          currentList = ['marcante'];
-        }
-      }
-
-      const voiceLower = voiceName.toLowerCase();
-      let newList;
-      if (currentList.includes(voiceLower)) {
-        newList = currentList.filter(v => v !== voiceLower);
-        // Au moins une voix doit être sélectionnée (fallback sécurité)
-        if (newList.length === 0) newList = ['marcante'];
-      } else {
-        newList = [...currentList, voiceLower];
-      }
-
-      const userRef = doc(db, 'users', member.id);
-      await updateDoc(userRef, { competencesAlfaia: newList });
+      const payload = buildMemberPupitreRolesPatch(member, pupitreName, nextRoles, specialtiesMap);
+      await updateDoc(doc(db, 'users', member.id), payload);
+      setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, ...payload } : m)));
     } catch (err) {
       console.error(err);
-      alert(t('mestre.casting.errSaveAlfaiaVoice'));
+      alert(t('mestre.casting.errSave'));
     } finally {
       setSaving(false);
     }
@@ -855,27 +838,15 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     try {
       const userRef = doc(db, 'users', member.id);
       const targetPupitre = resolvePupitreForInstrument(wishInstrument) || wishInstrument;
-      
-      const updatePayload = {
-        instrument: targetPupitre,
-        instrumentPrincipal: targetPupitre,
-        souhaiteChangerInstrument: false,
-        voeuPrincipal: '',
-        voeuSecondaire: '',
-        voeuTertiaire: '',
-        voeuxInstruments: []
-      };
-
-      if (member.isNew) {
-        updatePayload.isNew = false;
-        updatePayload.statutActuel = 'active';
-      }
-
-      const secInst = member.instrumentSecondaire || '';
-      updatePayload.instrumentsJoues = Array.from(new Set([targetPupitre, secInst].filter(Boolean)));
+      const updatePayload = buildMemberInstrumentValidationPatch({
+        memberDoc: member,
+        nextPrimary: targetPupitre,
+        specialtiesMap,
+        clearWishes: true
+      });
 
       await updateDoc(userRef, updatePayload);
-      setMembers(prev => prev.map(m => m.id === member.id ? { ...m, ...updatePayload } : m));
+      setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, ...updatePayload } : m)));
     } catch (err) {
       console.error("MestreOrientationCasting - Erreur de validation rapide du vœu :", err);
       alert(t('mestre.casting.errValidatingOrientation'));
@@ -890,37 +861,28 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     try {
       const userRef = doc(db, 'users', memberId);
       const targetPupitre = resolvePupitreForInstrument(assignmentData.instrumentPrincipal) || assignmentData.instrumentPrincipal;
-      
-      const updatePayload = {
-        instrument: targetPupitre,
-        instrumentPrincipal: targetPupitre,
-        souhaiteChangerInstrument: false,
-        voeuPrincipal: '',
-        voeuSecondaire: '',
-        voeuTertiaire: '',
-        voeuxInstruments: []
-      };
+      const member = members.find((m) => m.id === memberId) || {};
+      const updatePayload = buildMemberInstrumentValidationPatch({
+        memberDoc: member,
+        nextPrimary: targetPupitre,
+        nextSecondary: assignmentData.instrumentSecondaire,
+        explicitPrimaryRoles: assignmentData.primaryRoles,
+        explicitSecondaryRoles: assignmentData.secondaryRoles,
+        specialtiesMap,
+        clearWishes: true
+      });
 
       if (assignmentData.niveauMusique && assignmentData.niveauMusique !== 'aucun') {
         updatePayload.niveauMusique = assignmentData.niveauMusique;
         updatePayload.niveau = assignmentData.niveauMusique;
       }
 
-      const member = members.find(m => m.id === memberId);
-      if (member?.isNew) {
-        updatePayload.isNew = false;
-        updatePayload.statutActuel = 'active';
-      }
-
-      const secInst = assignmentData.instrumentSecondaire || '';
-      updatePayload.instrumentSecondaire = secInst;
-      updatePayload.instrumentsJoues = Array.from(new Set([targetPupitre, secInst].filter(Boolean)));
-
-      if (Array.isArray(assignmentData.competencesAlfaia)) {
-        updatePayload.competencesAlfaia = assignmentData.competencesAlfaia;
-      }
-      if (assignmentData.attributionCaixas) {
-        updatePayload.attributionCaixas = assignmentData.attributionCaixas;
+      const effectiveSec = updatePayload.instrumentSecondaire || '';
+      if (effectiveSec && assignmentData.niveauSecondaire && assignmentData.niveauSecondaire !== 'aucun') {
+        updatePayload.niveauxParInstrument = {
+          ...(member.niveauxParInstrument || {}),
+          [effectiveSec]: assignmentData.niveauSecondaire
+        };
       }
 
       // Disponibilité en secours
@@ -930,21 +892,21 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
         if (assignmentData.dispoSecours) {
           if (!updatedSecours.includes(targetPupitre)) updatedSecours.push(targetPupitre);
         } else {
-          updatedSecours = updatedSecours.filter(i => i !== targetPupitre);
+          updatedSecours = updatedSecours.filter((i) => i !== targetPupitre);
         }
       }
-      if (secInst) {
+      if (effectiveSec) {
         if (assignmentData.dispoSecoursSec) {
-          if (!updatedSecours.includes(secInst)) updatedSecours.push(secInst);
+          if (!updatedSecours.includes(effectiveSec)) updatedSecours.push(effectiveSec);
         } else {
-          updatedSecours = updatedSecours.filter(i => i !== secInst);
+          updatedSecours = updatedSecours.filter((i) => i !== effectiveSec);
         }
       }
       updatePayload.dispoSecoursInstruments = updatedSecours;
       updatePayload.disponibleSecours = false;
 
       await updateDoc(userRef, updatePayload);
-      setMembers(prev => prev.map(m => m.id === memberId ? { ...m, ...updatePayload } : m));
+      setMembers((prev) => prev.map((m) => (m.id === memberId ? { ...m, ...updatePayload } : m)));
       setSelectedMemberForAssignment(null);
     } catch (err) {
       console.error("MestreOrientationCasting - Erreur de sauvegarde affectation :", err);
@@ -1038,103 +1000,6 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     link.click();
     document.body.removeChild(link);
   };
-
-  // Rendu modulaire des boutons de sélection des voix d'Alfaia (Marcante, Meião, Repique)
-  const renderAlfaiaVoices = (member, context = 'default') => {
-    let currentList = member.competencesAlfaia;
-    if (!currentList || currentList.length === 0) {
-      const allInst = `${member.instrumentPrincipal || member.instrument || ''} ${member.instrumentSecondaire || ''} ${member.instrumentSaison || ''}`.toLowerCase();
-      if (allInst.includes('meian') || allInst.includes('meiao') || allInst.includes('meião')) {
-        currentList = ['meião'];
-      } else if (allInst.includes('repique')) {
-        currentList = ['repique'];
-      } else {
-        currentList = ['marcante'];
-      }
-    }
-
-    return (
-      <div className="flex flex-col gap-1 mt-1 bg-black/5 dark:bg-white/5 p-1.5 rounded border border-dashed border-cordel-master-dark/15 w-max">
-        <span className="text-[8px] font-black uppercase text-cordel-master-dark opacity-80">
-          {t('mestre.casting.voiceAlfaiaColon')}
-        </span>
-        <div className="flex gap-2">
-          {['marcante', 'meião', 'repique'].map(voiceKey => {
-            const isActive = currentList.includes(voiceKey);
-            const label = getVoiceLabel(voiceKey, groupNomenclature);
-            return (
-              <label key={`voice-${context}-${voiceKey}-${member.id}`} className="flex items-center gap-1 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isActive}
-                  onChange={() => handleToggleAlfaiaCompetence(member, voiceKey)}
-                  disabled={saving}
-                  className="w-2.5 h-2.5 accent-cordel-wood cursor-pointer"
-                />
-                <span className={`text-[9px] uppercase font-bold ${isActive ? 'text-cordel-wood' : 'text-cordel-master-dark/60'}`}>
-                  {label}
-                </span>
-              </label>
-            );
-          })}
-        </div>
-      </div>
-    );
-  };
-
-  // Rendu modulaire du choix d'instrument pour le pupitre Caixas (Caixa ou Tarol)
-  const handleUpdateCaixasAttribution = async (member, instChoice) => {
-    setSaving(true);
-    try {
-      const userRef = doc(db, 'users', member.id);
-      const payload = {
-        sousInstrument: instChoice,
-        attributionCaixa: instChoice
-      };
-      await updateDoc(userRef, payload);
-      setMembers(prev => prev.map(m => m.id === member.id ? { ...m, ...payload } : m));
-    } catch (err) {
-      console.error("MestreOrientationCasting - Erreur attribution Caixas :", err);
-      alert(t('mestre.casting.errSaveCaixasAttribution'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const renderCaixasAttribution = (member, context = 'default') => {
-    const currentAssigned = member.sousInstrument || member.attributionCaixa || (
-      (member.instrumentPrincipal || member.instrument || '').toLowerCase().includes('tarol') ? 'Tarol' : 'Caixa'
-    );
-
-    return (
-      <div className="flex flex-col gap-1 mt-1 bg-black/5 dark:bg-white/5 p-1.5 rounded border border-dashed border-cordel-master-dark/15 w-max">
-        <span className="text-[8px] font-black uppercase text-cordel-master-dark opacity-80">
-          {t('mestre.casting.attributionCaixasColon')}
-        </span>
-        <div className="flex gap-2.5">
-          {['Caixa', 'Tarol'].map(instChoice => {
-            const isSelected = currentAssigned.toLowerCase() === instChoice.toLowerCase();
-            return (
-              <label key={`caixa-${context}-${instChoice}-${member.id}`} className="flex items-center gap-1 cursor-pointer">
-                <input
-                  type="radio"
-                  name={`caixa-choice-${context}-${member.id}`}
-                  checked={isSelected}
-                  onChange={() => handleUpdateCaixasAttribution(member, instChoice)}
-                  disabled={saving}
-                  className="w-2.5 h-2.5 accent-cordel-wood cursor-pointer"
-                />
-                <span className={`text-[9px] uppercase font-bold ${isSelected ? 'text-cordel-wood' : 'text-cordel-master-dark/60'}`}>
-                  {instChoice}
-                </span>
-              </label>
-            );
-          })}
-        </div>
-      </div>
-    );
-  };
-
 
   if (loading) {
     return (
@@ -1508,11 +1373,15 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                               </label>
                             )}
 
-                            {/* Voix Alfaia pour l'instrument principal */}
-                            {(mainInst || '').toLowerCase().includes('alfaia') && renderAlfaiaVoices(m, 'main')}
-
-                            {/* Attribution Caixa / Tarol pour le pupitre Caixas */}
-                            {((mainInst || '').toLowerCase().includes('caixa') || (mainInst || '').toLowerCase().includes('tarol')) && renderCaixasAttribution(m, 'main')}
+                            {/* Sous-rôles dynamiques pour le pupitre principal */}
+                            <CastingPupitreRolesInline
+                              member={m}
+                              pupitreName={mainInst}
+                              specialtiesMap={specialtiesMap}
+                              onToggleRole={handleUpdatePupitreRoles}
+                              disabled={saving}
+                              contextKey="main"
+                            />
                           </div>
 
                           <div className="flex flex-col gap-1 pt-1 border-t border-dashed border-cordel-master-dark/10">
@@ -1564,11 +1433,15 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                               </label>
                             )}
 
-                            {/* Voix Alfaia pour le 2ème instrument historique */}
-                            {(m.instrumentSecondaire || '').toLowerCase().includes('alfaia') && renderAlfaiaVoices(m, 'sec')}
-
-                            {/* Attribution Caixa / Tarol pour le 2ème instrument historique */}
-                            {((m.instrumentSecondaire || '').toLowerCase().includes('caixa') || (m.instrumentSecondaire || '').toLowerCase().includes('tarol')) && renderCaixasAttribution(m, 'sec')}
+                            {/* Sous-rôles dynamiques pour le 2ème instrument historique */}
+                            <CastingPupitreRolesInline
+                              member={m}
+                              pupitreName={m.instrumentSecondaire}
+                              specialtiesMap={specialtiesMap}
+                              onToggleRole={handleUpdatePupitreRoles}
+                              disabled={saving}
+                              contextKey="sec"
+                            />
                           </div>
                         </div>
                       </td>
@@ -1711,11 +1584,15 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                                 </label>
                               )}
 
-                              {/* Voix Alfaia pour l'apprentissage de la saison */}
-                              {(m.instrumentSaison || '').toLowerCase().includes('alfaia') && renderAlfaiaVoices(m, 'saison')}
-
-                              {/* Attribution Caixas pour l'apprentissage de la saison */}
-                              {((m.instrumentSaison || '').toLowerCase().includes('caixa') || (m.instrumentSaison || '').toLowerCase().includes('tarol')) && renderCaixasAttribution(m, 'saison')}
+                              {/* Sous-rôles dynamiques pour l'apprentissage de la saison */}
+                              <CastingPupitreRolesInline
+                                member={m}
+                                pupitreName={m.instrumentSaison}
+                                specialtiesMap={specialtiesMap}
+                                onToggleRole={handleUpdatePupitreRoles}
+                                disabled={saving}
+                                contextKey="saison"
+                              />
                             </div>
                           )}
                         </div>
@@ -1752,6 +1629,8 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
         onSave={handleSaveModalAssignment}
         saving={saving}
         resolvePupitreForInstrument={resolvePupitreForInstrument}
+        specialtiesMap={specialtiesMap}
+        associationSettings={associationSettings}
       />
     </div>
   );

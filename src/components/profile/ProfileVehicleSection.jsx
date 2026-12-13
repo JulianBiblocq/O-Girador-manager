@@ -2,6 +2,10 @@ import React from 'react';
 import CordelCard from '../CordelCard';
 import { useTranslation } from '../LanguageContext';
 import { getCarpoolBulkyTerminology } from '../../utils/carpoolCascadeUtils';
+import {
+  readProfileTrunkBulkyCapacity,
+  formatBulkyUnit
+} from '../../utils/carpoolBulkyUtils';
 
 /**
  * Liste des types de véhicules disponibles pour la sélection
@@ -27,9 +31,11 @@ export const VEHICLE_TYPES = [
  * @param {string} [props.universeId='maracatu'] Identifiant de l'univers culturel actif
  */
 export default function ProfileVehicleSection({ formData, handleChange, disabled = false, universeId = 'maracatu' }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const hasVehicle = Boolean(formData.hasVehicle);
-  const term = getCarpoolBulkyTerminology(universeId || formData.universeId);
+  const term = getCarpoolBulkyTerminology(universeId || formData.universeId, locale);
+  const trunkCapacity = readProfileTrunkBulkyCapacity(formData, 1);
+  const bulkyUnit = formatBulkyUnit(term, trunkCapacity);
 
   const handleSeatsStep = (delta) => {
     const current = parseInt(formData.defaultPassengerSeats, 10) || 0;
@@ -38,8 +44,7 @@ export default function ProfileVehicleSection({ formData, handleChange, disabled
   };
 
   const handleTrunkStep = (delta) => {
-    const current = parseInt(formData.defaultTrunkBulkyCapacity ?? formData.defaultTrunkCapacity, 10) || 0;
-    const next = Math.max(0, Math.min(10, current + delta));
+    const next = Math.max(0, Math.min(10, trunkCapacity + delta));
     handleChange({ target: { name: 'defaultTrunkCapacity', value: next } });
     handleChange({ target: { name: 'defaultTrunkBulkyCapacity', value: next } });
   };
@@ -103,7 +108,7 @@ export default function ProfileVehicleSection({ formData, handleChange, disabled
             </select>
           </div>
 
-          {/* Places assises et Coffre Alfaias avec boutons ergonomiques +/- */}
+          {/* Places assises et capacité coffre avec boutons ergonomiques +/- */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Places passagers libres */}
             <div className="flex flex-col gap-1 p-2.5 rounded border border-encre-noire/15 bg-cordel-bg/40">
@@ -146,19 +151,19 @@ export default function ProfileVehicleSection({ formData, handleChange, disabled
               </span>
             </div>
 
-            {/* Capacité coffre pour Alfaias / Surdos / Fûts */}
+            {/* Capacité coffre pour instruments volumineux selon l'univers */}
             <div className="flex flex-col gap-1 p-2.5 rounded border border-encre-noire/15 bg-cordel-bg/40">
               <label className="text-[9.5px] uppercase font-bold tracking-wider text-cordel-master-dark flex items-center justify-between">
-                <span>{term.trunkLabel || term.trunkVolumeLabel || t('userProfile.vehicleTrunkAlfaias')}</span>
+                <span>{term.trunkLabel}</span>
                 <span className="text-[8.5px] font-normal italic opacity-75">
-                  ({t('userProfile.vehicleTrunkAlfaiasCount', { count: formData.defaultTrunkBulkyCapacity !== undefined ? formData.defaultTrunkBulkyCapacity : (formData.defaultTrunkCapacity !== undefined ? formData.defaultTrunkCapacity : 1) })})
+                  ({t('userProfile.vehicleTrunkBulkyCount', { count: trunkCapacity, instrument: bulkyUnit })})
                 </span>
               </label>
               <div className="flex items-center gap-2 mt-1">
                 <button
                   type="button"
                   onClick={() => handleTrunkStep(-1)}
-                  disabled={disabled || (parseInt(formData.defaultTrunkBulkyCapacity ?? formData.defaultTrunkCapacity, 10) || 0) <= 0}
+                  disabled={disabled || trunkCapacity <= 0}
                   className="w-7 h-7 rounded border border-encre-noire bg-cordel-bg font-black text-xs hover:bg-cordel-hover cursor-pointer disabled:opacity-40 select-none"
                 >
                   -
@@ -168,7 +173,7 @@ export default function ProfileVehicleSection({ formData, handleChange, disabled
                   name="defaultTrunkBulkyCapacity"
                   min="0"
                   max="10"
-                  value={formData.defaultTrunkBulkyCapacity !== undefined ? formData.defaultTrunkBulkyCapacity : (formData.defaultTrunkCapacity !== undefined ? formData.defaultTrunkCapacity : 1)}
+                  value={trunkCapacity}
                   onChange={(e) => {
                     const val = Math.max(0, Math.min(10, parseInt(e.target.value, 10) || 0));
                     handleChange({ target: { name: 'defaultTrunkCapacity', value: val } });
@@ -180,14 +185,14 @@ export default function ProfileVehicleSection({ formData, handleChange, disabled
                 <button
                   type="button"
                   onClick={() => handleTrunkStep(1)}
-                  disabled={disabled || (parseInt(formData.defaultTrunkBulkyCapacity ?? formData.defaultTrunkCapacity, 10) || 0) >= 10}
+                  disabled={disabled || trunkCapacity >= 10}
                   className="w-7 h-7 rounded border border-encre-noire bg-cordel-bg font-black text-xs hover:bg-cordel-hover cursor-pointer disabled:opacity-40 select-none"
                 >
                   +
                 </button>
               </div>
               <span className="text-[8.5px] text-cordel-master-dark/65 mt-0.5">
-                {term.seatsExplanation || "Nombre de fûts logeables dans le coffre sans encombrer les sièges."}
+                {term.seatsExplanation}
               </span>
             </div>
           </div>

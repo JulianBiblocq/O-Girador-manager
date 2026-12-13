@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../../firebase';
+import { updateAgendaEvent } from '../../../services/agendaEventService';
 
 /**
  * Formulaire condensé d'ajout rapide d'un créneau général depuis l'onglet « 🤝 Bénévoles »
@@ -30,9 +29,13 @@ export default function VolunteerQuickShiftCreator({ event, canManageEvents = fa
         heureDebut, heureFin, horaires, quotaRequis: q, neededCount: q,
         consigne: '', commissionId: null, commissionTitre: '', inscrits: []
       };
-      await updateDoc(doc(db, 'events', event.id), {
-        enableVolunteers: true,
-        volunteerShifts: [...(event.volunteerShifts || []), newShift]
+      await updateAgendaEvent({
+        eventId: event.id,
+        groupId: event.groupId || '',
+        updates: {
+          enableVolunteers: true,
+          volunteerShifts: [...(event.volunteerShifts || []), newShift]
+        }
       });
       setNomTache('');
       setHeureDebut('');
@@ -49,7 +52,7 @@ export default function VolunteerQuickShiftCreator({ event, canManageEvents = fa
       <input type="text" value={nomTache} onChange={(e) => setNomTache(e.target.value)} placeholder={t('agenda.volunteerQuickAddPlaceholder') || 'Création rapide de créneau (ex. : Accueil public)...'} className="theme-input py-1 px-2 text-xs flex-1 min-w-[160px]" />
       <input type="time" value={heureDebut} onChange={(e) => setHeureDebut(e.target.value)} className="theme-input py-1 px-1.5 text-xs" title={t('agenda.volunteerStartTime') || 'Début'} />
       <input type="time" value={heureFin} onChange={(e) => setHeureFin(e.target.value)} className="theme-input py-1 px-1.5 text-xs" title={t('agenda.volunteerEndTime') || 'Fin'} />
-      <input type="number" min="0" max="99" value={quotaRequis} onChange={(e) => setQuotaRequis(e.target.value)} className="theme-input py-1 px-1.5 text-xs w-14 text-center" title="Quota" />
+      <input type="number" min="0" max="99" value={quotaRequis} onChange={(e) => setQuotaRequis(e.target.value)} className="theme-input py-1 px-1.5 text-xs w-14 text-center" title={t('eventAgendaExtraUi.volunteerQuotaTitle')} />
       <button type="submit" disabled={!nomTache.trim() || saving} className="px-2.5 py-1 rounded bg-[var(--color-cordel-vert)] text-white text-[10px] font-black uppercase disabled:opacity-40 cursor-pointer">
         ＋ {t('agenda.volunteerAddPostBtn') || 'Ajouter'}
       </button>

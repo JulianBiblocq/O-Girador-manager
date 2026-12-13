@@ -14,6 +14,7 @@ import { useTranslation } from '../LanguageContext';
  */
 export default function MemberExpenseSection({ groupId, currentUser, profileData, saisonDebutMois }) {
   const { t } = useTranslation();
+  const memberUid = currentUser?.uid || profileData?.uid || profileData?.id || null;
   const {
     claims,
     loading,
@@ -21,7 +22,12 @@ export default function MemberExpenseSection({ groupId, currentUser, profileData
     submitting,
     saisonDebutMois: hookSaisonDebutMois,
     addExpenseClaim
-  } = useExpenseClaims(groupId, currentUser?.uid || profileData?.uid || profileData?.id);
+  } = useExpenseClaims(
+    groupId,
+    memberUid,
+    saisonDebutMois !== undefined ? Number(saisonDebutMois) : DEFAULT_SEASON_START_MONTH,
+    { scope: 'member', memberOnly: true }
+  );
 
   const effectiveStartMonth =
     saisonDebutMois !== undefined ? Number(saisonDebutMois) : hookSaisonDebutMois || DEFAULT_SEASON_START_MONTH;
@@ -153,6 +159,8 @@ export default function MemberExpenseSection({ groupId, currentUser, profileData
         onClose={() => setIsModalOpen(false)}
         onSubmit={handleCreateClaim}
         submitting={submitting}
+        profileData={profileData}
+        saisonDebutMois={effectiveStartMonth}
         defaultSeason={selectedSeason || currentSeason}
         seasonOptions={seasonOptions}
       />

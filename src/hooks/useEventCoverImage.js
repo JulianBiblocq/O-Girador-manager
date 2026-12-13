@@ -1,20 +1,33 @@
 import { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '../firebase';
+import { db, storage, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import { useAgendaToast } from './useAgendaToast';
+import { useTranslation } from '../components/LanguageContext';
 
 /**
  * Hook autonome de gestion de l'image de couverture / affiche d'un événement
  * (téléversement Storage, récupération des photos du Varal et bascule de mode).
  */
-export function useEventCoverImage({ groupId, setEditForm, translate, externalVaralPhotos }) {
+export function useEventCoverImage({ groupId, setEditForm, translate, externalVaralPhotos, onToast = null }) {
+  const { t: contextT } = useTranslation();
+  const tr = typeof translate === 'function' ? translate : contextT;
   const [internalImageMode, setInternalImageMode] = useState('upload');
   const [internalUploadingImage, setInternalUploadingImage] = useState(false);
   const [internalVaralPhotos, setInternalVaralPhotos] = useState([]);
+  const { toast: coverToast, showToast: showCoverToast, clearToast: clearCoverToast } = useAgendaToast(3800);
+  const canQueryPrivate = Boolean(auth?.currentUser?.uid) || isDemoMode();
+
+  const emitToast = (msg, tone = 'info') => {
+    if (!msg) return;
+    if (typeof onToast === 'function') onToast(msg, tone);
+    else showCoverToast(msg, tone);
+  };
 
   useEffect(() => {
     // Si le composant parent fournit déjà la liste des photos du Varal, éviter une double souscription
-    if (Array.isArray(externalVaralPhotos) || !groupId) return;
+    if (Array.isArray(externalVaralPhotos) || !groupId || !canQueryPrivate) return;
 
     const docsRef = collection(db, 'documents');
     const q = query(docsRef, where('groupId', '==', groupId));
@@ -38,7 +51,7 @@ export function useEventCoverImage({ groupId, setEditForm, translate, externalVa
           if (candidateUrl && (isExplicitImage || hasImageExt || isStorageImage)) {
             photos.push({
               id: docSnap.id,
-              titre: data.titre || data.nom || 'Photo Varal',
+              titre: data.titre || data.nom || tr('eventAgendaExtraUi.varalPhotoFallback'),
               fileUrl: candidateUrl,
               categorie: data.categorie || data.categoryId || 'Varal',
               dateAjout: data.dateAjout || data.date || ''
@@ -54,14 +67,14 @@ export function useEventCoverImage({ groupId, setEditForm, translate, externalVa
     );
 
     return () => unsubscribe();
-  }, [groupId, externalVaralPhotos]);
+  }, [groupId, externalVaralPhotos, canQueryPrivate]);
 
   const internalHandleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     const targetGroup = String(groupId || '').trim();
-    if (!file || !setEditForm) return;
+    if (!file || !setEditForm || !canQueryPrivate) return;
     if (!targetGroup) {
-      alert("Impossible de téléverser l'image : identifiant d'association manquant.");
+      emitToast(tr('agendaToasts.coverMissingGroupId'), 'error');
       return;
     }
     setInternalUploadingImage(true);
@@ -75,14 +88,10 @@ export function useEventCoverImage({ groupId, setEditForm, translate, externalVa
         imageUrl: downloadURL,
         coverImage: downloadURL
       }));
-      alert(translate ? translate('widgetAgenda.uploadSuccess', 'Image téléversée !') : 'Image téléversée !');
+      emitToast(tr('widgetAgenda.uploadSuccess'), 'success');
     } catch (error) {
       console.error('useEventCoverImage - Erreur upload image :', error);
-      alert(
-        translate
-          ? translate('widgetAgenda.uploadError', "Erreur lors du téléversement de l'image.")
-          : "Erreur lors du téléversement de l'image."
-      );
+      emitToast(tr('widgetAgenda.uploadError'), 'error');
     } finally {
       setInternalUploadingImage(false);
     }
@@ -93,7 +102,9 @@ export function useEventCoverImage({ groupId, setEditForm, translate, externalVa
     setInternalImageMode,
     internalUploadingImage,
     internalHandleImageUpload,
-    internalVaralPhotos
+    internalVaralPhotos,
+    coverToast,
+    clearCoverToast
   };
 }
 

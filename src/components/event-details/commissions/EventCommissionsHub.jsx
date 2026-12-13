@@ -8,6 +8,7 @@ import { useEventCommissions } from '../../../hooks/useEventCommissions';
 import { useVolunteerApplications } from '../../../hooks/useVolunteerApplications';
 import { ensureProjectVaralRope } from '../../../utils/commissionVaralAdapter';
 import { consolidateVolunteerShifts, computeVolunteerCoverage } from '../../../utils/volunteerShiftUtils';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Tour de Contrôle des Commissions d'un Événement
@@ -19,6 +20,7 @@ export default function EventCommissionsHub({
   userProfile = null, onNavigateToView = null, onOpenVolunteersSynoptic = null,
   isAdmin = false, isMestre = false, onClose
 }) {
+  const { t } = useTranslation();
   const eventId = event?.id;
   const {
     commissions, loading, stats, getCommissionProgress,
@@ -50,7 +52,11 @@ export default function EventCommissionsHub({
   const handleOpenVaralDeposit = async () => {
     if (!eventId) return;
     if (event?.groupId) await ensureProjectVaralRope(event.groupId, event);
-    const payload = { categoryId: `projet_${eventId}`, categoryNom: `🎪 Projet : ${event?.title || event?.titre || 'Événement'}`, lockCategory: true };
+    const payload = {
+      categoryId: `projet_${eventId}`,
+      categoryNom: t('eventCommissionsUi.hubProjectRopeTitle', { title: event?.title || event?.titre || t('eventCommissionsUi.eventFallback') }),
+      lockCategory: true
+    };
     if (typeof window !== 'undefined') { window.__ogPendingVaralShare = payload; window.dispatchEvent(new CustomEvent('open-shared-varal', { detail: payload })); }
     if (onNavigateToView) onNavigateToView('documents', { ropeId: `projet_${eventId}` });
     if (onClose) onClose();
@@ -60,8 +66,10 @@ export default function EventCommissionsHub({
     const rawDate = event?.date || event?.startDate;
     if (!rawDate) return null;
     const diffDays = Math.ceil((new Date(rawDate).getTime() - new Date().setHours(0, 0, 0, 0)) / (1000 * 60 * 60 * 24));
-    return diffDays > 0 ? `J-${diffDays}` : (diffDays === 0 ? "C'est aujourd'hui !" : `J+${Math.abs(diffDays)}`);
-  }, [event]);
+    if (diffDays > 0) return t('eventCommissionsUi.hubCountdownBefore', { days: diffDays });
+    if (diffDays === 0) return t('eventCommissionsUi.hubCountdownToday');
+    return t('eventCommissionsUi.hubCountdownAfter', { days: Math.abs(diffDays) });
+  }, [event, t]);
 
   const handleOpenCreate = useCallback(() => { setEditingCommissionId(null); setIsCreatingCommission(true); }, []);
   const handleOpenEdit = useCallback((comm) => { setEditingCommissionId(comm?.id || null); setIsCreatingCommission(false); }, []);
@@ -97,15 +105,23 @@ export default function EventCommissionsHub({
 
           <div className="flex flex-col gap-2">
             <h3 className="text-xs font-black uppercase text-encre-noire flex items-center gap-1.5 pt-1">
-              <span>📋</span> Commissions actives ({commissions.length})
+              <span>📋</span> {t('eventCommissionsUi.hubActiveListTitle', { count: commissions.length })}
             </h3>
             {loading ? (
-              <div className="p-8 text-center text-xs opacity-65 font-bold">Chargement des chantiers en cours...</div>
+              <div className="p-8 text-center text-xs opacity-65 font-bold">
+                {t('eventCommissionsUi.hubLoading')}
+              </div>
             ) : commissions.length === 0 ? (
               <div className="p-8 rounded-lg border-2 border-dashed border-encre-noire/30 text-center bg-cordel-bg/40 flex flex-col items-center justify-center gap-2">
                 <span className="text-3xl">🎪</span>
-                <p className="text-xs font-bold text-encre-noire">Aucune commission n&apos;est encore configurée pour cet événement.</p>
-                {canCreate && <button type="button" onClick={handleOpenCreate} className="mt-1 px-3 py-1.5 font-black text-xs rounded border border-[var(--theme-border)] bg-[var(--color-cordel-vert)] text-white shadow-xs">+ Créer la première commission</button>}
+                <p className="text-xs font-bold text-encre-noire">
+                  {t('eventCommissionsUi.hubEmptyText')}
+                </p>
+                {canCreate && (
+                  <button type="button" onClick={handleOpenCreate} className="mt-1 px-3 py-1.5 font-black text-xs rounded border border-[var(--theme-border)] bg-[var(--color-cordel-vert)] text-white shadow-xs">
+                    {t('eventCommissionsUi.hubCreateFirstBtn')}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">

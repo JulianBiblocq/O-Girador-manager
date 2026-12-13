@@ -114,14 +114,14 @@ export default function EventRepertoireProgramSelector({
           <span>{t('agenda.repertoirePiecesProgramTitle') || 'Morceaux du répertoire au programme'}</span>
         </label>
         <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-cordel-wood/10 text-cordel-wood">
-          {t('agenda.countInProgram', { count: currentSetlist.length }) || `${currentSetlist.length} au programme`}
+          {t('agenda.countInProgram', { count: currentSetlist.length })}
         </span>
       </div>
 
       {loading ? (
-        <p className="text-xs text-cordel-wood animate-pulse">Chargement du répertoire...</p>
+        <p className="text-xs text-cordel-wood animate-pulse">{t('agendaUi.loadingRepertoire')}</p>
       ) : activePieces.length === 0 ? (
-        <p className="text-xs italic text-encre-noire/60">Aucun morceau actif trouvé dans le Répertoire.</p>
+        <p className="text-xs italic text-encre-noire/60">{t('agendaUi.noActiveRepertoirePiece')}</p>
       ) : (
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-row items-center gap-2 w-full">
@@ -132,7 +132,7 @@ export default function EventRepertoireProgramSelector({
               className="theme-input text-xs font-bold py-1.5 bg-white flex-1 min-w-0 truncate cursor-pointer"
             >
               <option value="">
-                {availableToAdd.length === 0 ? '✓ Tous les morceaux sont au programme' : (t('agenda.addPiecePlaceholder') || '+ Ajouter un morceau du répertoire...')}
+                {availableToAdd.length === 0 ? t('agendaUi.allPiecesInProgram') : t('agenda.addPiecePlaceholder')}
               </option>
               {availableToAdd.map((p) => {
                 const badgeEmojis = getDisciplineBadges(p).map((x) => x.emoji).join(' ');
@@ -149,13 +149,13 @@ export default function EventRepertoireProgramSelector({
             <button
               type="button"
               onClick={() => setShowCheckboxes(!showCheckboxes)}
-              title={showCheckboxes ? 'Fermer le classeur' : 'Parcourir le répertoire'}
-              aria-label={showCheckboxes ? 'Fermer le classeur' : 'Parcourir le répertoire'}
+              title={showCheckboxes ? t('agendaUi.closeBinder') : t('agendaUi.browseRepertoire')}
+              aria-label={showCheckboxes ? t('agendaUi.closeBinder') : t('agendaUi.browseRepertoire')}
               className="shrink-0 flex items-center justify-center px-3 py-2 sm:px-4 sm:py-2.5 rounded border border-[var(--color-cordel-encre,#181716)] bg-white text-sm font-bold uppercase hover:bg-neutral-50 shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none cursor-pointer transition-colors"
             >
               <span className="text-base">{showCheckboxes ? '✕' : '📋'}</span>
               <span className="hidden sm:inline ml-1.5 tracking-wide">
-                {showCheckboxes ? 'Fermer' : (t('agenda.btnBrowse') || 'Parcourir')}
+                {showCheckboxes ? t('common.close') : t('agenda.btnBrowse')}
               </span>
             </button>
           </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { fetchAssociationMembersOnce, getAssociationGroupVariants } from './useAssociationMembers';
@@ -39,6 +39,14 @@ export function useAgReportsData(groupId) {
   const [assocInfo, setAssocInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const saisonDebutMois = assocInfo?.saisonDebutMois !== undefined ? Number(assocInfo.saisonDebutMois) : DEFAULT_SEASON_START_MONTH;
   const exerciceDebutMois = assocInfo?.exerciceDebutMois !== undefined ? Number(assocInfo.exerciceDebutMois) : DEFAULT_FISCAL_START_MONTH;
@@ -83,18 +91,20 @@ export function useAgReportsData(groupId) {
     setError(null);
     try {
       const groupVariants = getAssociationGroupVariants(groupId);
+      const emptySnap = { docs: [], forEach: () => {} };
       const [usersList, eventsSnap, coutureSnap, partsSnap, inventorySnap, txSnap, assocSnap, gigsSnap, announcementsSnap, documentsSnap] = await Promise.all([
         fetchAssociationMembersOnce(groupId),
         getDocs(query(collection(db, 'events'), where('groupId', '==', groupId))),
-        getDocs(query(collection(db, 'coutureProjects'), where('groupId', '==', groupId))),
-        getDocs(query(collection(db, 'inventory_parts'), where('groupId', '==', groupId))),
-        getDocs(query(collection(db, 'inventory'), where('groupId', '==', groupId))),
-        getDocs(query(collection(db, 'transactions'), where('groupId', '==', groupId))),
+        getDocs(query(collection(db, 'coutureProjects'), where('groupId', '==', groupId))).catch(() => emptySnap),
+        getDocs(query(collection(db, 'inventory_parts'), where('groupId', '==', groupId))).catch(() => emptySnap),
+        getDocs(query(collection(db, 'inventory'), where('groupId', '==', groupId))).catch(() => emptySnap),
+        getDocs(query(collection(db, 'transactions'), where('groupId', '==', groupId))).catch(() => emptySnap),
         getDoc(doc(db, 'associations', groupId)),
-        getDocs(query(collection(db, 'gigs_pipeline'), where('groupId', '==', groupId))).catch(() => ({ forEach: () => {} })),
-        getDocs(query(collection(db, 'announcements'), where('groupId', 'in', groupVariants))).catch(() => ({ forEach: () => {} })),
-        getDocs(query(collection(db, 'documents'), where('groupId', 'in', groupVariants))).catch(() => ({ forEach: () => {} }))
+        getDocs(query(collection(db, 'gigs_pipeline'), where('groupId', '==', groupId))).catch(() => emptySnap),
+        getDocs(query(collection(db, 'announcements'), where('groupId', 'in', groupVariants))).catch(() => emptySnap),
+        getDocs(query(collection(db, 'documents'), where('groupId', 'in', groupVariants))).catch(() => emptySnap)
       ]);
+      if (!mountedRef.current) return;
       const toList = (snap) => { const arr = []; if (snap?.forEach) snap.forEach((d) => arr.push({ id: d.id, ...d.data() })); return arr; };
       setRawUsers(usersList);
       setRawEvents(toList(eventsSnap));
@@ -107,10 +117,13 @@ export function useAgReportsData(groupId) {
       setRawDocuments(toList(documentsSnap));
       setAssocInfo(assocSnap.exists() ? assocSnap.data() : null);
     } catch (err) {
+      if (!mountedRef.current) return;
       console.error('SecretariatReportsView - Erreur de chargement des données :', err);
       setError('Impossible de charger les données pour le rapport.');
     } finally {
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   }, [groupId]);
 

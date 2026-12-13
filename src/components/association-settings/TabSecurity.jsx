@@ -402,25 +402,11 @@ const PERMISSION_POLES = [
         descKey: "settings.security.tabSecurity.gestionDeLaSetlistDe"
       },
       {
-        id: "mestre-categories",
-        label: "Catégories de pratique",
-        labelKey: "settings.security.tabSecurity.categoriesDePratique",
-        desc: "Gestion des sections et niveaux de pratique de la troupe",
-        descKey: "settings.security.tabSecurity.gestionDesSectionsEtNiveaux"
-      },
-      {
         id: "mestre-orientation",
         label: "Casting",
         labelKey: "settings.security.tabSecurity.casting",
         desc: "Gestion des affectations d'instruments et vœux d'évolution",
         descKey: "settings.security.tabSecurity.gestionDesAffectationsDInstruments"
-      },
-      {
-        id: "mestre-events",
-        label: "Événements",
-        labelKey: "settings.security.tabSecurity.evenements",
-        desc: "Vue mestre détaillée des événements et présences",
-        descKey: "settings.security.tabSecurity.vueMestreDetailleeDesEvenements"
       },
       {
         id: "mestre-stage-layout",
@@ -477,10 +463,16 @@ const PERMISSION_POLES = [
       },
       {
         id: "config-profile",
-        label: "Inscription, Profils & Lieux/Agenda",
+        label: "Inscription, Profils & Pupitres",
         labelKey: "settings.security.tabSecurity.inscriptionProfilsLieuxAgenda",
-        desc: "Formulaire d'inscription, cycles annuels, salles clés et catégories d'agenda",
+        desc: "Formulaire d'inscription, cycles annuels et nomenclature des pupitres",
         descKey: "settings.security.tabSecurity.formulaireDInscriptionCyclesAnnuels"
+      },
+      {
+        id: "config-agenda",
+        label: "Agenda & Lieux",
+        labelKey: "poles.tabConfigAgenda",
+        desc: "Catégories d'événements, lieux habituels et options d'agenda"
       },
       {
         id: "config-security",
@@ -541,11 +533,15 @@ export default function TabSecurity({
     const hasAnyGovConfig = governanceTabs.some(tabId => permissionsMatrice[tabId] !== undefined) || permissionsMatrice['gouvernance'] !== undefined;
 
     if (!hasAnyGovConfig) {
-      // Badges prioritaires de gouvernance (CA, Bureau, Présidence, Direction, Conseil)
+      // Badges prioritaires de gouvernance (CA, Bureau, Présidence, Direction, Conseil) sans faux positif (ex: Caixa)
       const defaultGovTagIds = tagsDisponibles
         .filter(t => {
-          const name = (typeof t === 'string' ? t : (t.nomM || t.label || t.id || '')).toLowerCase();
-          return name.includes('ca') || name.includes('bureau') || name.includes('présid') || name.includes('presid') || name.includes('direction') || name.includes('conseil');
+          const rawName = (typeof t === 'string' ? t : (t.nomM || t.label || t.id || '')).toLowerCase().trim();
+          const normName = rawName.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          return ['ca', 'c.a', 'c.a.', "conseil d'administration", 'conseil'].includes(normName)
+            || normName.includes('bureau')
+            || normName.includes('presid')
+            || normName.includes('direction');
         })
         .map(t => getTagId(t));
 

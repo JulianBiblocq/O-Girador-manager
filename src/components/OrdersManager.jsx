@@ -187,16 +187,16 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
     return () => unsubscribe();
   }, [groupId]);
 
-  // Synchroniser requests when a campaign is selected
+  // Synchroniser requests when a campaign is selected (filtrage strict groupId + campaignId)
   useEffect(() => {
-    if (!selectedCampaign) {
+    if (!selectedCampaign || !groupId) {
       setRequests([]);
       return;
     }
 
     setLoadingReq(true);
     const requestsRef = collection(db, 'campaignRequests');
-    const q = query(requestsRef, where('campaignId', '==', selectedCampaign.id));
+    const q = query(requestsRef, where('groupId', '==', groupId), where('campaignId', '==', selectedCampaign.id));
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const fetched = [];
@@ -214,7 +214,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
     });
 
     return () => unsubscribe();
-  }, [selectedCampaign]);
+  }, [selectedCampaign, groupId]);
 
   const handleCreateCampaign = async (e) => {
     e.preventDefault();
@@ -371,7 +371,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
     setSaving(true);
     try {
       const reqsRef = collection(db, 'campaignRequests');
-      const qReqs = query(reqsRef, where('campaignId', '==', campaignId));
+      const qReqs = query(reqsRef, where('groupId', '==', groupId), where('campaignId', '==', campaignId));
       const reqsSnap = await getDocs(qReqs);
       const deletePromises = [];
       reqsSnap.forEach(d => deletePromises.push(deleteDoc(doc(db, 'campaignRequests', d.id))));

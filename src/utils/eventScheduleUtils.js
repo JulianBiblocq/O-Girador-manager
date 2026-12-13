@@ -1,4 +1,4 @@
-import { resolveTypeEffectiveConfig } from './eventTypeConfigUtils';
+import { resolveTypeEffectiveConfig } from './eventTypeConfigUtils.js';
 
 /** Retourne la date locale courante au format YYYY-MM-DD (sans jamais utiliser l'heure courante). */
 export function getTodayLocalDayString() {

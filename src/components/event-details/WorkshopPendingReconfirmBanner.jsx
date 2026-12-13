@@ -1,5 +1,6 @@
 import React from 'react';
 import CordelCard from '../CordelCard';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Bandeau adhérent affiché en haut de la fiche d'un atelier lorsque sa participation
@@ -11,6 +12,7 @@ export default function WorkshopPendingReconfirmBanner({
   onConfirmParticipation,
   onWithdrawParticipation
 }) {
+  const { t } = useTranslation();
   if (!pupitreLabel) return null;
 
   return (
@@ -21,7 +23,7 @@ export default function WorkshopPendingReconfirmBanner({
     >
       <div className="flex flex-col gap-3 text-left">
         <p className="text-xs sm:text-sm font-bold text-encre-noire leading-relaxed">
-          🥁 Cet atelier est dédié au pupitre <strong className="text-cordel-wood font-black">{pupitreLabel}</strong>. Tu avais indiqué être disponible à cette date : souhaites-tu quand même y participer ?
+          🥁 {t('eventWorkshopUi.reconfirmBannerPrompt', { pupitre: pupitreLabel })}
         </p>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -31,7 +33,7 @@ export default function WorkshopPendingReconfirmBanner({
             onClick={onConfirmParticipation}
             className="px-3.5 py-2 text-xs font-black uppercase tracking-wider rounded border-2 border-encre-noire bg-[var(--color-cordel-vert)] text-white shadow-[2px_2px_0px_0px_#181716] hover:brightness-105 active:translate-y-0.5 cursor-pointer disabled:opacity-50 transition-all text-center"
           >
-            ✅ Oui, je participe à cet atelier
+            ✅ {t('eventWorkshopUi.reconfirmYesBtn')}
           </button>
 
           <button
@@ -40,7 +42,7 @@ export default function WorkshopPendingReconfirmBanner({
             onClick={onWithdrawParticipation}
             className="px-3.5 py-2 text-xs font-black uppercase tracking-wider rounded border-2 border-encre-noire bg-[var(--color-cordel-rouge)] text-white shadow-[2px_2px_0px_0px_#181716] hover:brightness-105 active:translate-y-0.5 cursor-pointer disabled:opacity-50 transition-all text-center"
           >
-            ❌ Non, je me retire
+            ❌ {t('eventWorkshopUi.reconfirmNoBtn')}
           </button>
         </div>
       </div>

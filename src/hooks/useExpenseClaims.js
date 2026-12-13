@@ -7,13 +7,13 @@ import {
   addDoc, 
   query, 
   where, 
-  onSnapshot, 
-  Timestamp 
+  onSnapshot 
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from '../firebase';
 import { getSeasonFromDate, DEFAULT_SEASON_START_MONTH } from '../utils/seasonUtils';
 import { createInAppNotification, notifyMembersByTag } from '../utils/inAppNotificationService';
+import { reimburseExpenseClaimTransaction } from '../utils/treasuryAtomicWrites';
 
 /**
  * Hook personnalisé pour la gestion des notes de frais associatives (expense_claims).
@@ -27,7 +27,12 @@ import { createInAppNotification, notifyMembersByTag } from '../utils/inAppNotif
  * @param {string} [userId=null] Optionnel : filtre spécifique à un adhérent
  * @param {number} [startMonth=DEFAULT_SEASON_START_MONTH] Optionnel : mois de rentrée de saison associative (1 à 12)
  */
-export function useExpenseClaims(groupId, userId = null, startMonth = DEFAULT_SEASON_START_MONTH) {
+export function useExpenseClaims(groupId, userId = null, startMonth = DEFAULT_SEASON_START_MONTH, options = {}) {
+  const isMemberScope = Boolean(
+    userId ||
+    options?.memberOnly === true ||
+    (options?.scope && options.scope !== 'admin')
+  );
   const [allClaims, setAllClaims] = useState([]);
   const [loading, setLoading] = useState(Boolean(groupId));
   const [error, setError] = useState(null);
@@ -51,17 +56,19 @@ export function useExpenseClaims(groupId, userId = null, startMonth = DEFAULT_SE
     return () => unsubscribe();
   }, [groupId]);
 
-  // 1. Écoute temps réel de la collection expense_claims isolée par groupId
+  // 1. Écoute temps réel isolée par groupId (et strictement filtrée par userId côté adhérent RGPD)
   useEffect(() => {
-    if (!groupId) {
+    if (!groupId || (isMemberScope && !userId)) {
+      setAllClaims([]);
+      setLoading(false);
       return;
     }
 
-    // Requête simple sur groupId sans imposer d'index composite complexe Firestore
-    const claimsQuery = query(
-      collection(db, 'expense_claims'),
-      where('groupId', '==', groupId)
-    );
+    const constraints = [where('groupId', '==', groupId)];
+    if (isMemberScope && userId) {
+      constraints.push(where('userId', '==', userId));
+    }
+    const claimsQuery = query(collection(db, 'expense_claims'), ...constraints);
 
     const unsubscribe = onSnapshot(
       claimsQuery,
@@ -74,16 +81,9 @@ export function useExpenseClaims(groupId, userId = null, startMonth = DEFAULT_SE
           });
         });
 
-        // Tri en mémoire JavaScript par date de dépense antéchronologique puis création
         claims.sort((a, b) => {
-          const dateA = a.dateDepense || '';
-          const dateB = b.dateDepense || '';
-          if (dateB !== dateA) {
-            return dateB.localeCompare(dateA);
-          }
-          const createdA = a.createdAt || '';
-          const createdB = b.createdAt || '';
-          return createdB.localeCompare(createdA);
+          const dateDiff = (b.dateDepense || '').localeCompare(a.dateDepense || '');
+          return dateDiff !== 0 ? dateDiff : (b.createdAt || '').localeCompare(a.createdAt || '');
         });
 
         setAllClaims(claims);
@@ -98,7 +98,7 @@ export function useExpenseClaims(groupId, userId = null, startMonth = DEFAULT_SE
     );
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, userId, isMemberScope]);
 
   // 2. Filtrage en mémoire par userId si spécifié (espace profil adhérent)
   const claims = useMemo(() => {
@@ -324,59 +324,32 @@ export function useExpenseClaims(groupId, userId = null, startMonth = DEFAULT_SE
 
     setSubmitting(true);
     try {
-      const now = new Date();
-      const nowIso = now.toISOString();
-      const montantFloat = parseFloat(claim.montant) || 0;
+      // Transaction atomique : vérifie l'état en base et garantit l'unicité de /transactions/exp_claim_${claimId}
+      const result = await reimburseExpenseClaimTransaction(db, { claim, now: new Date() });
+      if (result.alreadyReimbursed) return;
 
-      // 1. Mise à jour du statut de la note
-      await updateDoc(doc(db, 'expense_claims', claimId), {
-        status: 'reimbursed',
-        reimbursedAt: nowIso
-      });
-
-      // 2. Insertion automatique d'une écriture dans la collection racine 'transactions'
-      await addDoc(collection(db, 'transactions'), {
-        groupId: claim.groupId,
-        date: Timestamp.fromDate(now),
-        type: 'depense',
-        categorie: 'Remboursement frais membre',
-        libelle: `${claim.motif || 'Frais'} - ${claim.userName || 'Membre'}`,
-        montant: montantFloat,
-        justificatifUrl: claim.receiptUrl || null,
-        justificatifNom: claim.receiptNom || 'Justificatif_note_de_frais',
-        claimId: claimId
-      });
-
-      // 3. Notification push FCM envoyée au membre avec redirection vers son profil
+      const { amountEur, nowIso } = result;
       if (claim.userId && claim.groupId) {
-        try {
-          await addDoc(collection(db, 'notifications_queue'), {
+        await Promise.allSettled([
+          addDoc(collection(db, 'notifications_queue'), {
             groupId: claim.groupId,
             recipientId: claim.userId,
             userId: claim.userId,
             title: "💸 Note de frais remboursée !",
-            body: `Votre note de frais de ${montantFloat.toFixed(2)} € (${claim.motif}) a été marquée comme remboursée.`,
+            body: `Votre note de frais de ${amountEur.toFixed(2)} € (${claim.motif}) a été marquée comme remboursée.`,
             url: '/app/profil?tab=frais',
             type: 'expense_reimbursed',
             createdAt: nowIso
-          });
-        } catch (pushErr) {
-          console.warn("useExpenseClaims - Push notification remboursement non transmise :", pushErr);
-        }
-
-        // Notification in-app interne pour le membre
-        try {
-          await createInAppNotification({
+          }),
+          createInAppNotification({
             userId: claim.userId,
             groupId: claim.groupId,
             type: 'expense_status',
             titre: "💸 Note de frais remboursée !",
-            message: `Votre note de frais de ${montantFloat.toFixed(2)} € (${claim.motif}) a été marquée comme remboursée.`,
+            message: `Votre note de frais de ${amountEur.toFixed(2)} € (${claim.motif}) a été marquée comme remboursée.`,
             targetUrl: '/app/profil?tab=frais'
-          });
-        } catch (notifErr) {
-          console.warn("useExpenseClaims - Notification in-app non transmise :", notifErr);
-        }
+          })
+        ]);
       }
     } catch (err) {
       console.error("useExpenseClaims - Erreur lors du marquage comme remboursé :", err);

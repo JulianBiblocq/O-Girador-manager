@@ -79,14 +79,12 @@ const TARGET_FILES = [
   'src/components/association-settings/identity/MestriaAccordion.jsx',
   'src/components/association-settings/blocks/BankDetailsBlock.jsx',
 
-  // Pilier 2 : Inscription & Organisation (8)
+  // Pilier 2 : Inscription & Organisation (6)
   'src/components/association-settings/organization/RegistrationFieldsTable.jsx',
   'src/components/association-settings/organization/CustomFieldsAccordion.jsx',
   'src/components/association-settings/organization/CustomFieldAddForm.jsx',
   'src/components/association-settings/organization/AnnualCyclesAccordion.jsx',
   'src/components/association-settings/organization/PupitresNomenclatureAccordion.jsx',
-  'src/components/association-settings/organization/DefaultLocationsByEventTypeGrid.jsx',
-  'src/components/association-settings/organization/LieuEditModal.jsx',
   'src/components/association-settings/blocks/InstrumentsCatalogBlock.jsx',
 
   // Pilier 3 : Badges, Rôles & Sécurité (2)
@@ -103,7 +101,7 @@ const TARGET_FILES = [
   'src/components/association-settings/blocks/FramaspaceIntegrationBlock.jsx'
 ];
 
-assert.strictEqual(TARGET_FILES.length, 26, "26 fichiers attendus");
+assert.strictEqual(TARGET_FILES.length, 24, "24 fichiers attendus");
 
 TARGET_FILES.forEach(filePath => {
   assert(fs.existsSync(filePath), `Le fichier cible doit exister: ${filePath}`);

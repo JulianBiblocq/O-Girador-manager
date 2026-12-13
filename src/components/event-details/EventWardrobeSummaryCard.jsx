@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { doc, updateDoc, writeBatch, collection, getDocs, query, where, addDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { useTranslation } from '../LanguageContext';
+import useManageEventLogistics from '../../hooks/useManageEventLogistics';
 
 /**
  * Composant Modulaire : EventWardrobeSummaryCard
@@ -15,7 +14,7 @@ import { useTranslation } from '../LanguageContext';
  * @param {Object} props.event - Document de l'événement
  * @param {Object} props.user - Utilisateur connecté
  * @param {Object} props.profileData - Profil de l'utilisateur connecté
- * @param {boolean} props.isAuthorized - Habilitation gestion/mestre/costumerie
+ * @param {boolean} props.isAuthorized - Habilitation gestion/mestre/costumerie (référent Costumerie ou Logistique inclus)
  */
 export default function EventWardrobeSummaryCard({
   event,
@@ -23,11 +22,14 @@ export default function EventWardrobeSummaryCard({
   profileData,
   isAuthorized
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [sendingReminderUserId, setSendingReminderUserId] = useState(null);
   const [remindedUserIds, setRemindedUserIds] = useState([]);
-  const [batchUpdating, setBatchUpdating] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState(null);
+  const { pendingAction, runLogisticsAction } = useManageEventLogistics({
+    eventId: event?.id, groupId: event?.groupId || profileData?.groupId
+  });
+  const batchUpdating = pendingAction === 'process_wardrobe_return';
 
   if (!event || !isAuthorized) return null;
 
@@ -64,145 +66,50 @@ export default function EventWardrobeSummaryCard({
   };
 
   /**
-   * Envoi d'une relance Push individuelle vers un membre n'ayant pas encore déclaré
-   * et enregistrement atomique de l'horodatage lastCostumeReminderSentAt sur son inscription.
+   * Envoi d'une relance Push individuelle vers un membre n'ayant pas encore déclaré.
+   * Le dépôt dans la file push et l'horodatage anti-spam de l'inscription sont écrits côté serveur
+   * par la callable `manageEventLogistics` (l'inscription n'est pas modifiable par un référent non admin).
    */
   const handleSendSingleReminder = async (targetIns) => {
     if (!targetIns.userId || sendingReminderUserId) return;
     setSendingReminderUserId(targetIns.userId);
     setFeedbackMessage(null);
-
-    try {
-      const eventName = event.titre || event.nom || "Événement";
-      const deepLinkUrl = `/app/mon-vestiaire?eventId=${event.id}`;
-      const effectiveGroupId = event.groupId || profileData?.groupId;
-
-      // 1. Dépôt de la notification dans la file d'attente push
-      await addDoc(collection(db, 'notifications_queue'), {
-        groupId: effectiveGroupId,
-        recipientId: targetIns.userId,
-        title: `🎭 Tenue : ${eventName}`,
-        body: "Pense à indiquer si ton costume est au bac ou à laver !",
-        eventId: event.id,
-        url: deepLinkUrl,
-        createdAt: new Date().toISOString()
-      });
-
-      // 2. Mémorisation de la relance sur l'inscription (anti-spam partagé dans Firestore)
-      const nowIso = new Date().toISOString();
-      const updatedInscriptions = inscriptions.map((ins) => {
-        if (ins.userId === targetIns.userId) {
-          return {
-            ...ins,
-            lastCostumeReminderSentAt: nowIso
-          };
-        }
-        return ins;
-      });
-
-      const eventRef = doc(db, 'events', event.id);
-      await updateDoc(eventRef, { inscriptions: updatedInscriptions });
-
-      // 3. Mise à jour optimiste locale immédiate
+    const result = await runLogisticsAction('send_wardrobe_reminder', { targetUserId: targetIns.userId });
+    if (result.ok) {
       setRemindedUserIds((prev) => [...prev, targetIns.userId]);
-
       setFeedbackMessage({
         type: 'success',
-        text: `Relance Push envoyée avec succès à ${targetIns.userName || 'ce membre'} !`
+        text: t('eventDetailsUi.wardrobeReminderSuccess', { name: targetIns.userName || t('eventDetailsUi.thisMemberFallback') })
       });
-    } catch (err) {
-      console.error("EventWardrobeSummaryCard - Erreur relance push :", err);
+    } else {
       setFeedbackMessage({
         type: 'error',
-        text: "Erreur lors de l'envoi de la notification de relance."
+        text: result.message || t('eventDetailsUi.wardrobeReminderError')
       });
-    } finally {
-      setSendingReminderUserId(null);
     }
+    setSendingReminderUserId(null);
   };
 
   /**
-   * Action groupée : bascule les tenues du bac asso en « Au sale / À laver »
-   * et propage la mise à jour vers la collection wardrobeInventory et wardrobe-pieces dans un writeBatch.
+   * Action groupée : bascule les tenues du bac asso en « Au sale / À laver ».
+   * L'écriture atomique (événement + pièces du stock du même groupe) est réalisée côté serveur
+   * par la callable `manageEventLogistics`, qui refuse tout double traitement.
    */
   const handleBatchMarkAsLaundry = async () => {
-    if (batchUpdating || renduInscriptions.length === 0) return;
-    setBatchUpdating(true);
+    if (!isAuthorized || batchUpdating || renduInscriptions.length === 0) return;
     setFeedbackMessage(null);
-
-    try {
-      const batch = writeBatch(db);
-      const nowIso = new Date().toISOString();
-      const effectiveGroupId = event.groupId || profileData?.groupId;
-
-      // 1. Marquage de l'événement et des inscriptions concernées
-      const updatedInscriptions = inscriptions.map((ins) => {
-        if (ins.costumeStatus === 'rendu') {
-          return {
-            ...ins,
-            costumeBacStatut: 'au_sale',
-            costumeBacTraiteAt: nowIso
-          };
-        }
-        return ins;
-      });
-
-      const eventRef = doc(db, 'events', event.id);
-      batch.update(eventRef, {
-        costumesBacTraites: true,
-        costumesBacStatus: 'au_sale',
-        costumesBacDate: nowIso,
-        inscriptions: updatedInscriptions
-      });
-
-      // 2. Recherche et mise à jour des pièces physiques réelles (wardrobeInventory & wardrobe-pieces)
-      const renduUserIds = new Set(renduInscriptions.map((i) => i.userId).filter(Boolean));
-      if (renduUserIds.size > 0 && effectiveGroupId) {
-        const collectionsToUpdate = ['wardrobeInventory', 'wardrobe-pieces'];
-
-        for (const collName of collectionsToUpdate) {
-          try {
-            const invQuery = query(
-              collection(db, collName),
-              where('groupId', '==', effectiveGroupId)
-            );
-            const invSnap = await getDocs(invQuery);
-
-            invSnap.forEach((pieceDoc) => {
-              const pieceData = pieceDoc.data();
-              const pieceOwnerId = pieceData.emprunteurId || pieceData.assignedTo || pieceData.userId;
-              // Si la pièce est attribuée à un membre ayant déposé sa tenue au bac
-              if (pieceOwnerId && renduUserIds.has(pieceOwnerId)) {
-                batch.update(pieceDoc.ref, {
-                  statut: 'au_sale',
-                  localisationPhysique: 'local',
-                  derniereSortieEventId: event.id,
-                  updatedAt: nowIso
-                });
-              }
-            });
-          } catch (collErr) {
-            // Ignorer silencieusement si l'une des collections n'est pas déployée
-            console.warn(`EventWardrobeSummaryCard - Recherche ${collName} :`, collErr?.message || collErr);
-          }
-        }
-      }
-
-      await batch.commit();
-
+    const result = await runLogisticsAction('process_wardrobe_return');
+    if (result.ok) {
       setFeedbackMessage({
         type: 'success',
-        text: `Les ${renduInscriptions.length} tenues du bac ont bien été basculées en « Au sale / À laver » !`
+        text: t('eventDetailsUi.wardrobeBatchLaundrySuccess', { count: renduInscriptions.length })
       });
-    } catch (err) {
-      console.error("EventWardrobeSummaryCard - Erreur action groupée bac au sale :", err);
-      setFeedbackMessage({
-        type: 'error',
-        text: "Erreur lors de la mise à jour des tenues en lavage."
-      });
-    } finally {
-      setBatchUpdating(false);
+      return;
     }
+    setFeedbackMessage({
+      type: 'error',
+      text: result.message || t('eventDetailsUi.wardrobeBatchLaundryError')
+    });
   };
 
   const isBacAlreadyProcessed = Boolean(event.costumesBacTraites);
@@ -313,10 +220,10 @@ export default function EventWardrobeSummaryCard({
                 className="text-xs font-medium text-encre-noire bg-white/80 p-2 rounded border border-red-200"
               >
                 <strong className="text-cordel-wood font-black">
-                  {ins.userName || 'Membre'} :
+                  {ins.userName || t('eventDetailsUi.memberFallback')} :
                 </strong>{' '}
                 <span className="italic font-semibold text-neutral-800">
-                  "{ins.costumeRetoucheNote || 'Retouche demandée sans détail précisé.'}"
+                  "{ins.costumeRetoucheNote || t('eventDetailsUi.wardrobeRetouchNoDetail')}"
                 </span>
               </div>
             ))}
@@ -351,7 +258,7 @@ export default function EventWardrobeSummaryCard({
                   <div className="flex items-center gap-2">
                     <span className="text-sm">👤</span>
                     <span className="text-xs font-bold text-encre-noire">
-                      {ins.userName || 'Membre participant'}
+                      {ins.userName || t('eventDetailsUi.wardrobeParticipantFallback')}
                     </span>
                     {(ins.instrumentChoisi || ins.instrument) && (
                       <span className="text-[9px] font-extrabold uppercase bg-cordel-bg-light text-cordel-master-dark px-1.5 py-0.2 rounded border border-cordel-master-dark/20">
@@ -373,7 +280,7 @@ export default function EventWardrobeSummaryCard({
                         onClick={() => handleSendSingleReminder(ins)}
                         className="text-[9.5px] py-1 px-2.5 font-black uppercase tracking-wider flex items-center gap-1 shadow-xs"
                       >
-                        {isSending ? "Envoi..." : "🔔 Relancer par Push"}
+                        {isSending ? t('agendaUi.lateRegSending') : `🔔 ${t('eventDetailsUi.wardrobePushReminderBtn')}`}
                       </CordelButton>
                     )}
                   </div>
@@ -399,7 +306,7 @@ export default function EventWardrobeSummaryCard({
           <div className="shrink-0">
             {isBacAlreadyProcessed ? (
               <span className="text-[10.5px] font-black uppercase text-emerald-900 bg-emerald-100 border border-emerald-400 px-3 py-1.5 rounded flex items-center gap-1.5">
-                {t('costumerie.bacTraite')}{event.costumesBacDate ? new Date(event.costumesBacDate).toLocaleDateString('fr-FR') : 'Au sale'})
+                {t('costumerie.bacTraite')}{event.costumesBacDate ? new Date(event.costumesBacDate).toLocaleDateString(locale === 'pt' ? 'pt-BR' : 'fr-FR') : t('eventDetailsUi.wardrobeDirtyStatus')})
               </span>
             ) : (
               <CordelButton
@@ -410,7 +317,7 @@ export default function EventWardrobeSummaryCard({
                 onClick={handleBatchMarkAsLaundry}
                 className="text-xs py-2 px-3.5 font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm"
               >
-                {batchUpdating ? "Traitement..." : `🧺 Basculer les ${renduInscriptions.length} tenues en « Au sale »`}
+                {batchUpdating ? t('eventDetailsUi.wardrobeProcessingBtn') : `🧺 ${t('eventDetailsUi.wardrobeMarkLaundryBtn', { count: renduInscriptions.length })}`}
               </CordelButton>
             )}
           </div>

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from '../../LanguageContext';
 
 /**
- * Modale Plein Écran / Zoom pour la consultation mobile du plan de scène
+ * Modale Plein Écran / Zoom pour la consultation mobile du plan de scène.
  * Permet d'afficher la scène sans contrainte d'encart ni de hauteur,
  * avec option de zoom agrandi à la demande.
  *
@@ -17,9 +18,9 @@ export default function StageLayoutFullscreenModal({
   eventTitle,
   children
 }) {
+  const { t } = useTranslation();
   const [zoomLevel, setZoomLevel] = useState(1);
 
-  // Fermeture par touche Échap
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
@@ -31,7 +32,6 @@ export default function StageLayoutFullscreenModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Bloquer le scroll d'arrière-plan quand la modale est active
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -64,32 +64,32 @@ export default function StageLayoutFullscreenModal({
           <span className="text-base sm:text-lg">🎭</span>
           <div className="flex flex-col min-w-0">
             <span className="text-xs font-black text-cordel-wood uppercase tracking-wider break-words">
-              {eventTitle || 'Plan de Scène'}
+              {eventTitle || t('mestre.stageLayout.thStageLayout')}
             </span>
             <span className="text-[9px] font-bold text-encre-noire/70">
-              Vue Agrandie & Plein Écran
+              {t('mestre.stageLayout.fullscreenSubtitle')}
             </span>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {/* Bouton de bascule de zoom */}
           <button
             type="button"
             onClick={toggleZoom}
             className="text-[10px] font-black uppercase px-2.5 py-1 rounded border border-encre-noire bg-cordel-ocre text-encre-noire shadow-[1px_1px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer hover:brightness-95 flex items-center gap-1"
-            title="Agrandir / Réduire la taille de la scène"
+            title={t('mestre.stageLayout.zoomToggleTitle')}
           >
-            <span>{zoomLevel > 1 ? '🔍 Normal (1x)' : '🔎 Zoom (+)'}</span>
+            <span>
+              {zoomLevel > 1 ? t('mestre.stageLayout.zoomNormal') : t('mestre.stageLayout.zoomIn')}
+            </span>
           </button>
 
-          {/* Bouton de fermeture */}
           <button
             type="button"
             onClick={onClose}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-encre-noire hover:text-cordel-wood hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer shrink-0 select-none touch-manipulation dark:text-stone-200"
-            title="Fermer (ou touche Échap)"
-            aria-label="Fermer"
+            title={t('mestre.stageLayout.closeFullscreenTitle')}
+            aria-label={t('common.close')}
           >
             <span className="text-xl font-black leading-none pointer-events-none">✕</span>
           </button>
@@ -113,7 +113,7 @@ export default function StageLayoutFullscreenModal({
           onClick={onClose}
           className="min-h-[44px] text-xs font-black uppercase tracking-wider px-6 py-2 rounded-full border border-encre-noire bg-white dark:bg-neutral-800 text-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer flex items-center justify-center gap-1.5 touch-manipulation"
         >
-          <span>✕</span> Fermer le plein écran
+          <span>✕</span> {t('mestre.stageLayout.closeFullscreenBtn')}
         </button>
       </div>
     </div>

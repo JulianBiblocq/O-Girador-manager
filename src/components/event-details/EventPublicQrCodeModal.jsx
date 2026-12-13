@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
-import CordelButton from '../CordelButton';
+import { useTranslation } from '../LanguageContext';
+import EventQrCodeActionsFooter from './EventQrCodeActionsFooter';
 
 /**
  * Composant EventPublicQrCodeModal
@@ -21,6 +22,7 @@ export default function EventPublicQrCodeModal({
   onProvisionSpecific,
   onClose 
 }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const canvasRef = useRef(null);
 
@@ -132,13 +134,13 @@ export default function EventPublicQrCodeModal({
         <div className="flex-shrink-0 p-3.5 sm:p-4 border-b-2 border-dashed border-cordel-master-dark/20 flex justify-between items-center bg-cordel-bg no-print">
           <span className="theme-stamp-badge theme-stamp-badge-wood text-[9px] uppercase tracking-widest font-black flex items-center gap-1">
             <span>📷</span>
-            <span>Récolte de Médias du Public</span>
+            <span>{t('eventDetailsUi.publicQrHeaderBadge')}</span>
           </span>
           <button
             type="button"
             onClick={onClose}
             className="text-cordel-master-dark hover:text-red-700 font-extrabold text-sm p-1 cursor-pointer select-none"
-            title="Fermer (Échap)"
+            title={t('eventDetailsUi.closeEscTitle')}
           >
             ✕
           </button>
@@ -148,7 +150,7 @@ export default function EventPublicQrCodeModal({
         <div className="flex-1 overflow-y-auto p-4 flex flex-col items-center gap-3">
           <div className="print-qr-target w-full flex flex-col items-center gap-3 bg-white/50 p-4 rounded-lg border border-encre-noire/15">
             <h3 className="text-sm sm:text-base font-black text-cordel-wood uppercase tracking-wide leading-snug">
-              Scannez-moi pour nous envoyer vos photos et vidéos !
+              {t('eventDetailsUi.publicQrScanHeading')}
             </h3>
             {eventTitle && (
               <span className="text-[11px] font-bold text-cordel-master-dark opacity-80">
@@ -160,10 +162,10 @@ export default function EventPublicQrCodeModal({
             {isGeneralFallback && (
               <div className="w-full p-2.5 bg-amber-100/90 text-amber-950 border-2 border-dashed border-amber-600 rounded-[4px_6px_3px_5px] text-xs font-bold text-left flex flex-col gap-1 my-1">
                 <span className="flex items-center gap-1.5 font-black uppercase text-[10px] text-amber-900">
-                  <span>⚠️</span> Dossier général de l'association
+                  <span>⚠️</span> {t('eventDetailsUi.publicQrGeneralFolderTitle')}
                 </span>
                 <span className="text-[10px] font-medium leading-relaxed">
-                  Le dossier Framaspace dédié à cet événement n'a pas encore été généré. Les clichés envoyés via ce QR Code atterriront dans la boîte générale de l'association.
+                  {t('eventDetailsUi.publicQrGeneralFolderDesc')}
                 </span>
                 {onProvisionSpecific && (
                   <button
@@ -172,7 +174,7 @@ export default function EventPublicQrCodeModal({
                     className="mt-1 px-3 py-1 bg-[var(--color-cordel-vert,#2d6a4f)] hover:bg-emerald-800 text-white text-[9.5px] font-black uppercase rounded shadow-xs active:scale-95 transition-all cursor-pointer flex items-center gap-1 w-fit"
                   >
                     <span>⚡</span>
-                    <span>Créer le dossier spécifique Framaspace en 1 clic</span>
+                    <span>{t('eventDetailsUi.publicQrCreateFolderBtn')}</span>
                   </button>
                 )}
               </div>
@@ -193,10 +195,10 @@ export default function EventPublicQrCodeModal({
 
             <div className="flex flex-col items-center gap-1 px-2">
               <p className="text-xs font-extrabold text-encre-noire leading-relaxed">
-                📲 Scannez-moi avec votre smartphone pour nous envoyer vos photos !
+                📲 {t('eventDetailsUi.publicQrSmartphonePrompt')}
               </p>
               <p className="text-[10px] font-semibold text-cordel-master-dark opacity-75">
-                Faites flasher ce code QR aux spectateurs lors des prestations pour alimenter notre album souvenir.
+                {t('eventDetailsUi.publicQrAudienceTip')}
               </p>
               <p className="text-[10px] text-encre-noire/60 font-mono break-all line-clamp-2 mt-1">
                 🔗 {qrUrl}
@@ -206,55 +208,16 @@ export default function EventPublicQrCodeModal({
         </div>
 
         {/* 3. Footer (Fixe en bas) */}
-        <div className="flex-shrink-0 p-3 sm:p-4 border-t-2 border-dashed border-cordel-master-dark/20 flex flex-wrap gap-2 justify-center bg-cordel-bg no-print">
-          <CordelButton
-            type="button"
-            variant="default"
-            useExtremeBorder={true}
-            onClick={handleCopy}
-            className="text-xs py-1.5 px-3 font-bold uppercase tracking-wider"
-          >
-            {copied ? "✓ Lien copié !" : "📋 Copier le lien"}
-          </CordelButton>
-
-          <CordelButton
-            type="button"
-            variant="default"
-            onClick={handleDownloadPng}
-            className="text-xs py-1.5 px-3 font-bold"
-          >
-            ⬇️ Télécharger PNG
-          </CordelButton>
-
-          <CordelButton
-            type="button"
-            variant="default"
-            onClick={handlePrint}
-            className="text-xs py-1.5 px-3 font-bold"
-          >
-            🖨️ Imprimer fiche A4
-          </CordelButton>
-
-          <CordelButton
-            type="button"
-            variant="vert"
-            useExtremeBorder={true}
-            onClick={() => window.open(qrUrl, '_blank', 'noopener,noreferrer')}
-            className="text-xs py-1.5 px-3 font-bold"
-          >
-            🔗 Ouvrir ↗
-          </CordelButton>
-
-          <CordelButton
-            type="button"
-            variant="ocre"
-            useExtremeBorder={true}
-            onClick={onClose}
-            className="text-xs py-1.5 px-3 font-bold"
-          >
-            Fermer
-          </CordelButton>
-        </div>
+        <EventQrCodeActionsFooter
+          copied={copied}
+          qrUrl={qrUrl}
+          onCopy={handleCopy}
+          onDownloadPng={handleDownloadPng}
+          onPrint={handlePrint}
+          onClose={onClose}
+          extremeCopyBorder={true}
+          t={t}
+        />
       </div>
     </div>
   );

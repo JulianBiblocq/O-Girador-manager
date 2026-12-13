@@ -1,184 +1,159 @@
 import React, { useState } from 'react';
-import { doc, updateDoc, addDoc, collection, Timestamp } from 'firebase/firestore';
+import { doc, updateDoc, addDoc, collection } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { useTranslation } from '../LanguageContext';
 import { createInAppNotification } from '../../utils/inAppNotificationService';
 import useConfirm from '../../hooks/useConfirm';
+import { markOrderRequestPaidTransaction } from '../../utils/treasuryAtomicWrites';
+import { formatCurrencyAmount, getCurrencySymbol } from '../../utils/treasuryMathUtils';
+import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
+import TreasuryFeedbackBanner from '../treasury/TreasuryFeedbackBanner';
+
+/**
+ * Envoie conjointement la notification push FCM et la notification in-app au membre concerné.
+ */
+async function dispatchOrderMemberNotification({ userId, groupId, title, body, type, createdAt }) {
+  if (!userId) return;
+  try {
+    await addDoc(collection(db, 'notifications_queue'), {
+      groupId,
+      recipientId: userId,
+      userId,
+      title,
+      body,
+      url: '/app/profil',
+      type,
+      createdAt
+    });
+  } catch (pushErr) {
+    console.warn('OrderPaymentControls - Erreur push FCM :', pushErr);
+  }
+  try {
+    await createInAppNotification({
+      userId,
+      groupId,
+      type: 'expense_status',
+      titre: title,
+      message: body,
+      targetUrl: '/app/profil'
+    });
+  } catch (notifErr) {
+    console.warn('OrderPaymentControls - Erreur notification in-app :', notifErr);
+  }
+}
 
 /**
  * Contrôles financiers pour une commande de matériel nominative dans OrdersManager.
- * 
- * Permet au gestionnaire / trésorier de :
- * 1. Saisir ou modifier le montant facturé (avec parsing robuste virgule/point).
- * 2. Notifier l'adhérent par push FCM (passage en statut 'en_attente').
- * 3. Valider le règlement (passage en statut 'paye' + écriture automatique en recette
- *    dans 'transactions' avec traçabilité requestId).
  */
-export default function OrderPaymentControls({ request, groupId }) {
-  const { t } = useTranslation();
+export default function OrderPaymentControls({ request, groupId, currency = 'EUR' }) {
+  const { t, locale } = useTranslation();
   const confirm = useConfirm();
+  const { feedback, showFeedback, clearFeedback } = useFeedbackBanner(3500);
+  const currencySymbol = getCurrencySymbol(currency);
+  const fmtMoney = (val) => formatCurrencyAmount(val, { currency, locale });
+
   const initialAmount = request.montantFacture !== undefined
     ? String(request.montantFacture)
     : (request.prix ? String(request.prix * (request.quantite || 1)) : '');
 
   const [montantInput, setMontantInput] = useState(initialAmount);
   const [processing, setProcessing] = useState(false);
-  const [successNotice, setSuccessNotice] = useState('');
 
   const currentStatus = request.statutPaiement || 'non_facture';
   const isPaid = currentStatus === 'paye';
 
-  // Sécurité #2 : Parsing robuste avec remplacement virgule par point
-  const parseMontant = (val) => {
-    return parseFloat(String(val).replace(',', '.'));
-  };
+  const parseMontant = (val) => parseFloat(String(val).replace(',', '.'));
 
   const handleNotifyMember = async () => {
     const cleanMontant = parseMontant(montantInput);
     if (isNaN(cleanMontant) || cleanMontant <= 0) {
-      alert(t('logistics.pleaseEnterValidAmount'));
+      showFeedback('error', t('logistics.pleaseEnterValidAmount'));
       return;
     }
 
     setProcessing(true);
-    setSuccessNotice('');
+    clearFeedback();
     try {
       const nowIso = new Date().toISOString();
-      const requestRef = doc(db, 'campaignRequests', request.id);
-
-      // 1. Mise à jour de la demande
-      await updateDoc(requestRef, {
+      await updateDoc(doc(db, 'campaignRequests', request.id), {
         montantFacture: cleanMontant,
         statutPaiement: 'en_attente',
         notifiedAt: nowIso
       });
 
-      // 2. Notification Push FCM dans notifications_queue
-      if (request.userId) {
-        const effectiveGroupId = request.groupId || groupId;
-        try {
-          await addDoc(collection(db, 'notifications_queue'), {
-            groupId: effectiveGroupId,
-            recipientId: request.userId,
-            userId: request.userId,
-            title: "📦 Commande groupée : paiement attendu",
-            body: `Votre commande pour ${request.quantite}x ${request.article} est prête à être réglée : ${cleanMontant.toFixed(2)} €. Retrouvez l'IBAN de l'association dans votre profil.`,
-            url: '/app/profil',
-            type: 'order_payment_pending',
-            createdAt: nowIso
-          });
-        } catch (pushErr) {
-          console.warn("OrderPaymentControls - Erreur push FCM :", pushErr);
-        }
+      await dispatchOrderMemberNotification({
+        userId: request.userId,
+        groupId: request.groupId || groupId,
+        title: `📦 ${t('treasury.ordersPaymentPendingTitle')}`,
+        body: t('treasury.ordersPaymentPendingBody', {
+          qty: request.quantite,
+          item: request.article,
+          amount: fmtMoney(cleanMontant)
+        }),
+        type: 'order_payment_pending',
+        createdAt: nowIso
+      });
 
-        // Notification in-app interne
-        try {
-          await createInAppNotification({
-            userId: request.userId,
-            groupId: effectiveGroupId,
-            type: 'expense_status',
-            titre: "📦 Commande groupée : paiement attendu",
-            message: `Votre commande pour ${request.quantite}x ${request.article} est prête à être réglée : ${cleanMontant.toFixed(2)} €. Retrouvez l'IBAN de l'association dans votre profil.`,
-            targetUrl: '/app/profil'
-          });
-        } catch (notifErr) {
-          console.warn("OrderPaymentControls - Erreur notification in-app :", notifErr);
-        }
-      }
-
-      setSuccessNotice("Adhérent notifié !");
-      setTimeout(() => setSuccessNotice(''), 3000);
+      showFeedback('success', t('treasury.ordersMemberNotified'));
     } catch (err) {
-      console.error("OrderPaymentControls - Erreur notification :", err);
-      alert("Erreur lors de la notification : " + (err.message || err));
+      console.error('OrderPaymentControls - Erreur notification :', err);
+      showFeedback('error', t('treasury.ordersNotifyError', { error: err.message || err }));
     } finally {
       setProcessing(false);
     }
   };
 
   const handleMarkAsPaid = async () => {
-    // Sécurité #3 : Idempotence stricte
     if (isPaid || processing) return;
 
     const cleanMontant = parseMontant(montantInput || request.montantFacture);
     if (isNaN(cleanMontant) || cleanMontant <= 0) {
-      alert(t('logistics.pleaseEnterValidAmountBeforePayment'));
+      showFeedback('error', t('logistics.pleaseEnterValidAmountBeforePayment'));
       return;
     }
 
     const confirmPayment = await confirm({
-      title: "Confirmer l'encaissement ?",
-      message: `Confirmez-vous la réception du paiement de ${cleanMontant.toFixed(2)} € pour la commande de ${request.userName || 'Membre'} ?\n\nUne écriture comptable de recette sera automatiquement créée.`,
-      confirmLabel: "Confirmer l'encaissement",
-      cancelLabel: "Annuler",
-      variant: "success"
+      title: t('treasury.ordersConfirmPaymentTitle'),
+      message: t('treasury.ordersConfirmPaymentMsg', {
+        amount: fmtMoney(cleanMontant),
+        member: request.userName || t('common.member')
+      }),
+      confirmLabel: t('treasury.ordersConfirmPaymentBtn'),
+      cancelLabel: t('common.cancel'),
+      variant: 'success'
     });
     if (!confirmPayment) return;
 
     setProcessing(true);
-    setSuccessNotice('');
+    clearFeedback();
     try {
-      const now = new Date();
-      const nowIso = now.toISOString();
       const effectiveGroupId = request.groupId || groupId;
-      const requestRef = doc(db, 'campaignRequests', request.id);
-
-      // 1. Mise à jour statut dans campaignRequests
-      await updateDoc(requestRef, {
-        montantFacture: cleanMontant,
-        statutPaiement: 'paye',
-        datePaiement: nowIso
-      });
-
-      // 2. Insertion automatique en recette dans collection racine transactions
-      await addDoc(collection(db, 'transactions'), {
+      const result = await markOrderRequestPaidTransaction(db, {
+        request,
         groupId: effectiveGroupId,
-        date: Timestamp.fromDate(now),
-        type: 'recette',
-        categorie: 'Commandes groupées',
-        libelle: `Règlement commande ${request.article || 'Matériel'} - ${request.userName || 'Membre'}`,
-        montant: cleanMontant,
-        requestId: request.id, // Traçabilité comptable garantie
-        campaignId: request.campaignId || null
+        amountEur: cleanMontant
       });
-
-      // 3. Notification push FCM de confirmation au membre
-      if (request.userId) {
-        try {
-          await addDoc(collection(db, 'notifications_queue'), {
-            groupId: effectiveGroupId,
-            recipientId: request.userId,
-            userId: request.userId,
-            title: "✅ Paiement commande validé",
-            body: `Votre règlement de ${cleanMontant.toFixed(2)} € pour ${request.article} a bien été enregistré. Merci !`,
-            url: '/app/profil',
-            type: 'order_paid',
-            createdAt: nowIso
-          });
-        } catch (pushErr) {
-          console.warn("OrderPaymentControls - Erreur push confirmation :", pushErr);
-        }
-
-        // Notification in-app interne
-        try {
-          await createInAppNotification({
-            userId: request.userId,
-            groupId: effectiveGroupId,
-            type: 'expense_status',
-            titre: "✅ Paiement commande validé",
-            message: `Votre règlement de ${cleanMontant.toFixed(2)} € pour ${request.article} a bien été enregistré. Merci !`,
-            targetUrl: '/app/profil'
-          });
-        } catch (notifErr) {
-          console.warn("OrderPaymentControls - Erreur in-app confirmation :", notifErr);
-        }
+      if (result.alreadyPaid) {
+        showFeedback('info', t('treasury.ordersAlreadyPaidNotice'));
+        return;
       }
 
-      setSuccessNotice("Paiement validé & comptabilisé !");
-      setTimeout(() => setSuccessNotice(''), 3000);
+      await dispatchOrderMemberNotification({
+        userId: request.userId,
+        groupId: effectiveGroupId,
+        title: `✅ ${t('treasury.ordersPaymentConfirmedTitle')}`,
+        body: t('treasury.ordersPaymentConfirmedBody', {
+          amount: fmtMoney(cleanMontant),
+          item: request.article
+        }),
+        type: 'order_paid',
+        createdAt: result.nowIso
+      });
+
+      showFeedback('success', t('treasury.ordersPaymentSuccessNotice'));
     } catch (err) {
-      console.error("OrderPaymentControls - Erreur enregistrement paiement :", err);
-      alert("Erreur lors de l'enregistrement du paiement : " + (err.message || err));
+      console.error('OrderPaymentControls - Erreur enregistrement paiement :', err);
+      showFeedback('error', t('treasury.ordersPaymentError', { error: err.message || err }));
     } finally {
       setProcessing(false);
     }
@@ -191,7 +166,6 @@ export default function OrderPaymentControls({ request, groupId }) {
           {t('logistics.billingTransferTitle')}
         </span>
 
-        {/* Badge statut paiement */}
         {isPaid ? (
           <span className="theme-stamp-badge font-black uppercase text-[8px] px-2 py-0.5 bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]/40 rounded">
             {t('logistics.badgeSettled')}
@@ -207,7 +181,6 @@ export default function OrderPaymentControls({ request, groupId }) {
         )}
       </div>
 
-      {/* Saisie montant et boutons d'action */}
       <div className="flex flex-wrap items-center gap-2 mt-0.5">
         <div className="flex items-center gap-1">
           <label className="text-[8.5px] uppercase font-extrabold text-cordel-master-dark/70">
@@ -220,20 +193,19 @@ export default function OrderPaymentControls({ request, groupId }) {
               onChange={(e) => setMontantInput(e.target.value)}
               disabled={isPaid || processing}
               placeholder="0.00"
-              className="theme-input text-xs font-bold py-0.5 px-1.5 pr-4 w-full bg-cordel-bg-light rounded text-right"
+              className="theme-input text-xs font-bold py-0.5 px-1.5 pr-6 w-full bg-cordel-bg-light rounded text-right"
             />
-            <span className="absolute right-1 top-0.5 text-[10px] font-bold opacity-60">€</span>
+            <span className="absolute right-1.5 top-0.5 text-[10px] font-bold opacity-60">{currencySymbol}</span>
           </div>
         </div>
 
-        {/* Actions si non payé */}
         {!isPaid && (
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={handleNotifyMember}
               disabled={processing || !montantInput}
-              className="px-2 py-1 text-[8.5px] font-black uppercase tracking-wider bg-amber-600 hover:bg-amber-700 text-white rounded border border-amber-900 shadow-[1px_1px_0px_0px_#181716] cursor-pointer disabled:opacity-50 select-none"
+              className="px-2 py-1 text-[8.5px] font-black uppercase tracking-wider bg-[var(--color-cordel-ocre)] hover:brightness-110 text-white rounded border border-[var(--theme-border)] shadow-[1px_1px_0px_0px_var(--theme-border)] cursor-pointer disabled:opacity-50 select-none"
               title={t('logistics.setAmountAndNotifyTitle')}
             >
               {t('logistics.notifyBtnPrefix', { count: currentStatus === 'en_attente' ? t('logistics.notifyBtnRemind') : t('logistics.notifyBtnAsk') })}
@@ -243,7 +215,7 @@ export default function OrderPaymentControls({ request, groupId }) {
               type="button"
               onClick={handleMarkAsPaid}
               disabled={processing || isPaid || !montantInput}
-              className="px-2 py-1 text-[8.5px] font-black uppercase tracking-wider bg-[var(--color-cordel-vert)] hover:opacity-90 text-white rounded border border-green-950 shadow-[1px_1px_0px_0px_#181716] cursor-pointer disabled:opacity-50 select-none"
+              className="px-2 py-1 text-[8.5px] font-black uppercase tracking-wider bg-[var(--color-cordel-vert)] hover:opacity-90 text-white rounded border border-[var(--theme-border)] shadow-[1px_1px_0px_0px_var(--theme-border)] cursor-pointer disabled:opacity-50 select-none"
               title={t('logistics.validateReceiptAndInsertEntryTitle')}
             >
               {t('logistics.btnMarkAsPaid')}
@@ -252,17 +224,13 @@ export default function OrderPaymentControls({ request, groupId }) {
         )}
 
         {isPaid && request.datePaiement && (
-          <span className="text-[9px] font-bold text-green-700 dark:text-green-400 italic">
-            {t('logistics.paidOnDatePrefix')} {new Date(request.datePaiement).toLocaleDateString('fr-FR')}
-          </span>
-        )}
-
-        {successNotice && (
-          <span className="text-[9px] font-black text-green-700 dark:text-green-400 animate-fadeIn">
-            ✓ {successNotice}
+          <span className="text-[9px] font-bold text-[var(--color-cordel-vert)] italic">
+            {t('logistics.paidOnDatePrefix')} {new Date(request.datePaiement).toLocaleDateString(locale === 'pt' ? 'pt-BR' : 'fr-FR')}
           </span>
         )}
       </div>
+
+      <TreasuryFeedbackBanner feedback={feedback} onDismiss={clearFeedback} />
     </div>
   );
 }

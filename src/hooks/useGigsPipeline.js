@@ -1,24 +1,26 @@
 import { useState, useEffect } from 'react';
-import { 
-  collection, 
-  query, 
-  where, 
-  onSnapshot, 
-  doc, 
-  addDoc, 
-  deleteDoc, 
-  updateDoc, 
-  serverTimestamp 
+import {
+  collection,
+  query,
+  where,
+  onSnapshot,
+  doc,
+  addDoc,
+  deleteDoc,
+  updateDoc,
+  serverTimestamp
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { notifyMembersByTag } from '../utils/inAppNotificationService';
+import {
+  syncGigToLinkedEvent,
+  cleanupLinkedEventOnGigDelete
+} from '../services/gigAgendaSyncService';
 
 /**
  * Hook React pour la gestion en temps réel du pipeline de prestations (Pôle Diffusion).
- *
- * @param {string} groupId Identifiant de l'association
- * @returns {Object} Méthodes et état du pipeline de prestations
+ * Synchronise automatiquement l'événement Agenda lié lors des mises à jour, confirmations, annulations et suppressions.
  */
 export function useGigsPipeline(groupId) {
   const [gigs, setGigs] = useState([]);
@@ -27,7 +29,6 @@ export function useGigsPipeline(groupId) {
   const [saving, setSaving] = useState(false);
   const [currentUser, setCurrentUser] = useState(auth.currentUser);
 
-  // Synchronisation de l'état d'authentification
   useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, (u) => {
       setCurrentUser(u);
@@ -35,7 +36,6 @@ export function useGigsPipeline(groupId) {
     return () => unsubAuth();
   }, []);
 
-  // Écoute en temps réel de la collection `gigs_pipeline`
   useEffect(() => {
     if (!groupId || !currentUser) {
       setLoading(false);
@@ -43,24 +43,17 @@ export function useGigsPipeline(groupId) {
     }
 
     setLoading(true);
-    const gigsRef = collection(db, 'gigs_pipeline');
-    const qGigs = query(gigsRef, where('groupId', '==', groupId));
+    const qGigs = query(collection(db, 'gigs_pipeline'), where('groupId', '==', groupId));
 
     const unsub = onSnapshot(
       qGigs,
       (snap) => {
-        const list = [];
-        snap.forEach((docSnap) => {
-          list.push({ id: docSnap.id, ...docSnap.data() });
-        });
-
-        // Tri par date de prestation ou date de création
+        const list = snap.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
         list.sort((a, b) => {
           const dateA = a.date ? new Date(a.date) : new Date(0);
           const dateB = b.date ? new Date(b.date) : new Date(0);
           return dateA - dateB;
         });
-
         setGigs(list);
         setLoading(false);
       },
@@ -75,7 +68,7 @@ export function useGigsPipeline(groupId) {
   }, [groupId, currentUser?.uid]);
 
   /**
-   * Créer un nouveau dossier de prestation
+   * Créer un nouveau dossier de prestation.
    */
   const createGig = async (gigForm) => {
     if (!groupId) return;
@@ -103,95 +96,62 @@ export function useGigsPipeline(groupId) {
 
       const docRef = await addDoc(collection(db, 'gigs_pipeline'), newDoc);
 
-      // Notification pour le pôle Diffusion / Booking si demande entrante ou relance
       try {
         notifyMembersByTag({
           groupId,
           tags: ['Diffusion', 'diffusion', 'Booking', 'booking'],
-          title: "📅 Prestation à relancer",
+          title: '📅 Nouveau dossier de prestation',
           message: `${newDoc.organizer || 'Organisateur'} pour ${newDoc.eventName}`,
-          targetUrl: "/app/diffusion?tab=pipeline",
-          icon: "📅"
-        }).catch((err) => console.warn("useGigsPipeline - Notif diffusion ignorée :", err));
+          targetUrl: '/app?pole=diffusion&tab=gigs-pipeline',
+          icon: '📅'
+        }).catch((err) => console.warn('useGigsPipeline - Notif diffusion ignorée :', err));
       } catch (notifErr) {
-        console.warn("useGigsPipeline - Erreur notification diffusion :", notifErr);
+        console.warn('useGigsPipeline - Erreur notification diffusion :', notifErr);
       }
 
       return docRef.id;
     } catch (err) {
-      console.error("useGigsPipeline - Erreur création prestation :", err);
-      throw new Error("Erreur lors de la création de la prestation.");
+      console.error('useGigsPipeline - Erreur création prestation :', err);
+      throw new Error('Erreur lors de la création de la prestation.');
     } finally {
       setSaving(false);
     }
   };
 
   /**
-   * Mettre à jour un dossier de prestation existant
+   * Mettre à jour un dossier de prestation et répercuter les changements sur l'événement Agenda lié.
    */
   const updateGig = async (gigId, updates) => {
     setSaving(true);
     try {
       const gigRef = doc(db, 'gigs_pipeline', gigId);
-      await updateDoc(gigRef, {
-        ...updates,
-        updatedAt: serverTimestamp()
-      });
+      await updateDoc(gigRef, { ...updates, updatedAt: serverTimestamp() });
 
-      // Notification pour le pôle Diffusion si passage à relancer
-      if (updates.status && (updates.status === 'a_relancer' || updates.status === 'relance' || String(updates.status).toLowerCase().includes('relance'))) {
-        const targetGig = gigs.find(g => g.id === gigId);
-        try {
-          notifyMembersByTag({
-            groupId: targetGig?.groupId || groupId,
-            tags: ['Diffusion', 'diffusion', 'Booking', 'booking'],
-            title: "📅 Prestation à relancer",
-            message: `${updates.organizer || targetGig?.organizer || 'Organisateur'} pour ${updates.eventName || targetGig?.eventName || 'Prestation'}`,
-            targetUrl: "/app/diffusion?tab=pipeline",
-            icon: "📅"
-          }).catch((err) => console.warn("useGigsPipeline - Notif diffusion ignorée :", err));
-        } catch (notifErr) {
-          console.warn("useGigsPipeline - Erreur notification diffusion :", notifErr);
-        }
-      }
+      const existing = gigs.find((g) => g.id === gigId) || { id: gigId, groupId };
+      const mergedGig = { ...existing, ...updates, id: gigId };
+      await syncGigToLinkedEvent(db, { gig: mergedGig, groupId: mergedGig.groupId || groupId });
     } catch (err) {
-      console.error("useGigsPipeline - Erreur mise à jour prestation :", err);
-      throw new Error("Erreur lors de la mise à jour de la prestation.");
+      console.error('useGigsPipeline - Erreur mise à jour prestation :', err);
+      throw new Error('Erreur lors de la mise à jour de la prestation.');
     } finally {
       setSaving(false);
     }
   };
 
   /**
-   * Changer le statut d'un dossier de prestation (ex: glissé-déposé ou sélection)
+   * Changer le statut d'un dossier (lève `[OPTION]` à la confirmation, passe l'événement en `annule` si `7_annule`).
    */
   const updateGigStatus = async (gigId, newStatus) => {
     setSaving(true);
     try {
       const gigRef = doc(db, 'gigs_pipeline', gigId);
-      await updateDoc(gigRef, {
-        status: newStatus,
-        updatedAt: serverTimestamp()
-      });
+      await updateDoc(gigRef, { status: newStatus, updatedAt: serverTimestamp() });
 
-      // Notification pour le pôle Diffusion si passage à relancer
-      if (newStatus === 'a_relancer' || newStatus === 'relance' || String(newStatus).toLowerCase().includes('relance')) {
-        const targetGig = gigs.find(g => g.id === gigId);
-        try {
-          notifyMembersByTag({
-            groupId: targetGig?.groupId || groupId,
-            tags: ['Diffusion', 'diffusion', 'Booking', 'booking'],
-            title: "📅 Prestation à relancer",
-            message: `${targetGig?.organizer || 'Organisateur'} pour ${targetGig?.eventName || 'Prestation'}`,
-            targetUrl: "/app/diffusion?tab=pipeline",
-            icon: "📅"
-          }).catch((err) => console.warn("useGigsPipeline - Notif diffusion ignorée :", err));
-        } catch (notifErr) {
-          console.warn("useGigsPipeline - Erreur notification diffusion :", notifErr);
-        }
-      }
+      const existing = gigs.find((g) => g.id === gigId) || { id: gigId, groupId };
+      const mergedGig = { ...existing, status: newStatus, id: gigId };
+      await syncGigToLinkedEvent(db, { gig: mergedGig, groupId: mergedGig.groupId || groupId });
     } catch (err) {
-      console.error("useGigsPipeline - Erreur changement statut :", err);
+      console.error('useGigsPipeline - Erreur changement statut :', err);
       throw new Error("Erreur lors du changement d'étape.");
     } finally {
       setSaving(false);
@@ -199,61 +159,17 @@ export function useGigsPipeline(groupId) {
   };
 
   /**
-   * Créer automatiquement une Option dans l'Agenda principal (collection `events`)
-   * et passer le dossier de prestation au statut '2_option'.
-   */
-  const createAgendaOption = async (gig) => {
-    if (!gig || !gig.id) return;
-    setSaving(true);
-    try {
-      const eventDate = gig.date || new Date().toISOString().split('T')[0];
-      const eventTitle = `[OPTION] - ${gig.eventName}`;
-
-      const newEventDoc = {
-        groupId: gig.groupId || groupId,
-        titre: eventTitle,
-        type: 'prestation',
-        date: eventDate,
-        lieu: gig.location || '',
-        description: `Option de prestation posée depuis le Pôle Diffusion.\nOrganisateur: ${gig.organizer || 'Non renseigné'}\nContact: ${gig.contactEmail || ''} ${gig.contactPhone || ''}\n${gig.notes || ''}`,
-        isOption: true,
-        isPublic: false,
-        status: 'confirme',
-        inscriptions: [],
-        gigId: gig.id,
-        createdFromGigId: gig.id,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      };
-
-      // 1. Injection de l'événement dans la collection `events`
-      const eventDocRef = await addDoc(collection(db, 'events'), newEventDoc);
-
-      // 2. Passage automatique du statut du dossier à '2_option' et liaison bidirectionnelle eventId
-      const gigRef = doc(db, 'gigs_pipeline', gig.id);
-      await updateDoc(gigRef, {
-        eventId: eventDocRef.id,
-        status: '2_option',
-        updatedAt: serverTimestamp()
-      });
-    } catch (err) {
-      console.error("useGigsPipeline - Erreur création option agenda :", err);
-      throw new Error("Erreur lors de la création de l'option dans l'Agenda.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  /**
-   * Supprimer un dossier de prestation
+   * Supprimer un dossier de prestation et nettoyer l'événement Agenda lié (suppression option ou annulation).
    */
   const deleteGig = async (gigId) => {
     setSaving(true);
     try {
+      const existing = gigs.find((g) => g.id === gigId) || { id: gigId, groupId };
+      await cleanupLinkedEventOnGigDelete(db, { gig: existing, groupId: existing.groupId || groupId });
       await deleteDoc(doc(db, 'gigs_pipeline', gigId));
     } catch (err) {
-      console.error("useGigsPipeline - Erreur suppression prestation :", err);
-      throw new Error("Erreur lors de la suppression du dossier.");
+      console.error('useGigsPipeline - Erreur suppression prestation :', err);
+      throw new Error('Erreur lors de la suppression du dossier.');
     } finally {
       setSaving(false);
     }
@@ -267,7 +183,6 @@ export function useGigsPipeline(groupId) {
     createGig,
     updateGig,
     updateGigStatus,
-    createAgendaOption,
     deleteGig
   };
 }

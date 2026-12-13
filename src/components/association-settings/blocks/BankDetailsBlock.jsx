@@ -52,20 +52,37 @@ export default function BankDetailsBlock({ formData = {}, handleChange, saving }
           </div>
         </div>
 
-        {/* Titulaire du compte bancaire (Optional) */}
-        <div className="flex flex-col gap-1">
-          <label htmlFor="titulaireCompte" className="text-[9px] uppercase font-extrabold tracking-wider text-cordel-master-dark">
-            {t('settings.identity.bankDetailsBlock.titulaireDuCompteBancaire')}
-          </label>
-          <input 
-            id="titulaireCompte"
-            type="text"
-            value={formData.titulaireCompte || ''}
-            onChange={(e) => handleChange('titulaireCompte', e.target.value)}
-            disabled={saving}
-            placeholder={t('settings.identity.bankDetailsBlock.exAssociationOGirador')}
-            className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light w-full"
-          />
+        {/* Titulaire du compte bancaire et BIC / SWIFT (optionnels) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="titulaireCompte" className="text-[9px] uppercase font-extrabold tracking-wider text-cordel-master-dark">
+              {t('settings.identity.bankDetailsBlock.titulaireDuCompteBancaire')}
+            </label>
+            <input 
+              id="titulaireCompte"
+              type="text"
+              value={formData.titulaireCompte || ''}
+              onChange={(e) => handleChange('titulaireCompte', e.target.value)}
+              disabled={saving}
+              placeholder={t('settings.identity.bankDetailsBlock.exAssociationOGirador')}
+              className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light w-full"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="bic" className="text-[9px] uppercase font-extrabold tracking-wider text-cordel-master-dark">
+              {t('settings.identity.bankDetailsBlock.bicSwift', 'BIC / SWIFT (Optionnel)')}
+            </label>
+            <input 
+              id="bic"
+              type="text"
+              value={formData.bic || ''}
+              onChange={(e) => handleChange('bic', e.target.value)}
+              disabled={saving}
+              placeholder={t('settings.identity.bankDetailsBlock.exBicSwift', 'ex: BNPAFRPPXXX')}
+              className="theme-input text-xs font-mono font-bold py-1.5 bg-cordel-bg-light w-full"
+            />
+          </div>
         </div>
 
       </div>

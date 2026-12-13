@@ -19,7 +19,10 @@ export const createDemoTimestamp = (isoDateString) => {
   };
 };
 
+import { buildDemoDiffusionData } from './demoDiffusionData.js';
+
 export const DEMO_GROUP_ID = 'maracatu-na-chuva';
+const DEMO_DIFFUSION = buildDemoDiffusionData(DEMO_GROUP_ID);
 
 export const INITIAL_DEMO_DATA = {
   // 1. Informations de l'association vitrine
@@ -1541,45 +1544,8 @@ export const INITIAL_DEMO_DATA = {
     }
   ],
 
-  // 4. Trésorerie (Solde fictif : 2 850 € = 2 100 + 1 200 - 450)
-  treasury: [
-    {
-      id: 'demo_tx_initial',
-      groupId: DEMO_GROUP_ID,
-      titre: 'Report de solde saison précédente',
-      description: "Solde créditeur au démarrage de l'exercice",
-      montant: 2100,
-      type: 'recette',
-      categorie: 'Cotisations',
-      date: '2026-09-01',
-      statut: 'valide',
-      timestamp: createDemoTimestamp('2026-09-01T10:00:00.000Z')
-    },
-    {
-      id: 'demo_tx_prestation',
-      groupId: DEMO_GROUP_ID,
-      titre: "Recette prestation fête maritime d'Étel",
-      description: "Acompte d'engagement versé par le comité des fêtes de la ria",
-      montant: 1200,
-      type: 'recette',
-      categorie: 'Prestations',
-      date: '2026-09-05',
-      statut: 'valide',
-      timestamp: createDemoTimestamp('2026-09-05T14:30:00.000Z')
-    },
-    {
-      id: 'demo_tx_housses',
-      groupId: DEMO_GROUP_ID,
-      titre: "Housses d'alfaias en toile cirée jaune imperméable",
-      description: 'Confection sur mesure pour protéger les peaux animales des embruns salins',
-      montant: -450,
-      type: 'depense',
-      categorie: 'Matériel',
-      date: '2026-09-12',
-      statut: 'valide',
-      timestamp: createDemoTimestamp('2026-09-12T16:00:00.000Z')
-    }
-  ],
+  // 4. Trésorerie (alimentée par l'alias INITIAL_DEMO_DATA.transactions en pied de fichier)
+  treasury: [],
 
   // 5. Varal culturel & pédagogique
   varal: [
@@ -1808,7 +1774,8 @@ export const INITIAL_DEMO_DATA = {
       date: '2026-09-08',
       timestamp: createDemoTimestamp('2026-09-08T14:30:00.000Z'),
       type: 'recette',
-      categorie: 'Adhésions',
+      categorie: 'Cotisations',
+      coversAllMembers: true,
       libelle: "Cotisations annuelles adhérents (Virement groupé)",
       montant: 1140.00,
       statut: 'valide',
@@ -2181,62 +2148,10 @@ Chaque membre s'acquitte d'une cotisation annuelle fixée par l'Assemblée Gén�
     }
   ],
 
-  // 12. Parcours pédagogiques pré-remplis pour alimenter les matrices et graphes d'aisance
-  parcours: [
-    {
-      id: `demo_mestre_nachuva_${DEMO_GROUP_ID}`,
-      groupId: DEMO_GROUP_ID,
-      userId: 'demo_mestre_nachuva',
-      evaluations: {
-        demo_doc_toada_ria_do_norte: 'referent',
-        demo_doc_toada_estrela_brilhante: 'referent',
-        demo_doc_tuto_tension_cordages: 'referent',
-        demo_doc_culture_iemanja: 'referent'
-      },
-      revisionsDemandees: {}
-    },
-    {
-      id: DEMO_GROUP_ID,
-      groupId: DEMO_GROUP_ID,
-      userId: 'demo_mestre_nachuva',
-      evaluations: {
-        demo_doc_toada_ria_do_norte: 'referent',
-        demo_doc_toada_estrela_brilhante: 'referent',
-        demo_doc_tuto_tension_cordages: 'referent',
-        demo_doc_culture_iemanja: 'referent'
-      },
-      revisionsDemandees: {}
-    },
-    {
-      id: `demo_user_malo_kergourlay_${DEMO_GROUP_ID}`,
-      groupId: DEMO_GROUP_ID,
-      userId: 'demo_user_malo_kergourlay',
-      evaluations: {
-        demo_doc_toada_ria_do_norte: 'alaise',
-        demo_doc_tuto_tension_cordages: 'alaise'
-      },
-      revisionsDemandees: {}
-    },
-    {
-      id: `demo_user_rozenn_leguen_${DEMO_GROUP_ID}`,
-      groupId: DEMO_GROUP_ID,
-      userId: 'demo_user_rozenn_leguen',
-      evaluations: {
-        demo_doc_toada_estrela_brilhante: 'alaise',
-        demo_doc_culture_iemanja: 'referent'
-      },
-      revisionsDemandees: {}
-    },
-    {
-      id: `demo_user_yann_bento_${DEMO_GROUP_ID}`,
-      groupId: DEMO_GROUP_ID,
-      userId: 'demo_user_yann_bento',
-      evaluations: {
-        demo_doc_toada_ria_do_norte: 'pratique'
-      },
-      revisionsDemandees: {}
-    }
-  ]
+  // 12. Parcours pédagogiques et données du Pôle Diffusion (extrait vers demoDiffusionData.js)
+  parcours: DEMO_DIFFUSION.parcours,
+  gigs_pipeline: DEMO_DIFFUSION.gigsPipeline,
+  contacts_diffusion: DEMO_DIFFUSION.contactsDiffusion
 };
 
 // Alias de compatibilité ascendante pour les composants interrogeant 'treasury' ou 'varal'

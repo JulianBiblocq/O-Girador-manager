@@ -1,6 +1,16 @@
 import { useState, useEffect, useMemo } from 'react';
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import {
+  isInvoiceBillable,
+  collectEventKilometricDrivers,
+  computeEventExpensesCents,
+  toCents,
+  fromCents
+} from '../utils/treasuryLedgerEngine';
+import { resolveCurrencyCode } from '../utils/treasuryMathUtils';
+import { useTranslation } from '../components/LanguageContext';
 
 /**
  * Hook réactif gérant les données financières d'un événement.
@@ -14,13 +24,14 @@ import { db } from '../firebase';
  * @param {string} groupId - Identifiant de l'association / du groupe
  */
 export function useEventFinance(event, groupId) {
+  const { t } = useTranslation();
   const [invoices, setInvoices] = useState([]);
   const [associationSettings, setAssociationSettings] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // 1. Écoute des devis et factures rattachés à cet événement
+  // 1. Écoute des devis et factures rattachés à cet événement (garde auth/démo)
   useEffect(() => {
-    if (!groupId || !event?.id) {
+    if (!groupId || !event?.id || (!auth?.currentUser?.uid && !isDemoMode())) {
       setLoading(false);
       return;
     }
@@ -72,16 +83,13 @@ export function useEventFinance(event, groupId) {
     };
   }, [groupId, event?.id, event?.gigId, event?.createdFromGigId, event?.devisId, event?.factureId, event?.invoiceId]);
 
-  // 3. Détermination du document lié (Priorité Facture > Devis)
+  // 3. Détermination du document lié comptabilisable (exclusion stricte des brouillons, priorité Facture > Devis)
   const linkedInvoice = useMemo(() => {
-    if (invoices.length === 0) return null;
+    const billable = invoices.filter((i) => isInvoiceBillable(i));
+    if (billable.length === 0) return null;
 
-    // Préférer les factures validées/payées/émises puis les devis
-    const factures = invoices.filter((i) => i.type === 'facture');
-    if (factures.length > 0) {
-      return factures[0];
-    }
-    return invoices[0]; // retourne le premier devis trouvé
+    const factures = billable.filter((i) => i.type === 'facture');
+    return factures.length > 0 ? factures[0] : billable[0];
   }, [invoices]);
 
   // 4. Calcul du Total des Rentrées (Devis/Facture ou Legacy Archive)
@@ -94,7 +102,9 @@ export function useEventFinance(event, groupId) {
         parseFloat(linkedInvoice.montant) ||
         0;
 
-      const typeLabel = linkedInvoice.type === 'facture' ? 'Facture' : 'Devis';
+      const typeLabel = linkedInvoice.type === 'facture'
+        ? t('eventAgendaExtraUi.financeTypeInvoice')
+        : t('eventAgendaExtraUi.financeTypeQuote');
       const refStr = linkedInvoice.numero ? `#${linkedInvoice.numero}` : '';
       const statusStr = linkedInvoice.statut ? ` - ${linkedInvoice.statut}` : '';
 
@@ -111,65 +121,30 @@ export function useEventFinance(event, groupId) {
       return {
         totalRecettes: legacyRecette,
         isLegacyRevenue: true,
-        documentStatusLabel: 'Revenus archivés (Saisie manuelle historique)'
+        documentStatusLabel: t('eventAgendaExtraUi.financeLegacyArchivedRevenue')
       };
     }
 
     return {
       totalRecettes: 0,
       isLegacyRevenue: false,
-      documentStatusLabel: 'Aucun document rattaché'
+      documentStatusLabel: t('eventAgendaExtraUi.financeNoDocumentLinked')
     };
-  }, [linkedInvoice, event?.montantRecette]);
+  }, [linkedInvoice, event?.montantRecette, t]);
 
-  // 5. Calcul de la partie automatique : Frais kilométriques de covoiturage
+  // 5. Calcul unifié : Frais kilométriques de covoiturage (moteur partagé en centimes entiers)
   const covoiturageAmount = useMemo(() => {
-    if (!event) return 0;
-
-    const distance = parseFloat(event.distanceAllerRetourKm) || 0;
-    if (distance <= 0) return 0;
-
-    const indemniteKm = parseFloat(associationSettings?.indemniteKilometrique) || 0;
-    const enableReimbursement = associationSettings?.enableCarpoolReimbursement !== false;
-
-    if (!enableReimbursement || indemniteKm <= 0) return 0;
-
-    // Compter les conducteurs ayant demandé un remboursement
-    const eligibleDriverIds = new Set();
-
-    // A. Conducteurs dans le convoi
-    if (event.covoiturage?.voitures) {
-      event.covoiturage.voitures.forEach((voiture) => {
-        if (voiture.chauffeurId) {
-          const userIns = event.inscriptions?.find((ins) => ins.userId === voiture.chauffeurId);
-          if (userIns?.demandeRemboursementKm === true) {
-            eligibleDriverIds.add(voiture.chauffeurId);
-          }
-        }
-      });
-    }
-
-    // B. Conducteurs en transport individuel
-    if (event.inscriptions) {
-      event.inscriptions.forEach((ins) => {
-        if (ins.transport === 'propre' && ins.demandeRemboursementKm === true) {
-          eligibleDriverIds.add(ins.userId);
-        }
-      });
-    }
-
-    return eligibleDriverIds.size * distance * indemniteKm;
+    const drivers = collectEventKilometricDrivers(event, associationSettings);
+    const totalCents = drivers.reduce((sum, d) => sum + (d.isEligible ? d.refundCents : 0), 0);
+    return fromCents(totalCents);
   }, [event, associationSettings]);
 
-  // 6. Calcul de la partie manuelle : Frais annexes
-  const manualDepensesAmount = useMemo(() => {
-    const budgetDepenses = Array.isArray(event?.budgetDepenses) ? event.budgetDepenses : [];
-    return budgetDepenses.reduce((sum, item) => sum + (parseFloat(item.montant) || 0), 0);
-  }, [event?.budgetDepenses]);
+  // 6. Calcul unifié : Frais annexes (budgetDepenses prioritaire, repli montantDepense)
+  const manualDepensesAmount = useMemo(() => fromCents(computeEventExpensesCents(event)), [event]);
 
-  // 7. Total des sorties & Marge nette
-  const totalDepenses = covoiturageAmount + manualDepensesAmount;
-  const soldeNet = totalRecettes - totalDepenses;
+  // 7. Total des sorties & Marge nette en centimes entiers
+  const totalDepenses = fromCents(toCents(covoiturageAmount) + toCents(manualDepensesAmount));
+  const soldeNet = fromCents(toCents(totalRecettes) - toCents(totalDepenses));
 
   return {
     linkedInvoice,
@@ -181,6 +156,7 @@ export function useEventFinance(event, groupId) {
     manualDepensesAmount,
     totalDepenses,
     soldeNet,
+    currency: resolveCurrencyCode(associationSettings),
     loading
   };
 }

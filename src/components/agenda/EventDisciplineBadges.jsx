@@ -25,7 +25,7 @@ export default function EventDisciplineBadges({ event, compact = false, classNam
             className="inline-flex items-center justify-center text-[9px] px-1 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60 font-extrabold leading-none"
             title={t('widgetAgenda.includesPercussionLabel') || "Inclut de la percussion"}
           >
-            <img src="/icones/alfaia.svg" alt="Percussion" className="w-2.5 h-2.5 object-contain dark:invert inline-block shrink-0" />
+            <img src="/icones/alfaia.svg" alt={t('agendaFilter.percussion')} className="w-2.5 h-2.5 object-contain dark:invert inline-block shrink-0" />
           </span>
         )}
         {includesDance && (
@@ -47,7 +47,7 @@ export default function EventDisciplineBadges({ event, compact = false, classNam
           className="inline-flex items-center gap-1 font-black text-[9px] uppercase px-1.5 py-0.5 rounded-[4px_6px_3px_5px] bg-amber-100/90 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700/60 shadow-[0.5px_0.5px_0px_0px_rgba(24,23,22,0.3)] leading-none"
           title={t('widgetAgenda.includesPercussionLabel') || "Événement avec percussion"}
         >
-          <img src="/icones/alfaia.svg" alt="Percussion" className="w-3 h-3 object-contain dark:invert inline-block shrink-0" />
+          <img src="/icones/alfaia.svg" alt={t('agendaFilter.percussion')} className="w-3 h-3 object-contain dark:invert inline-block shrink-0" />
           <span className="hidden md:inline">{t('agendaFilter.percussion') || "Percussion"}</span>
         </span>
       )}

@@ -1,6 +1,8 @@
 import React from 'react';
 import EventStampSelector from '../agenda/EventStampSelector';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 import { useEventCoverImage } from '../../hooks/useEventCoverImage';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Éditeur de visuel de couverture d'un événement (Upload, Varal, URL + Tampon Cordel)
@@ -17,19 +19,25 @@ export default function EventCoverImageEditor({
   groupId,
   savingEvent = false,
   translate,
-  tr
+  onToast = null,
+  tr: propTr
 }) {
+  const { t: contextT } = useTranslation();
+  const tr = typeof propTr === 'function' ? propTr : contextT;
   const {
     internalImageMode,
     setInternalImageMode,
     internalUploadingImage,
     internalHandleImageUpload,
-    internalVaralPhotos
+    internalVaralPhotos,
+    coverToast,
+    clearCoverToast
   } = useEventCoverImage({
     groupId: groupId || editForm?.groupId,
     setEditForm,
     translate,
-    externalVaralPhotos: varalPhotos
+    externalVaralPhotos: varalPhotos,
+    onToast
   });
 
   const activeImageMode = setImageMode ? (imageMode || 'upload') : internalImageMode;
@@ -51,8 +59,9 @@ export default function EventCoverImageEditor({
   return (
     <div className="flex flex-col gap-2.5 pt-4 mt-2 border-t border-dashed border-cordel-master-dark/20 text-left">
       <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-        {translate ? translate('widgetAgenda.imageUrlLabel', "Image de l'événement / Affiche & Tampon Cordel") : "Image de l'événement / Affiche & Tampon Cordel"}
+        {tr('widgetAgenda.imageUrlLabel')}
       </label>
+      <AgendaToastBanner toast={coverToast} onClose={clearCoverToast} />
 
       <div className="flex gap-2 mb-0.5 flex-wrap">
         <button
@@ -64,7 +73,7 @@ export default function EventCoverImageEditor({
               : 'bg-white/50 border-dashed border-stone-300 text-stone-700'
           }`}
         >
-          📸 {tr ? (tr('agenda.uploadClassicTab') || 'Upload classique') : 'Upload classique'}
+          📸 {tr('agenda.uploadClassicTab')}
         </button>
         <button
           type="button"
@@ -75,7 +84,7 @@ export default function EventCoverImageEditor({
               : 'bg-white/50 border-dashed border-stone-300 text-stone-700'
           }`}
         >
-          🪢 {tr ? (tr('agenda.fromVaralTab', { count: activeVaralPhotos.length }) || `Depuis le Varal (${activeVaralPhotos.length})`) : `Depuis le Varal (${activeVaralPhotos.length})`}
+          🪢 {tr('agenda.fromVaralTab', { count: activeVaralPhotos.length })}
         </button>
         <button
           type="button"
@@ -86,7 +95,7 @@ export default function EventCoverImageEditor({
               : 'bg-white/50 border-dashed border-stone-300 text-stone-700'
           }`}
         >
-          🔗 {tr ? (tr('agenda.externalUrlTab') || 'Lien URL externe') : 'Lien URL externe'}
+          🔗 {tr('agenda.externalUrlTab')}
         </button>
       </div>
 
@@ -94,13 +103,13 @@ export default function EventCoverImageEditor({
         <div className="flex items-center gap-3">
           {currentImageUrl && (
             <div className="w-14 h-14 border border-encre-noire rounded-[4px] overflow-hidden bg-white shrink-0 shadow-xs">
-              <img src={currentImageUrl} alt="Affiche preview" className="w-full h-full object-cover" />
+              <img src={currentImageUrl} alt={tr('eventDetailsUi.posterPreviewAlt')} className="w-full h-full object-cover" />
             </div>
           )}
 
           {activeImageMode === 'upload' && (
             <label className="text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-2 rounded shadow-xs hover:brightness-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 shrink-0 select-none">
-              {activeUploadingImage ? '⏳ Téléversement...' : '📸 Choisir un fichier'}
+              {activeUploadingImage ? `⏳ ${tr('eventDetailsUi.uploadingLabel')}` : `📸 ${tr('eventDetailsUi.chooseFileBtn')}`}
               <input
                 type="file"
                 accept="image/*"
@@ -128,7 +137,7 @@ export default function EventCoverImageEditor({
               onClick={() => updateImageUrl('')}
               className="text-[10px] font-bold text-red-700 hover:underline select-none cursor-pointer"
             >
-              {(tr && tr('agenda.btnRemoveImage')) || "Supprimer l'image"}
+              {tr('agenda.btnRemoveImage')}
             </button>
           )}
         </div>
@@ -137,7 +146,7 @@ export default function EventCoverImageEditor({
           <div className="flex flex-col gap-2 p-2 bg-cordel-bg/70 border border-dashed border-cordel-master-dark/30 rounded">
             {activeVaralPhotos.length === 0 ? (
               <span className="text-[10px] italic opacity-60">
-                Aucune photo trouvée dans la médiathèque du Varal.
+                {tr('eventDetailsUi.noVaralPhotosFound')}
               </span>
             ) : (
               <>
@@ -146,7 +155,7 @@ export default function EventCoverImageEditor({
                   onChange={(e) => updateImageUrl(e.target.value)}
                   className="theme-input w-full text-xs font-bold py-1.5 bg-white"
                 >
-                  <option value="">-- Choisir une photo du Varal --</option>
+                  <option value="">{tr('eventDetailsUi.chooseVaralPhotoOption')}</option>
                   {activeVaralPhotos.map((p) => (
                     <option key={p.id} value={p.fileUrl}>
                       {p.titre} ({p.categorie})

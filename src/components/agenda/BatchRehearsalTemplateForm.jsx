@@ -44,20 +44,20 @@ export default function BatchRehearsalTemplateForm({
       <div className="flex items-center gap-2 border-b border-dashed border-cordel-master-dark/20 pb-2">
         <span className="text-base">📋</span>
         <h4 className="text-xs font-black uppercase tracking-wider text-cordel-wood">
-          1. Gabarit du Modèle
+          {tr('agendaUi.batchTemplateTitle')}
         </h4>
       </div>
 
       {/* Titre */}
       <div>
         <label className="block text-[11px] font-black uppercase tracking-wider text-encre-noire/80 mb-1">
-          Titre des répétitions
+          {tr('agendaUi.batchRehearsalsTitleLabel')}
         </label>
         <input
           type="text"
           value={template.titre}
           onChange={(e) => setTemplate(prev => ({ ...prev, titre: e.target.value }))}
-          placeholder="Répétition"
+          placeholder={tr('agenda.typeRepetition')}
           className="w-full px-3 py-1.5 text-xs font-bold bg-white border-2 border-encre-noire rounded shadow-2xs focus:outline-hidden focus:border-cordel-wood"
         />
       </div>
@@ -66,7 +66,7 @@ export default function BatchRehearsalTemplateForm({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-[11px] font-black uppercase tracking-wider text-encre-noire/80 mb-1">
-            Heure de début
+            {tr('agendaUi.batchStartTimeLabel')}
           </label>
           <input
             type="time"
@@ -77,7 +77,7 @@ export default function BatchRehearsalTemplateForm({
         </div>
         <div>
           <label className="block text-[11px] font-black uppercase tracking-wider text-encre-noire/80 mb-1">
-            Heure de fin
+            {tr('agendaUi.batchEndTimeLabel')}
           </label>
           <input
             type="time"
@@ -92,11 +92,11 @@ export default function BatchRehearsalTemplateForm({
       <div>
         <div className="flex items-center justify-between mb-1">
           <label className="block text-[11px] font-black uppercase tracking-wider text-encre-noire/80">
-            Lieu de la répétition
+            {tr('agendaUi.batchLocationLabel')}
           </label>
           {lieuxImportants.length > 0 && (
             <span className="text-[10px] text-cordel-master-dark/60 font-semibold">
-              Préréglé selon l'association
+              {tr('agendaUi.batchLocationPresetHint')}
             </span>
           )}
         </div>
@@ -154,7 +154,7 @@ export default function BatchRehearsalTemplateForm({
             onChange={(e) => setTemplate(prev => ({ ...prev, isPublic: e.target.checked }))}
             className="accent-cordel-wood w-4 h-4 cursor-pointer"
           />
-          <span className="text-[11px] font-bold" title="Visible par le grand public sur la vitrine">
+          <span className="text-[11px] font-bold" title={tr('agendaUi.batchPublicTooltip')}>
             🌐 {tr('agenda.togglePublic')}
           </span>
         </label>

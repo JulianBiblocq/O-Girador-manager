@@ -19,9 +19,12 @@ export default function PoleStickyHeaderBar({
   currentUserId, currentProfile, profileData, onStartDirectChat, handleCreateGameRoom,
   handleJoinGameRoom, onNotificationNavigate, unreadPrivateMessagesCount,
   canUseViewSimulator, canSendFeedback, onOpenFeedback, activePoleObj, currentPole, currentTab, visibleTabs = [],
-  checkTabAccess, onNavigateToTab, t
+  checkTabAccess, onNavigateToTab, isPrivileged = false, t
 }) {
   const poleId = activePoleObj?.id || currentPole;
+  const displayedTabs = isPrivileged
+    ? visibleTabs
+    : visibleTabs.filter((tab) => checkTabAccess(tab.id, activePoleObj?.id));
 
   return (
     <div className="flex flex-col w-[calc(100%+1.25rem)] sm:w-[calc(100%+3.5rem)] md:w-[calc(100%+4.5rem)] -mx-2.5 px-2.5 sm:-mx-7 sm:px-7 md:-mx-9 md:px-9 select-none shrink-0 sticky top-0 z-30 bg-[var(--cordel-bg,#F4ECD8)] pt-2.5 sm:pt-4 md:pt-5">
@@ -83,11 +86,11 @@ export default function PoleStickyHeaderBar({
       </div>
 
       {/* ÉTAGE 2 : Ruban horizontal de sous-onglets + bouton d'aide mobile isolé à droite */}
-      {visibleTabs.length > 0 && (
+      {displayedTabs.length > 0 && (
         <div className="flex items-center justify-between gap-2 border-b border-dashed border-cordel-master-dark/20 pb-2 mb-1 w-full max-w-full min-w-0 lg:flex-wrap bg-[var(--cordel-bg,#F4ECD8)]">
           <div className="flex items-center min-w-0 flex-1 max-w-full overflow-hidden lg:overflow-visible">
             <HorizontalRibbonContainer activeTabId={currentTab} className="flex-1" navClassName="pr-12 lg:pr-2">
-              {visibleTabs.map((tab) => {
+              {displayedTabs.map((tab) => {
                 const isUnlocked = checkTabAccess(tab.id, activePoleObj?.id);
                 const isActive = currentTab === tab.id;
                 const isRestrictedTitle = t('common.accessRestricted') || 'Accès restreint';

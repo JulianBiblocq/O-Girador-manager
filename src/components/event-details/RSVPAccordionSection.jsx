@@ -14,7 +14,7 @@ export default function RSVPAccordionSection({
   onToggle,
   children,
   badgeExtra = null,
-  emptyText = "Aucun membre",
+  emptyText = null,
   className = ""
 }) {
   const { t } = useTranslation();
@@ -87,7 +87,7 @@ export default function RSVPAccordionSection({
       {isExpanded && (
         <div className="p-3 pt-2.5 border-t border-dashed border-cordel-master-dark/15 text-xs animate-fade-in">
           {count === 0 && !children ? (
-            <span className="opacity-60 italic text-xs">{emptyText}</span>
+            <span className="opacity-60 italic text-xs">{emptyText || t('eventRsvpUi.noMember')}</span>
           ) : (
             children
           )}

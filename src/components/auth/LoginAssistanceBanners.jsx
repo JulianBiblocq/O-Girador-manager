@@ -5,6 +5,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Bandeau affiché lorsque la page est ouverte dans un navigateur intégré (WhatsApp, Instagram, etc.).
@@ -44,11 +45,13 @@ export function AuthAssistanceBannerCard({
   password,
   authLoading,
   resetConfirmationEmail,
+  resetError = '',
   onClose,
   onQuickActivation,
   onInstantReset,
   onGoogleLogin
 }) {
+  const { t } = useTranslation();
   if (!banner) return null;
 
   return (
@@ -106,19 +109,33 @@ export function AuthAssistanceBannerCard({
             )}
 
             {resetConfirmationEmail === banner.email ? (
-              <div className="p-2 bg-[var(--color-cordel-vert,#2d6a4f)]/10 border border-[var(--color-cordel-vert,#2d6a4f)] rounded text-[10px] font-bold text-[var(--color-cordel-vert,#2d6a4f)]">
-                ✓ Un e-mail de réinitialisation sécurisé vient d'être envoyé à <strong>{banner.email}</strong>. Cliquez sur le lien reçu pour choisir votre mot de passe, puis revenez vous connecter.
+              <div className="p-2.5 bg-[var(--color-cordel-vert,#2d6a4f)]/10 border border-[var(--color-cordel-vert,#2d6a4f)] rounded text-[10.5px] font-bold text-[var(--color-cordel-vert,#2d6a4f)] space-y-1">
+                <p>
+                  ✓ {t('login.resetEmailNeutralConfirmation') ||
+                    "Si un compte ou une adhésion correspond à cette adresse, un e-mail signé O Girador (contact@o-girador.com) vient de vous être envoyé."}
+                </p>
+                <p className="text-[10px] opacity-90 font-semibold">
+                  {t('login.resetGoogleReminder') ||
+                    "Astuce : si vous aviez créé votre accès avec Google, utilisez « Continuer avec Google » ci-dessous. Vérifiez vos courriers indésirables si besoin."}
+                </p>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => onInstantReset(banner.email)}
-                disabled={authLoading}
-                className="w-full py-2 px-2.5 bg-[var(--color-cordel-rouge,#8b2a1a)] text-white font-extrabold text-[11px] uppercase tracking-wider rounded border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)] active:translate-y-0.5 cursor-pointer flex items-center justify-center gap-1.5"
-              >
-                <span>🔑</span>
-                <span>M'envoyer un e-mail de réinitialisation de mot de passe</span>
-              </button>
+              <>
+                {resetError && (
+                  <div className="p-2 rounded border border-[var(--color-cordel-rouge,#8b2a1a)] bg-[var(--cordel-paper,#fef2f2)] text-[10px] font-bold text-[var(--color-cordel-rouge,#8b2a1a)]">
+                    ⚠️ {resetError}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onInstantReset(banner.email)}
+                  disabled={authLoading}
+                  className="w-full py-2 px-2.5 bg-[var(--color-cordel-rouge,#8b2a1a)] text-white font-extrabold text-[11px] uppercase tracking-wider rounded border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)] active:translate-y-0.5 cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <span>🔑</span>
+                  <span>{t('login.sendResetLinkBannerBtn') || "M'envoyer un e-mail de réinitialisation de mot de passe"}</span>
+                </button>
+              </>
             )}
 
             <button

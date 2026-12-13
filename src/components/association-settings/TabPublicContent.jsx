@@ -18,8 +18,6 @@ export default function TabPublicContent({
   handleChange,
   heroImageFile,
   setHeroImageFile,
-  dossierProPdfFile: _dossierProPdfFile,
-  setDossierProPdfFile: _setDossierProPdfFile,
   dossierPresentationFile,
   setDossierPresentationFile,
   ficheTechniqueFile,
@@ -114,6 +112,7 @@ export default function TabPublicContent({
           <FormulesRecrutementAccordion
             formData={formData}
             handleChange={handleChange}
+            groupId={groupId}
             saving={saving}
             defaultOpen={true}
           />

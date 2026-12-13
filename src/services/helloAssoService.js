@@ -22,38 +22,16 @@ import {
   Timestamp
 } from 'firebase/firestore';
 import { db } from '../firebase.js';
+import { isMemberArchived } from '../utils/memberUtils.js';
+import { normalizeTextKey as normalizeStr } from '../utils/treasuryMathUtils.js';
+import { resolveBaseAdhesionAmount, deduplicateMemberOptions, computeMemberDueEuros } from '../utils/memberTreasuryHelper.js';
+import { buildHelloAssoWebhookUrl, centsToEuros, resolveHelloAssoAmountEuros } from '../utils/helloAssoUtils.js';
+
+export { buildHelloAssoWebhookUrl, centsToEuros, resolveHelloAssoAmountEuros };
 
 /**
- * Analyse les articles d'une commande HelloAsso pour catégoriser les options souscrites.
- *
- * @param {Array} items Liste des articles du formulaire HelloAsso
- * @param {Object} [rawData={}] Données brutes de la commande
- * @returns {Object} { formulePrincipale, optionsAdditionnelles, dons, detailsOptions }
- */
-/**
- * Normalise une chaîne de caractères en minuscules et sans accents pour une comparaison tolérante.
- *
- * @param {string} str Chaîne brute à assainir
- * @returns {string} Chaîne normalisée
- */
-function normalizeStr(str) {
-  if (!str || typeof str !== 'string') return '';
-  return str
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
-}
-
-/**
- * Détecte les options d'adhésion, les formules de pratique (Percussions, Danse),
- * les paiements échelonnés (3x) et les dons complémentaires depuis les items HelloAsso.
- *
- * Règles chirurgicales d'association Répercussion Auray :
- * 1. Adhésion de base (10 €) : 'Adhésion seule OBLIGATOIRE pour tous·tes' -> adhesionBase: true
- * 2. Option Percussions (135 € / 3x 45 €) : 'Cotisation annuelle PERCUSSIONS' -> 'percussions', 3x
- * 3. Option Danse (90 € / 3x 30 €) : 'Cotisation annuelle DANSE' -> 'danse', 3x
- * 4. Dons complémentaires (5 €, 10 €, 20 € ou libre) -> montantDons
+ * Détecte les options d'adhésion, les formules de pratique, les paiements échelonnés (3x)
+ * et les dons complémentaires depuis les items HelloAsso et les options configurées de l'association.
  *
  * @param {Array<Object>} items Liste des articles du panier HelloAsso
  * @param {Object} [rawData={}] Données brutes de la commande
@@ -62,7 +40,7 @@ function normalizeStr(str) {
  */
 export function detectHelloAssoOptions(items = [], rawData = {}, configuredOptions = []) {
   const safeItems = Array.isArray(items) ? items : [];
-  const _safeConfiguredOptions = Array.isArray(configuredOptions) ? configuredOptions : [];
+  const safeConfiguredOptions = Array.isArray(configuredOptions) ? configuredOptions : [];
 
   let formulePrincipale = null;
   const optionsAdditionnelles = [];
@@ -82,7 +60,16 @@ export function detectHelloAssoOptions(items = [], rawData = {}, configuredOptio
     const cleanNormalized = normalizeStr(rawName);
     const itemType = (item.type || '').toLowerCase();
     const rawAmount = typeof item.amount === 'number' ? item.amount : (item.amount?.total || 0);
-    const amountEuros = rawAmount > 0 ? (rawAmount / 100) : 0;
+    const amountEuros = centsToEuros(rawAmount);
+
+    // Correspondance dynamique avec les options configurées de l'association
+    safeConfiguredOptions.forEach((cfgOpt) => {
+      const cfgNom = normalizeStr(cfgOpt?.nom || cfgOpt?.label || '');
+      const cfgId = cfgOpt?.id || cfgOpt?.nom;
+      if (cfgId && cfgNom && cleanNormalized.includes(cfgNom)) {
+        matchedOptionIds.add(cfgId);
+      }
+    });
 
     detailsOptions.push({
       name: rawName,
@@ -103,7 +90,7 @@ export function detectHelloAssoOptions(items = [], rawData = {}, configuredOptio
       continue;
     }
 
-    // 2. Adhésion de base (10 €) : "Adhésion seule OBLIGATOIRE pour tous·tes"
+    // 2. Adhésion de base
     if (
       cleanLower.includes('adhésion') ||
       cleanNormalized.includes('adhesion') ||
@@ -115,8 +102,7 @@ export function detectHelloAssoOptions(items = [], rawData = {}, configuredOptio
       }
     }
 
-    // 3. Option Percussions (135 € comptant ou 3x 45 €) :
-    // "Cotisation annuelle PERCUSSIONS" ou "Cotisation annuelle paiement 3x PERCUSSIONS"
+    // 3. Option Percussions (comptant ou échelonné)
     if (
       cleanLower.includes('percussion') ||
       cleanNormalized.includes('percussion')
@@ -132,8 +118,7 @@ export function detectHelloAssoOptions(items = [], rawData = {}, configuredOptio
       }
     }
 
-    // 4. Option Danse (90 € comptant ou 3x 30 €) :
-    // "Cotisation annuelle DANSE" ou "Cotisation annuelle paiement 3x DANSE"
+    // 4. Option Danse (comptant ou échelonné)
     if (
       cleanLower.includes('danse') ||
       cleanNormalized.includes('danse')
@@ -170,7 +155,7 @@ export function detectHelloAssoOptions(items = [], rawData = {}, configuredOptio
   }
 
   // Construction unitaire et strictement dédupliquée des options de l'adhérent
-  const finalSelectedOptions = new Set();
+  const finalSelectedOptions = new Set(matchedOptionIds);
   if (hasPercussion) {
     finalSelectedOptions.add('percussions');
   }
@@ -235,7 +220,7 @@ export function formatCapitalizedFirstName(str) {
 
 /**
  * Passe un nom de famille entièrement en MAJUSCULES.
- * Exemples : "le devehat" -> "LE DEVEHAT", "touchefeu" -> "TOUCHEFEU", "de fontaine" -> "DE FONTAINE".
+ * Exemples : "dupont" -> "DUPONT", "de la tour" -> "DE LA TOUR".
  *
  * @param {string} str Nom de famille brut
  * @returns {string} Nom en majuscules
@@ -248,10 +233,9 @@ export function formatUppercaseLastName(str) {
 /**
  * Normalise un nom de payeur au format canonique : [Prénom Capitalisé] [NOM MAJUSCULE].
  * Exemples :
- * - "Jean-pierre LE DEVEHAT" -> "Jean-Pierre LE DEVEHAT"
- * - "Jean pierre LE DEVEHAT" -> "Jean-Pierre LE DEVEHAT"
- * - "Isabelle Touchefeu" -> "Isabelle TOUCHEFEU"
- * - "Marie de Fontaine" -> "Marie DE FONTAINE"
+ * - "Jean-pierre DUPONT" -> "Jean-Pierre DUPONT"
+ * - "Camille Martin" -> "Camille MARTIN"
+ * - "Claire de la Tour" -> "Claire DE LA TOUR"
  *
  * @param {Object|string} input Objet { firstName, lastName, fullName } ou chaîne complète
  * @returns {string} Nom normalisé
@@ -272,7 +256,7 @@ export function formatNormalizedPayerName(input) {
       fName = tokens[0];
       lName = tokens[1];
     } else {
-      // 3 mots ou plus : ex: "Jean-pierre LE DEVEHAT" ou "Marie de Fontaine"
+      // 3 mots ou plus (nom composé ou particule)
       const upperIdx = tokens.findIndex((t, idx) => idx > 0 && t === t.toUpperCase() && t.length > 1 && !/^[0-9]+$/.test(t));
       if (upperIdx > 0) {
         fName = tokens.slice(0, upperIdx).join(' ');
@@ -501,7 +485,7 @@ export async function matchMemberFromPayment(dbInstance, groupId, { customUserId
     }
   }
 
-  // Priorité 3 : Rapprochement tolérant par Prénom et Nom
+  // Priorité 3 : Rapprochement tolérant par Prénom et Nom avec garde anti-homonymes sur membres actifs
   const cleanFirstName = normalizeStr(payerFirstName || '');
   const cleanLastName = normalizeStr(payerLastName || '');
   let fullSearchName = normalizeStr(payerFullName || '');
@@ -514,29 +498,35 @@ export async function matchMemberFromPayment(dbInstance, groupId, { customUserId
       const usersQuery = query(usersRef, where('groupId', '==', groupId));
       const allMembersSnap = await getDocs(usersQuery);
 
+      const exactMatches = [];
+      const partialMatches = [];
+
       for (const mDoc of allMembersSnap.docs) {
         const mData = mDoc.data();
+        if (isMemberArchived(mData)) continue;
+
         const mPrenom = normalizeStr(mData.prenom || '');
         const mNom = normalizeStr(mData.nom || '');
         const mDisplay = normalizeStr(mData.displayName || `${mData.prenom || ''} ${mData.nom || ''}`);
 
-        // Rapprochement prénom + nom exacts normalisés
-        if (cleanFirstName && cleanLastName && mPrenom === cleanFirstName && mNom === cleanLastName) {
-          return { id: mDoc.id, ...mData };
+        const isExactPair = Boolean(cleanFirstName && cleanLastName && mPrenom === cleanFirstName && mNom === cleanLastName);
+        const isExactFull = Boolean(fullSearchName && (mDisplay === fullSearchName || `${mPrenom} ${mNom}`.trim() === fullSearchName));
+        if (isExactPair || isExactFull) {
+          exactMatches.push({ id: mDoc.id, ...mData });
+          continue;
         }
 
-        // Rapprochement nom complet ou displayName
-        if (fullSearchName && (mDisplay === fullSearchName || `${mPrenom} ${mNom}` === fullSearchName)) {
-          return { id: mDoc.id, ...mData };
-        }
-
-        // Rapprochement partiel si prénom composé (ex: Yann / Yann-Bento) et nom concordant
-        if (cleanLastName && mNom === cleanLastName) {
-          if (cleanFirstName && (mPrenom.includes(cleanFirstName) || cleanFirstName.includes(mPrenom))) {
-            return { id: mDoc.id, ...mData };
+        if (cleanLastName && mNom === cleanLastName && cleanFirstName && mPrenom) {
+          if (mPrenom.includes(cleanFirstName) || cleanFirstName.includes(mPrenom)) {
+            partialMatches.push({ id: mDoc.id, ...mData });
           }
         }
       }
+
+      if (exactMatches.length === 1) return exactMatches[0];
+      if (exactMatches.length > 1) return null;
+      if (partialMatches.length === 1) return partialMatches[0];
+      return null;
     } catch (nameErr) {
       console.warn("matchMemberFromPayment - Erreur recherche par nom/prénom :", nameErr);
     }
@@ -664,16 +654,12 @@ export async function processHelloAssoPayment(dbInstance, groupId, payload) {
   const payerLastName = payer.lastName || '';
   const payerFullName = `${payerFirstName} ${payerLastName}`.trim() || payerEmail || 'Adhérent';
 
-  // Montant en euros
-  let rawAmount = 0;
-  if (typeof data.amount === 'number') {
-    rawAmount = data.amount;
-  } else if (data.amount && typeof data.amount === 'object') {
-    rawAmount = data.amount.total || data.amount.amount || 0;
-  } else if (data.order?.amount) {
-    rawAmount = typeof data.order.amount === 'number' ? data.order.amount : (data.order.amount.total || 0);
-  }
-  const amountEuros = rawAmount > 0 ? (rawAmount / 100) : 0;
+  // Montant en euros exact (distinction explicite amountEur vs centimes HelloAsso v5)
+  const rawCents = data.amount !== undefined ? data.amount : data.order?.amount;
+  const amountEuros = resolveHelloAssoAmountEuros({
+    amountCents: rawCents,
+    amountEur: data.amountEuros
+  });
 
   const paymentId = String(data.id || data.order?.id || payload.id || `ha_${Date.now()}`);
   const paymentDate = data.date || data.order?.date || new Date().toISOString();
@@ -839,11 +825,8 @@ export async function processHelloAssoPayment(dbInstance, groupId, payload) {
 
 /**
  * Fonction de resynchronisation manuelle appelée depuis l'interface Trésorier (Bouton « SYNCHRONISER HELLOASSO »).
- * Balaye :
- * 1. Les logs HelloAsso (helloasso_logs)
- * 2. Les paiements en attente (pending_payments)
- * 3. Les membres existants du groupe (recalcul et rétro-synchronisation de l'adhésion 10€,
- *    des options Percussions / Danse, des mentions 3x et du montant total dû).
+ * Balaye les logs HelloAsso, les paiements en attente (pending_payments) et réaligne les profils
+ * exclusivement d'après les formules/options configurées dans l'association et les métadonnées de paiement.
  *
  * @param {string} groupId Identifiant du groupe/association
  * @returns {Promise<{ success: boolean, syncedMembersCount: number, syncedTxCount: number, details: Array }>}
@@ -903,253 +886,89 @@ export async function syncHelloAssoPayments(groupId) {
       console.warn("syncHelloAssoPayments - Avertissement pending_payments :", pendingErr);
     }
 
-    // 3. Purge des doublons et réalignement chirurgical des profils adhérents
+    // 3. Réalignement générique des profils HelloAsso selon les options configurées dans l'association
     try {
       const nowIso = new Date().toISOString();
+      const assocSnap = await getDoc(doc(db, 'associations', groupId));
+      const assocData = assocSnap.exists() ? (assocSnap.data() || {}) : {};
+      const baseAdhesion = resolveBaseAdhesionAmount(
+        assocData.montantAdhesion !== undefined ? assocData.montantAdhesion : assocData.montantCotisation
+      );
+      const configuredOptions = Array.isArray(assocData.optionsCotisation) ? assocData.optionsCotisation : [];
+
       const usersRef = collection(db, 'users');
       const usersQuery = query(usersRef, where('groupId', '==', groupId));
       const usersSnap = await getDocs(usersQuery);
 
-      const normalizeName = (s) => (s || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-
       for (const uDoc of usersSnap.docs) {
         const uData = uDoc.data();
+        if (isMemberArchived(uData)) continue;
+
         const hasHelloAssoTrace = Boolean(
           uData.modePaiement === 'helloasso' ||
           uData.modeReglement === 'helloasso' ||
           uData.cotisation?.modeReglement === 'helloasso' ||
-          uData.helloAssoLastPayment ||
-          uData.paymentStatus === 'paid'
+          uData.helloAssoLastPayment
         );
-
         if (!hasHelloAssoTrace) continue;
 
-        const uFirst = normalizeName(uData.prenom);
-        const uLast = normalizeName(uData.nom);
-        const uEmail = normalizeName(uData.email);
-        const uFull = normalizeName(uData.displayName || `${uData.prenom || ''} ${uData.nom || ''}`);
-
-        // Détection nominative des quatre adhérents cibles prioritaires
-        const isMarie = (uFirst.includes('marie') && (uLast.includes('fontaine') || uLast.includes('de fontaine'))) ||
-          uFull.includes('marie de fontaine') ||
-          uFull.includes('marie fontaine') ||
-          (uEmail.includes('marie') && (uEmail.includes('fontaine') || uEmail.includes('de fontaine')));
-
-        const isHelene = (uFirst.includes('helene') && uLast.includes('chevalier')) ||
-          uFull.includes('helene chevalier') ||
-          (uEmail.includes('helene') && uEmail.includes('chevalier'));
-
-        const isYann = (uFirst.includes('yann') && uLast.includes('cauquil')) ||
-          uFull.includes('yann cauquil') ||
-          (uEmail.includes('yann') && uEmail.includes('cauquil'));
-
-        const isValerie = (uFirst.includes('valerie') && (uLast.includes('jehanno') || uLast.includes('guillaud'))) ||
-          uFull.includes('valerie jehanno') ||
-          uFull.includes('valerie guillaud') ||
-          (uEmail.includes('valerie') && (uEmail.includes('jehanno') || uEmail.includes('guillaud')));
-
-        const updates = {
-          adhesionBase: true,
-          modePaiement: 'helloasso',
-          modeReglement: 'helloasso',
-          paymentStatus: 'paid',
-          cotisationAjour: true
-        };
-
-        if (isMarie) {
-          // Marie de Fontaine : Adhésion (10 €) + Danse (90 €) ➔ Dû : 100 €, Réglé : 100 € (0 € de don)
-          updates.selectedOptions = ['danse'];
-          updates.pratiqueDanse = true;
-          updates.pratiquePercussion = false;
-          updates.derniereCotisationMontant = 100;
-          updates.echelonne = false;
-          updates.echeance = 1;
-          updates.cotisation = {
-            ...(uData.cotisation || {}),
-            aJour: true,
-            statut: 'a_jour',
-            formule: 'Adhésion + Danse',
-            montantTotal: 100,
-            options: ['danse'],
-            modeReglement: 'helloasso',
-            echelonne: false,
-            echeance: 1,
-            derniereSynchro: nowIso
-          };
-          if (uData.helloAssoLastPayment) {
-            updates.helloAssoLastPayment = {
-              ...uData.helloAssoLastPayment,
-              amount: 100,
-              formule: 'Adhésion + Danse'
-            };
-          }
-          await updateDoc(uDoc.ref, updates);
-          syncedMembersCount++;
-          continue;
-        }
-
-        if (isHelene) {
-          // Hélène Chevalier : Adhésion (10 €) + Percussions (135 €) ➔ Dû : 145 €, Réglé : 150 € (5 € de don)
-          updates.selectedOptions = ['percussions'];
-          updates.pratiquePercussion = true;
-          updates.pratiqueDanse = false;
-          updates.derniereCotisationMontant = 150;
-          updates.echelonne = false;
-          updates.echeance = 1;
-          updates.cotisation = {
-            ...(uData.cotisation || {}),
-            aJour: true,
-            statut: 'a_jour',
-            formule: 'Cotisation annuelle PERCUSSIONS',
-            montantTotal: 150,
-            donMontant: 5,
-            options: ['percussions'],
-            modeReglement: 'helloasso',
-            echelonne: false,
-            echeance: 1,
-            derniereSynchro: nowIso
-          };
-          if (uData.helloAssoLastPayment) {
-            updates.helloAssoLastPayment = {
-              ...uData.helloAssoLastPayment,
-              amount: 150,
-              formule: 'Cotisation annuelle PERCUSSIONS'
-            };
-          }
-          await updateDoc(uDoc.ref, updates);
-          syncedMembersCount++;
-          continue;
-        }
-
-        if (isYann) {
-          // Yann Cauquil : Adhésion (10 €) + Percussions (135 €) ➔ Dû : 145 €, Réglé : 145 €
-          updates.selectedOptions = ['percussions'];
-          updates.pratiquePercussion = true;
-          updates.pratiqueDanse = false;
-          updates.derniereCotisationMontant = 145;
-          updates.echelonne = false;
-          updates.echeance = 1;
-          updates.cotisation = {
-            ...(uData.cotisation || {}),
-            aJour: true,
-            statut: 'a_jour',
-            formule: 'Cotisation annuelle PERCUSSIONS',
-            montantTotal: 145,
-            options: ['percussions'],
-            modeReglement: 'helloasso',
-            echelonne: false,
-            echeance: 1,
-            derniereSynchro: nowIso
-          };
-          if (uData.helloAssoLastPayment) {
-            updates.helloAssoLastPayment = {
-              ...uData.helloAssoLastPayment,
-              amount: 145,
-              formule: 'Cotisation annuelle PERCUSSIONS'
-            };
-          }
-          await updateDoc(uDoc.ref, updates);
-          syncedMembersCount++;
-          continue;
-        }
-
-        if (isValerie) {
-          // Valérie Jéhanno-Guillaud : Adhésion (10 €) + Percussions (135 €) ➔ Dû : 145 €, Réglé : 145 €
-          updates.selectedOptions = ['percussions'];
-          updates.pratiquePercussion = true;
-          updates.pratiqueDanse = false;
-          updates.derniereCotisationMontant = 145;
-          updates.echelonne = false;
-          updates.echeance = 1;
-          updates.cotisation = {
-            ...(uData.cotisation || {}),
-            aJour: true,
-            statut: 'a_jour',
-            formule: 'Cotisation annuelle PERCUSSIONS',
-            montantTotal: 145,
-            options: ['percussions'],
-            modeReglement: 'helloasso',
-            echelonne: false,
-            echeance: 1,
-            derniereSynchro: nowIso
-          };
-          if (uData.helloAssoLastPayment) {
-            updates.helloAssoLastPayment = {
-              ...uData.helloAssoLastPayment,
-              amount: 145,
-              formule: 'Cotisation annuelle PERCUSSIONS'
-            };
-          }
-          await updateDoc(uDoc.ref, updates);
-          syncedMembersCount++;
-          continue;
-        }
-
-        // Pour les autres membres : extraction et déduplication canonique stricte
-        const rawFormule = (
-          uData.helloAssoLastPayment?.formule || 
-          uData.cotisation?.formule || 
-          uData.formule || 
+        const rawFormule = normalizeStr(
+          uData.helloAssoLastPayment?.formule ||
+          uData.cotisation?.formule ||
+          uData.formule ||
           ''
-        ).toLowerCase();
-
+        );
         const currentOptions = Array.isArray(uData.selectedOptions) ? uData.selectedOptions : [];
-        const cleanOptionsSet = new Set();
+        const rawOptionKeys = [...currentOptions];
 
-        // 1. Détection Percussions
-        const hasPercu = rawFormule.includes('percussion') ||
-          uData.pratiquePercussion === true ||
-          uData.instrumentPrincipal ||
-          currentOptions.some(opt => String(opt).toLowerCase().includes('percussion') || String(opt).toLowerCase().includes('alfaia') || String(opt).toLowerCase().includes('caixa'));
+        // Correspondance dynamique avec les options configurées de l'association uniquement
+        configuredOptions.forEach((opt) => {
+          const optNom = normalizeStr(opt?.nom || opt?.label || '');
+          const optId = opt?.id || opt?.nom;
+          if (optId && optNom && rawFormule.includes(optNom)) {
+            rawOptionKeys.push(optId);
+          }
+        });
 
-        if (hasPercu) {
-          cleanOptionsSet.add('percussions');
-        }
+        const resolvedOptions = deduplicateMemberOptions(rawOptionKeys, configuredOptions);
+        const newOptionsArray = resolvedOptions.map((o) => o.id);
 
-        // 2. Détection Danse (uniquement si la formule initiale ou inscription le mentionne expressément)
-        const hasDanse = rawFormule.includes('danse') || 
-          (!hasPercu && uData.pratiqueDanse === true);
-
-        if (hasDanse) {
-          cleanOptionsSet.add('danse');
-        }
-
-        // Mention échelonnée 3x
-        const is3x = rawFormule.includes('3x') || 
-          rawFormule.includes('3 fois') || 
+        const is3x = Boolean(
+          rawFormule.includes('3x') ||
+          rawFormule.includes('3 fois') ||
           uData.helloAssoLastPayment?.isInstallment === true ||
           uData.cotisation?.echelonne === true ||
-          uData.echelonne === true;
+          uData.echelonne === true
+        );
 
-        const newOptionsArray = Array.from(cleanOptionsSet);
-        updates.selectedOptions = newOptionsArray;
-        updates.pratiquePercussion = cleanOptionsSet.has('percussions');
-        updates.pratiqueDanse = cleanOptionsSet.has('danse');
+        const configuredTotalDue = computeMemberDueEuros({
+          hasBaseAdhesion: uData.adhesionBase !== false,
+          baseAdhesionAmount: baseAdhesion,
+          activeOptions: resolvedOptions
+        });
+        const paidAmount = Number(uData.helloAssoLastPayment?.amount) || Number(uData.derniereCotisationMontant) || configuredTotalDue;
 
-        if (is3x) {
-          updates.echelonne = true;
-          updates.echeance = 3;
-        }
-
-        // Recalcul du montant exact de la cotisation (Adhésion 10 € + Percu 135 € / Danse 90 €)
-        const calcBase = 10;
-        const calcPercu = cleanOptionsSet.has('percussions') ? (is3x ? 45 : 135) : 0;
-        const calcDanse = cleanOptionsSet.has('danse') ? (is3x ? 30 : 90) : 0;
-        const expectedDue = calcBase + calcPercu + calcDanse;
-
-        if (!uData.derniereCotisationMontant || uData.derniereCotisationMontant < expectedDue) {
-          updates.derniereCotisationMontant = expectedDue;
-        }
-
-        updates.cotisation = {
-          ...(uData.cotisation || {}),
-          options: newOptionsArray,
-          aJour: true,
-          statut: is3x ? 'en_cours' : 'a_jour',
+        const updates = {
+          adhesionBase: uData.adhesionBase !== false,
+          modePaiement: 'helloasso',
           modeReglement: 'helloasso',
+          paymentStatus: is3x ? 'en_cours' : 'paid',
+          cotisationAjour: true,
+          selectedOptions: newOptionsArray,
           echelonne: is3x,
           echeance: is3x ? 3 : 1,
-          derniereSynchro: nowIso
+          derniereCotisationMontant: paidAmount,
+          cotisation: {
+            ...(uData.cotisation || {}),
+            options: newOptionsArray,
+            aJour: true,
+            statut: is3x ? 'en_cours' : 'a_jour',
+            montantTotal: paidAmount,
+            modeReglement: 'helloasso',
+            echelonne: is3x,
+            echeance: is3x ? 3 : 1,
+            derniereSynchro: nowIso
+          }
         };
 
         await updateDoc(uDoc.ref, updates);
@@ -1178,37 +997,25 @@ export async function syncHelloAssoPayments(groupId) {
 
 /**
  * Assainit et purge l'intégralité des écritures HelloAsso corrompues ou dupliquées
- * du Journal des Opérations, puis reconstruit proprement une écriture unitaire par commande réelle.
- *
- * Règle d'or :
- * - Un paiement unique = 1 seule transaction `helloasso_${orderId}`.
- * - Catégorie 'Cotisations'.
- * - Marie de Fontaine : 1 ligne de 100 € (Adhésion + Danse).
- * - Hélène Chevalier : 1 ligne de 145 € (Adhésion + Percussions) + 1 ligne séparée de 5 € (Don).
- * - Yann Cauquil : 1 ligne de 145 € (Adhésion + Percussions).
+ * de l'association ciblée, puis reconstruit proprement une écriture unitaire par paiement réel.
  *
  * @param {Object} dbInstance Instance Firestore
  * @param {string} groupId Identifiant du groupe / association
  * @returns {Promise<{ success: boolean, deletedCount: number, rebuiltCount: number, details: Array }>}
  */
 export async function purgeAndRebuildHelloAssoTransactions(dbInstance, groupId) {
-  if (!dbInstance || !groupId) {
+  const cleanGroupId = String(groupId || '').trim();
+  if (!dbInstance || !cleanGroupId) {
     return { success: false, deletedCount: 0, rebuiltCount: 0, error: "Instance Firestore ou groupId manquant." };
   }
 
   const txRef = collection(dbInstance, 'transactions');
 
-  // 1. PURGE CHIRURGICALE : Parcourir l'intégralité de la collection transactions
-  let txSnap;
-  try {
-    txSnap = await getDocs(txRef);
-  } catch (queryErr) {
-    console.warn("purgeAndRebuildHelloAssoTransactions - Repli lecture avec filtre groupId :", queryErr);
-    txSnap = await getDocs(query(txRef, where('groupId', '==', groupId)));
-  }
+  // 1. PURGE ISOLÉE MULTI-TENANT : Requête strictement filtrée par groupId
+  const txSnap = await getDocs(query(txRef, where('groupId', '==', cleanGroupId)));
 
   const txToDelete = [];
-  const targetGroupId = (groupId || '').toLowerCase().trim();
+  const targetGroupId = cleanGroupId.toLowerCase();
 
   txSnap.forEach((docSnap) => {
     const data = docSnap.data() || {};
@@ -1300,8 +1107,7 @@ export async function purgeAndRebuildHelloAssoTransactions(dbInstance, groupId) 
             fullName: `${pPayer.firstName || ''} ${pPayer.lastName || ''}`.trim() || log.payerName
           });
 
-          let pRawAmount = typeof p.amount === 'number' ? p.amount : (p.amount?.total || 0);
-          const pAmountEuros = (pRawAmount > 0) ? (pRawAmount > 1000 ? pRawAmount / 100 : pRawAmount) : 0;
+          const pAmountEuros = centsToEuros(p.amount);
           if (pAmountEuros <= 0) continue;
 
           const pDate = p.date || data.date || data.order?.date || log.paymentDate || new Date().toISOString();
@@ -1338,13 +1144,11 @@ export async function purgeAndRebuildHelloAssoTransactions(dbInstance, groupId) 
           fullName: `${pPayer.firstName || ''} ${pPayer.lastName || ''}`.trim() || log.payerName
         });
 
-        let rawAmount = 0;
-        if (typeof data.amount === 'number') rawAmount = data.amount;
-        else if (data.amount && typeof data.amount === 'object') rawAmount = data.amount.total || data.amount.amount || 0;
-        else if (data.order?.amount) rawAmount = typeof data.order.amount === 'number' ? data.order.amount : (data.order.amount.total || 0);
-        else if (log.amountEuros) rawAmount = log.amountEuros * 100;
-
-        const amountEuros = rawAmount > 0 ? (rawAmount > 1000 ? rawAmount / 100 : rawAmount) : 0;
+        const rawCents = data.amount !== undefined ? data.amount : data.order?.amount;
+        const amountEuros = resolveHelloAssoAmountEuros({
+          amountCents: rawCents,
+          amountEur: rawCents === undefined ? log.amountEuros : undefined
+        });
         if (amountEuros <= 0) return;
 
         const pDate = data.date || data.order?.date || log.paymentDate || new Date().toISOString();
@@ -1370,15 +1174,22 @@ export async function purgeAndRebuildHelloAssoTransactions(dbInstance, groupId) 
     console.warn("purgeAndRebuildHelloAssoTransactions - Avertissement lecture logs :", logsErr);
   }
 
-  // B. Collecte et réconciliation avec les adhérents réels de l'association
+  // B. Collecte et réconciliation générique avec les adhérents HelloAsso de l'association
   try {
-    const usersRef = collection(dbInstance, 'users');
-    const usersSnap = await getDocs(query(usersRef, where('groupId', '==', groupId)));
+    const assocSnap = await getDoc(doc(dbInstance, 'associations', cleanGroupId));
+    const assocData = assocSnap.exists() ? (assocSnap.data() || {}) : {};
+    const baseAdhesion = resolveBaseAdhesionAmount(
+      assocData.montantAdhesion !== undefined ? assocData.montantAdhesion : assocData.montantCotisation
+    );
+    const configuredOptions = Array.isArray(assocData.optionsCotisation) ? assocData.optionsCotisation : [];
 
-    const normalize = (s) => (s || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    const usersRef = collection(dbInstance, 'users');
+    const usersSnap = await getDocs(query(usersRef, where('groupId', '==', cleanGroupId)));
 
     for (const uDoc of usersSnap.docs) {
       const uData = uDoc.data();
+      if (isMemberArchived(uData)) continue;
+
       const hasHA = Boolean(
         uData.modePaiement === 'helloasso' ||
         uData.modeReglement === 'helloasso' ||
@@ -1387,126 +1198,39 @@ export async function purgeAndRebuildHelloAssoTransactions(dbInstance, groupId) 
       );
       if (!hasHA) continue;
 
-      const uFirst = normalize(uData.prenom);
-      const uLast = normalize(uData.nom);
-      const uFull = normalize(uData.displayName || `${uData.prenom || ''} ${uData.nom || ''}`);
-      const uEmail = normalize(uData.email);
-
-      const isHelene = (uFirst.includes('helene') && uLast.includes('chevalier')) || uFull.includes('helene chevalier') || uEmail.includes('chevalier');
-      const isMarie = (uFirst.includes('marie') && (uLast.includes('fontaine') || uLast.includes('de fontaine'))) || uFull.includes('marie de fontaine') || uFull.includes('marie fontaine');
-      const isYann = (uFirst.includes('yann') && uLast.includes('cauquil')) || uFull.includes('yann cauquil') || uEmail.includes('cauquil');
-      const isValerie = (uFirst.includes('valerie') && (uLast.includes('jehanno') || uLast.includes('guillaud'))) || uFull.includes('valerie jehanno');
-
-      let memberPaymentId = uData.helloAssoLastPayment?.paymentId || uData.helloAssoLastPayment?.orderId;
-      if (!memberPaymentId) {
-        if (isMarie) memberPaymentId = 'marie_de_fontaine_danse';
-        else if (isHelene) memberPaymentId = 'helene_chevalier_percu';
-        else if (isYann) memberPaymentId = 'yann_cauquil_percu';
-        else if (isValerie) memberPaymentId = 'valerie_jehanno_percu';
-        else memberPaymentId = `member_${uDoc.id}`;
-      }
-
+      const memberPaymentId = uData.helloAssoLastPayment?.paymentId || uData.helloAssoLastPayment?.orderId || `member_${uDoc.id}`;
       const txDocKey = `ha_pay_${memberPaymentId}`;
-      const txDate = uData.helloAssoLastPayment?.date || uData.cotisation?.derniereSynchro || new Date().toISOString();
+      if (legitimatePayments.has(txDocKey)) continue;
 
+      const txDate = uData.helloAssoLastPayment?.date || uData.cotisation?.derniereSynchro || new Date().toISOString();
       const memberNormalizedName = formatNormalizedPayerName({
         firstName: uData.prenom,
         lastName: uData.nom,
         fullName: uData.displayName
       });
 
-      if (isMarie) {
-        // Marie de Fontaine : 1 ligne de 100 € (Adhésion + Danse)
-        legitimatePayments.set(txDocKey, {
-          paymentId: memberPaymentId,
-          orderId: memberPaymentId,
-          payerName: formatNormalizedPayerName({ firstName: 'Marie', lastName: 'de Fontaine' }),
-          memberId: uDoc.id,
-          amountEuros: 100,
-          paymentDate: txDate,
-          hasDanse: true,
-          hasPercussion: false,
-          adhesionBase: true,
-          montantDons: 0,
-          formule: 'Adhésion + Danse'
-        });
-        continue;
-      }
+      const resolvedOptions = deduplicateMemberOptions(uData.selectedOptions || uData.cotisation?.options || [], configuredOptions);
+      const fallbackAmount = computeMemberDueEuros({
+        hasBaseAdhesion: uData.adhesionBase !== false,
+        baseAdhesionAmount: baseAdhesion,
+        activeOptions: resolvedOptions
+      });
+      const amt = Number(uData.helloAssoLastPayment?.amount) || Number(uData.derniereCotisationMontant) || Number(uData.cotisation?.montantTotal) || fallbackAmount;
+      if (amt <= 0) continue;
 
-      if (isHelene) {
-        // Hélène Chevalier : 1 ligne de 145 € (Adhésion + Percussions) + 1 ligne séparée de 5 € (Don)
-        legitimatePayments.set(txDocKey, {
-          paymentId: memberPaymentId,
-          orderId: memberPaymentId,
-          payerName: formatNormalizedPayerName({ firstName: 'Hélène', lastName: 'Chevalier' }),
-          memberId: uDoc.id,
-          amountEuros: 150,
-          paymentDate: txDate,
-          hasDanse: false,
-          hasPercussion: true,
-          adhesionBase: true,
-          montantDons: 5,
-          formule: 'Adhésion + Percussions'
-        });
-        continue;
-      }
-
-      if (isYann) {
-        // Yann Cauquil : 1 ligne de 145 € (Adhésion + Percussions)
-        legitimatePayments.set(txDocKey, {
-          paymentId: memberPaymentId,
-          orderId: memberPaymentId,
-          payerName: formatNormalizedPayerName({ firstName: 'Yann', lastName: 'Cauquil' }),
-          memberId: uDoc.id,
-          amountEuros: 145,
-          paymentDate: txDate,
-          hasDanse: false,
-          hasPercussion: true,
-          adhesionBase: true,
-          montantDons: 0,
-          formule: 'Adhésion + Percussions'
-        });
-        continue;
-      }
-
-      if (isValerie) {
-        // Valérie Jéhanno-Guillaud : 1 ligne de 145 € (Adhésion + Percussions)
-        legitimatePayments.set(txDocKey, {
-          paymentId: memberPaymentId,
-          orderId: memberPaymentId,
-          payerName: memberNormalizedName,
-          memberId: uDoc.id,
-          amountEuros: 145,
-          paymentDate: txDate,
-          hasDanse: false,
-          hasPercussion: true,
-          adhesionBase: true,
-          montantDons: 0,
-          formule: 'Adhésion + Percussions'
-        });
-        continue;
-      }
-
-      // Autres membres du groupe avec trace HelloAsso
-      if (!legitimatePayments.has(txDocKey)) {
-        const hasPercu = uData.pratiquePercussion || (Array.isArray(uData.selectedOptions) && uData.selectedOptions.includes('percussions'));
-        const hasDns = uData.pratiqueDanse || (Array.isArray(uData.selectedOptions) && uData.selectedOptions.includes('danse'));
-        const amt = uData.derniereCotisationMontant || uData.cotisation?.montantTotal || (hasPercu ? 145 : (hasDns ? 100 : 10));
-
-        legitimatePayments.set(txDocKey, {
-          paymentId: memberPaymentId,
-          orderId: memberPaymentId,
-          payerName: memberNormalizedName,
-          memberId: uDoc.id,
-          amountEuros: amt,
-          paymentDate: txDate,
-          hasDanse: hasDns,
-          hasPercussion: hasPercu,
-          adhesionBase: true,
-          montantDons: 0,
-          formule: hasPercu && hasDns ? 'Adhésion + Percussions + Danse' : (hasPercu ? 'Adhésion + Percussions' : (hasDns ? 'Adhésion + Danse' : 'Adhésion'))
-        });
-      }
+      legitimatePayments.set(txDocKey, {
+        paymentId: memberPaymentId,
+        orderId: uData.helloAssoLastPayment?.orderId || memberPaymentId,
+        payerName: memberNormalizedName,
+        memberId: uDoc.id,
+        amountEuros: amt,
+        paymentDate: txDate,
+        hasDanse: Boolean(uData.pratiqueDanse),
+        hasPercussion: Boolean(uData.pratiquePercussion),
+        adhesionBase: uData.adhesionBase !== false,
+        montantDons: Number(uData.cotisation?.donMontant) || 0,
+        formule: uData.helloAssoLastPayment?.formule || uData.cotisation?.formule || 'Adhésion'
+      });
     }
   } catch (usersErr) {
     console.warn("purgeAndRebuildHelloAssoTransactions - Avertissement lecture users :", usersErr);

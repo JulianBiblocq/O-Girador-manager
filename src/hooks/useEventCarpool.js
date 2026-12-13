@@ -2,138 +2,42 @@ import { useState } from 'react';
 import { doc, runTransaction } from 'firebase/firestore';
 import { db } from '../firebase';
 import useConfirm from './useConfirm';
+import { useTranslation } from '../components/LanguageContext';
 import {
-  // inspectDriverCarpoolSituation retiré (non utilisé)
-  buildDriverDepartureWarningMessage,
-  getCarpoolBulkyTerminology
+  buildDriverDepartureWarningMessage
 } from '../utils/carpoolCascadeUtils';
+import {
+  getCarpoolBulkyTerminology,
+  readCarTrunkBulkyCapacity,
+  readPassengerBulkyCount,
+  readProfileTrunkBulkyCapacity,
+  buildCarTrunkCapacityFields,
+  buildPassengerBulkyCountFields
+} from '../utils/carpoolBulkyUtils';
+import { calculateCarStatus, calculateCarpoolGauge } from '../utils/carpoolGaugeUtils';
 
-export { getCarpoolBulkyTerminology };
-
-export const calculateCarStatus = (car, associationSettings) => {
-  const passengers = (car?.passengers || car?.passagers || []);
-
-  const totalBulky = passengers.reduce((sum, p) => {
-    const val = p?.bulkyCount !== undefined ? Number(p.bulkyCount) : (Number(p?.alfayasCount) || 0);
-    return sum + (isNaN(val) ? 0 : val);
-  }, 0);
-  const trunkCapacity = car?.trunkBulkyCapacity !== undefined
-    ? (Number(car.trunkBulkyCapacity) || 0)
-    : (Number(car?.trunkAlfayaCapacity) || 0);
-  const bulkyInTrunk = Math.min(totalBulky, trunkCapacity);
-  const bulkyOnSeats = Math.max(0, totalBulky - bulkyInTrunk);
-
-  const physicalPassengers = passengers.reduce((sum, p) => sum + (p?.isPassenger ? 1 : 0), 0);
-  
-  // Prise en compte des places réservées hors-association (caméraman, technicien...)
-  const placesReserveesExternes = Number(car?.placesReserveesExternes) || 0;
-  const motifReserveesExternes = car?.motifReserveesExternes || '';
-
-  const occupiedSeats = physicalPassengers + bulkyOnSeats + placesReserveesExternes;
-  const availableSeats = (Number(car?.passengerSeats) || 0) - occupiedSeats;
-
-  const isFull = availableSeats === 0;
-  
-  let isEligibleForReimbursement = false;
-  if (associationSettings?.enableCarpoolReimbursement !== false) {
-    const rule = associationSettings?.reimbursementRule || 'full_cars_only';
-    if (rule === 'all_drivers') {
-      isEligibleForReimbursement = true;
-    } else {
-      isEligibleForReimbursement = isFull;
-    }
-  }
-
-  const isOverbooked = availableSeats < 0;
-
-  return {
-    totalBulky,
-    totalAlfayas: totalBulky,
-    bulkyInTrunk,
-    alfayasInTrunk: bulkyInTrunk,
-    bulkyOnSeats,
-    alfayasOnSeats: bulkyOnSeats,
-    trunkCapacity,
-    physicalPassengers,
-    placesReserveesExternes,
-    motifReserveesExternes,
-    occupiedSeats,
-    availableSeats,
-    isFull,
-    isEligibleForReimbursement,
-    isOverbooked
-  };
-};
-
-/**
- * Calcule la jauge de besoin en transport vs l'offre actuelle en convoi.
- * Permet d'ouvrir plusieurs voitures proportionnellement au nombre d'inscrits en attente.
- *
- * @param {Object} event Événement Firestore
- * @param {Array} voituresList Liste des voitures déclarées
- * @returns {Object} { demandeTransport, offreTransport, hasCarWithAvailableSeats, isCapacitySufficient }
- */
-export const calculateCarpoolGauge = (event, voituresList = []) => {
-  const safeVoitures = Array.isArray(voituresList) ? voituresList : [];
-  const presentInscriptions = (event?.inscriptions || []).filter(ins => ins.status === 'present');
-  
-  // Membres nécessitant une place en convoi
-  const seekersFromInscriptions = presentInscriptions.filter(ins => {
-    if (safeVoitures.some(v => v.chauffeurId === ins.userId)) return false;
-    if (ins.transport === 'autonome' || (ins.transport === 'propre' && !ins.demandeRemboursementKm)) return false;
-    return true;
-  }).length;
-
-  const inscriptionUserIds = new Set(presentInscriptions.map(ins => ins.userId));
-  const seekersFromQueue = (event?.covoiturage?.recherchePlace || []).filter(
-    p => !inscriptionUserIds.has(p.uid) && p.cherchePassager !== false
-  ).length;
-
-  const externalGuests = (event?.invitesExternes || []).length;
-  const demandeTransport = seekersFromInscriptions + seekersFromQueue + externalGuests;
-
-  // Offre totale nette en places passagers dans les voitures existantes
-  const offreTransport = safeVoitures.reduce((sum, v) => {
-    const seats = Number(v.passengerSeats) || 0;
-    const ext = Number(v.placesReserveesExternes) || 0;
-    return sum + Math.max(0, seats - ext);
-  }, 0);
-
-  const hasCarWithAvailableSeats = safeVoitures.some(v => {
-    const status = calculateCarStatus(v, { enableCarpoolReimbursement: event?.enableCarpoolReimbursement !== false });
-    return status.availableSeats > 0;
-  });
-
-  return {
-    demandeTransport,
-    offreTransport,
-    hasCarWithAvailableSeats,
-    isCapacitySufficient: offreTransport >= demandeTransport && hasCarWithAvailableSeats
-  };
-};
+export { getCarpoolBulkyTerminology, calculateCarStatus, calculateCarpoolGauge };
 
 export function useEventCarpool({
-  event,
-  user,
-  profileData,
-  demandeRemboursementKm: _demandeRemboursementKm,
-  setDemandeRemboursementKm,
-  enableCarpoolReimbursement,
-  reimbursementRule
+  event, user, profileData, demandeRemboursementKm: _demandeRemboursementKm,
+  setDemandeRemboursementKm, enableCarpoolReimbursement, reimbursementRule, onToast = null, t = null
 }) {
+  const { t: contextT } = useTranslation();
+  const tr = typeof t === 'function' ? t : contextT;
   const { confirm } = useConfirm();
+  const emitToast = (key, rawMessage = '') => {
+    if (typeof onToast !== 'function') return;
+    onToast(rawMessage || tr(key));
+  };
   const [showProposerForm, setShowProposerForm] = useState(false);
   
   // Pré-remplissage depuis le profil membre
   const defaultSeats = profileData?.defaultPassengerSeats !== undefined ? profileData.defaultPassengerSeats : 3;
-  const defaultTrunk = profileData?.defaultTrunkBulkyCapacity !== undefined
-    ? profileData.defaultTrunkBulkyCapacity
-    : (profileData?.defaultTrunkCapacity !== undefined ? profileData.defaultTrunkCapacity : 1);
+  const defaultTrunk = readProfileTrunkBulkyCapacity(profileData, 1);
 
   const [voitureForm, setVoitureForm] = useState({
     passengerSeats: defaultSeats,
-    trunkBulkyCapacity: defaultTrunk,
-    trunkAlfayaCapacity: defaultTrunk,
+    ...buildCarTrunkCapacityFields(defaultTrunk),
     placesReserveesExternes: 0,
     motifReserveesExternes: '',
     materielCharge: '',
@@ -144,8 +48,7 @@ export function useEventCarpool({
   const [joiningVoitureId, setJoiningVoitureId] = useState(null);
   const [joinForm, setJoinForm] = useState({
     isPassenger: true,
-    bulkyCount: 0,
-    alfayasCount: 0,
+    ...buildPassengerBulkyCountFields(0),
     doitRentrerDirect: false
   });
   const [submittingCovoit, setSubmittingCovoit] = useState(false);
@@ -161,7 +64,7 @@ export function useEventCarpool({
       await runTransaction(db, async (transaction) => {
         const eventDocSnap = await transaction.get(eventRef);
         if (!eventDocSnap.exists()) {
-          throw new Error("L'événement n'existe plus !");
+          throw new Error(tr('eventCarpoolUi.errEventNotFound'));
         }
 
         const eventData = eventDocSnap.data();
@@ -169,7 +72,7 @@ export function useEventCarpool({
         const voitures = currentCovoit.voitures || [];
 
         if (voitures.some(v => v.chauffeurId === user.uid)) {
-          throw new Error("Vous proposez déjà une voiture pour cet événement.");
+          throw new Error(tr('eventCarpoolUi.errAlreadyProposing'));
         }
 
         // Règle proportionnelle : vérifier si la capacité actuelle est déjà suffisante
@@ -178,18 +81,20 @@ export function useEventCarpool({
 
         if (!isUserAuthorized && gauge.isCapacitySufficient) {
           throw new Error(
-            `Capacité suffisante pour les inscrits actuels (${gauge.offreTransport} places offertes pour ${gauge.demandeTransport} demandées). Veuillez compléter les véhicules existants avant d'en ouvrir un nouveau.`
+            tr('eventCarpoolUi.errCapacitySufficient', {
+              offered: gauge.offreTransport,
+              requested: gauge.demandeTransport
+            })
           );
         }
 
-        const trunkCap = parseInt(voitureForm.trunkBulkyCapacity ?? voitureForm.trunkAlfayaCapacity, 10) || 0;
+        const trunkCap = readCarTrunkBulkyCapacity(voitureForm, 0);
         const newVoiture = {
           id: `voiture_${user.uid}`,
           chauffeurId: user.uid,
           chauffeurNom: `${profileData?.prenom} ${profileData?.nom}`,
           passengerSeats: parseInt(voitureForm.passengerSeats, 10) || 0,
-          trunkBulkyCapacity: trunkCap,
-          trunkAlfayaCapacity: trunkCap,
+          ...buildCarTrunkCapacityFields(trunkCap),
           placesReserveesExternes: Math.max(0, parseInt(voitureForm.placesReserveesExternes, 10) || 0),
           motifReserveesExternes: (voitureForm.motifReserveesExternes || '').trim(),
           materielCharge: (voitureForm.materielCharge || '').trim(),
@@ -218,18 +123,17 @@ export function useEventCarpool({
       setShowProposerForm(false);
       setVoitureForm({
         passengerSeats: defaultSeats,
-        trunkBulkyCapacity: defaultTrunk,
-        trunkAlfayaCapacity: defaultTrunk,
+        ...buildCarTrunkCapacityFields(defaultTrunk),
         placesReserveesExternes: 0,
         motifReserveesExternes: '',
         materielCharge: '',
         materielTransporte: '',
         retourDirect: false
       });
-      alert("Votre voiture a été ajoutée au convoi !");
+      emitToast('agendaToasts.carpoolAddedSuccess');
     } catch (err) {
       console.error("EventDetails - Erreur handleProposerVoiture :", err);
-      alert(err.message || "Erreur lors de l'ajout de votre voiture.");
+      emitToast('agendaToasts.carpoolAddError', err?.message || '');
     } finally {
       setSubmittingCovoit(false);
     }
@@ -239,13 +143,12 @@ export function useEventCarpool({
     if (!user?.uid) return;
 
     const cleanPassengers = (voiture.passengers || []).filter(p => p.uid !== user.uid);
-    const bulkyCount = parseInt(joinForm.bulkyCount ?? joinForm.alfayasCount, 10) || 0;
+    const bulkyCount = readPassengerBulkyCount(joinForm, 0);
     const candidatePassenger = {
       uid: user.uid,
       nom: `${profileData?.prenom} ${profileData?.nom}`,
       isPassenger: joinForm.isPassenger,
-      bulkyCount: bulkyCount,
-      alfayasCount: bulkyCount,
+      ...buildPassengerBulkyCountFields(bulkyCount),
       doitRentrerDirect: Boolean(joinForm.doitRentrerDirect)
     };
     const simulatedCar = {
@@ -256,7 +159,7 @@ export function useEventCarpool({
     const status = calculateCarStatus(simulatedCar, { enableCarpoolReimbursement, reimbursementRule });
 
     if (status.isOverbooked) {
-      alert("❌ Impossible de rejoindre : pas assez de place pour vous et/ou vos instruments !");
+      emitToast('agendaToasts.carpoolNotEnoughSpace');
       return;
     }
 
@@ -267,7 +170,7 @@ export function useEventCarpool({
       await runTransaction(db, async (transaction) => {
         const eventDocSnap = await transaction.get(eventRef);
         if (!eventDocSnap.exists()) {
-          throw new Error("L'événement n'existe plus !");
+          throw new Error(tr('eventCarpoolUi.errEventNotFound'));
         }
 
         const eventData = eventDocSnap.data();
@@ -276,7 +179,7 @@ export function useEventCarpool({
 
         const freshVoiture = voitures.find(v => v.id === voiture.id);
         if (!freshVoiture) {
-          throw new Error("Ce véhicule n'est plus disponible.");
+          throw new Error(tr('eventCarpoolUi.errCarUnavailable'));
         }
 
         const freshCleanPassengers = (freshVoiture.passengers || []).filter(p => p.uid !== user.uid);
@@ -287,7 +190,7 @@ export function useEventCarpool({
 
         const freshStatus = calculateCarStatus(freshSimulatedCar, { enableCarpoolReimbursement, reimbursementRule });
         if (freshStatus.isOverbooked) {
-          throw new Error("Désolé, cette voiture vient d'être remplie par un autre passager ou instrument !");
+          throw new Error(tr('eventCarpoolUi.errCarFilledConcurrent'));
         }
 
         const updatedVoitures = voitures.map(v => {
@@ -314,7 +217,7 @@ export function useEventCarpool({
       setJoiningVoitureId(null);
     } catch (err) {
       console.error("EventDetails - Erreur handleConfirmJoin :", err);
-      alert(err.message || "Erreur lors de l'inscription.");
+      emitToast('agendaToasts.carpoolJoinError', err?.message || '');
     } finally {
       setSubmittingCovoit(false);
     }
@@ -356,7 +259,7 @@ export function useEventCarpool({
 
     } catch (err) {
       console.error("EventDetails - Erreur handleQuitterVoiture :", err);
-      alert("Erreur lors de l'annulation.");
+      emitToast('agendaToasts.carpoolLeaveError');
     } finally {
       setSubmittingCovoit(false);
     }
@@ -372,18 +275,18 @@ export function useEventCarpool({
       const thirdPartyItems = (targetCar.passengers || targetCar.passagers || []).filter(p => p && p.uid !== user.uid);
       if (thirdPartyItems.length > 0) {
         const passCount = thirdPartyItems.filter(p => p.isPassenger !== false).length;
-        const instCount = thirdPartyItems.reduce((sum, p) => sum + (Number(p.bulkyCount ?? p.alfayasCount) || (p.isPassenger === false ? 1 : 0)), 0);
+        const instCount = thirdPartyItems.reduce((sum, p) => sum + (readPassengerBulkyCount(p, 0) || (p.isPassenger === false ? 1 : 0)), 0);
         const warningMsg = buildDriverDepartureWarningMessage({
           passengersCount: passCount,
           instrumentsCount: instCount,
           hasThirdParty: true
-        });
+        }, tr);
         const isConfirmed = await confirm({
-          title: "Retrait du véhicule",
+          title: tr('eventCarpoolUi.confirmRemoveCarTitle'),
           message: warningMsg,
-          confirmText: "Confirmer le retrait",
-          cancelText: "Annuler",
-          variant: "warning"
+          confirmText: tr('eventCarpoolUi.confirmRemoveCarBtn'),
+          cancelText: tr('eventCarpoolUi.confirmCancelBtn'),
+          variant: 'warning'
         });
         if (!isConfirmed) return;
       }
@@ -411,7 +314,7 @@ export function useEventCarpool({
 
         passengersToQueue.forEach(p => {
           const isPhysical = p.isPassenger !== false;
-          const hasInst = Boolean(p.isPassenger === false || Number(p.bulkyCount ?? p.alfayasCount) > 0);
+          const hasInst = Boolean(p.isPassenger === false || readPassengerBulkyCount(p, 0) > 0);
           const existingIdx = recherchePlace.findIndex(r => r.uid === p.uid);
 
           if (existingIdx >= 0) {
@@ -424,7 +327,7 @@ export function useEventCarpool({
           } else {
             recherchePlace.push({
               uid: p.uid,
-              nom: p.nom || p.name || 'Membre',
+              nom: p.nom || p.name || tr('eventCarpoolUi.memberFallback'),
               cherchePassager: isPhysical,
               chercheInstrument: hasInst,
               doitRentrerDirect: Boolean(p.doitRentrerDirect),
@@ -463,10 +366,10 @@ export function useEventCarpool({
         });
       });
 
-      alert("Votre véhicule a été retiré du convoi.");
+      emitToast('agendaToasts.carpoolRemovedSuccess');
     } catch (err) {
       console.error("EventDetails - Erreur handleRetirerVoiture :", err);
-      alert("Erreur lors du retrait de votre voiture.");
+      emitToast('agendaToasts.carpoolRemoveError');
     } finally {
       setSubmittingCovoit(false);
     }
@@ -505,7 +408,7 @@ export function useEventCarpool({
       });
     } catch (err) {
       console.error("EventDetails - Erreur handleToggleRemboursement :", err);
-      alert("Erreur lors de la mise à jour de la demande de remboursement.");
+      emitToast('agendaToasts.carpoolReimbursementError');
       setDemandeRemboursementKm(!newValue);
     } finally {
       setSubmittingCovoit(false);
@@ -561,7 +464,7 @@ export function useEventCarpool({
 
     } catch (err) {
       console.error("EventDetails - Erreur handleChercherPlace :", err);
-      alert("Erreur lors de l'inscription en liste d'attente.");
+      emitToast('agendaToasts.carpoolWaitlistError');
     } finally {
       setSubmittingCovoit(false);
     }
@@ -592,7 +495,7 @@ export function useEventCarpool({
 
     } catch (err) {
       console.error("EventDetails - Erreur handleAnnulerCherchePlace :", err);
-      alert("Erreur lors de l'annulation de la recherche.");
+      emitToast('agendaToasts.carpoolCancelSearchError');
     } finally {
       setSubmittingCovoit(false);
     }
@@ -606,7 +509,7 @@ export function useEventCarpool({
       await runTransaction(db, async (transaction) => {
         const eventDocSnap = await transaction.get(eventRef);
         if (!eventDocSnap.exists()) {
-          throw new Error("L'événement n'existe plus !");
+          throw new Error(tr('eventCarpoolUi.errEventNotFound'));
         }
 
         const eventData = eventDocSnap.data();
@@ -616,7 +519,7 @@ export function useEventCarpool({
 
         const freshVoiture = voitures.find(v => v.id === voitureId);
         if (!freshVoiture) {
-          throw new Error("Ce véhicule n'est plus disponible.");
+          throw new Error(tr('eventCarpoolUi.errCarUnavailable'));
         }
 
         const cleanPassengers = (freshVoiture.passengers || []).filter(p => p.uid !== passengerUid);
@@ -624,8 +527,7 @@ export function useEventCarpool({
           uid: passengerUid,
           nom: passengerNom,
           isPassenger: true,
-          bulkyCount: 0,
-          alfayasCount: 0,
+          ...buildPassengerBulkyCountFields(0),
           isInvite: !!isInvite
         };
 
@@ -640,7 +542,7 @@ export function useEventCarpool({
         });
 
         if (freshStatus.isOverbooked) {
-          throw new Error("Plus assez de place dans cette voiture !");
+          throw new Error(tr('eventCarpoolUi.errCarNoSpaceLeft'));
         }
 
         // Mise à jour de la liste des voitures
@@ -675,7 +577,7 @@ export function useEventCarpool({
       });
     } catch (err) {
       console.error("Erreur d'assignation du passager :", err);
-      alert(err.message || "Erreur lors de l'assignation du passager.");
+      emitToast('agendaToasts.carpoolAssignError', err?.message || '');
     } finally {
       setSubmittingCovoit(false);
     }
@@ -734,7 +636,7 @@ export function useEventCarpool({
       });
     } catch (err) {
       console.error("Error removing passenger:", err);
-      alert("Erreur lors du retrait du passager.");
+      emitToast('agendaToasts.carpoolRemovePassengerError');
     } finally {
       setSubmittingCovoit(false);
     }
@@ -746,7 +648,7 @@ export function useEventCarpool({
     const newMsg = {
       id: `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       senderId: user.uid,
-      senderName: `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || 'Membre',
+      senderName: `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || tr('eventCarpoolUi.memberFallback'),
       text: messageText.trim(),
       createdAt: new Date().toISOString()
     };

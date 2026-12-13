@@ -12,36 +12,33 @@ import { getEffectiveMemberTags, isMemberCaOrBureau } from '../utils/memberUtils
 import { canManageReunions } from '../utils/permissionUtils';
 import { notifyNewAgendaEventOrPoll } from '../utils/agendaNotificationUtils';
 import { canUserSeeReunionInAgenda } from '../utils/reunionPrivacyUtils';
+import { resolveAssociationSections } from '../utils/associationSectionsHelper';
 import ReunionPrivacyBadge from './agenda/ReunionPrivacyBadge';
 
 /**
  * Composant de gestion des Réunions dans le Studio / Gouvernance.
- * Permet de planifier des réunions à date fixe ou des sondages de dates multi-créneaux,
- * de préparer l'Ordre du Jour (saisie directe ou import de modèle) et de gérer le compte-rendu.
+ * Planification à date fixe ou sondage multi-créneaux, préparation de l'ODJ et gestion du compte-rendu.
  */
 export default function ReunionManager({ groupId, user, profileData, onBack }) {
   const { t } = useTranslation();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedEventId, setSelectedEventId] = useState('');
+  const [feedbackNotice, setFeedbackNotice] = useState(null);
 
-  // Mode de création : 'date' (date fixe) ou 'poll' (sondage multi-dates)
   const [creationMode, setCreationMode] = useState('date');
-  
-  // Portée & Confidentialité de la réunion (Groupe convoqué, Mode de visibilité, Masquage ODJ/CR)
   const [audience, setAudience] = useState('publique');
   const [targetGroup, setTargetGroup] = useState('all');
   const [reunionPrivacyMode, setReunionPrivacyMode] = useState('public');
   const [hideAgendaFromNonTarget, setHideAgendaFromNonTarget] = useState(false);
   const [tagsDisponibles, setTagsDisponibles] = useState([]);
+  const [availableSections, setAvailableSections] = useState([]);
 
-  // Champs généraux de création
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [timeEnd, setTimeEnd] = useState('');
 
-  // Créneaux de sondage (multi-dates)
   const [pollSlots, setPollSlots] = useState([
     { date: '', timeStart: '19:00', timeEnd: '21:00' },
     { date: '', timeStart: '19:00', timeEnd: '21:00' }
@@ -49,17 +46,14 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
   const [pollRestrictionType, setPollRestrictionType] = useState('aucun');
   const [pollTarget, setPollTarget] = useState('');
 
-  // Ordre du jour de la réunion
   const [pointsOrdreDuJour, setPointsOrdreDuJour] = useState([]);
   const [newPointTitle, setNewPointTitle] = useState('');
-  // Lieu et document de la réunion
   const [lieu, setLieu] = useState('Salle de réunion / En ligne');
   const [lieuId, setLieuId] = useState(null);
   const [lieuxImportants, setLieuxImportants] = useState([]);
   const [lienDocument, setLienDocument] = useState('');
   const [sendPushNotification, setSendPushNotification] = useState(true);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isAdmin =
@@ -70,47 +64,38 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
     isMemberCaOrBureau(profileData) ||
     canManageReunions(profileData, null, getEffectiveMemberTags(profileData));
 
-  // Chargement en temps réel des événements de type réunion
+  // Synchronisation temps réel des réunions et de la configuration de l'association
   useEffect(() => {
     if (!groupId) return;
     setLoading(true);
-    const eventsRef = collection(db, 'events');
-    const q = query(eventsRef, where('groupId', '==', groupId), where('type', '==', 'reunion'));
-    
+    const q = query(collection(db, 'events'), where('groupId', '==', groupId), where('type', '==', 'reunion'));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const fetched = [];
-      querySnapshot.forEach((docSnap) => {
-        fetched.push({ id: docSnap.id, ...docSnap.data() });
-      });
-      // Trier par date décroissante
+      querySnapshot.forEach((docSnap) => fetched.push({ id: docSnap.id, ...docSnap.data() }));
       fetched.sort((a, b) => new Date(b.date) - new Date(a.date));
       setEvents(fetched);
       setLoading(false);
-
-      // Fallback Frontend : Auto-validation à J+7 des comptes-rendus échus sans opposition
       fetched.forEach((ev) => {
         if (ev.compteRenduStatus === 'attente_relecture' && ev.autoValidateAfter7Days && ev.compteRenduAutoValidateAt) {
           checkAndExecuteAutoValidation(ev);
         }
       });
     }, (error) => {
-      console.error("ReunionManager - Erreur lors de la récupération des réunions :", error);
+      console.error('ReunionManager - Erreur lors de la récupération des réunions :', error);
       setLoading(false);
     });
 
-    // Chargement des lieux importants et lieu par défaut de l'association
-    const assocRef = doc(db, 'associations', groupId);
-    const unsubscribeAssoc = onSnapshot(assocRef, (docSnap) => {
+    const unsubscribeAssoc = onSnapshot(doc(db, 'associations', groupId), (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
         const lieux = Array.isArray(data.lieuxImportants) ? data.lieuxImportants : [];
         setLieuxImportants(lieux);
         setTagsDisponibles(Array.isArray(data.tagsDisponibles) ? data.tagsDisponibles : []);
+        setAvailableSections(resolveAssociationSections(data).sections);
 
-        // Pré-remplissage automatique du lieu par défaut pour les réunions si configuré
         const defaultLieuId = data.defaultLocationsByEventType?.reunion;
         if (defaultLieuId) {
-          const foundLieu = lieux.find(l => l.id === defaultLieuId);
+          const foundLieu = lieux.find((l) => l.id === defaultLieuId);
           if (foundLieu) {
             const fullLocationText = foundLieu.nom && foundLieu.adresse ? `${foundLieu.nom} - ${foundLieu.adresse}` : (foundLieu.adresse || foundLieu.nom);
             setLieu((prev) => (prev === 'Salle de réunion / En ligne' || !prev ? fullLocationText : prev));
@@ -118,7 +103,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
         }
       }
     }, (err) => {
-      console.warn("ReunionManager - Erreur lecture paramètres association :", err);
+      console.warn('ReunionManager - Erreur lecture paramètres association :', err);
     });
 
     return () => {
@@ -127,102 +112,99 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
     };
   }, [groupId]);
 
-  // Ajouter un créneau au sondage
   const handleAddPollSlot = () => {
-    setPollSlots(prev => [...prev, { date: '', timeStart: '19:00', timeEnd: '21:00' }]);
+    setPollSlots((prev) => [...prev, { date: '', timeStart: '19:00', timeEnd: '21:00' }]);
   };
 
-  // Retirer un créneau du sondage
   const handleRemovePollSlot = (index) => {
     if (pollSlots.length <= 2) return;
-    setPollSlots(prev => prev.filter((_, i) => i !== index));
+    setPollSlots((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Modifier un créneau du sondage
   const handlePollSlotChange = (index, field, value) => {
-    setPollSlots(prev => {
+    setPollSlots((prev) => {
       const updated = [...prev];
       updated[index] = { ...updated[index], [field]: value };
       return updated;
     });
   };
 
-  // Ajouter manuellement un point à l'ordre du jour
   const handleAddAgendaPoint = (e) => {
     e.preventDefault();
     if (!newPointTitle.trim()) return;
-    setPointsOrdreDuJour(prev => [
+    setPointsOrdreDuJour((prev) => [
       ...prev,
       { id: Date.now().toString() + Math.random().toString(36).substring(2, 5), titre: newPointTitle.trim(), notesCR: '' }
     ]);
     setNewPointTitle('');
   };
 
-  // Création de la réunion ou du sondage
+  const buildBaseReunionPayload = () => ({
+    titre: title.trim(),
+    type: 'reunion',
+    groupId,
+    audience: audience,
+    portee: audience,
+    targetGroup: targetGroup || 'all',
+    reunionPrivacyMode: reunionPrivacyMode || 'public',
+    hideAgendaFromNonTarget: Boolean(hideAgendaFromNonTarget),
+    pointsOrdreDuJour,
+    lienDocument: (lienDocument || '').trim(),
+    sendPushNotification: sendPushNotification !== false,
+    clientNotified: true,
+    compteRenduStatus: 'brouillon',
+    compteRenduApprovals: {},
+    autoValidateAfter7Days: false,
+    compteRenduAutoValidateAt: null,
+    compteRenduValidationMode: 'all_presents',
+    compteRenduValidationTags: [],
+    compteRenduValidators: [],
+    suggestionsOrdreDuJour: [],
+    inscriptions: [],
+    lieu: (lieu || '').trim() || 'Salle de réunion / En ligne',
+    lieuSimple: (lieu || '').trim() || 'Salle de réunion / En ligne',
+    lieuId: lieuId || null
+  });
+
   const handleCreateReunion = async (e) => {
     e.preventDefault();
+    setFeedbackNotice(null);
     if (!title.trim()) return;
 
     if (creationMode === 'date' && (!date || !time)) {
-      alert("Veuillez indiquer le jour et l'heure de la réunion.");
+      setFeedbackNotice({ type: 'error', text: t('lot2.secretariatUi.reunionNeedDate') });
       return;
     }
 
     if (creationMode === 'poll') {
-      const validSlots = pollSlots.filter(s => s.date && s.timeStart);
+      const validSlots = pollSlots.filter((s) => s.date && s.timeStart);
       if (validSlots.length < 2) {
-        alert("Un sondage de réunion nécessite au moins 2 créneaux valides.");
+        setFeedbackNotice({ type: 'error', text: t('lot2.secretariatUi.reunionNeedSlots') });
         return;
       }
     }
 
     setIsSubmitting(true);
     try {
+      const basePayload = buildBaseReunionPayload();
       if (creationMode === 'poll') {
-        const validSlots = pollSlots.filter(s => s.date && s.timeStart);
+        const validSlots = pollSlots.filter((s) => s.date && s.timeStart);
         const pollGroupId = `poll_reunion_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         let firstCreatedEventId = null;
 
         for (let i = 0; i < validSlots.length; i++) {
           const slot = validSlots[i];
-          const dateTimeStartStr = `${slot.date}T${slot.timeStart}:00`;
-          const dateTimeEndStr = slot.timeEnd ? `${slot.date}T${slot.timeEnd}:00` : '';
-
-          const newEventDoc = {
-            titre: title.trim(),
-            date: dateTimeStartStr,
-            dateFin: dateTimeEndStr,
-            type: 'reunion',
+          const createdRef = await addDoc(collection(db, 'events'), {
+            ...basePayload,
+            date: `${slot.date}T${slot.timeStart}:00`,
+            dateFin: slot.timeEnd ? `${slot.date}T${slot.timeEnd}:00` : '',
             status: 'sondage',
-            pollGroupId: pollGroupId,
+            pollGroupId,
             optionIndex: i + 1,
             totalOptions: validSlots.length,
             pollRestrictionType: pollRestrictionType || 'aucun',
-            pollTarget: pollTarget || '',
-            groupId: groupId,
-            audience: audience,
-            portee: audience,
-            targetGroup: targetGroup || 'all',
-            reunionPrivacyMode: reunionPrivacyMode || 'public',
-            hideAgendaFromNonTarget: Boolean(hideAgendaFromNonTarget),
-            pointsOrdreDuJour: pointsOrdreDuJour,
-            lienDocument: (lienDocument || '').trim(),
-            sendPushNotification: sendPushNotification !== false,
-            clientNotified: true,
-            compteRenduStatus: 'brouillon',
-            compteRenduApprovals: {},
-            autoValidateAfter7Days: false,
-            compteRenduAutoValidateAt: null,
-            compteRenduValidationMode: 'all_presents',
-            compteRenduValidationTags: [],
-            compteRenduValidators: [],
-            suggestionsOrdreDuJour: [],
-            inscriptions: [],
-            lieu: (lieu || '').trim() || 'Salle de réunion / En ligne',
-            lieuSimple: (lieu || '').trim() || 'Salle de réunion / En ligne',
-            lieuId: lieuId || null
-          };
-          const createdRef = await addDoc(collection(db, 'events'), newEventDoc);
+            pollTarget: pollTarget || ''
+          });
           if (i === 0) firstCreatedEventId = createdRef.id;
         }
         if (firstCreatedEventId) {
@@ -242,40 +224,14 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
             sendPush: sendPushNotification !== false
           });
         }
-        alert(`Sondage de réunion créé avec succès ! (${validSlots.length} créneaux générés dans l'Agenda)`);
+        setFeedbackNotice({ type: 'success', text: t('lot2.secretariatUi.reunionPollCreated', { count: validSlots.length }) });
       } else {
         const dateTimeStartStr = `${date}T${time}:00`;
-        const dateTimeEndStr = timeEnd ? `${date}T${timeEnd}:00` : '';
-
-        const newEventDoc = {
-          titre: title.trim(),
+        const docRef = await addDoc(collection(db, 'events'), {
+          ...basePayload,
           date: dateTimeStartStr,
-          dateFin: dateTimeEndStr,
-          type: 'reunion',
-          groupId: groupId,
-          audience: audience,
-          portee: audience,
-          targetGroup: targetGroup || 'all',
-          reunionPrivacyMode: reunionPrivacyMode || 'public',
-          hideAgendaFromNonTarget: Boolean(hideAgendaFromNonTarget),
-          pointsOrdreDuJour: pointsOrdreDuJour,
-          lienDocument: (lienDocument || '').trim(),
-          sendPushNotification: sendPushNotification !== false,
-          clientNotified: true,
-          compteRenduStatus: 'brouillon',
-          compteRenduApprovals: {},
-          autoValidateAfter7Days: false,
-          compteRenduAutoValidateAt: null,
-          compteRenduValidationMode: 'all_presents',
-          compteRenduValidationTags: [],
-          compteRenduValidators: [],
-          suggestionsOrdreDuJour: [],
-          inscriptions: [],
-          lieu: (lieu || '').trim() || 'Salle de réunion / En ligne',
-          lieuSimple: (lieu || '').trim() || 'Salle de réunion / En ligne',
-          lieuId: lieuId || null
-        };
-        const docRef = await addDoc(collection(db, 'events'), newEventDoc);
+          dateFin: timeEnd ? `${date}T${timeEnd}:00` : ''
+        });
         if (docRef?.id) {
           await notifyNewAgendaEventOrPoll({
             groupId,
@@ -292,10 +248,9 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
           });
         }
         setSelectedEventId(docRef.id);
-        alert("Réunion créée avec succès !");
+        setFeedbackNotice({ type: 'success', text: t('lot2.secretariatUi.reunionCreated') });
       }
 
-      // Réinitialisation du formulaire
       setTitle('');
       setDate('');
       setTime('');
@@ -313,8 +268,8 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
         { date: '', timeStart: '19:00', timeEnd: '21:00' }
       ]);
     } catch (err) {
-      console.error("ReunionManager - Erreur lors de la création de la réunion :", err);
-      alert("Erreur lors de la création de la réunion.");
+      console.error('ReunionManager - Erreur lors de la création de la réunion :', err);
+      setFeedbackNotice({ type: 'error', text: t('lot2.secretariatUi.reunionCreateError') });
     } finally {
       setIsSubmitting(false);
     }
@@ -328,9 +283,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
         </span>
       );
     }
-
-    const crStatus = eventObj?.compteRenduStatus;
-    switch (crStatus) {
+    switch (eventObj?.compteRenduStatus) {
       case 'publie':
         return <span className="theme-stamp-badge theme-stamp-badge-wood text-[8px]">📜 ARCHIVÉ</span>;
       case 'attente_relecture':
@@ -344,7 +297,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
             )}
             {eventObj.autoValidateAfter7Days && eventObj.compteRenduAutoValidateAt && (
               <span className="text-[7.5px] font-bold text-amber-800">
-                ⏳ Auto le {new Date(eventObj.compteRenduAutoValidateAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}
+                ⏳ Auto {new Date(eventObj.compteRenduAutoValidateAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}
               </span>
             )}
           </div>
@@ -367,20 +320,20 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
   const visibleEvents = events.filter((ev) =>
     canUserSeeReunionInAgenda(ev, profileData, getEffectiveMemberTags(profileData))
   );
-  const selectedEvent = visibleEvents.find(e => e.id === selectedEventId);
+  const selectedEvent = visibleEvents.find((e) => e.id === selectedEventId);
 
   return (
     <div className="flex flex-col gap-4 text-left select-none w-full max-w-none">
-      {/* Header Navigation */}
+      {/* Barre de navigation supérieure */}
       <div className="flex justify-between items-center pb-2 border-b-2 border-dashed border-cordel-master-dark/30 flex-wrap gap-2 w-full">
-        <button 
-          type="button" 
-          onClick={selectedEventId ? () => setSelectedEventId('') : onBack} 
-          className="text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-1 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer flex items-center justify-center"
+        <button
+          type="button"
+          onClick={selectedEventId ? () => setSelectedEventId('') : onBack}
+          className="text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-1 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_var(--theme-shadow,rgba(0,0,0,0.85))] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer flex items-center justify-center"
         >
-          ⬅️ {selectedEventId ? "Liste des réunions" : t('common.back') || "Retour"}
+          ⬅️ {selectedEventId ? t('governance.studioTitle') : t('common.back')}
         </button>
-        
+
         <div className="flex items-center gap-3 flex-wrap">
           <h2 className="text-sm font-extrabold tracking-widest text-cordel-wood uppercase flex items-center gap-2">
             <XiloCalendar size={16} /> {t('governance.studioTitle')}
@@ -391,8 +344,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
                 type="button"
                 onClick={() => {
                   setSelectedEventId('');
-                  const formEl = document.getElementById('meeting-form-section');
-                  if (formEl) formEl.scrollIntoView({ behavior: 'smooth' });
+                  document.getElementById('meeting-form-section')?.scrollIntoView({ behavior: 'smooth' });
                 }}
                 className="text-[9.5px] font-black uppercase tracking-wider px-2.5 py-1 bg-[var(--color-cordel-vert)] text-white rounded border border-encre-noire shadow-2xs hover:brightness-110 cursor-pointer"
               >
@@ -403,8 +355,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
               type="button"
               onClick={() => {
                 setSelectedEventId('');
-                const tableEl = document.getElementById('meetings-studio-table');
-                if (tableEl) tableEl.scrollIntoView({ behavior: 'smooth' });
+                document.getElementById('meetings-studio-table')?.scrollIntoView({ behavior: 'smooth' });
               }}
               className="text-[9.5px] font-black uppercase tracking-wider px-2.5 py-1 bg-amber-100 text-amber-900 rounded border border-amber-800/40 shadow-2xs hover:bg-amber-200 cursor-pointer"
             >
@@ -414,28 +365,32 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
         </div>
       </div>
 
+      {feedbackNotice?.text && (
+        <div
+          className={`p-2.5 rounded border text-xs font-bold flex items-center justify-between gap-2 ${
+            feedbackNotice.type === 'error'
+              ? 'border-[var(--color-cordel-rouge)] bg-red-50 text-[var(--color-cordel-rouge)]'
+              : 'border-[var(--color-cordel-vert)] bg-emerald-50 text-[var(--color-cordel-vert)]'
+          }`}
+        >
+          <span>{feedbackNotice.type === 'error' ? '⚠️' : '✅'} {feedbackNotice.text}</span>
+          <button type="button" onClick={() => setFeedbackNotice(null)} className="text-xs font-black px-1 cursor-pointer">✕</button>
+        </div>
+      )}
+
       {selectedEventId && selectedEvent ? (
-        /* Vue détaillée / Éditeur de compte-rendu */
         <div className="flex flex-col gap-4 w-full">
           <CordelCard variant="default" useExtremeBorder={false} className="p-4 bg-cordel-bg-light/30 flex items-center justify-between flex-wrap gap-2">
             <div>
-              <h3 className="text-sm font-black text-encre-noire">
-                📅 {selectedEvent.titre}
-              </h3>
-              <p className="text-[10px] font-bold text-cordel-wood uppercase mt-1">
-                {formatDate(selectedEvent.date)}
-              </p>
+              <h3 className="text-sm font-black text-encre-noire">📅 {selectedEvent.titre}</h3>
+              <p className="text-[10px] font-bold text-cordel-wood uppercase mt-1">{formatDate(selectedEvent.date)}</p>
             </div>
             <ReunionPrivacyBadge event={selectedEvent} tagsDisponibles={tagsDisponibles} showPublic={true} />
           </CordelCard>
-          
           <EventReportSection key={selectedEvent.id} event={selectedEvent} user={user} profileData={profileData} />
         </div>
       ) : (
-        /* Vue Liste + Formulaire de Création (40% gauche / 60% droite sur Desktop) */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full">
-          
-          {/* Formulaire de création avancée compacté (40% = 5/12 colonnes) */}
           {isAdmin && (
             <div className="lg:col-span-5 min-w-0 w-full" id="meeting-form-section">
               <ReunionCreationFormCard
@@ -452,6 +407,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
                 hideAgendaFromNonTarget={hideAgendaFromNonTarget}
                 setHideAgendaFromNonTarget={setHideAgendaFromNonTarget}
                 tagsDisponibles={tagsDisponibles}
+                availableSections={availableSections}
                 lieu={lieu}
                 setLieu={setLieu}
                 setLieuId={setLieuId}
@@ -486,21 +442,18 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
             </div>
           )}
 
-          {/* Colonne Droite: Tableau des réunions et sondages (60% = 7/12 colonnes) */}
-          <div id="meetings-studio-table" className={isAdmin ? "lg:col-span-7 flex flex-col gap-3 min-w-0 w-full" : "col-span-12 flex flex-col gap-3 min-w-0 w-full"}>
-            <p className="text-xs opacity-75 leading-relaxed">
-              {t('governance.studioSubtitle')}
-            </p>
+          <div id="meetings-studio-table" className={isAdmin ? 'lg:col-span-7 flex flex-col gap-3 min-w-0 w-full' : 'col-span-12 flex flex-col gap-3 min-w-0 w-full'}>
+            <p className="text-xs opacity-75 leading-relaxed">{t('governance.studioSubtitle')}</p>
 
             {loading ? (
               <div className="text-center py-12">
                 <span className="text-xs font-bold uppercase tracking-widest text-cordel-master-dark opacity-65 animate-pulse">
-                  Chargement des réunions...
+                  {t('common.loading')}
                 </span>
               </div>
             ) : visibleEvents.length === 0 ? (
               <CordelCard className="p-8 text-center bg-white/50 border-dashed">
-                <p className="text-xs italic opacity-60">Aucune réunion ni sondage répertorié pour le moment.</p>
+                <p className="text-xs italic opacity-60">{t('lot2.secretariatUi.noReunionsPv')}</p>
               </CordelCard>
             ) : (
               <CordelCard className="p-0 overflow-hidden">
@@ -518,32 +471,27 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
                     <tbody>
                       {visibleEvents.map((ev) => {
                         const pointsCount = (ev.pointsOrdreDuJour || []).length;
-                        const presentCount = (ev.inscriptions || []).filter(ins => ins.status === 'present').length;
+                        const presentCount = (ev.inscriptions || []).filter((ins) => ins.status === 'present').length;
                         return (
-                          <tr 
-                            key={ev.id} 
-                            className="border-b border-dashed border-encre-noire/15 hover:bg-cordel-hover/50 transition-colors"
-                          >
+                          <tr key={ev.id} className="border-b border-dashed border-encre-noire/15 hover:bg-cordel-hover/50 transition-colors">
                             <td className="py-2.5 px-3 font-bold text-encre-noire">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span>{ev.titre}</span>
                                 <ReunionPrivacyBadge event={ev} tagsDisponibles={tagsDisponibles} showPublic={true} />
                               </div>
                             </td>
-                            <td className="py-2.5 px-3 font-semibold opacity-85">
-                              {formatDate(ev.date)}
-                            </td>
+                            <td className="py-2.5 px-3 font-semibold opacity-85">{formatDate(ev.date)}</td>
                             <td className="py-2.5 px-3">
                               {pointsCount > 0 ? (
                                 <span className="text-[10px] font-bold text-cordel-wood bg-amber-50 px-2 py-0.5 rounded border border-amber-300">
-                                  📋 {pointsCount} point(s)
+                                  📋 {t('lot2.importAgenda.pointsCount', { count: pointsCount })}
                                 </span>
                               ) : ev.lienDocument ? (
                                 <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
                                   📄 Document
                                 </span>
                               ) : (
-                                <span className="text-[10px] italic opacity-50">Non rédigé</span>
+                                <span className="text-[10px] italic opacity-50">—</span>
                               )}
                             </td>
                             <td className="py-2.5 px-3">
@@ -551,7 +499,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
                                 {getStatusBadge(ev)}
                                 {ev.status === 'sondage' && (
                                   <span className="text-[9px] font-extrabold text-green-800">
-                                    👥 {presentCount} présent(s)
+                                    👥 {t('lot2.reportVote.presentCountLabel', { count: presentCount })}
                                   </span>
                                 )}
                               </div>
@@ -562,7 +510,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
                                 onClick={() => setSelectedEventId(ev.id)}
                                 className="text-[10px] font-black uppercase bg-neutral-100 hover:bg-neutral-200 text-encre-noire border border-encre-noire/30 px-3 py-1 rounded cursor-pointer"
                               >
-                                Gérer
+                                {t('common.manage') || 'Gérer'}
                               </button>
                             </td>
                           </tr>
@@ -574,17 +522,15 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
               </CordelCard>
             )}
           </div>
-
         </div>
       )}
 
-      {/* Modale d'importation d'ordre du jour */}
       <ImportAgendaModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
         groupId={groupId}
         onSelectTemplate={(template) => {
-          const formattedPoints = (template.points || []).map(p => {
+          const formattedPoints = (template.points || []).map((p) => {
             if (typeof p === 'object' && p.titre) return p;
             return { id: Date.now().toString() + Math.random().toString(36).substring(2, 5), titre: String(p), notesCR: '' };
           });

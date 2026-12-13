@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import BankDetailsBlock from '../association-settings/blocks/BankDetailsBlock';
+import TreasuryFeedbackBanner from './TreasuryFeedbackBanner';
+import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
 import { useTranslation } from '../LanguageContext';
 
 /**
@@ -10,8 +12,10 @@ import { useTranslation } from '../LanguageContext';
  */
 export default function TreasuryBankDetailsAccordion({
   associationSettings,
-  handleSaveAssociationSettings
+  handleSaveAssociationSettings,
+  readOnly = false
 }) {
+  const isReadOnly = Boolean(readOnly || !handleSaveAssociationSettings);
   const { t } = useTranslation();
   const [showBankDetails, setShowBankDetails] = useState(false);
   const [bankFormData, setBankFormData] = useState({
@@ -22,7 +26,7 @@ export default function TreasuryBankDetailsAccordion({
     domiciliationBancaire: ''
   });
   const [savingBank, setSavingBank] = useState(false);
-  const [bankSuccessMsg, setBankSuccessMsg] = useState('');
+  const { feedback, showFeedback, clearFeedback } = useFeedbackBanner(3500);
 
   useEffect(() => {
     if (associationSettings) {
@@ -37,17 +41,14 @@ export default function TreasuryBankDetailsAccordion({
   }, [associationSettings]);
 
   const handleBankFieldChange = (key, value) => {
-    setBankFormData(prev => ({
-      ...prev,
-      [key]: value
-    }));
+    setBankFormData((prev) => ({ ...prev, [key]: value }));
   };
 
   const handleSaveBankDetails = async (e) => {
     e.preventDefault();
-    if (!handleSaveAssociationSettings) return;
+    if (isReadOnly || !handleSaveAssociationSettings) return;
     setSavingBank(true);
-    setBankSuccessMsg('');
+    clearFeedback();
     try {
       await handleSaveAssociationSettings({
         mentionTVA: bankFormData.mentionTVA,
@@ -56,11 +57,10 @@ export default function TreasuryBankDetailsAccordion({
         titulaireCompte: bankFormData.titulaireCompte,
         domiciliationBancaire: bankFormData.domiciliationBancaire
       });
-      setBankSuccessMsg('Coordonnées bancaires enregistrées avec succès !');
-      setTimeout(() => setBankSuccessMsg(''), 3000);
+      showFeedback(t('treasury.bankDetailsSavedSuccess'), 'success', 3000);
     } catch (err) {
       console.error('Erreur lors de la sauvegarde des coordonnées bancaires :', err);
-      alert('Erreur lors de la sauvegarde des coordonnées bancaires.');
+      showFeedback(t('treasury.bankDetailsSaveError'), 'error', 5000);
     } finally {
       setSavingBank(false);
     }
@@ -87,27 +87,25 @@ export default function TreasuryBankDetailsAccordion({
         >
           <BankDetailsBlock
             formData={bankFormData}
-            handleChange={handleBankFieldChange}
-            saving={savingBank}
+            handleChange={isReadOnly ? () => {} : handleBankFieldChange}
+            saving={savingBank || isReadOnly}
           />
 
-          {bankSuccessMsg && (
-            <div className="text-xs text-emerald-800 font-bold bg-emerald-100 border border-emerald-400 p-2 rounded">
-              ✅ {bankSuccessMsg}
+          <TreasuryFeedbackBanner feedback={feedback} onClose={clearFeedback} />
+
+          {!isReadOnly && (
+            <div className="flex justify-end pt-3 border-t border-dashed border-cordel-master-dark/15">
+              <CordelButton
+                type="submit"
+                variant="vert"
+                useExtremeBorder={true}
+                disabled={savingBank}
+                className="px-6 py-2 uppercase font-black tracking-wider text-xs"
+              >
+                {savingBank ? t('treasury.btnSavingEllipsis') : `💾 ${t('treasury.btnSaveBankDetails')}`}
+              </CordelButton>
             </div>
           )}
-
-          <div className="flex justify-end pt-3 border-t border-dashed border-cordel-master-dark/15">
-            <CordelButton
-              type="submit"
-              variant="vert"
-              useExtremeBorder={true}
-              disabled={savingBank}
-              className="px-6 py-2 uppercase font-black tracking-wider text-xs"
-            >
-              {savingBank ? 'Enregistrement...' : '💾 Enregistrer les Coordonnées'}
-            </CordelButton>
-          </div>
         </form>
       )}
     </CordelCard>

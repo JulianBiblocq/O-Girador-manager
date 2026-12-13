@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../firebase';
 import { isSameSetlistPiece, upsertPieceInSetlist } from '../utils/setlistItemNormalizer';
+import { updateAgendaEvent } from '../services/agendaEventService';
+import { useTranslation } from '../components/LanguageContext';
 
 /**
- * Gère l'état et les mutations Firestore de la setlist (fil conducteur) et des chorégraphies d'un événement.
+ * Gère l'état et les mutations serveur (`manageAgendaEvent`) de la setlist (fil conducteur)
+ * et des chorégraphies d'un événement, avec notifications toast bilingues non bloquantes.
  */
-export function useEventSetlist(event) {
+export function useEventSetlist(event, { onToast = null, t = null } = {}) {
+  const { t: contextT } = useTranslation();
+  const tr = typeof t === 'function' ? t : contextT;
   const [setlist, setSetlist] = useState(event.setlist || []);
   const [newMorceauTitre, setNewMorceauTitre] = useState('');
   const [newMorceauNotes, setNewMorceauNotes] = useState('');
@@ -16,9 +19,17 @@ export function useEventSetlist(event) {
     setSetlist(event.setlist || []);
   }, [event.id, event.setlist]);
 
+  const emitToast = (key) => {
+    if (typeof onToast !== 'function') return;
+    onToast(tr(key));
+  };
+
   const persistSetlist = async (nextSetlist) => {
-    const eventRef = doc(db, 'events', event.id);
-    await updateDoc(eventRef, { setlist: nextSetlist });
+    await updateAgendaEvent({
+      eventId: event.id,
+      groupId: event.groupId || '',
+      updates: { setlist: nextSetlist }
+    });
     setSetlist(nextSetlist);
   };
 
@@ -39,13 +50,12 @@ export function useEventSetlist(event) {
           notes: newMorceauNotes.trim()
         }
       ];
-
       await persistSetlist(updatedSetlist);
       setNewMorceauTitre('');
       setNewMorceauNotes('');
     } catch (err) {
       console.error("EventDetails - Erreur handleAddMorceau :", err);
-      alert("Erreur lors de l'ajout du morceau.");
+      emitToast('agendaToasts.setlistAddError');
     } finally {
       setUpdatingSetlist(false);
     }
@@ -62,7 +72,7 @@ export function useEventSetlist(event) {
       await persistSetlist(updatedSetlist);
     } catch (err) {
       console.error("EventDetails - Erreur handleRemoveMorceau :", err);
-      alert("Erreur lors de la suppression.");
+      emitToast('agendaToasts.setlistRemoveError');
     } finally {
       setUpdatingSetlist(false);
     }
@@ -81,7 +91,7 @@ export function useEventSetlist(event) {
       await persistSetlist(updatedSetlist);
     } catch (err) {
       console.error("useEventSetlist - Erreur handleMoveMorceau :", err);
-      alert("Erreur lors du réordonnancement du fil conducteur.");
+      emitToast('agendaToasts.setlistReorderError');
     } finally {
       setUpdatingSetlist(false);
     }
@@ -93,13 +103,15 @@ export function useEventSetlist(event) {
     try {
       const currentChoreos = event.dancadorChoreoIds || [];
       if (!currentChoreos.includes(choreoId)) {
-        const updatedChoreos = [...currentChoreos, choreoId];
-        const eventRef = doc(db, 'events', event.id);
-        await updateDoc(eventRef, { dancadorChoreoIds: updatedChoreos });
+        await updateAgendaEvent({
+          eventId: event.id,
+          groupId: event.groupId || '',
+          updates: { dancadorChoreoIds: [...currentChoreos, choreoId] }
+        });
       }
     } catch (err) {
       console.error("EventDetails - Erreur handleAddDancadorChoreo :", err);
-      alert("Erreur lors de l'ajout de la chorégraphie.");
+      emitToast('agendaToasts.setlistChoreoAddError');
     } finally {
       setUpdatingSetlist(false);
     }
@@ -109,13 +121,15 @@ export function useEventSetlist(event) {
     if (!choreoId) return;
     setUpdatingSetlist(true);
     try {
-      const currentChoreos = event.dancadorChoreoIds || [];
-      const updatedChoreos = currentChoreos.filter((id) => id !== choreoId);
-      const eventRef = doc(db, 'events', event.id);
-      await updateDoc(eventRef, { dancadorChoreoIds: updatedChoreos });
+      const updatedChoreos = (event.dancadorChoreoIds || []).filter((id) => id !== choreoId);
+      await updateAgendaEvent({
+        eventId: event.id,
+        groupId: event.groupId || '',
+        updates: { dancadorChoreoIds: updatedChoreos }
+      });
     } catch (err) {
       console.error("EventDetails - Erreur handleRemoveDancadorChoreo :", err);
-      alert("Erreur lors de la suppression de la chorégraphie.");
+      emitToast('agendaToasts.setlistChoreoRemoveError');
     } finally {
       setUpdatingSetlist(false);
     }
@@ -130,7 +144,7 @@ export function useEventSetlist(event) {
       await persistSetlist(nextSetlist);
     } catch (err) {
       console.error("useEventSetlist - Erreur handleAddRepertoirePiece :", err);
-      alert("Erreur lors de l'ajout du morceau du répertoire.");
+      emitToast('agendaToasts.setlistRepertoireAddError');
     } finally {
       setUpdatingSetlist(false);
     }

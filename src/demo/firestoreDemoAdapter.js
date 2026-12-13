@@ -23,87 +23,16 @@ import {
   updateDemoDoc,
   addDemoDoc,
   deleteDemoDoc
-} from './demoManager';
+} from './demoManager.js';
+import {
+  getCanonicalPath,
+  createMockDocSnapshot,
+  createMockQuerySnapshot,
+  applyDemoQueryConstraints
+} from './demoQueryFilterHelper.js';
 
 // Réexportation intégrale de l'API Firestore originale
 export * from '@firebase/firestore';
-
-/**
- * Hydrate les objets de date pour s'assurer qu'ils disposent de .toDate()
- * comme les vrais Timestamp Firestore.
- */
-const hydrateDocData = (data) => {
-  if (!data || typeof data !== 'object') return data;
-  const copy = Array.isArray(data) ? [...data] : { ...data };
-
-  Object.keys(copy).forEach((key) => {
-    const val = copy[key];
-    if (val && typeof val === 'object') {
-      if (typeof val.seconds === 'number' && typeof val.toDate !== 'function') {
-        val.toDate = () => new Date(val.seconds * 1000);
-      } else {
-        copy[key] = hydrateDocData(val);
-      }
-    }
-  });
-
-  return copy;
-};
-
-/**
- * Crée un DocumentSnapshot simulé conforme à l'API Firebase
- */
-const createMockDocSnapshot = (docRef, data) => {
-  const exists = Boolean(data);
-  const hydrated = exists ? hydrateDocData(data) : undefined;
-  return {
-    id: docRef.id,
-    ref: docRef,
-    exists: () => exists,
-    data: () => hydrated,
-    get: (fieldPath) => hydrated?.[fieldPath]
-  };
-};
-
-/**
- * Crée un QuerySnapshot simulé conforme à l'API Firebase
- */
-const createMockQuerySnapshot = (queryOrColRef, docsList) => {
-  const docs = (docsList || []).map((item) => {
-    const hydrated = hydrateDocData(item);
-    return {
-      id: item.id,
-      ref: {
-        id: item.id,
-        path: `${queryOrColRef.id || 'collection'}/${item.id}`
-      },
-      exists: () => true,
-      data: () => hydrated,
-      get: (fieldPath) => hydrated?.[fieldPath]
-    };
-  });
-
-  return {
-    empty: docs.length === 0,
-    size: docs.length,
-    docs,
-    forEach: (callback) => docs.forEach(callback),
-    docChanges: () => []
-  };
-};
-
-/**
- * Extrait le chemin canonique depuis une référence ou une query Firestore
- */
-const getCanonicalPath = (target) => {
-  if (!target) return '';
-  if (typeof target.path === 'string') return target.path;
-  if (target._query?.path) {
-    return target._query.path.canonicalString ? target._query.path.canonicalString() : target._query.path.toString();
-  }
-  if (target._path?.canonicalString) return target._path.canonicalString();
-  return target.id || '';
-};
 
 /**
  * Interception de onSnapshot()
@@ -134,7 +63,7 @@ export const onSnapshot = (target, ...args) => {
         const docSnap = createMockDocSnapshot(target, data);
         if (onNext) onNext(docSnap);
       } else {
-        const items = getDemoCollection(collectionName);
+        const items = applyDemoQueryConstraints(getDemoCollection(collectionName), target);
         const querySnap = createMockQuerySnapshot(target, items);
         if (onNext) onNext(querySnap);
       }
@@ -178,7 +107,43 @@ export const getDoc = async (docRef) => {
 };
 
 /**
- * Interception de getDocs()
+ * Interception de getDocFromServer()
+ */
+export const getDocFromServer = async (docRef) => {
+  if (!isDemoMode()) {
+    return realFirestore.getDocFromServer(docRef);
+  }
+  return getDoc(docRef);
+};
+
+/**
+ * Interception de where() pour capturer les clauses de filtrage en Mode Démo
+ */
+export const where = (fieldPath, opStr, value) => {
+  if (!isDemoMode()) {
+    return realFirestore.where(fieldPath, opStr, value);
+  }
+  return { type: 'where', fieldPath, opStr, value };
+};
+
+/**
+ * Interception de query() pour propager les contraintes en Mode Démo
+ */
+export const query = (target, ...constraints) => {
+  if (!isDemoMode()) {
+    return realFirestore.query(target, ...constraints);
+  }
+  const existing = Array.isArray(target?.__demoConstraints) ? target.__demoConstraints : [];
+  return {
+    ...target,
+    id: target?.id,
+    path: getCanonicalPath(target),
+    __demoConstraints: [...existing, ...constraints.filter(Boolean)]
+  };
+};
+
+/**
+ * Interception de getDocs() avec filtrage local des clauses where()
  */
 export const getDocs = async (queryOrColRef) => {
   if (!isDemoMode()) {
@@ -187,7 +152,7 @@ export const getDocs = async (queryOrColRef) => {
 
   const rawPath = getCanonicalPath(queryOrColRef);
   const { collectionName } = parseFirestorePath(rawPath);
-  const items = getDemoCollection(collectionName);
+  const items = applyDemoQueryConstraints(getDemoCollection(collectionName), queryOrColRef);
   return createMockQuerySnapshot(queryOrColRef, items);
 };
 

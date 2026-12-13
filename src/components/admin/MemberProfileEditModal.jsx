@@ -1,9 +1,19 @@
 import React, { useState, useMemo } from 'react';
 import CordelButton from '../CordelButton';
 import { formatTagGender, getTagId, computePupitresList } from '../../utils/tagUtils';
-import { VALID_SYSTEM_ROLES } from '../../utils/roleMigration';
 import { DEFAULT_CUSTOM_CATEGORIES } from '../../utils/categoryUtils';
 import { XiloUser, XiloShirt, XiloPhone, XiloSparkles, XiloTag } from '../XiloIcons';
+import { getUniverseDefaultInstruments } from '../../constants/universeDefaults';
+import {
+  resolvePupitreSpecialtiesMap,
+  readMemberPupitreRoles,
+  getInitialRolesOnMemberValidation
+} from '../../utils/pupitreSpecialtiesUtils';
+import {
+  buildInitialMemberFormData,
+  buildMemberProfileSavePayload
+} from '../../utils/memberProfileModalUtils';
+import MemberInstrumentSpecialtiesBlock from './MemberInstrumentSpecialtiesBlock';
 
 /**
  * Modale MemberProfileEditModal
@@ -18,6 +28,8 @@ export default function MemberProfileEditModal({
   customCategories = DEFAULT_CUSTOM_CATEGORIES,
   instrumentsDisponibles = [],
   linkedInstruments = [],
+  associationSettings = null,
+  universeId,
   onClose,
   onSave,
   onValidateNewMember,
@@ -26,72 +38,47 @@ export default function MemberProfileEditModal({
   // Liste des instruments de base et calcul dynamique des pupitres consolidés
   const baseInstruments = (Array.isArray(instrumentsDisponibles) && instrumentsDisponibles.length > 0)
     ? instrumentsDisponibles
-    : ["Alfaia", "Caixa", "Tarol", "Gonguê", "Agbê", "Mineiro", "Chant"];
+    : getUniverseDefaultInstruments(universeId || userItem?.universeId || userItem?.universe);
 
-  const pupitresList = useMemo(() => {
-    return computePupitresList(baseInstruments, linkedInstruments);
-  }, [baseInstruments, linkedInstruments]);
+  const pupitresList = useMemo(() => computePupitresList(baseInstruments, linkedInstruments), [baseInstruments, linkedInstruments]);
+
+  const specialtiesMap = useMemo(() => resolvePupitreSpecialtiesMap({
+    ...(associationSettings || {}),
+    universeId: associationSettings?.universeId || universeId || userItem?.universeId || userItem?.universe,
+    instrumentsDisponibles: baseInstruments,
+    linkedInstruments
+  }), [associationSettings, universeId, userItem?.universeId, userItem?.universe, baseInstruments, linkedInstruments]);
 
   // Récupère les instruments constitutifs d'un pupitre (groupe lié ou instrument unique)
   const getPupitreConstituents = (pupitreName) => {
-    const group = (linkedInstruments || []).find(g => {
-      const gName = g.name && g.name.trim() ? g.name.trim() : (Array.isArray(g.instruments) ? g.instruments.join(' + ') : '');
+    const group = (linkedInstruments || []).find((g) => {
+      const gName = g.name?.trim() || (Array.isArray(g.instruments) ? g.instruments.join(' + ') : '');
       return gName.toLowerCase() === (pupitreName || '').toLowerCase();
     });
-    if (group && Array.isArray(group.instruments) && group.instruments.length > 0) {
-      return group.instruments;
-    }
-    return [pupitreName];
+    return group?.instruments?.length > 0 ? group.instruments : [pupitreName];
   };
 
   // État local pour le formulaire d'édition du profil
-  const [formData, setFormData] = useState(() => ({
-    prenom: userItem?.prenom || '',
-    nom: userItem?.nom || '',
-    surnom: userItem?.surnom || '',
-    genre: userItem?.genre || 'femme',
-    telephone: userItem?.telephone || '',
-    adresseRue: userItem?.adresseRue || userItem?.adresse || '',
-    adresseCP: userItem?.adresseCP || '',
-    adresseVille: userItem?.adresseVille || '',
-    dateNaissance: userItem?.dateNaissance || '',
-    tailleTshirt: userItem?.tailleTshirt || 'M',
-    taillePantalon: userItem?.taillePantalon || 'M',
-    lateralite: userItem?.lateralite || 'droitier',
-    droitImage: userItem?.droitImage !== false,
-    aptitudeMedicale: userItem?.aptitudeMedicale === true,
-    role: userItem?.role || 'membre',
-    niveau: userItem?.niveau || userItem?.niveauMusique || 'aucun',
-    niveauDanse: userItem?.niveauDanse || 'aucun',
-    instrument: userItem?.instrument || userItem?.instrumentPrincipal || '',
-    instrumentSecondaire: userItem?.instrumentSecondaire || '',
-    voeuPrincipal: userItem?.voeuPrincipal || '',
-    voeuSecondaire: userItem?.voeuSecondaire || '',
-    voeuTertiaire: userItem?.voeuTertiaire || '',
-    pratiquePercussion: userItem?.pratiquePercussion !== false,
-    pratiqueDanse: userItem?.pratiqueDanse === true,
-    estAncienMembre: userItem?.estAncienMembre === true,
-    souhaiteChangerInstrument: userItem?.souhaiteChangerInstrument === true,
-    accordRenfortAncienInstrument: userItem?.accordRenfortAncienInstrument === true,
-    dietaryRestrictionsText: Array.isArray(userItem?.dietaryRestrictions) ? userItem.dietaryRestrictions.join(', ') : (userItem?.dietaryRestrictions || ''),
-    allergies: userItem?.allergies || '',
-    tags: Array.isArray(userItem?.tags) ? [...userItem.tags] : [],
-    instrumentsJoues: Array.isArray(userItem?.instrumentsJoues) ? [...userItem.instrumentsJoues] : (userItem?.instrument ? [userItem.instrument] : []),
-    niveauxParInstrument: userItem?.niveauxParInstrument || {},
-    competencesAlfaia: Array.isArray(userItem?.competencesAlfaia) ? userItem.competencesAlfaia : ['marcante'],
-    sousInstrument: userItem?.sousInstrument || userItem?.attributionCaixa || '',
-    attributionCaixa: userItem?.attributionCaixa || userItem?.sousInstrument || ''
-  }));
+  const [formData, setFormData] = useState(() => buildInitialMemberFormData(userItem, specialtiesMap));
 
   // Clause de garde placée impérativement après tous les hooks (Rules of Hooks)
   if (!userItem) return null;
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value
-    }));
+    const nextVal = type === 'checkbox' ? checked : value;
+    setFormData((prev) => {
+      const updated = { ...prev, [name]: nextVal };
+      if (name === 'instrument') {
+        const stored = readMemberPupitreRoles(userItem, value, specialtiesMap);
+        updated.primaryRoles = stored.length > 0
+          ? stored
+          : getInitialRolesOnMemberValidation(value, specialtiesMap);
+      } else if (name === 'instrumentSecondaire') {
+        updated.secondaryRoles = readMemberPupitreRoles(userItem, value, specialtiesMap);
+      }
+      return updated;
+    });
   };
 
   const handleTagToggle = (tagId, isChecked) => {
@@ -119,33 +106,16 @@ export default function MemberProfileEditModal({
     setFormData(prev => {
       const currentJoues = prev.instrumentsJoues || [];
       const currentNiveaux = prev.niveauxParInstrument || {};
-
+      const nextJoues = currentJoues.filter(i => i !== pupitreName && !constituents.includes(i));
+      const nextNiveaux = { ...currentNiveaux };
       if (isChecked) {
-        const nextJoues = currentJoues.filter(i => i !== pupitreName && !constituents.includes(i));
         nextJoues.push(pupitreName);
-
-        const existingNiveau = currentNiveaux[pupitreName] || constituents.map(c => currentNiveaux[c]).find(Boolean) || 'debutant';
-
-        return {
-          ...prev,
-          instrumentsJoues: nextJoues,
-          niveauxParInstrument: {
-            ...currentNiveaux,
-            [pupitreName]: existingNiveau
-          }
-        };
+        nextNiveaux[pupitreName] = currentNiveaux[pupitreName] || constituents.map(c => currentNiveaux[c]).find(Boolean) || 'debutant';
       } else {
-        const nextJoues = currentJoues.filter(i => i !== pupitreName && !constituents.includes(i));
-        const nextNiveaux = { ...currentNiveaux };
         delete nextNiveaux[pupitreName];
         constituents.forEach(c => delete nextNiveaux[c]);
-
-        return {
-          ...prev,
-          instrumentsJoues: nextJoues,
-          niveauxParInstrument: nextNiveaux
-        };
       }
+      return { ...prev, instrumentsJoues: nextJoues, niveauxParInstrument: nextNiveaux };
     });
   };
 
@@ -167,60 +137,21 @@ export default function MemberProfileEditModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-
-    // Traitement des restrictions alimentaires depuis la chaîne de caractères
-    const cleanRestrictions = formData.dietaryRestrictionsText
-      ? formData.dietaryRestrictionsText.split(',').map(s => s.trim()).filter(Boolean)
-      : [];
-
-    // Consolidation propre des pupitres joués et de leurs niveaux (sans intrus obsolètes)
     const activeSelectedPupitres = pupitresList.filter(isPupitreChecked);
     const finalNiveaux = {};
-    activeSelectedPupitres.forEach(pup => {
-      finalNiveaux[pup] = formData.niveauxParInstrument[pup] ||
-        getPupitreConstituents(pup).map(c => formData.niveauxParInstrument[c]).find(Boolean) ||
-        'debutant';
+    activeSelectedPupitres.forEach((pup) => {
+      finalNiveaux[pup] = formData.niveauxParInstrument[pup]
+        || getPupitreConstituents(pup).map((c) => formData.niveauxParInstrument[c]).find(Boolean)
+        || 'debutant';
     });
 
-    const updatedPayload = {
-      prenom: formData.prenom.trim(),
-      nom: formData.nom.trim(),
-      surnom: formData.surnom.trim(),
-      genre: formData.genre,
-      telephone: formData.telephone.trim(),
-      adresseRue: formData.adresseRue.trim(),
-      adresseCP: formData.adresseCP.trim(),
-      adresseVille: formData.adresseVille.trim(),
-      dateNaissance: formData.dateNaissance,
-      tailleTshirt: formData.tailleTshirt,
-      taillePantalon: formData.taillePantalon,
-      lateralite: formData.lateralite,
-      droitImage: formData.droitImage,
-      aptitudeMedicale: formData.aptitudeMedicale,
-      role: VALID_SYSTEM_ROLES.includes(formData.role) ? formData.role : 'membre',
-      niveau: formData.niveau,
-      niveauDanse: formData.niveauDanse,
-      instrument: formData.instrument,
-      instrumentPrincipal: formData.instrument,
-      instrumentSecondaire: formData.instrumentSecondaire,
-      competencesAlfaia: formData.competencesAlfaia || [],
-      sousInstrument: formData.sousInstrument || '',
-      attributionCaixa: formData.attributionCaixa || formData.sousInstrument || '',
-      voeuPrincipal: formData.voeuPrincipal,
-      voeuSecondaire: formData.voeuSecondaire,
-      voeuTertiaire: formData.voeuTertiaire,
-      pratiquePercussion: formData.pratiquePercussion,
-      pratiqueDanse: formData.pratiqueDanse,
-      estAncienMembre: formData.estAncienMembre,
-      souhaiteChangerInstrument: formData.souhaiteChangerInstrument,
-      accordRenfortAncienInstrument: formData.accordRenfortAncienInstrument,
-      dietaryRestrictions: cleanRestrictions,
-      allergies: formData.allergies.trim(),
-      tags: formData.tags,
-      instrumentsJoues: activeSelectedPupitres,
-      niveauxParInstrument: finalNiveaux
-    };
-
+    const updatedPayload = buildMemberProfileSavePayload({
+      userItem,
+      formData,
+      activeSelectedPupitres,
+      finalNiveaux,
+      specialtiesMap
+    });
     onSave(userItem.id, updatedPayload);
   };
 
@@ -478,72 +409,16 @@ export default function MemberProfileEditModal({
                   ))}
                 </select>
 
-                {/* Voix Alfaia si le pupitre principal est Alfaia */}
-                {(formData.instrument || '').toLowerCase().includes('alfaia') && (
-                  <div className="mt-1.5 p-2 bg-cordel-bg-light/60 rounded border border-dashed border-cordel-master-dark/20">
-                    <span className="block text-[8.5px] font-black uppercase text-cordel-master-dark mb-1">
-                      Voix Alfaia (Compétences) :
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {['marcante', 'meião', 'repique'].map((voiceKey) => {
-                        const currentList = Array.isArray(formData.competencesAlfaia) ? formData.competencesAlfaia : ['marcante'];
-                        const isChecked = currentList.includes(voiceKey);
-                        return (
-                          <label key={`modal-alfaia-${voiceKey}`} className="flex items-center gap-1 text-[10px] font-bold cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={(e) => {
-                                const updated = e.target.checked
-                                  ? [...currentList, voiceKey]
-                                  : currentList.filter(v => v !== voiceKey);
-                                setFormData(prev => ({
-                                  ...prev,
-                                  competencesAlfaia: updated.length > 0 ? updated : ['marcante']
-                                }));
-                              }}
-                              className="w-3 h-3 rounded accent-cordel-wood"
-                            />
-                            <span className="capitalize">{voiceKey}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Attribution Caixa vs Tarol si le pupitre principal est Caixas */}
-                {((formData.instrument || '').toLowerCase().includes('caixa') || (formData.instrument || '').toLowerCase().includes('tarol')) && (
-                  <div className="mt-1.5 p-2 bg-cordel-bg-light/60 rounded border border-dashed border-cordel-master-dark/20">
-                    <span className="block text-[8.5px] font-black uppercase text-cordel-master-dark mb-1">
-                      Attribution Caixas :
-                    </span>
-                    <div className="flex gap-3">
-                      {['Caixa', 'Tarol'].map((instChoice) => {
-                        const currentChoice = formData.sousInstrument || formData.attributionCaixa || (
-                          (formData.instrument || '').toLowerCase().includes('tarol') ? 'Tarol' : 'Caixa'
-                        );
-                        return (
-                          <label key={`modal-caixa-${instChoice}`} className="flex items-center gap-1 text-[10px] font-bold cursor-pointer">
-                            <input
-                              type="radio"
-                              name="sousInstrument"
-                              value={instChoice}
-                              checked={currentChoice.toLowerCase() === instChoice.toLowerCase()}
-                              onChange={() => setFormData(prev => ({
-                                ...prev,
-                                sousInstrument: instChoice,
-                                attributionCaixa: instChoice
-                              }))}
-                              className="w-3 h-3 accent-cordel-wood"
-                            />
-                            <span>{instChoice}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
+                <MemberInstrumentSpecialtiesBlock
+                  primaryPupitre={formData.instrument}
+                  secondaryPupitre={formData.instrumentSecondaire}
+                  specialtiesMap={specialtiesMap}
+                  primaryRoles={formData.primaryRoles}
+                  secondaryRoles={formData.secondaryRoles}
+                  onChangePrimaryRoles={(roles) => setFormData((prev) => ({ ...prev, primaryRoles: roles }))}
+                  onChangeSecondaryRoles={(roles) => setFormData((prev) => ({ ...prev, secondaryRoles: roles }))}
+                  disabled={saving}
+                />
               </div>
               <div>
                 <label className="block text-[9px] uppercase font-bold text-cordel-master-dark mb-0.5">Pupitre Secondaire</label>

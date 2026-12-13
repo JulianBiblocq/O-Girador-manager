@@ -10,6 +10,7 @@ import { useTranslation } from '../../../hooks/useTranslation';
 export default function FormulesRecrutementAccordion({
   formData = {},
   handleChange,
+  groupId,
   saving,
   defaultOpen = false
 }) {
@@ -139,6 +140,7 @@ export default function FormulesRecrutementAccordion({
           <FormulesManager
             formules={publicTheme.formulesRecrutement}
             onChangeFormules={(updatedList) => handleThemeChange('formulesRecrutement', updatedList)}
+            groupId={groupId}
             saving={saving}
           />
         </div>
