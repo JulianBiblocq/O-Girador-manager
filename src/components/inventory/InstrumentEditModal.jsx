@@ -315,7 +315,7 @@ export default function InstrumentEditModal({
 
             {/* Statut de l'instrument */}
             <div className="flex flex-col gap-1">
-              <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
+              <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark cursor-help" title={t('logistics.sortByStatutPretTitle')}>
                 {t('logistics.instrumentStatusField')}
               </label>
               <select
@@ -363,7 +363,7 @@ export default function InstrumentEditModal({
 
             {/* Assignations (Membres désignés) */}
             <div className="flex flex-col gap-1 border-t border-dashed border-cordel-master-dark/15 pt-2">
-              <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
+              <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark cursor-help" title={t('logistics.sortByAssignationsTitle')}>
                 {t('logistics.assignationsDesignatedMembers')}
               </label>
               <div className="max-h-28 overflow-y-auto border border-dashed border-encre-noire/25 rounded p-2 flex flex-wrap gap-1.5 bg-[#fdfaf2] dark:bg-[#201d1a]">

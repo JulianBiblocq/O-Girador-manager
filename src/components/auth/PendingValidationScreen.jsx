@@ -3,6 +3,8 @@ import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import PostTrialWishesCard from './PostTrialWishesCard';
 import { useTranslation } from '../LanguageContext';
+import { isDemoMode } from '../../demo/demoManager';
+import DemoTopBanner from '../demo/DemoTopBanner';
 
 /**
  * Écran d'attente affiché aux membres nouvellement inscrits dont le compte (isNew === true)
@@ -17,7 +19,9 @@ export default function PendingValidationScreen({ profileData, branding, onSignO
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col justify-center items-center p-4 bg-cordel-bg text-encre-noire force-light-theme">
+    <div className="min-h-screen w-full flex flex-col bg-cordel-bg text-encre-noire force-light-theme">
+      {isDemoMode() && <DemoTopBanner />}
+      <div className="flex-1 w-full flex flex-col justify-center items-center p-4">
       <div className="max-w-xl w-full flex flex-col gap-5 text-center items-center">
         {/* Logo de l'association */}
         {logoSrc && (
@@ -78,6 +82,7 @@ export default function PendingValidationScreen({ profileData, branding, onSignO
         <p className="text-[10px] text-cordel-master-dark/60 font-semibold uppercase tracking-widest">
           {t('authScreens.pending.footer')}
         </p>
+      </div>
       </div>
     </div>
   );

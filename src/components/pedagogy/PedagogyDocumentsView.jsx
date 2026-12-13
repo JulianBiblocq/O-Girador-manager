@@ -18,6 +18,7 @@ export default function PedagogyDocumentsView({
   onSelectDoc,
   onEditDoc: _onEditDoc,
   onDeleteDoc,
+  onToggleHiddenDoc = null,
   onToggleViewMode
 }) {
   const { t } = useTranslation();
@@ -110,7 +111,14 @@ export default function PedagogyDocumentsView({
                 </h3>
                 <span className="text-[9.5px] italic text-encre-noire/60">{t('documents.tableBCultureSubtitle')}</span>
               </div>
-              <CultureFichesTable fiches={cultureDocs} canWrite={canWrite} onSelectDoc={onSelectDoc} onEditDoc={handleStartEdit} onDeleteDoc={onDeleteDoc} />
+              <CultureFichesTable
+                fiches={cultureDocs}
+                canWrite={canWrite}
+                onSelectDoc={onSelectDoc}
+                onEditDoc={handleStartEdit}
+                onDeleteDoc={onDeleteDoc}
+                onToggleHiddenDoc={onToggleHiddenDoc}
+              />
             </div>
           )}
         </div>

@@ -1,72 +1,114 @@
 /**
- * Bandeau d'avertissement et de contrôle du Mode Démo
- * Affiche l'indication de l'association vitrine « Maracatu Na Chuva »
- * et fournit les boutons « Réinitialiser » et « Quitter ».
+ * Bandeau interactif du Mode Démo (« Maracatu Na Chuva »).
+ * Propose un sélecteur de point de vue (Persona) en 1 clic, la bascule
+ * Vitrine Mostrador ↔ Organizador, la réinitialisation et la sortie (100 % FR | PT-BR).
  */
 
 import React, { useState } from 'react';
-import { resetDemoData, exitDemoMode } from '../../demo/demoManager';
+import {
+  DEMO_PERSONAS,
+  getActiveDemoPersonaKey,
+  switchDemoPersona,
+  resetDemoData,
+  exitDemoMode
+} from '../../demo/demoManager';
 import CordelButton from '../CordelButton';
+import { useTranslation } from '../LanguageContext';
 
 export default function DemoTopBanner({ isVitrine }) {
+  const { t } = useTranslation();
   const [resetting, setResetting] = useState(false);
+  const [activePersona, setActivePersona] = useState(() => getActiveDemoPersonaKey());
 
-  // Détection automatique du mode vitrine si non transmis explicitement
-  const currentIsVitrine = isVitrine !== undefined 
-    ? isVitrine 
+  const currentIsVitrine = isVitrine !== undefined
+    ? isVitrine
     : (typeof window !== 'undefined' && (
-        new URLSearchParams(window.location.search).get('app') === 'mostrador' ||
-        window.location.pathname.includes('/vitrine') ||
-        window.location.pathname.includes('/mostrador')
-      ));
+      new URLSearchParams(window.location.search).get('app') === 'mostrador' ||
+      window.location.pathname.includes('/vitrine') ||
+      window.location.pathname.includes('/mostrador')
+    ));
+
+  const handleSelectPersona = (personaKey) => {
+    switchDemoPersona(personaKey);
+    setActivePersona(personaKey);
+    if (typeof window === 'undefined') return;
+    if (currentIsVitrine) {
+      window.location.href = '/demo?app=organizador';
+    } else {
+      window.location.reload();
+    }
+  };
 
   const handleReset = () => {
     if (resetting) return;
     setResetting(true);
     resetDemoData();
+    setActivePersona('mestre');
     setTimeout(() => {
       setResetting(false);
       window.location.reload();
-    }, 300);
-  };
-
-  const handleExit = () => {
-    exitDemoMode();
+    }, 250);
   };
 
   const handleToggleView = () => {
-    if (currentIsVitrine) {
-      window.location.href = '/demo?app=organizador';
-    } else {
-      window.location.href = '/demo?app=mostrador';
-    }
+    window.location.href = currentIsVitrine ? '/demo?app=organizador' : '/demo?app=mostrador';
   };
 
   return (
     <aside
       role="status"
-      aria-label="Mode Démonstration"
-      className="sticky top-0 z-50 w-full bg-[#f4ecd8] border-b-2 border-encre-noire text-encre-noire px-3 py-1.5 shadow-xs select-none transition-all"
+      aria-label={t('demoBanner.ariaLabel')}
+      className="sticky top-0 z-50 w-full bg-[#f4ecd8] border-b-2 border-encre-noire text-encre-noire px-2.5 sm:px-3 py-1.5 shadow-xs select-none transition-all"
     >
       <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
-        {/* Message d'information démo */}
-        <div className="flex items-center gap-2 min-w-0">
+        {/* Identité de la démo */}
+        <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-base leading-none">🥁</span>
           <p className="font-bold text-[11px] sm:text-xs truncate">
-            <strong className="text-[var(--color-cordel-ocre,#c05621)]">Démo Maracatu Na Chuva</strong> — {currentIsVitrine ? "Vitrine Publique (Mostrador)" : "Manager Associatif (Organizador)"}
+            <strong className="text-[var(--color-cordel-ocre,#c05621)]">
+              {t('demoBanner.brandLabel')}
+            </strong>
+            <span className="hidden md:inline">
+              {' — '}
+              {currentIsVitrine ? t('demoBanner.modeVitrine') : t('demoBanner.modeManager')}
+            </span>
           </p>
         </div>
 
-        {/* Boutons d'action : Bascule Vitrine/Manager, Réinitialiser & Quitter */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Sélecteur de Persona en 1 clic (4 points de vue) */}
+        <div className="flex items-center gap-1 flex-wrap" role="group" aria-label={t('demoBanner.personaLabel')}>
+          {DEMO_PERSONAS.map((persona) => {
+            const isSelected = !currentIsVitrine && activePersona === persona.key;
+            return (
+              <button
+                key={persona.key}
+                type="button"
+                onClick={() => handleSelectPersona(persona.key)}
+                title={t(persona.titleKey)}
+                aria-pressed={isSelected}
+                className={`px-2 py-0.5 text-[10px] font-black uppercase tracking-wider rounded border transition-all cursor-pointer flex items-center gap-1 ${
+                  isSelected
+                    ? 'bg-[var(--color-cordel-vert,#2d6a4f)] text-white border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716]'
+                    : 'bg-white/80 text-encre-noire border-encre-noire/35 hover:border-encre-noire hover:bg-white'
+                }`}
+              >
+                <span>{persona.icon}</span>
+                <span className="hidden sm:inline">{t(persona.labelKey)}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Actions globales : Mostrador ↔ Organizador, Réinitialiser & Quitter */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <CordelButton
             variant="vert"
             size="small"
             onClick={handleToggleView}
-            className="text-[10px] sm:text-[10.5px] py-1 px-2.5 font-bold uppercase tracking-wider cursor-pointer shadow-xs"
-            title={currentIsVitrine ? "Retourner au tableau de bord du Manager" : "Visualiser la Vitrine Publique One-Page"}
+            className="text-[10px] py-0.5 px-2 font-bold uppercase tracking-wider cursor-pointer shadow-xs"
+            title={currentIsVitrine ? t('demoBanner.btnManagerTitle') : t('demoBanner.btnVitrineTitle')}
           >
-            {currentIsVitrine ? "🛠️ Espace Manager" : "🌍 Voir le site public"}
+            {currentIsVitrine ? `🛠️ ${t('demoBanner.btnManager')}` : `🌍 ${t('demoBanner.btnVitrine')}`}
           </CordelButton>
 
           <CordelButton
@@ -74,20 +116,20 @@ export default function DemoTopBanner({ isVitrine }) {
             size="small"
             onClick={handleReset}
             disabled={resetting}
-            className="text-[10px] sm:text-[10.5px] py-1 px-2.5 font-bold uppercase tracking-wider cursor-pointer"
-            title="Réinitialiser toutes les données de démonstration à leur état d'origine"
+            className="text-[10px] py-0.5 px-2 font-bold uppercase tracking-wider cursor-pointer"
+            title={t('demoBanner.btnResetTitle')}
           >
-            {resetting ? "🔄 Réinitialisation..." : "🔄 Réinitialiser"}
+            🔄 {resetting ? t('demoBanner.btnResetting') : t('demoBanner.btnReset')}
           </CordelButton>
 
           <CordelButton
             variant="rouge"
             size="small"
-            onClick={handleExit}
-            className="text-[10px] sm:text-[10.5px] py-1 px-2.5 font-bold uppercase tracking-wider cursor-pointer"
-            title="Quitter le mode démo et revenir à la page de connexion habituelle"
+            onClick={exitDemoMode}
+            className="text-[10px] py-0.5 px-2 font-bold uppercase tracking-wider cursor-pointer"
+            title={t('demoBanner.btnExitTitle')}
           >
-            🚪 Quitter
+            🚪 {t('demoBanner.btnExit')}
           </CordelButton>
         </div>
       </div>

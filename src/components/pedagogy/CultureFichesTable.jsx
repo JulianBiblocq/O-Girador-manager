@@ -18,10 +18,23 @@ export default function CultureFichesTable({
   canWrite = false,
   onSelectDoc,
   onEditDoc,
-  onDeleteDoc
+  onDeleteDoc,
+  onToggleHiddenDoc = null
 }) {
   const { t } = useTranslation();
   const [selectedTheme, setSelectedTheme] = useState('all');
+  const [togglingDocId, setTogglingDocId] = useState(null);
+
+  // Bascule rapide 1 clic de la visibilité sur le Varal via la callable sécurisée existante
+  const handleQuickToggleHidden = async (fiche) => {
+    if (!onToggleHiddenDoc || !fiche?.id || togglingDocId === fiche.id) return;
+    setTogglingDocId(fiche.id);
+    try {
+      await onToggleHiddenDoc(fiche);
+    } finally {
+      setTogglingDocId(null);
+    }
+  };
 
   // Extraction dynamique des thèmes personnalisés présents dans les fiches
   const customThemes = useMemo(() => extractCustomCultureThemes(fiches), [fiches]);
@@ -97,9 +110,18 @@ export default function CultureFichesTable({
             <tbody className="divide-y divide-cordel-master-dark/10 font-semibold">
               {filteredFiches.map((fiche) => {
                 const theme = fiche.themeCulture || fiche.categorieFiche || fiche.theme || '';
+                const isHidden = fiche.isHidden === true;
+                const isToggling = togglingDocId === fiche.id;
 
                 return (
-                  <tr key={fiche.id} className="hover:bg-cordel-bg/40 transition-colors">
+                  <tr
+                    key={fiche.id}
+                    className={
+                      isHidden
+                        ? 'bg-[var(--color-cordel-ocre,#c05621)]/5 hover:bg-[var(--color-cordel-ocre,#c05621)]/10 transition-colors'
+                        : 'hover:bg-cordel-bg/40 transition-colors'
+                    }
+                  >
                     <td className="px-3 py-2 font-bold text-encre-noire flex items-center gap-2">
                       <span className="text-sm">📖</span>
                       <button
@@ -109,6 +131,15 @@ export default function CultureFichesTable({
                       >
                         {fiche.titre || t('pedagogy.progress.ficheSansTitre')}
                       </button>
+                      {isHidden && (
+                        <span
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-[var(--color-cordel-ocre,#c05621)]/50 bg-[var(--color-cordel-ocre,#c05621)]/15 text-[var(--color-cordel-ocre,#c05621)] text-[8.5px] font-black uppercase tracking-wider shrink-0"
+                          title={t('studioVaralUi.bookletHiddenTitle')}
+                        >
+                          <span>🙈</span>
+                          <span>{t('studioVaralUi.bookletHiddenBadge')}</span>
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
                       <span className="theme-stamp-badge theme-stamp-badge-wood text-[8.5px] tracking-wider border-dashed">
@@ -124,6 +155,22 @@ export default function CultureFichesTable({
                       >{t('documents.btnConsult')}</button>
                       {canWrite && (
                         <>
+                          {onToggleHiddenDoc && (
+                            <button
+                              type="button"
+                              disabled={isToggling}
+                              onClick={() => handleQuickToggleHidden(fiche)}
+                              className={`px-2 py-0.5 text-[9px] font-black uppercase rounded border shadow-2xs transition-all cursor-pointer disabled:opacity-50 ${
+                                isHidden
+                                  ? 'bg-[var(--color-cordel-vert,#2d6a4f)]/15 text-[var(--color-cordel-vert,#2d6a4f)] border-[var(--color-cordel-vert,#2d6a4f)] hover:bg-[var(--color-cordel-vert,#2d6a4f)]/25'
+                                  : 'bg-[var(--color-cordel-ocre,#c05621)]/15 text-[var(--color-cordel-ocre,#c05621)] border-[var(--color-cordel-ocre,#c05621)] hover:bg-[var(--color-cordel-ocre,#c05621)]/25'
+                              }`}
+                              title={isHidden ? t('studioVaralUi.docStatusShowTitle') : t('studioVaralUi.docStatusHideTitle')}
+                              aria-label={isHidden ? t('studioVaralUi.docStatusShowBtn') : t('studioVaralUi.docStatusHideBtn')}
+                            >
+                              {isToggling ? '⏳' : (isHidden ? '👁️' : '🙈')}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => onEditDoc && onEditDoc(fiche)}

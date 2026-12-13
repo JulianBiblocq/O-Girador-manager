@@ -26,6 +26,12 @@ import {
   resolveCultureTheme,
   filterCultureDocsByTheme
 } from '../src/utils/varalCultureThemeUtils.js';
+import {
+  DEFAULT_VARAL_CATEGORIES,
+  resolveVaralDocCategoryId,
+  isVaralDocVisibleForView
+} from '../src/utils/varalClassificationUtils.js';
+import { normalizeVaralCategoryId } from '../src/utils/documentCategories.js';
 
 const ROOT = process.cwd();
 const readSrc = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -250,6 +256,65 @@ test('2.2 Varal Culture : un filtre thématique à 0 résultat sur une corde non
   assert.ok(ropeSrc.includes('const isFilteredEmpty = totalRawDocs > 0 && displayDocList.length === 0;'), 'État dédié pour filtre à 0 résultat');
   assert.ok(ropeSrc.includes("t('studioVaralUi.emptyThemeFilterNotice')") && ropeSrc.includes("t('studioVaralUi.seeAllCultureSheetsBtn')"), 'Encart Cordel léger + bouton Voir toutes les fiches requis');
   assert.ok(ropeSrc.includes("setCultureFilter('all')"), 'Le bouton Voir toutes les fiches doit réinitialiser cultureFilter sur all');
+});
+
+test('2.3 Varal Culture : copie exacte des champs bruts de Ulx8yV6hqS3hGy2kgVUe (classifieur de corde, règle isHidden hors gestion vs visible sous nations_mestres, 0 sous musique, libellés CultureFichesTable)', () => {
+  const rawHiddenNationDoc = {
+    id: 'Ulx8yV6hqS3hGy2kgVUe',
+    titre: 'Maracatu Nação Estrela Brilhante do Recife',
+    categorie: 'Culture',
+    categoryId: 'Culture',
+    type: 'culture_fiche',
+    categorieFiche: 'Nations & Mestres',
+    nacao: '',
+    iconeStamp: 'axe-default',
+    isArchived: false,
+    isHidden: true,
+    order: 0,
+    dateAjout: '2026-12-13T21:00:35.428Z'
+  };
+
+  // Classifieur de corde Varal : rattachement Culture garanti (avec ou sans categoryId/categorie)
+  assert.equal(resolveVaralDocCategoryId(rawHiddenNationDoc, DEFAULT_VARAL_CATEGORIES, normalizeVaralCategoryId), 'Culture');
+  assert.equal(
+    resolveVaralDocCategoryId({ ...rawHiddenNationDoc, categoryId: undefined }, DEFAULT_VARAL_CATEGORIES, normalizeVaralCategoryId),
+    'Culture'
+  );
+  assert.equal(
+    resolveVaralDocCategoryId({ ...rawHiddenNationDoc, categoryId: undefined, categorie: undefined }, [], normalizeVaralCategoryId),
+    'Culture'
+  );
+
+  // Contrat de visibilité Accueil vs Pôle Pédagogie (canSeeHidden préservé intact)
+  assert.equal(isVaralDocVisibleForView(rawHiddenNationDoc, { isAuthorized: true, poleId: null }), false);
+  assert.equal(isVaralDocVisibleForView(rawHiddenNationDoc, { isAuthorized: true, poleId: 'accueil' }), false);
+  assert.equal(isVaralDocVisibleForView(rawHiddenNationDoc, { isAuthorized: false, poleId: 'pedagogie' }), false);
+  assert.equal(isVaralDocVisibleForView(rawHiddenNationDoc, { isAuthorized: true, poleId: 'pedagogie' }), true);
+
+  const publishedNationDoc = { ...rawHiddenNationDoc, isHidden: false };
+  assert.equal(isVaralDocVisibleForView(publishedNationDoc, { isAuthorized: false, poleId: null }), true);
+  assert.equal(isVaralDocVisibleForView(publishedNationDoc, { isAuthorized: true, poleId: null }), true);
+
+  // Filtrage thématique Nations et Mestres (1) vs Musique (0)
+  assert.equal(filterCultureDocsByTheme([rawHiddenNationDoc], 'nations_mestres').length, 1);
+  assert.equal(filterCultureDocsByTheme([rawHiddenNationDoc], 'musique').length, 0);
+  assert.equal(filterCultureDocsByTheme([publishedNationDoc], 'nations_mestres').length, 1);
+  assert.equal(filterCultureDocsByTheme([publishedNationDoc], 'musique').length, 0);
+
+  // Vérification des 2 libellés nettoyés (FR & PT-BR, clés principales + miroirs) et badge/toggle CultureFichesTable
+  assert.equal(fr.documents.tableBCultureSubtitle, 'Histoire, traditions, nations et figures');
+  assert.equal(pt.documents.tableBCultureSubtitle, 'História, tradições, nações e figuras');
+  assert.equal(fr.documents.catMusiqueNacoes, 'Musique & Styles');
+  assert.equal(pt.documents.catMusiqueNacoes, 'Música e Estilos');
+  assert.equal(fr.pedagogy.cards.histoireTraditionsFiguresEtFolklore, 'Histoire, traditions, nations et figures');
+  assert.equal(pt.pedagogy.cards.histoireTraditionsFiguresEtFolklore, 'História, tradições, nações e figuras');
+  assert.equal(fr.pedagogy.progress.musiqueNacoes, '🎵 Musique & Styles');
+  assert.equal(pt.pedagogy.progress.musiqueNacoes, '🎵 Música e Estilos');
+  assert.equal(/folklore|folclore/i.test(fr.documents.tableBCultureSubtitle + pt.documents.tableBCultureSubtitle), false);
+
+  const cultureTableSrc = readSrc('src/components/pedagogy/CultureFichesTable.jsx');
+  assert.ok(cultureTableSrc.includes("t('studioVaralUi.bookletHiddenBadge')"), 'CultureFichesTable doit afficher le badge Masqué / Oculto');
+  assert.ok(cultureTableSrc.includes('onToggleHiddenDoc'), 'CultureFichesTable doit exposer la bascule rapide isHidden');
 });
 
 // 3. UX Configuration propre & Zéro-Jargon

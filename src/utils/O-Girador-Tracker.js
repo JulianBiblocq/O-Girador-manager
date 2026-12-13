@@ -157,6 +157,7 @@ class OGiradorTracker {
   }
 
   async _sendPayload(payload, awaitResponse = false) {
+    if (isDemoMode()) return { ok: true, demo: true };
     if (!API_URL) return;
     try {
       const headers = {

@@ -133,6 +133,43 @@ export function simulateDemoCallable(functionName, payload = {}) {
     case 'manageAssociationConfig':
       return simulateDemoAssociationConfig(payload);
 
+    case 'createStripePortalSession':
+      return {
+        ok: true,
+        demo: true,
+        url: '#demo-stripe-portal',
+        message: 'Portail de facturation simulé localement (Mode Démo).'
+      };
+
+    case 'provisionFramaspaceEventFolders':
+      return {
+        success: true,
+        ok: true,
+        demo: true,
+        albumPhotosUrl: '#demo-album-framaspace',
+        lienDepotMedias: '#demo-depot-framaspace',
+        folderPath: `/demo/evenements/${payload?.eventId || 'evt'}`
+      };
+
+    case 'getFramaspaceAlbumMedia':
+      return {
+        success: true,
+        ok: true,
+        demo: true,
+        items: [],
+        media: []
+      };
+
+    case 'processAndPublishPupitreVideo':
+      return {
+        success: true,
+        ok: true,
+        demo: true,
+        videoUrl: '/brandings/logo-nachuva-girador.svg',
+        thumbnailUrl: '/brandings/logo-nachuva-girador.svg',
+        durationSec: 12
+      };
+
     case 'sendContractEmail':
     case 'syncNewsletterSubscribersToBrevo':
     case 'triggerRelancesManual':

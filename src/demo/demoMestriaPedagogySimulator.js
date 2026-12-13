@@ -1,12 +1,14 @@
 /**
  * Simulateur local (Mode Démo) de la callable `manageMestriaPedagogy` (Lot 7.2).
  * Reproduit le cloisonnement RBAC `mestre` vs `pedagogie`, le blocage sas,
- * l'étanchéité multi-tenant `mestre_signals` et les mutations locales sans réseau.
+ * la persistance réelle en session de `member_save_parcours` et `member_save_aisance`
+ * ainsi que l'étanchéité multi-tenant `mestre_signals` sans aucun appel réseau.
  */
 
 import {
   getDemoDoc,
   setDemoDoc,
+  updateDemoDoc,
   getDemoAuthUser,
   getDemoProfileData
 } from './demoManager.js';
@@ -34,6 +36,64 @@ const MEMBER_ACTIONS = new Set([
   'member_request_revision', 'member_save_parcours', 'member_save_aisance'
 ]);
 
+/** Persiste en session Démo les actions personnelles d'un élève actif (hors sas). */
+function handleDemoMemberPedagogyAction(action, payload, groupId, callerUid) {
+  const parcoursPath = `users/${callerUid}/parcours`;
+
+  if (action === 'member_request_revision') {
+    const prev = getDemoDoc(parcoursPath, groupId) || {};
+    setDemoDoc(parcoursPath, groupId, {
+      userId: callerUid,
+      groupId,
+      revisionsDemandees: {
+        ...(prev.revisionsDemandees || {}),
+        [payload.pieceId]: payload.requested !== false
+      }
+    }, { merge: true });
+    return { ok: true, demo: true, action, userId: callerUid };
+  }
+
+  if (action === 'member_save_parcours') {
+    const prev = getDemoDoc(parcoursPath, groupId) || {};
+    const patch = { userId: callerUid, groupId, updatedAt: new Date().toISOString() };
+    if (payload.evaluations && typeof payload.evaluations === 'object') {
+      patch.evaluations = { ...(prev.evaluations || {}), ...payload.evaluations };
+    }
+    if (payload.piecesProgress && typeof payload.piecesProgress === 'object') {
+      patch.piecesProgress = { ...(prev.piecesProgress || {}), ...payload.piecesProgress };
+    }
+    setDemoDoc(parcoursPath, groupId, patch, { merge: true });
+
+    if (Array.isArray(payload.quizHistoryEntries) && payload.quizHistoryEntries.length > 0) {
+      const userDoc = getDemoDoc('users', callerUid) || {};
+      const nextHistory = [...(userDoc.quizHistory || []), ...payload.quizHistoryEntries];
+      updateDemoDoc('users', callerUid, { quizHistory: nextHistory });
+    }
+    if (payload.spacedRepetitionPatch && typeof payload.spacedRepetitionPatch === 'object') {
+      setDemoDoc(`users/${callerUid}/spaced_repetition`, groupId, payload.spacedRepetitionPatch, { merge: true });
+    }
+    return { ok: true, demo: true, action, userId: callerUid, saved: true };
+  }
+
+  if (action === 'member_save_aisance') {
+    const docId = String(payload.aisanceDocId || '').trim();
+    if (!docId) {
+      throw makeDemoError('invalid-argument', 'Identifiant aisanceDocId manquant (Mode Démo).');
+    }
+    const aisancePath = `users/${callerUid}/aisance`;
+    const patch = {
+      ...(payload.dataPatch || {}),
+      userId: callerUid,
+      groupId: normalizeLot6Token(groupId),
+      lastUpdated: Date.now()
+    };
+    setDemoDoc(aisancePath, docId, patch, { merge: true });
+    return { ok: true, demo: true, action, userId: callerUid, aisanceDocId: docId, saved: true };
+  }
+
+  return { ok: true, demo: true, action, userId: callerUid };
+}
+
 /** Point d'entrée Mode Démo de `manageMestriaPedagogy` (branché dans `functionsDemoAdapter.js`). */
 export function simulateDemoMestriaPedagogy(payload = {}) {
   const action = String(payload?.action || '').trim();
@@ -51,14 +111,7 @@ export function simulateDemoMestriaPedagogy(payload = {}) {
   }
 
   if (MEMBER_ACTIONS.has(action)) {
-    if (action === 'member_request_revision') {
-      const pPath = `users/${callerUid}/parcours`;
-      const prev = getDemoDoc(pPath, groupId) || {};
-      setDemoDoc(pPath, groupId, {
-        revisionsDemandees: { ...(prev.revisionsDemandees || {}), [payload.pieceId]: payload.requested !== false }
-      }, { merge: true });
-    }
-    return { ok: true, demo: true, action, userId: callerUid };
+    return handleDemoMemberPedagogyAction(action, payload, groupId, callerUid);
   }
 
   const assoc = groupId ? (getDemoDoc('associations', groupId) || {}) : {};

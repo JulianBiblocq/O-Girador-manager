@@ -40,7 +40,7 @@ export default function ViewSimulatorSelector() {
 
   // Visibilité conditionnelle stricte : Super-Admin ou Mestre réel uniquement
   const isAuthorized = Boolean(
-    realProfileData?.isSystemAdmin === true ||
+    realProfileData?.isSystemAdmin === true || realProfileData?.isMestre === true ||
     (realProfileData?.role || '').toLowerCase() === 'super-admin' ||
     (realProfileData?.role || '').toLowerCase() === 'mestre'
   );

@@ -5,6 +5,7 @@
  */
 import { SCAN_MODELS, getScanApiKey, compressImageForScan } from './toadaManuscriptScannerService.js';
 import { decodeChantTab4EBlockForOrganizador, isTripletBeatMarkerText, parseVocalBeatDigit } from './vocalTab4EDecoder.js';
+import { isDemoMode } from '../demo/demoManager.js';
 
 export function underlineFirstSyllableLetter(syl = '') {
   const chars = Array.from(syl), idx = chars.findIndex((c) => /[\p{L}\p{N}]/u.test(c));
@@ -138,6 +139,17 @@ export function convertScannedVocalBatchToOrganizador(scanResult) {
 }
 
 export async function scanVocalPaperMultiPhotos(photoDataUrls = [], options = {}) {
+  if (isDemoMode()) {
+    const rawLine = '*[1]Ê maré [2]cheia [3]na Ria [4]do Norte*';
+    return {
+      success: true,
+      demo: true,
+      rawTxtCode: rawLine,
+      parolesOriginales: '<p><strong><u>Ê</u> <u>ma</u><u>ré</u> <u>chei</u><u>a</u> <u>na</u> <u>Ri</u><u>a</u> <u>do</u> <u>Nor</u><u>te</u></strong></p>',
+      lines: [rawLine],
+      scanResult: { patterns: [], sequenceColumns: [] }
+    };
+  }
   const apiKey = options.apiKey || getScanApiKey();
   if (!apiKey) return { success: false, error: "Clé d'accès requise pour la lecture optique", needsApiKey: true };
   const refBlock = options.referenceLyrics?.trim() ? `\nTEXTE OFFICIEL :\n"""\n${options.referenceLyrics.trim()}\n"""\n« Utilise obligatoirement les mots et syllabes du texte officiel fourni pour identifier chaque syllabe manuscrite, tout en respectant à 100 % les cases de temps/subdivisions où elles sont inscrites sur la grille. »` : '';

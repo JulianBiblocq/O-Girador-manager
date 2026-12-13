@@ -2,6 +2,7 @@ import React from 'react';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import { translateStandalone } from '../utils/standaloneI18n';
+import { isDemoMode } from '../demo/demoManager';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -36,6 +37,7 @@ export default class ErrorBoundary extends React.Component {
   }
 
   sendTelemetry = (errorType, error, errorInfo = null) => {
+    if (isDemoMode()) return;
     try {
       const payload = {
         collectionType: 'crash',

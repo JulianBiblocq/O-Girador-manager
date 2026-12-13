@@ -165,3 +165,63 @@ export const resolveInitialDocumentCategory = ({
   return match ? match.id : (documentToEdit.categoryId || documentToEdit.categorie || fallbackCategory);
 };
 
+/**
+ * Résout l'identifiant canonique de la corde Varal sur laquelle suspendre un document.
+ * Garantit le rattachement à `'Culture'` pour toute fiche culturelle (`type === 'culture_fiche'`
+ * ou `categorie === 'Culture'`), même si `categoryId` est absent, ainsi que les fusions
+ * historiques (`Administratif` → `ComptesRendus`, `Costumerie` → `TutosFabrication`).
+ */
+export const resolveVaralDocCategoryId = (docItem, allVaralCategories = [], normalizeCategoryId = null) => {
+  if (!docItem || typeof docItem !== 'object') return 'Autre';
+  const rawCat = docItem.categoryId || docItem.categorie || '';
+  let catId;
+
+  if (typeof rawCat === 'string' && rawCat.startsWith('projet_')) {
+    catId = rawCat;
+  } else {
+    const normCat = typeof normalizeCategoryId === 'function'
+      ? normalizeCategoryId(rawCat)
+      : String(rawCat || '').trim();
+    if (normCat === 'TutorielsVideo') {
+      catId = 'TutorielsVideo';
+    } else {
+      const catObj = (docItem.categoryId && allVaralCategories.find((c) => c.id === docItem.categoryId))
+        || (docItem.categorie && allVaralCategories.find((c) => c.nom === docItem.categorie))
+        || (docItem.categorie && allVaralCategories.find((c) => c.id === docItem.categorie));
+      if (catObj) {
+        catId = catObj.id;
+      } else if (
+        normCat === 'Culture' ||
+        String(rawCat || '').trim().toLowerCase() === 'culture' ||
+        docItem.type === 'culture_fiche' ||
+        docItem.typeDoc === 'culture_fiche'
+      ) {
+        catId = 'Culture';
+      } else {
+        catId = 'Autre';
+      }
+    }
+  }
+
+  if (catId === 'Administratif') {
+    return 'ComptesRendus';
+  }
+  if (catId === 'Costumerie' || catId === 'TutosCostumes' || catId === 'PatronsCostumes') {
+    return 'TutosFabrication';
+  }
+  return catId;
+};
+
+/**
+ * Détermine si un document doit être visible dans la vue courante du Varal.
+ * Préserve strictement la règle d'Accueil : hors pôle métier (`poleId` nul ou `'accueil'`),
+ * un document marqué `isHidden: true` reste masqué pour tous les profils, y compris les encadrants.
+ */
+export const isVaralDocVisibleForView = (docItem, { isAuthorized = false, poleId = null } = {}) => {
+  if (!docItem) return false;
+  const isManagementView = Boolean(poleId && poleId !== 'accueil');
+  const canSeeHidden = Boolean(isAuthorized) && isManagementView;
+  return !docItem.isHidden || canSeeHidden;
+};
+
+

@@ -3,6 +3,8 @@ import CordelButton from './CordelButton';
 import { XiloClose, XiloFeedback } from './XiloIcons';
 import useModalEscape from '../hooks/useModalEscape';
 import { useTranslation } from './LanguageContext';
+import { isDemoMode } from '../demo/demoManager';
+import { submitFeedbackTicket } from '../utils/feedbackSubmitService';
 
 export default function FeedbackModal({ isOpen, onClose, profileData, associationName }) {
   const { t } = useTranslation();
@@ -37,55 +39,15 @@ export default function FeedbackModal({ isOpen, onClose, profileData, associatio
     setIsSubmitting(true);
     setErrorMsg(null);
 
-    const payload = {
-      type,
-      subject: subject.trim(),
-      description: description.trim(),
-      userId: profileData?.uid || 'N/A',
-      context: {
-        groupId: profileData?.groupId || 'N/A',
-        associationName: associationName || 'N/A',
-        userRole: profileData?.role || 'N/A',
-        userEmail: profileData?.email || 'N/A',
-        userId: profileData?.uid || 'N/A',
-        pageUrl: window.location.href,
-        appVersion: import.meta.env.VITE_APP_VERSION || 'N/A',
-        userAgent: navigator.userAgent
-      },
-      timestamp: new Date().toISOString()
-    };
-
     try {
-      const hubUrl = import.meta.env.VITE_OGIRADOR_HUB_URL;
-      const apiKey = import.meta.env.VITE_OGIRADOR_HUB_API_KEY || '';
-      
-      if (!hubUrl) {
-        throw new Error("L'URL du Hub n'est pas configurée.");
+      if (isDemoMode()) {
+        setSuccess(true);
+        setTimeout(() => onClose(), 1800);
+        return;
       }
-
-      const response = await fetch(hubUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': apiKey
-        },
-        body: JSON.stringify({
-          collectionType: 'ticket',
-          data: {
-            ...payload,
-            appSource: 'organizador'
-          }
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error('Hub API request failed');
-      }
-      
+      await submitFeedbackTicket({ type, subject, description, profileData, associationName });
       setSuccess(true);
-      setTimeout(() => {
-        onClose();
-      }, 3000);
+      setTimeout(() => onClose(), 3000);
     } catch (err) {
       console.error("Erreur Feedback :", err);
       setErrorMsg("L'envoi a échoué. Veuillez réessayer plus tard.");

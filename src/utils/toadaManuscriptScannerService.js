@@ -3,6 +3,8 @@
  * Cascade multi-modèles (gemini-2.5-flash -> gemini-2.0-flash -> gemini-2.0-flash-lite).
  */
 
+import { isDemoMode } from '../demo/demoManager.js';
+
 export const SCAN_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
 const STORAGE_KEY = 'girador_gemini_api_key';
 
@@ -66,6 +68,14 @@ export function extractVaralLyricsFromScanned(scannedText = '') {
 }
 
 export async function scanManuscriptSheet(imageInput, options = {}) {
+  if (isDemoMode()) {
+    return {
+      success: true,
+      demo: true,
+      model: 'demo-local-simulator',
+      text: '*[1]Ê maré [2]cheia [3]na Ria [4]do Norte*\n[1]Baque vi[2]rado [3]faz o mar [4]cantar'
+    };
+  }
   const apiKey = options.apiKey || getScanApiKey();
   if (!apiKey) return { success: false, error: "Clé d'accès requise pour la lecture optique", needsApiKey: true };
 

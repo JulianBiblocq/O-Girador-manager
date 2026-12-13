@@ -27,7 +27,9 @@ import {
   hasReportTag,
   isReportDoc,
   isAdministrativeDoc,
-  getDocType
+  getDocType,
+  resolveVaralDocCategoryId,
+  isVaralDocVisibleForView
 } from '../utils/varalClassificationUtils';
 import { resolveWeeklyCultureDocId } from '../utils/weeklyCultureDocUtils';
 import {
@@ -371,30 +373,7 @@ export default function useVaralData({
     const allDocs = [...documents];
 
     allDocs.forEach((docItem) => {
-      const rawCat = docItem.categoryId || docItem.categorie || '';
-      let catId;
-
-      if (rawCat.startsWith('projet_')) {
-        catId = rawCat;
-      } else {
-        const normCat = normalizeVaralCategoryId(rawCat);
-        if (normCat === 'TutorielsVideo') {
-          catId = 'TutorielsVideo';
-        } else {
-          // Recherche de la catégorie correspondante par priorité : categoryId d'abord, puis nom, puis id
-          const catObj = (docItem.categoryId && allVaralCategories.find(c => c.id === docItem.categoryId))
-            || (docItem.categorie && allVaralCategories.find(c => c.nom === docItem.categorie))
-            || (docItem.categorie && allVaralCategories.find(c => c.id === docItem.categorie));
-          catId = catObj ? catObj.id : 'Autre';
-        }
-      }
-
-      // Fusion des cordes cibles : Administratif rejoint ComptesRendus, Costumerie rejoint TutosFabrication
-      if (catId === 'Administratif') {
-        catId = 'ComptesRendus';
-      } else if (catId === 'Costumerie' || catId === 'TutosCostumes' || catId === 'PatronsCostumes') {
-        catId = 'TutosFabrication';
-      }
+      const catId = resolveVaralDocCategoryId(docItem, allVaralCategories, normalizeVaralCategoryId);
 
       // Règle d'audience et de confidentialité (Huis clos / Demi-huis clos / CA vs Publique)
       if (!canAccessReunionOrDocItem(docItem)) {
@@ -402,7 +381,7 @@ export default function useVaralData({
       }
 
       // Si le document est visible OU si l'utilisateur possède les droits de gestion dans un pôle métier
-      if (!docItem.isHidden || canSeeHidden) {
+      if (isVaralDocVisibleForView(docItem, { isAuthorized, poleId })) {
         if (!groups[catId]) {
           groups[catId] = [];
         }
@@ -600,7 +579,7 @@ export default function useVaralData({
     });
 
     return groups;
-  }, [documents, instrumentModels, allVaralCategories, eventsWithMedia, reunions, canSeeHidden, canAccessReunionOrDocItem]);
+  }, [documents, instrumentModels, allVaralCategories, eventsWithMedia, reunions, isAuthorized, poleId, canSeeHidden, canAccessReunionOrDocItem]);
 
   const accessibleDocuments = useMemo(
     () => documents.filter((d) => canAccessReunionOrDocItem(d)),

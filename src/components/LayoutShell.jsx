@@ -145,10 +145,10 @@ function AuthenticatedLayoutShell({
   const currentProfile = isSimulating && simulatedProfile ? simulatedProfile : profileData;
   const effectiveBreakGlassActive = isSimulating ? false : breakGlassActive;
   const realIsSuperAdmin = isSystemSuperAdminIdentity(profileData);
-  const realIsSystemOrSuperAdminOrMestre = realIsSuperAdmin || (profileData?.role || '').toLowerCase() === 'mestre';
+  const realIsSystemOrSuperAdminOrMestre = realIsSuperAdmin || (profileData?.role || '').toLowerCase() === 'mestre' || profileData?.isMestre === true;
   const canUseViewSimulator = realIsSystemOrSuperAdminOrMestre || isSimulating;
   const isSuperAdmin = Boolean(!isSimulating && realIsSuperAdmin);
-  const isSystemOrSuperAdminOrMestre = isSuperAdmin || (currentProfile?.role || '').toLowerCase() === 'mestre';
+  const isSystemOrSuperAdminOrMestre = isSuperAdmin || (currentProfile?.role || '').toLowerCase() === 'mestre' || currentProfile?.isMestre === true;
   const isPresenceEnabled = activerPresenceEnLigne !== false;
   const currentUserId = currentProfile?.uid || currentProfile?.id;
   const currentGroupId = currentProfile?.groupId || associationData?.groupId || associationData?.id || null;

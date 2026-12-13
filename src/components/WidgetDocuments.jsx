@@ -117,6 +117,7 @@ function VaralWidgetContent({
     handleDelete,
     handleMoveLeft,
     handleMoveRight,
+    handleToggleHidden,
     handleSetDocStatus,
     handleTogglePinWeeklyCultureDoc,
     isManagementView,
@@ -280,9 +281,10 @@ function VaralWidgetContent({
     }
   };
 
-  // Dépôt contextuel sur une corde ciblée
+  // Dépôt contextuel sur une corde ciblée (ou global si cat === null)
   const handleOpenAddForCategory = (cat) => {
     setSelectedCategoryForAdd(cat);
+    setInitialSharedData(null);
     setDocumentToEdit(null);
     setIsAdding(true);
   };
@@ -307,12 +309,7 @@ function VaralWidgetContent({
         hiddenCordsCount={hiddenCordsCount}
         showHiddenCords={showHiddenCords}
         onToggleHiddenCords={() => setShowHiddenCords((prev) => !prev)}
-        onOpenGlobalAdd={() => {
-          setSelectedCategoryForAdd(null);
-          setInitialSharedData(null);
-          setDocumentToEdit(null);
-          setIsAdding(true);
-        }}
+        onOpenGlobalAdd={() => handleOpenAddForCategory(null)}
         uploadBtnLabel={t('widgetDocuments.uploadBtn')}
       />
 
@@ -362,6 +359,7 @@ function VaralWidgetContent({
               onSelectDoc={handleSelectDoc}
               onEditDoc={setDocumentToEdit}
               onDeleteDoc={handleDelete}
+              onToggleHiddenDoc={handleToggleHidden}
               onToggleViewMode={() => setWorkshopViewMode('rope')}
             />
           ) : poleId === 'lutherie' ? (
@@ -373,6 +371,7 @@ function VaralWidgetContent({
               onSelectDoc={handleSelectDoc}
               onEditDoc={setDocumentToEdit}
               onDeleteDoc={handleDelete}
+              onToggleHiddenDoc={handleToggleHidden}
               onToggleViewMode={() => setWorkshopViewMode('rope')}
             />
           ) : poleId === 'costumerie' ? (
@@ -384,6 +383,7 @@ function VaralWidgetContent({
               onSelectDoc={handleSelectDoc}
               onEditDoc={setDocumentToEdit}
               onDeleteDoc={handleDelete}
+              onToggleHiddenDoc={handleToggleHidden}
               onToggleViewMode={() => setWorkshopViewMode('rope')}
             />
           ) : (
@@ -391,11 +391,7 @@ function VaralWidgetContent({
               documents={Object.values(groupedDocs).flat()}
               categories={displayedCategories}
               canWrite={activeCanWrite || isAuthorized}
-              onOpenAdd={() => {
-                setSelectedCategoryForAdd(displayedCategories[0] || null);
-                setDocumentToEdit(null);
-                setIsAdding(true);
-              }}
+              onOpenAdd={() => handleOpenAddForCategory(displayedCategories[0] || null)}
               onEditDoc={setDocumentToEdit}
               onDeleteDoc={handleDelete}
               onSelectDoc={handleSelectDoc}
