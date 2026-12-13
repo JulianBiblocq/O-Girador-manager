@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import { isBlockedByOnboardingSas } from '../utils/mestriaPedagogyAccessUtils';
 import { subscribeGroupTrainings, subscribeUserAisance } from '../services/aisanceService';
 import { buildResolutionDictionaries, resolvePieceLiveTechnicalData } from '../utils/repertoireMatcher';
 import { useDancadorChoreographies } from './useDancadorData';
@@ -22,25 +24,27 @@ export function useCarnetAisanceData({
 }) {
   const groupId = profileData?.groupId;
   const userId = profileData?.uid || profileData?.id;
+  const isSasBlocked = isBlockedByOnboardingSas(profileData);
+  const hasAuthUid = Boolean(userId || auth?.currentUser?.uid) || isDemoMode();
 
   const [groupTrainings, setGroupTrainings] = useState([]);
   const [userAisanceMap, setUserAisanceMap] = useState({});
   const [piecesProgress, setPiecesProgress] = useState({});
   const [promoToast, setPromoToast] = useState(null);
-  const { choreographies } = useDancadorChoreographies(groupId);
+  const { choreographies } = useDancadorChoreographies(hasAuthUid && !isSasBlocked ? groupId : null);
 
   useEffect(() => {
-    if (!groupId) return undefined;
+    if (!groupId || !hasAuthUid || isSasBlocked) return undefined;
     return subscribeGroupTrainings(groupId, setGroupTrainings);
-  }, [groupId]);
+  }, [groupId, hasAuthUid, isSasBlocked]);
 
   useEffect(() => {
-    if (!userId) return undefined;
+    if (!userId || !hasAuthUid || isSasBlocked) return undefined;
     return subscribeUserAisance(userId, setUserAisanceMap);
-  }, [userId]);
+  }, [userId, hasAuthUid, isSasBlocked]);
 
   useEffect(() => {
-    if (!userId || !groupId) return undefined;
+    if (!userId || !groupId || !hasAuthUid || isSasBlocked) return undefined;
     const parcoursRef = doc(db, 'users', userId, 'parcours', groupId);
     return onSnapshot(
       parcoursRef,
@@ -51,7 +55,7 @@ export function useCarnetAisanceData({
       },
       () => {}
     );
-  }, [userId, groupId]);
+  }, [userId, groupId, hasAuthUid, isSasBlocked]);
 
   const resolvedPieces = useMemo(() => {
     const dicts = buildResolutionDictionaries({
@@ -71,18 +75,20 @@ export function useCarnetAisanceData({
   }, [repertoire, rhythms, songs, educationalSheets, choreographies]);
 
   const handleSelectComfort = useCallback(async (pieceId, level) => {
+    if (isSasBlocked) return;
     if (handleSetEvaluation) handleSetEvaluation(pieceId, level);
     await savePieceComfortAndVocal({ db, userId, groupId, pieceId, confort: level });
-  }, [handleSetEvaluation, userId, groupId]);
+  }, [handleSetEvaluation, userId, groupId, isSasBlocked]);
 
   const handleSelectVocalStage = useCallback(async (pieceId, stage) => {
+    if (isSasBlocked) return;
     const normalized = normalizeVocalStage(stage);
     setPiecesProgress((prev) => ({
       ...prev,
       [pieceId]: { ...(prev[pieceId] || {}), vocalStage: normalized }
     }));
     await savePieceComfortAndVocal({ db, userId, groupId, pieceId, vocalStage: normalized });
-  }, [userId, groupId]);
+  }, [userId, groupId, isSasBlocked]);
 
   const handleComfortPromoted = useCallback((newComfort) => {
     const msg = newComfort === 'alaise'

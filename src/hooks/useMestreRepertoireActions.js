@@ -1,7 +1,10 @@
 // Hook isolant les mutations Firestore, la détection des presets non liés et les toasts de Mestria > Répertoire.
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import { collection, doc, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import {
+  toggleRepertoireEleves,
+  saveRepertoirePiece,
+  deleteRepertoirePiece
+} from '../services/mestriaPedagogyService';
 import useConfirm from './useConfirm';
 import { findMatchingPreset } from '../utils/repertoireMatcher';
 import { extractPieceDisplayTitle } from '../utils/repertoirePreviewHelpers';
@@ -50,9 +53,7 @@ export function useMestreRepertoireActions({
     setTogglingRepertoire(true);
     try {
       const nextValue = !isRepertoireOpen;
-      await updateDoc(doc(db, 'associations', groupId), {
-        'features.repertoireEleves': nextValue
-      });
+      await toggleRepertoireEleves({ groupId, enabled: nextValue });
       showToast(
         nextValue
           ? t('mestre.repertoire.toastRepertoireOpened')
@@ -76,10 +77,11 @@ export function useMestreRepertoireActions({
         preset,
         t('repertoire.untitledPiece')
       );
-      const docRef = await addDoc(collection(db, 'associations', groupId, 'repertoire'), payload);
-      if (onSelectPiece) onSelectPiece(docRef.id);
+      const res = await saveRepertoirePiece({ groupId, pieceData: payload });
+      const createdId = res?.id || null;
+      if (onSelectPiece && createdId) onSelectPiece(createdId);
       showToast(t('mestre.repertoire.toastPieceImported', { title }));
-      return docRef.id;
+      return createdId;
     } catch (err) {
       console.error("Erreur lors de l'importation du preset :", err);
       showToast(t('mestre.repertoire.errImportPiece'));
@@ -101,7 +103,7 @@ export function useMestreRepertoireActions({
         return;
       }
       const updateData = buildSequencerSyncPayload(piece, match);
-      await updateDoc(doc(db, 'associations', groupId, 'repertoire', piece.id), updateData);
+      await saveRepertoirePiece({ groupId, pieceId: piece.id, pieceData: updateData });
       showToast(t('mestre.repertoire.toastPieceSynced', { title }));
     } catch (err) {
       console.error('Erreur synchronisation Sequenciador :', err);
@@ -125,7 +127,7 @@ export function useMestreRepertoireActions({
     try {
       const currentIdx = filteredPieces.findIndex((item) => item.id === piece.id);
       const neighbor = filteredPieces[currentIdx + 1] || filteredPieces[currentIdx - 1] || null;
-      await deleteDoc(doc(db, 'associations', groupId, 'repertoire', piece.id));
+      await deleteRepertoirePiece({ groupId, pieceId: piece.id });
       if (onSelectPiece) onSelectPiece(neighbor?.id || null);
       const title = extractPieceDisplayTitle(piece, t('repertoire.untitledPiece'));
       showToast(t('mestre.repertoire.toastPieceDeleted', { title }));

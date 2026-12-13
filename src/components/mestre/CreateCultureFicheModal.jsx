@@ -30,7 +30,7 @@ export default function CreateCultureFicheModal({
   const [titre, setTitre] = useState('');
   const [categorieFiche, setCategorieFiche] = useState('Histoire');
   const [videoUrl, setVideoUrl] = useState('');
-  const [sousTitre, setSousTitre] = useState('Origines & Histoire');
+  const [sousTitre, setSousTitre] = useState('');
   const [texte, setTexte] = useState('');
   const [anecdote, setAnecdote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -43,7 +43,7 @@ export default function CreateCultureFicheModal({
     setTitre(piece.titre || '');
     setCategorieFiche('Histoire');
     setVideoUrl(piece.activeVideoUrl || piece.videoUrl || (piece.videos && piece.videos[0]?.url) || piece.preset?.videoUrl || piece.preset?.youtubeUrl || '');
-    setSousTitre('Origines & Histoire');
+    setSousTitre(t('repertoireUi.cultureDefaultSubtitle'));
     setTexte(
       piece.activeHistoire ||
       piece.contexteHistorique ||
@@ -67,11 +67,11 @@ export default function CreateCultureFicheModal({
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
     if (!titre.trim()) {
-      setErrorMsg("Veuillez renseigner le titre de la fiche culture.");
+      setErrorMsg(t('repertoireUi.errCultureTitleRequired'));
       return;
     }
     if (!groupId) {
-      setErrorMsg("Identifiant de groupe manquant.");
+      setErrorMsg(t('repertoireUi.errGroupIdMissing'));
       return;
     }
 
@@ -94,8 +94,8 @@ export default function CreateCultureFicheModal({
         chapitres: [
           {
             id: `chap_${Date.now()}`,
-            sousTitre: (sousTitre || 'Origines & Histoire').trim(),
-            titre: (sousTitre || 'Origines & Histoire').trim(),
+            sousTitre: (sousTitre || t('repertoireUi.cultureDefaultSubtitle')).trim(),
+            titre: (sousTitre || t('repertoireUi.cultureDefaultSubtitle')).trim(),
             texte: (texte || '').trim(),
             contenu: (texte || '').trim()
           }
@@ -133,7 +133,7 @@ export default function CreateCultureFicheModal({
       onClose();
     } catch (err) {
       console.error("Erreur lors de la création de la fiche culture :", err);
-      setErrorMsg("Une erreur est survenue lors de la création de la fiche culture.");
+      setErrorMsg(t('repertoireUi.errCreateCultureFiche'));
     } finally {
       setIsSubmitting(false);
     }

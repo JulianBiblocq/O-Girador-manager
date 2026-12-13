@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { collection, getDocs, getDoc, doc, updateDoc, arrayUnion } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { programPieceInEvent } from '../../services/mestriaPedagogyService';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { useTranslation } from '../LanguageContext';
 import { upsertPieceInSetlist } from '../../utils/setlistItemNormalizer';
 import { extractPieceDisplayTitle } from '../../utils/repertoirePreviewHelpers';
+import { fetchUpcomingProgramEvents, resolveProgramEventTypeBadge } from './programPieceModalUtils';
 
 /**
  * Modale de programmation rapide d'un morceau du répertoire dans un événement futur.
@@ -42,45 +44,32 @@ export default function ProgramPieceModal({
 
   // Chargement des événements futurs éligibles (Répétitions, Prestations, Ateliers)
   useEffect(() => {
-    if (!isOpen || !groupId) return;
+    const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!isOpen || !groupId || !hasAuthUid) {
+      setEvents([]);
+      setLoadingEvents(false);
+      return;
+    }
 
-    const fetchFutureEvents = async () => {
+    const loadFutureEvents = async () => {
       setLoadingEvents(true);
       setErrorMsg(null);
       try {
-        const today = new Date().toISOString().split('T')[0];
-        const eventsRef = collection(db, 'events');
-        const snap = await getDocs(eventsRef);
-        const list = [];
-
-        snap.forEach((d) => {
-          const data = d.data();
-          // Filtrage temporel hybride (dateDebut ou date)
-          const rawDate = data.dateDebut || data.date || '';
-          const eventDate = rawDate.includes('T') ? rawDate.split('T')[0] : rawDate;
-
-          // On exclut les réunions administratives
-          if (data.groupId === groupId && eventDate >= today && data.type !== 'reunion') {
-            list.push({ id: d.id, ...data, computedDate: eventDate });
-          }
-        });
-
-        // Tri chronologique ascendant
-        list.sort((a, b) => (a.computedDate || '').localeCompare(b.computedDate || ''));
+        const list = await fetchUpcomingProgramEvents(db, groupId);
         setEvents(list);
         if (list.length > 0) {
           setSelectedEventId(list[0].id);
         }
       } catch (err) {
         console.error("Erreur lors de la récupération des événements futurs :", err);
-        setErrorMsg("Impossible de charger les événements de l'agenda.");
+        setErrorMsg(t('mestriaUi.programLoadEventsError'));
       } finally {
         setLoadingEvents(false);
       }
     };
 
-    fetchFutureEvents();
-  }, [isOpen, groupId]);
+    loadFutureEvents();
+  }, [isOpen, groupId, t]);
 
   if (!isOpen || !piece) return null;
 
@@ -88,7 +77,7 @@ export default function ProgramPieceModal({
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
     if (!selectedEventId) {
-      setErrorMsg("Veuillez sélectionner un événement de destination.");
+      setErrorMsg(t('mestriaUi.programSelectEventError'));
       return;
     }
 
@@ -96,47 +85,29 @@ export default function ProgramPieceModal({
     setErrorMsg(null);
 
     try {
-      const eventRef = doc(db, 'events', selectedEventId);
-      const eventSnap = await getDoc(eventRef);
-      const existingSetlist = Array.isArray(eventSnap.data()?.setlist) ? eventSnap.data().setlist : [];
+      const targetedEvent = events.find((ev) => ev.id === selectedEventId);
+      const existingSetlist = Array.isArray(targetedEvent?.setlist) ? targetedEvent.setlist : [];
       const { nextSetlist, alreadyPresent, item } = upsertPieceInSetlist(existingSetlist, piece, customNotes);
 
-      const updates = {
-        setlist: nextSetlist
-      };
-
-      // Si le morceau comprend une chorégraphie, on l'associe également à la section danse de l'événement
-      if (piece.dancadorChoreoId) {
-        updates.dancadorChoreoIds = arrayUnion(piece.dancadorChoreoId);
-      }
-
-      await updateDoc(eventRef, updates);
-
-      const targetedEvent = events.find((ev) => ev.id === selectedEventId);
+      await programPieceInEvent({
+        groupId,
+        eventId: selectedEventId,
+        nextSetlist,
+        dancadorChoreoId: piece.dancadorChoreoId || null
+      });
       if (onSuccess) {
         onSuccess(targetedEvent, item, { alreadyPresent });
       }
       onClose();
     } catch (err) {
       console.error("Erreur lors de l'injection dans le fil conducteur :", err);
-      setErrorMsg("Erreur lors de l'enregistrement dans l'événement.");
+      setErrorMsg(t('mestriaUi.programSaveError'));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const getTypeBadge = (type) => {
-    switch (type) {
-      case 'prestation':
-        return { label: 'Concert', bg: 'bg-amber-100 text-amber-900 border-amber-300' };
-      case 'repetition':
-        return { label: 'Répétition', bg: 'bg-emerald-100 text-emerald-900 border-emerald-300' };
-      case 'atelier':
-        return { label: 'Atelier', bg: 'bg-yellow-100 text-yellow-900 border-yellow-300' };
-      default:
-        return { label: type || 'Événement', bg: 'bg-stone-100 text-stone-800 border-stone-300' };
-    }
-  };
+  const getTypeBadge = (type) => resolveProgramEventTypeBadge(type, t);
 
   return (
     <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
@@ -165,7 +136,7 @@ export default function ProgramPieceModal({
               <span>{extractPieceDisplayTitle(piece, t('repertoire.untitledPiece'))}</span>
             </span>
             <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${piece.etatValidation === 'pret' ? 'bg-green-100 text-green-900 border-green-300' : 'bg-amber-100 text-amber-900 border-amber-300'}`}>
-              {piece.etatValidation === 'pret' ? '🟢 Prêt' : '🟡 En chantier'}
+              {piece.etatValidation === 'pret' ? `🟢 ${t('mestre.statusReady')}` : `🟡 ${t('mestre.repertoire.statusInPreparation')}`}
             </span>
           </div>
 
@@ -173,7 +144,11 @@ export default function ProgramPieceModal({
           <div className="flex items-center gap-1.5 flex-wrap pt-1 text-[9px] font-bold text-encre-noire/70">
             {(piece.sequenceurFileUrl || piece.sequenceurId) && (
               <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200">
-                🥁 {piece.sequenceurType === 'presets' ? 'Preset lié' : piece.sequenceurType === 'sections' ? 'Séquence liée' : 'Sequenciador lié'}
+                🥁 {piece.sequenceurType === 'presets'
+                  ? t('mestriaUi.seqPresetLinked')
+                  : piece.sequenceurType === 'sections'
+                    ? t('mestriaUi.seqSectionLinked')
+                    : t('mestriaUi.seqDefaultLinked')}
               </span>
             )}
             {piece.audioUrl && (
@@ -222,7 +197,7 @@ export default function ProgramPieceModal({
                   const badge = getTypeBadge(ev.type);
                   return (
                     <option key={ev.id} value={ev.id}>
-                      [{badge.label}] {ev.computedDate} — {ev.titre || ev.title || 'Événement'}
+                      [{badge.label}] {ev.computedDate} — {ev.titre || ev.title || t('mestriaUi.eventTypeFallback')}
                     </option>
                   );
                 })}
@@ -263,7 +238,7 @@ export default function ProgramPieceModal({
               disabled={submitting || events.length === 0}
               className="px-5 py-2 text-xs font-black uppercase tracking-wider"
             >
-              {submitting ? "Injection..." : `➕ ${t('repertoire.btnInjectProgram')}`}
+              {submitting ? t('mestriaUi.programInjecting') : `➕ ${t('repertoire.btnInjectProgram')}`}
             </CordelButton>
           </div>
         </form>

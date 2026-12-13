@@ -63,7 +63,7 @@ export default function DanseItemRow({
             {onProgramDirect && (
               <button
                 type="button"
-                onClick={() => onProgramDirect({ titre: item.titre, discipline: '💃 Danse', id: item.id })}
+                onClick={() => onProgramDirect({ titre: item.titre, discipline: `💃 ${t('pedagogy.tabDanse')}`, id: item.id })}
                 className="text-[10px] font-black px-1.5 py-1 bg-[var(--color-cordel-vert)] text-white border border-[#1b4332] rounded hover:brightness-110 active:scale-95 transition-all cursor-pointer shadow-2xs"
                 title={t('pedagogy.progress.programmerEnRepetition')}
               >
@@ -74,7 +74,7 @@ export default function DanseItemRow({
             {onPinNote && (hasScore && (item.score < 75 || revCount > 0)) && (
               <button
                 type="button"
-                onClick={() => onPinNote(item.titre, 'Danse', revCount)}
+                onClick={() => onPinNote(item.titre, t('pedagogy.tabDanse'), revCount)}
                 className="text-[10px] font-black px-1.5 py-1 bg-white text-encre-noire border border-encre-noire/30 rounded hover:bg-neutral-100 active:scale-95 transition-all cursor-pointer shadow-2xs"
                 title={t('pedagogy.progress.epinglerAuBlocNotes')}
               >

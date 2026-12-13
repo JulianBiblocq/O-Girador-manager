@@ -11,6 +11,7 @@ import { doc, getDocFromServer, getDoc } from 'firebase/firestore';
 import { signOut } from 'firebase/auth';
 import { auth, db } from '../../firebase';
 import { reconcilePreExistingMember } from '../../services/memberService';
+import { useTranslation } from '../LanguageContext';
 
 export default function OnboardingExistingMemberRescueBanner({
   user,
@@ -18,6 +19,7 @@ export default function OnboardingExistingMemberRescueBanner({
   onProfileRecovered,
   onSignOut
 }) {
+  const { t } = useTranslation();
   const [reloading, setReloading] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
@@ -57,13 +59,11 @@ export default function OnboardingExistingMemberRescueBanner({
       }
 
       setFeedbackMsg(
-        `Aucun profil existant trouvé pour ${user.email || 'ce compte'}. Si vous utilisiez une autre adresse ou un QR Code, cliquez sur « Changer de compte / Se reconnecter ».`
+        t('onboardingUi.rescueNoProfileFound', { email: user.email || t('onboardingUi.rescueThisAccount') })
       );
     } catch (err) {
       console.warn('OnboardingRescueBanner - Erreur rechargement serveur :', err);
-      setFeedbackMsg(
-        'Impossible de joindre le serveur pour le moment. Vérifiez votre connexion ou réessayez.'
-      );
+      setFeedbackMsg(t('onboardingUi.rescueNetworkError'));
     } finally {
       setReloading(false);
     }
@@ -98,11 +98,11 @@ export default function OnboardingExistingMemberRescueBanner({
     <div className="mb-6 p-3.5 bg-[var(--cordel-paper,#fef3c7)] border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] rounded-[var(--theme-border-radius,8px)] shadow-[3px_3px_0px_0px_var(--theme-shadow-color,#181716)] text-left">
       <p className="text-xs font-black uppercase tracking-wider text-[var(--color-cordel-rouge,#8b2a1a)] mb-1 flex items-center gap-1.5">
         <span>🔑</span>
-        <span>Vous avez déjà un compte sur un autre appareil ?</span>
+        <span>{t('onboardingUi.rescueTitle')}</span>
       </p>
       {user?.email && (
         <p className="text-[11px] font-bold text-[var(--cordel-text,#181716)]/80 mb-2.5">
-          Session actuelle : <span className="underline">{user.email}</span>
+          {t('onboardingUi.rescueCurrentSession')} <span className="underline">{user.email}</span>
         </p>
       )}
       <div className="flex flex-col sm:flex-row gap-2">
@@ -113,7 +113,7 @@ export default function OnboardingExistingMemberRescueBanner({
           className="flex-1 py-2 px-3 bg-[var(--color-cordel-vert,#2d6a4f)] text-white font-black text-[11px] uppercase tracking-wider rounded border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)] active:translate-y-0.5 cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
         >
           <span>🔄</span>
-          <span>{reloading ? 'Vérification...' : 'Recharger mon profil'}</span>
+          <span>{reloading ? t('onboardingUi.rescueChecking') : t('onboardingUi.rescueReloadProfile')}</span>
         </button>
         <button
           type="button"
@@ -122,7 +122,7 @@ export default function OnboardingExistingMemberRescueBanner({
           className="flex-1 py-2 px-3 bg-[var(--color-cordel-rouge,#8b2a1a)] text-white font-black text-[11px] uppercase tracking-wider rounded border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)] active:translate-y-0.5 cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
         >
           <span>🚪</span>
-          <span>{signingOut ? 'Déconnexion...' : 'Changer de compte / Se reconnecter'}</span>
+          <span>{signingOut ? t('onboardingUi.rescueSigningOut') : t('onboardingUi.rescueSwitchAccount')}</span>
         </button>
       </div>
       {feedbackMsg && (

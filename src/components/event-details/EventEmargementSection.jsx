@@ -12,6 +12,7 @@ import {
 } from '../../utils/reunionPrivacyUtils';
 import EventEmargementFooter from './EventEmargementFooter';
 import EventEmargementToolbar from './EventEmargementToolbar';
+import { isConcreteRsvpChoice, resolveDefaultRsvpInstrument } from '../../utils/memberArtisticProfileUtils';
 import { useTranslation } from '../LanguageContext';
 
 /**
@@ -127,7 +128,7 @@ export default function EventEmargementSection({
         const queryClean = searchQuery.toLowerCase().trim();
         const fullName = `${m.prenom || ''} ${m.nom || ''}`.toLowerCase();
         const nickname = (m.surnom || m.apelido || '').toLowerCase();
-        const inst = (m.instrument || m.instrumentPrincipal || '').toLowerCase();
+        const inst = (m.instrument || m.instrumentPrincipal || resolveDefaultRsvpInstrument(m) || '').toLowerCase();
         return fullName.includes(queryClean) || nickname.includes(queryClean) || inst.includes(queryClean);
       }
 
@@ -146,25 +147,20 @@ export default function EventEmargementSection({
     let updatedInscriptions;
     const existingIndex = currentInscriptions.findIndex((ins) => ins.userId === memberId);
 
+    const resolvedInst = isConcreteRsvpChoice(currentInscriptions[existingIndex]?.instrumentChoisi)
+      ? currentInscriptions[existingIndex].instrumentChoisi
+      : resolveDefaultRsvpInstrument(member);
+
     if (existingIndex >= 0) {
-      if (isCurrentlyPresent) {
-        updatedInscriptions = currentInscriptions.map((ins, idx) =>
-          idx === existingIndex ? { ...ins, status: 'absent' } : ins
-        );
-      } else {
-        updatedInscriptions = currentInscriptions.map((ins, idx) =>
-          idx === existingIndex ? { ...ins, status: 'present', userName: memberName } : ins
-        );
-      }
+      updatedInscriptions = currentInscriptions.map((ins, idx) =>
+        idx === existingIndex
+          ? (isCurrentlyPresent ? { ...ins, status: 'absent' } : { ...ins, status: 'present', userName: memberName, instrumentChoisi: resolvedInst })
+          : ins
+      );
     } else {
       updatedInscriptions = [
         ...currentInscriptions,
-        {
-          userId: memberId,
-          userName: memberName,
-          status: 'present',
-          date: new Date().toISOString()
-        }
+        { userId: memberId, userName: memberName, status: 'present', instrumentChoisi: resolvedInst, date: new Date().toISOString() }
       ];
     }
 
@@ -189,15 +185,13 @@ export default function EventEmargementSection({
       const memberId = m.id || m.uid;
       const memberName = `${m.prenom || ''} ${m.nom || ''}`.trim() || m.displayName || t('eventEmargementUi.memberFallback');
       const idx = updatedInscriptions.findIndex((ins) => ins.userId === memberId);
+      const resolvedInst = isConcreteRsvpChoice(updatedInscriptions[idx]?.instrumentChoisi)
+        ? updatedInscriptions[idx].instrumentChoisi
+        : resolveDefaultRsvpInstrument(m);
       if (idx >= 0) {
-        updatedInscriptions[idx] = { ...updatedInscriptions[idx], status: 'present', userName: memberName };
+        updatedInscriptions[idx] = { ...updatedInscriptions[idx], status: 'present', userName: memberName, instrumentChoisi: resolvedInst };
       } else {
-        updatedInscriptions.push({
-          userId: memberId,
-          userName: memberName,
-          status: 'present',
-          date: new Date().toISOString()
-        });
+        updatedInscriptions.push({ userId: memberId, userName: memberName, status: 'present', instrumentChoisi: resolvedInst, date: new Date().toISOString() });
       }
     });
 

@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { onSnapshot, doc, updateDoc, deleteField, deleteDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { onSnapshot, doc } from 'firebase/firestore';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import { canManageMembersOrTags, canAccessSystemMaintenance } from '../utils/memberLifecycleAccessUtils';
+import { approvePendingMember, updateMemberAdmin, setMemberStatus } from '../services/memberLifecycleService';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
-import Tooltip from './Tooltip';
 import { useTranslation } from './LanguageContext';
 import { useAssociationMembers } from '../hooks/useAssociationMembers';
 import { forceUpdateAndClearCache } from '../utils/pwaUtils';
@@ -11,6 +13,9 @@ import { XiloSettings, XiloPeople } from './XiloIcons';
 import SystemUserList from './admin/SystemUserList';
 import SystemMaintenanceCards from './admin/SystemMaintenanceCards';
 import useConfirm from '../hooks/useConfirm';
+import { useAgendaToast } from '../hooks/useAgendaToast';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
+import { clearUserDraftMaps } from '../utils/adminMembersHelpers';
 import { getMigratedRoleAndTags, VALID_SYSTEM_ROLES } from '../utils/roleMigration';
 import { telemetryService } from '../services/telemetryService';
 // findDuplicateHelloAssoTransactions géré côté TreasuryOperations
@@ -22,15 +27,19 @@ import { resolveEffectiveUserTags } from '../utils/tagUtils';
 import { resolvePupitreSpecialtiesMap } from '../utils/pupitreSpecialtiesUtils';
 import { buildMemberInstrumentValidationPatch } from '../utils/memberInstrumentAssignmentUtils';
 
-export default function SystemAdminPanel({ user: _user, profileData, groupId: propGroupId, associationName: propAssociationName, permissionsMatrice: propPermissionsMatrice = null, effectiveCallerTags: propEffectiveCallerTags = null, onBack, onNavigateToView }) {
+export default function SystemAdminPanel({ user, profileData, groupId: propGroupId, associationName: propAssociationName, permissionsMatrice: propPermissionsMatrice = null, effectiveCallerTags: propEffectiveCallerTags = null, breakGlassActive = false, onBack, onNavigateToView }) {
   const { t } = useTranslation();
   const { confirm } = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
+  const [availableTags, setAvailableTags] = useState([]);
+  const [permissionsMatrice, setPermissionsMatrice] = useState(propPermissionsMatrice);
 
-  const isAuthorized = Boolean(
-    profileData?.isSystemAdmin === true ||
-    profileData?.canViewAll === true ||
-    ['super-admin', 'mestre', 'admin'].includes((profileData?.role || '').toLowerCase())
-  );
+  const isAuthorized = Boolean(profileData?.canViewAll === true || canManageMembersOrTags({
+    profileData, permissionsMatrice: permissionsMatrice || propPermissionsMatrice, tagsDisponibles: availableTags,
+    effectiveUserTags: propEffectiveCallerTags, targetGroupId: propGroupId || profileData?.groupId,
+    breakGlassActive: Boolean(breakGlassActive || profileData?.isSystemAdmin === true)
+  }));
+  const canViewMaintenance = canAccessSystemMaintenance(profileData, breakGlassActive);
 
   // Synchronisation unifiée et multi-tenant des profils membres de l'association active
   const { currentGroupId, members: usersList, loading } = useAssociationMembers({
@@ -39,41 +48,17 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
     enabled: isAuthorized,
     transformMember: (docId, uData) => {
       if (isMemberArchived(uData)) {
-        return {
-          id: docId,
-          ...uData,
-          role: 'inactif',
-          tags: [],
-          isArchived: true
-        };
+        return { id: docId, ...uData, role: 'inactif', tags: [], isArchived: true };
       }
       const migration = getMigratedRoleAndTags(uData);
-      if (migration.needsMigration) {
-        updateDoc(doc(db, 'users', docId), {
-          role: migration.newRole,
-          tags: migration.newTags
-        }).catch((err) => {
-          console.error("SystemAdminPanel - Erreur migration utilisateur :", err);
-          telemetryService.logError(err, 'SystemAdminPanel_Migration', currentGroupId);
-        });
-        return {
-          id: docId,
-          ...uData,
-          role: migration.newRole,
-          tags: migration.newTags
-        };
+      if (migration.needsMigration && canViewMaintenance) {
+        updateMemberAdmin({ groupId: propGroupId || profileData?.groupId, targetUserId: docId, updates: { role: migration.newRole, tags: migration.newTags } }).catch(() => {});
+        return { id: docId, ...uData, role: migration.newRole, tags: migration.newTags };
       }
       return { id: docId, ...uData };
     }
   });
 
-  const translate = (key, fallback) => {
-    const val = t(key);
-    return val === key ? fallback : val;
-  };
-
-  const [availableTags, setAvailableTags] = useState([]);
-  const [permissionsMatrice, setPermissionsMatrice] = useState(propPermissionsMatrice);
   const [draftRoles, setDraftRoles] = useState({}); // { [userId]: newRole }
   const [draftTags, setDraftTags] = useState({}); // { [userId]: [tag1, tag2, ...] }
   const [draftFields, setDraftFields] = useState({}); // { [userId]: { telephone, tshirt, ... } }
@@ -97,7 +82,8 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
 
   // Synchronisation temps réel de la liste des étiquettes et des paramètres depuis la collection associations
   useEffect(() => {
-    if (!currentGroupId || !isAuthorized) return;
+    const hasAuthUid = Boolean(user?.uid || profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!currentGroupId || !isAuthorized || !hasAuthUid) return;
 
     const assocRef = doc(db, 'associations', currentGroupId);
     const unsubscribe = onSnapshot(assocRef, (docSnap) => {
@@ -143,7 +129,7 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
     });
 
     return () => unsubscribe();
-  }, [profileData?.uid, currentGroupId, profileData?.role, profileData?.isSystemAdmin]);
+  }, [user?.uid, profileData?.uid, currentGroupId, isAuthorized]);
 
   // Contrôle de sécurité ultime
   if (!profileData || !isAuthorized) {
@@ -275,13 +261,13 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
     if (isEnabled('telephone')) {
       updatePayload.telephone = userDraft.telephone !== undefined ? userDraft.telephone : (currentUserItem.telephone || '');
     }
+    const deleteFields = [];
     if (isEnabled('adresse')) {
       const defaultRue = currentUserItem.adresseRue || currentUserItem.adresse || '';
       updatePayload.adresseRue = userDraft.adresseRue !== undefined ? userDraft.adresseRue : defaultRue;
       updatePayload.adresseCP = userDraft.adresseCP !== undefined ? userDraft.adresseCP : (currentUserItem.adresseCP || '');
       updatePayload.adresseVille = userDraft.adresseVille !== undefined ? userDraft.adresseVille : (currentUserItem.adresseVille || '');
-      
-      updatePayload.adresse = deleteField();
+      deleteFields.push('adresse');
     }
     if (isEnabled('surnom')) {
       updatePayload.surnom = userDraft.surnom !== undefined ? userDraft.surnom : (currentUserItem.surnom || '');
@@ -304,60 +290,33 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
 
     setSavingId(targetUserId);
     try {
-      const userRef = doc(db, 'users', targetUserId);
-      await updateDoc(userRef, updatePayload);
-      
-      // Purge des brouillons locaux après sauvegarde réussie
-      const clearUserDraft = (setter) => {
-        setter((prev) => {
-          const copy = { ...prev };
-          delete copy[targetUserId];
-          return copy;
-        });
-      };
-      [setDraftRoles, setDraftTags, setDraftLevels, setDraftDanceLevels, setDraftAppRights, setDraftFields]
-        .forEach(clearUserDraft);
-      
-      alert(t('common.saveSuccess'));
+      await updateMemberAdmin({ groupId: currentGroupId || profileData?.groupId, targetUserId, updates: updatePayload, deleteFields });
+      clearUserDraftMaps(targetUserId, [setDraftRoles, setDraftTags, setDraftLevels, setDraftDanceLevels, setDraftAppRights, setDraftFields]);
+      showToast(t('common.saveSuccess'), 'success');
     } catch (error) {
-      console.error("SystemAdminPanel - Erreur updateDoc :", error);
+      console.error('SystemAdminPanel - Erreur updateMemberAdmin :', error);
       telemetryService.logError(error, 'SystemAdminPanel_SavePermissions', currentGroupId || profileData?.groupId);
-      alert(t('common.saveError'));
+      showToast(error?.message || t('common.saveError'), 'error');
     } finally {
       setSavingId(null);
     }
   };
 
-  // Validation d'une nouvelle inscription : passe isNew à false, applique defaultOnValidate et préserve le renfort
-  const handleValidateNewMember = async (targetUserId) => {
+  // Validation 1 clic d'une nouvelle inscription via la callable manageMemberLifecycle
+  const handleValidateNewMember = async (targetUserId, assignedPupitre) => {
     if (!targetUserId) return;
     setSavingId(targetUserId);
     try {
-      const userRef = doc(db, 'users', targetUserId);
-      const targetUser = usersList.find((u) => u.id === targetUserId) || {};
-      const wish1 = targetUser.voeuPrincipal || (
-        Array.isArray(targetUser.voeuxInstruments) && targetUser.voeuxInstruments.length > 0
-          ? (typeof targetUser.voeuxInstruments[0] === 'string' ? targetUser.voeuxInstruments[0] : targetUser.voeuxInstruments[0]?.instrument)
-          : ''
-      );
-      const currentPrimary = targetUser.instrumentPrincipal || targetUser.instrument || '';
-      const hasNoInstrument = !currentPrimary || currentPrimary === 'En attente';
-      const nextPrimary = hasNoInstrument ? (wish1 || '') : currentPrimary;
-      const specialtiesMap = resolvePupitreSpecialtiesMap(associationSettings);
-      const updateData = buildMemberInstrumentValidationPatch({
-        memberDoc: targetUser,
-        nextPrimary,
-        specialtiesMap,
-        clearWishes: true
-      });
-      await updateDoc(userRef, updateData);
-      alert(wish1 && hasNoInstrument
-        ? `Inscription validée ! Le membre n'est plus en attente et son pupitre a été pré-rempli avec son Vœu 1 (${wish1}).`
-        : "Inscription validée avec succès ! Le membre n'est plus marqué comme nouveau.");
+      const res = await approvePendingMember({ groupId: currentGroupId || profileData?.groupId, targetUserId, assignedPupitre });
+      const confirmedInst = res?.patch?.instrumentPrincipal;
+      const msg = confirmedInst && confirmedInst !== 'En attente'
+        ? t('adminMembersUi.validationSuccessWithPupitre', { pupitre: confirmedInst })
+        : t('adminMembersUi.validationSuccessActive');
+      showToast(msg, 'success');
     } catch (error) {
-      console.error("SystemAdminPanel - Erreur lors de la validation du nouveau membre :", error);
+      console.error('SystemAdminPanel - Erreur lors de la validation du nouveau membre :', error);
       telemetryService.logError(error, 'SystemAdminPanel_ValidateNewMember', currentGroupId || profileData?.groupId);
-      alert("Erreur lors de la validation : " + (error.message || error));
+      showToast(t('adminMembersUi.validationError', { error: error?.message || String(error) }), 'error');
     } finally {
       setSavingId(null);
     }
@@ -368,13 +327,12 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
     if (!targetUserId || !updatedPayload) return;
     setSavingId(targetUserId);
     try {
-      const userRef = doc(db, 'users', targetUserId);
-      await updateDoc(userRef, updatedPayload);
-      alert("Fiche membre mise à jour avec succès.");
+      await updateMemberAdmin({ groupId: currentGroupId || profileData?.groupId, targetUserId, updates: updatedPayload });
+      showToast(t('adminMembersUi.memberUpdatedSuccess'), 'success');
     } catch (error) {
-      console.error("SystemAdminPanel - Erreur lors de la mise à jour complète du membre :", error);
+      console.error('SystemAdminPanel - Erreur lors de la mise à jour complète du membre :', error);
       telemetryService.logError(error, 'SystemAdminPanel_SaveFullModalProfile', currentGroupId || profileData?.groupId);
-      alert("Erreur de sauvegarde : " + (error.message || error));
+      showToast(t('adminMembersUi.saveErrorWithDetail', { error: error?.message || String(error) }), 'error');
     } finally {
       setSavingId(null);
     }
@@ -384,16 +342,16 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
   const handleCleanHelloAssoDuplicates = async () => {
     const activeGroupId = currentGroupId || profileData?.groupId;
     if (!activeGroupId) {
-      alert("Identifiant de groupe manquant.");
+      showToast(t('adminMembersUi.missingGroupIdError'), 'error');
       return;
     }
 
     const isOk = await confirm({
-      title: "Purge chirurgicale & Ré-importation déterministe HelloAsso",
-      message: "Voulez-vous purger et ré-importer l'ensemble des écritures HelloAsso ? Cette action supprime définitivement toutes les écritures HelloAsso corrompues ou éclatées (les dépenses et saisies manuelles sont strictement préservées), puis ré-importe proprement une écriture unitaire par paiement bancaire réel (ha_pay_...) sans doublon ni cumul 3x.",
-      confirmText: "Oui, purger et assainir",
-      cancelText: "Annuler",
-      variant: "danger"
+      title: t('adminMembersUi.cleanHelloAssoConfirmTitle'),
+      message: t('adminMembersUi.cleanHelloAssoConfirmMsg'),
+      confirmText: t('adminMembersUi.cleanHelloAssoConfirmBtn'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
     });
     if (!isOk) return;
 
@@ -401,30 +359,25 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
     try {
       const res = await purgeAndRebuildHelloAssoTransactions(db, activeGroupId);
       if (res.success) {
-        alert(`Journal des Opérations assaini avec succès !\n- ${res.deletedCount} écriture(s) corrompue(s) ou en double supprimée(s)\n- ${res.rebuiltCount} écriture(s) unitaire(s) reconstruite(s) sans aucun doublon.`);
+        showToast(t('adminMembersUi.cleanHelloAssoSuccess', { deleted: res.deletedCount, rebuilt: res.rebuiltCount }), 'success', 6000);
       } else {
-        alert("Erreur lors de l'assainissement : " + (res.error || "Erreur inconnue"));
+        showToast(t('adminMembersUi.cleanHelloAssoError', { error: res.error || t('adminMembersUi.unknownError') }), 'error');
       }
     } catch (error) {
       console.error("SystemAdminPanel - Erreur lors de l'assainissement HelloAsso :", error);
-      alert("Erreur lors de l'assainissement : " + (error.message || error));
+      showToast(t('adminMembersUi.cleanHelloAssoError', { error: error?.message || String(error) }), 'error');
     } finally {
       setCleaningDuplicates(false);
     }
   };
 
   const handleToggleArchive = async (targetUserId, shouldReactivate) => {
-    const _actionText = shouldReactivate ? "réactiver" : "archiver";
-    const message = shouldReactivate 
-      ? "Voulez-vous vraiment réactiver ce membre ? Son accès à l'application sera rétabli."
-      : "Voulez-vous vraiment archiver ce membre ?\n\nSon accès à l'application sera suspendu et il sera automatiquement retiré des inscriptions (RSVP), du covoiturage et du plan de scène de tous les événements à venir. L'historique des événements passés sera intégralement conservé.";
-
     const confirmation = await confirm({
-      title: shouldReactivate ? "Réactiver le membre" : "Archiver le membre",
-      message,
-      confirmText: shouldReactivate ? "Oui, réactiver" : "Oui, archiver",
-      cancelText: "Annuler",
-      variant: shouldReactivate ? "warning" : "danger"
+      title: shouldReactivate ? t('adminMembersUi.reactivateConfirmTitle') : t('adminMembersUi.archiveConfirmTitle'),
+      message: shouldReactivate ? t('adminMembersUi.reactivateConfirmMsg') : t('adminMembersUi.archiveConfirmMsg'),
+      confirmText: shouldReactivate ? t('adminMembersUi.reactivateConfirmBtn') : t('adminMembersUi.archiveConfirmBtn'),
+      cancelText: t('common.cancel'),
+      variant: shouldReactivate ? 'warning' : 'danger'
     });
     if (!confirmation) return;
 
@@ -432,19 +385,18 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
     try {
       if (shouldReactivate) {
         await unarchiveMember(targetUserId);
-        alert("Membre réactivé avec succès.");
+        showToast(t('adminMembersUi.memberReactivatedToast'), 'success');
       } else {
         const result = await archiveMember(targetUserId, currentGroupId || profileData?.groupId);
-        if (result.modifiedEventsCount > 0) {
-          alert(`Membre archivé avec succès.\n${result.modifiedEventsCount} événement(s) à venir mis à jour.`);
-        } else {
-          alert("Membre archivé avec succès.");
-        }
+        const msg = result.modifiedEventsCount > 0
+          ? t('adminMembersUi.memberArchivedEventsToast', { count: result.modifiedEventsCount })
+          : t('adminMembersUi.memberArchivedToast');
+        showToast(msg, 'success');
       }
     } catch (error) {
       console.error("SystemAdminPanel - Erreur lors de l'archivage/réactivation :", error);
       telemetryService.logError(error, 'SystemAdminPanel_ToggleArchive', currentGroupId || profileData?.groupId);
-      alert("Une erreur est survenue lors de l'opération.");
+      showToast(t('adminMembersUi.operationGenericError'), 'error');
     } finally {
       setSavingId(null);
     }
@@ -453,23 +405,22 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
   const handleDeleteUser = async (targetUserId, userFullName) => {
     if (!targetUserId) return;
     const confirmation = await confirm({
-      title: "Supprimer définitivement le membre",
-      message: `Voulez-vous vraiment SUPPRIMER définitivement le membre "${userFullName || 'ce membre'}" ?\n\nCette action est irréversible et supprimera le profil de la base de données.`,
-      confirmText: "Oui, supprimer définitivement",
-      cancelText: "Annuler",
-      variant: "danger"
+      title: t('adminMembersUi.deleteMemberConfirmTitle'),
+      message: t('adminMembersUi.deleteMemberConfirmMsg', { name: userFullName || t('adminMembersUi.thisMemberFallback') }),
+      confirmText: t('adminMembersUi.deleteMemberConfirmBtn'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
     });
     if (!confirmation) return;
 
     setSavingId(targetUserId);
     try {
-      const userRef = doc(db, 'users', targetUserId);
-      await deleteDoc(userRef);
-      alert(`Le membre ${userFullName || ''} a été définitivement supprimé.`);
+      await setMemberStatus({ groupId: currentGroupId || profileData?.groupId, targetUserId, mode: 'delete' });
+      showToast(t('adminMembersUi.memberDeletedToast', { name: userFullName || '' }), 'success');
     } catch (error) {
-      console.error("SystemAdminPanel - Erreur lors de la suppression du membre :", error);
+      console.error('SystemAdminPanel - Erreur lors de la suppression du membre :', error);
       telemetryService.logError(error, 'SystemAdminPanel_DeleteUser', currentGroupId || profileData?.groupId);
-      alert("Erreur lors de la suppression : " + (error.message || error));
+      showToast(t('adminMembersUi.deleteErrorWithDetail', { error: error?.message || String(error) }), 'error');
     } finally {
       setSavingId(null);
     }
@@ -477,20 +428,18 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
 
   const handleForceUpdate = async () => {
     const ok = await confirm({
-      title: "Forcer la mise à jour",
-      message: translate('pwa.confirmForceUpdate', "Voulez-vous vraiment vider le cache et forcer la mise à jour ?"),
-      confirmText: "Oui, forcer la mise à jour",
-      cancelText: "Annuler",
-      variant: "warning"
+      title: t('profileUi.forceUpdateTitle'),
+      message: t('pwa.confirmForceUpdate'),
+      confirmText: t('profileUi.forceUpdateConfirmBtn'),
+      cancelText: t('common.cancel'),
+      variant: 'warning'
     });
-    if (ok) {
-      forceUpdateAndClearCache();
-    }
+    if (ok) forceUpdateAndClearCache();
   };
-
 
   return (
     <div className="flex flex-col gap-4 text-left">
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating={true} />
       {/* Header bar */}
       <div className="flex justify-between items-center border-b-2 border-dashed border-cordel-master-dark/30 pb-2 select-none">
         <CordelButton variant="default" onClick={onBack} className="px-3 py-1 text-xs">
@@ -523,13 +472,14 @@ export default function SystemAdminPanel({ user: _user, profileData, groupId: pr
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <SystemMaintenanceCards
-            t={t}
-            translate={translate}
-            onForceUpdate={handleForceUpdate}
-            onCleanHelloAssoDuplicates={handleCleanHelloAssoDuplicates}
-            cleaningDuplicates={cleaningDuplicates}
-          />
+          {canViewMaintenance && (
+            <SystemMaintenanceCards
+              t={t}
+              onForceUpdate={handleForceUpdate}
+              onCleanHelloAssoDuplicates={handleCleanHelloAssoDuplicates}
+              cleaningDuplicates={cleaningDuplicates}
+            />
+          )}
 
           {/* Global Statistics Card */}
           <CordelCard variant="default" useExtremeBorder={true} className="py-4">

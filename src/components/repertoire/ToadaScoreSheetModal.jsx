@@ -127,7 +127,7 @@ export default function ToadaScoreSheetModal({
               {t(!hasVocalPatterns && hasPercussionScore ? 'repertoire.scoreInstrumentalDetectedNotice' : 'repertoire.scoreEmptyNotice')}
             </p>
           ) : (
-            <iframe title={`score-${title}`} srcDoc={previewHtml} className="w-full h-[64vh] sm:h-[70vh] bg-white text-black rounded shadow-md border border-[var(--cordel-border)]/40" />
+            <iframe title={t('repertoireUi.scoreIframeTitle', { title })} srcDoc={previewHtml} className="w-full h-[64vh] sm:h-[70vh] bg-white text-black rounded shadow-md border border-[var(--cordel-border)]/40" />
           )}
         </div>
       </div>

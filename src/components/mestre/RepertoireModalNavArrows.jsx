@@ -80,8 +80,8 @@ export default function RepertoireModalNavArrows({
           }`}
           title={
             hasPrev
-              ? `Morceau précédent : « ${prevPiece.titre} » (Touche Flèche Gauche ←)`
-              : 'Premier morceau du classeur'
+              ? t('repertoireUi.navPrevPieceShortcutTitle', { title: prevPiece.titre })
+              : t('repertoireUi.navFirstPieceInBinder')
           }
           aria-label={t('mestre.repertoire.previousPieceAria')}
         >
@@ -117,8 +117,8 @@ export default function RepertoireModalNavArrows({
           }`}
           title={
             hasNext
-              ? `Morceau suivant : « ${nextPiece.titre} » (Touche Flèche Droite →)`
-              : 'Dernier morceau du classeur'
+              ? t('repertoireUi.navNextPieceShortcutTitle', { title: nextPiece.titre })
+              : t('repertoireUi.navLastPieceInBinder')
           }
           aria-label={t('mestre.repertoire.nextPieceAria')}
         >

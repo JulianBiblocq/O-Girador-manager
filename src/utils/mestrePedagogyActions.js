@@ -1,6 +1,11 @@
-import { collection, getDocs, doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, getDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { isTestOrE2ESequence } from '../hooks/useSequencerFirestoreData';
+import {
+  createPedagogyNote,
+  resetGroupEvaluations,
+  callManageMestriaPedagogy
+} from '../services/mestriaPedagogyService';
 
 /**
  * Actions d'administration et d'épinglage pour le Cockpit Pédagogique Mestre (< 115 lignes).
@@ -21,7 +26,7 @@ export async function pinPedagogyNote({
   const mentionDemandes = requestCount > 0
     ? (t ? ` (${t('mestre.pedagogy.studentRequestsCount', { count: requestCount })})` : ` (${requestCount})`)
     : '';
-  const prefixLabel = t ? t('mestre.pedagogy.noteToWorkPrefix') : '🛠️ À travailler';
+  const prefixLabel = t ? t('mestre.pedagogy.noteToWorkPrefix') : '🛠️';
   const priorityLine = t
     ? t('mestre.pedagogy.notePriorityContent', { titre: cleanTitle })
     : `${cleanTitle}`;
@@ -41,16 +46,13 @@ export async function pinPedagogyNote({
     createdBy: authorName,
     createdAt: new Date().toISOString()
   };
-  await setDoc(doc(db, 'associations', groupId, 'blocNotes', newNote.id), newNote);
+  await createPedagogyNote({ groupId, note: newNote });
   return `${cleanTitle}${mentionDemandes}`;
 }
 
 export async function resetAllGroupEvaluations({ groupId, usersData = [] }) {
   if (!groupId) return {};
-  await Promise.all(usersData.map(async (u) => {
-    const docRef = doc(db, 'users', u.id, 'parcours', groupId);
-    await setDoc(docRef, { evaluations: {} }, { merge: true });
-  }));
+  await resetGroupEvaluations({ groupId });
   const emptyEvals = {};
   usersData.forEach((u) => { emptyEvals[u.id] = {}; });
   return emptyEvals;
@@ -79,7 +81,7 @@ export async function purgeE2ETestData({ groupId, usersData = [] }) {
   const seqCollections = ['patterns', 'sections', 'presets', 'audio_masters'];
   for (const colName of seqCollections) {
     try {
-      const snap = await getDocs(collection(db, colName));
+      const snap = await getDocs(query(collection(db, colName), where('groupId', '==', groupId)));
       for (const d of snap.docs) {
         if (isTestOrE2ESequence({ id: d.id, ...d.data() })) {
           await deleteDoc(d.ref);
@@ -115,7 +117,12 @@ export async function purgeE2ETestData({ groupId, usersData = [] }) {
           if (isTestOrE2ESequence({ id: k, title: k })) { delete newRevs[k]; changed = true; }
         });
         if (changed) {
-          await setDoc(parcoursRef, { ...pData, evaluations: newEvals, revisionsDemandees: newRevs });
+          await callManageMestriaPedagogy({
+            action: 'update_member_parcours_pedagogy',
+            groupId,
+            targetUserId: u.id,
+            parcoursPatch: { evaluations: newEvals, revisionsDemandees: newRevs }
+          });
         }
       }
     } catch { /* ignore */ }

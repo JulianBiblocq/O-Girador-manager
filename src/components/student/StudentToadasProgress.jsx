@@ -51,7 +51,7 @@ export default function StudentToadasProgress({ profileData, allSongs = [], allS
           <div className="flex justify-between items-end mb-1">
             <span className="text-[10px] font-black uppercase text-encre-noire/50">{t('pedagogy.student.novice')}</span>
             <span className="text-xl font-black" style={{ color: globalColor }}>{globalScore}%</span>
-            <span className="text-[10px] font-black uppercase text-encre-noire/50">Mestre</span>
+            <span className="text-[10px] font-black uppercase text-encre-noire/50">{t('pedagogyUi.masterRankLabel')}</span>
           </div>
           <div className="h-4 w-full bg-encre-noire/5 rounded-full overflow-hidden border border-encre-noire/10">
             <div className="h-full transition-all duration-1000 ease-out" style={{ width: `${globalScore}%`, backgroundColor: globalColor }} />

@@ -202,10 +202,10 @@ export default function HubSetupWizard({ brandingStyle, onComplete }) {
                 <div>
                   <label className="block text-xs font-bold text-stone-700 mb-1">{t('lot2.hubSetup.universeLabel')}</label>
                   <select value={wizardData.universeId || 'maracatu'} onChange={(e) => updateData('universeId', e.target.value)} className={`${inputClass} bg-white font-medium`}>
-                    <option value="maracatu">Maracatu de Baque Virado</option>
-                    <option value="batucada">Batucada &amp; Samba-Reggae</option>
-                    <option value="samba">Samba de Enredo</option>
-                    <option value="capoeira">Capoeira Regional &amp; Angola</option>
+                    <option value="maracatu">{t('onboardingUi.universeMaracatu')}</option>
+                    <option value="batucada">{t('onboardingUi.universeBatucada')}</option>
+                    <option value="samba">{t('onboardingUi.universeSamba')}</option>
+                    <option value="capoeira">{t('onboardingUi.universeCapoeira')}</option>
                   </select>
                 </div>
 

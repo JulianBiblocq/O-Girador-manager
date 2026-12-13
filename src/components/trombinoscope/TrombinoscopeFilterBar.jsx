@@ -44,7 +44,7 @@ export default function TrombinoscopeFilterBar({
             type="button"
             onClick={() => setSearchQuery('')}
             className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-xs text-stone-400 hover:text-stone-700 cursor-pointer"
-            title="Effacer la recherche"
+            title={t('trombiUi.clearSearchTitle')}
           >
             ✕
           </button>
@@ -59,15 +59,15 @@ export default function TrombinoscopeFilterBar({
           className="theme-input w-full md:w-auto text-xs font-bold py-1.5 px-2 bg-cordel-bg-light cursor-pointer"
         >
           <option value="all">{t('trombi.allPupitres')}</option>
-          <option value="mestre">👑 Mestre</option>
+          <option value="mestre">👑 {t('trombiUi.mestreSectionTitle')}</option>
           {fivePupitres.map((pupitre) => (
             <option key={pupitre.id} value={pupitre.id}>{pupitre.label}</option>
           ))}
           {hasEnOrientation && (
-            <option value="en-orientation">🌱 En cours d&apos;orientation</option>
+            <option value="en-orientation">🌱 {t('trombiUi.inOrientation')}</option>
           )}
           {hasRenforts && (
-            <option value="renforts">🎪 Renforts &amp; Extérieurs</option>
+            <option value="renforts">🎪 {t('trombiUi.renfortsOptionLabel')}</option>
           )}
         </select>
       </div>
@@ -96,7 +96,7 @@ export default function TrombinoscopeFilterBar({
             setFilterTag('all');
           }}
           className="w-full md:w-auto shrink-0 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded border border-cordel-wood/40 text-[11px] font-bold text-[var(--color-cordel-marron,#8b2a1a)] bg-cordel-bg-light hover:bg-stone-200 transition-colors cursor-pointer"
-          title="Réinitialiser tous les filtres"
+          title={t('trombiUi.resetFiltersTitle')}
         >
           <span>✕</span>
           <span>

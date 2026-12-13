@@ -3,27 +3,18 @@ import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { db, auth } from '../../firebase';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
+import { useTranslation } from '../LanguageContext';
 import { filterPublicPercussionInstruments, computePupitresList } from '../../utils/tagUtils';
+import { getUniverseDefaultInstruments } from '../../constants/universeDefaults';
 
-const DEFAULT_INSTRUMENTS = [
-  "Alfaia",
-  "Caixa",
-  "Tarol",
-  "Gonguê",
-  "Agbê",
-  "Mineiro",
-  "Timbal",
-  "Chant"
-];
+const DEFAULT_INSTRUMENTS = getUniverseDefaultInstruments('maracatu');
 
 /**
  * Encart Cordel permettant aux adhérents en attente d'approbation d'exprimer
  * leurs 3 vœux d'instruments post-essai pour aider le Mestre à équilibrer les pupitres.
- *
- * @param {Object} props
- * @param {Object} props.profileData Données du profil membre en attente
  */
 export default function PostTrialWishesCard({ profileData }) {
+  const { t } = useTranslation();
   const existingWishes = useMemo(() => {
     if (Array.isArray(profileData?.voeuxInstruments) && profileData.voeuxInstruments.length > 0) {
       return profileData.voeuxInstruments;
@@ -44,7 +35,6 @@ export default function PostTrialWishesCard({ profileData }) {
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Récupération de la liste des pupitres consolidés de l'association
   useEffect(() => {
     const groupId = profileData?.groupId;
     if (!groupId) return;
@@ -60,7 +50,7 @@ export default function PostTrialWishesCard({ profileData }) {
             ? data.instrumentsDisponibles
             : (Array.isArray(data.instrumentsActifs) && data.instrumentsActifs.length > 0)
               ? data.instrumentsActifs
-              : DEFAULT_INSTRUMENTS;
+              : getUniverseDefaultInstruments(data.universe || 'maracatu');
 
           const percussions = filterPublicPercussionInstruments(rawInsts);
           const computed = computePupitresList(percussions, data.linkedInstruments || []);
@@ -77,7 +67,6 @@ export default function PostTrialWishesCard({ profileData }) {
     return () => { isMounted = false; };
   }, [profileData?.groupId]);
 
-  // Synchronisation si profileData change
   useEffect(() => {
     setWish1(existingWishes[0] || '');
     setWish2(existingWishes[1] || '');
@@ -88,7 +77,7 @@ export default function PostTrialWishesCard({ profileData }) {
     if (e && e.preventDefault) e.preventDefault();
     const userId = profileData?.id || profileData?.uid || auth.currentUser?.uid;
     if (!userId) {
-      setErrorMessage("Identifiant utilisateur introuvable.");
+      setErrorMessage(t('profileUi.postTrialMissingUid'));
       return;
     }
 
@@ -97,32 +86,32 @@ export default function PostTrialWishesCard({ profileData }) {
     setSavedSuccess(false);
 
     try {
-      const cleanWishes = [wish1, wish2, wish3].map(w => (w || '').trim()).filter(Boolean);
-      const userRef = doc(db, 'users', userId);
-
-      const payload = {
+      const cleanWishes = [wish1, wish2, wish3].map((w) => (w || '').trim()).filter(Boolean);
+      await updateDoc(doc(db, 'users', userId), {
         voeuxInstruments: cleanWishes,
         voeuPrincipal: cleanWishes[0] || '',
         voeuSecondaire: cleanWishes[1] || '',
         voeuTertiaire: cleanWishes[2] || '',
         dateVoeuxPostEssai: new Date().toISOString()
-      };
-
-      await updateDoc(userRef, payload);
+      });
 
       setSavedSuccess(true);
-      setTimeout(() => {
-        setSavedSuccess(false);
-      }, 5000);
+      setTimeout(() => setSavedSuccess(false), 5000);
     } catch (err) {
       console.error("PostTrialWishesCard - Erreur lors de l'enregistrement des vœux :", err);
-      setErrorMessage("Erreur lors de l'enregistrement de vos souhaits. Veuillez réessayer.");
+      setErrorMessage(t('profileUi.postTrialSaveError'));
     } finally {
       setSaving(false);
     }
   };
 
-  const hasExistingWishes = Boolean(wish1 || wish2 || wish3);
+  const validWishes = [wish1, wish2, wish3].filter(Boolean);
+  const wishesSummary = validWishes.length > 0 ? validWishes.join(' > ') : t('profileUi.noneLabel');
+  const wishSlots = [
+    { key: 'w1', value: wish1, setter: setWish1, others: [wish2, wish3], label: t('profileUi.wish1Label'), empty: t('profileUi.wishPrimaryPlaceholder'), primary: true },
+    { key: 'w2', value: wish2, setter: setWish2, others: [wish1, wish3], label: t('profileUi.wish2Label'), empty: t('profileUi.wishOptionalPlaceholder'), primary: false },
+    { key: 'w3', value: wish3, setter: setWish3, others: [wish1, wish2], label: t('profileUi.wish3Label'), empty: t('profileUi.wishOptionalPlaceholder'), primary: false }
+  ];
 
   return (
     <CordelCard
@@ -136,17 +125,17 @@ export default function PostTrialWishesCard({ profileData }) {
         </span>
         <div className="flex flex-col gap-1">
           <h3 className="font-extrabold text-xs sm:text-sm uppercase tracking-wider text-cordel-wood">
-            Souhaits d'instruments post-essai
+            {t('profileUi.postTrialTitle')}
           </h3>
           <p className="text-xs text-encre-noire leading-relaxed font-medium">
-            Tu as réalisé tes séances d'essai ? Renseigne tes souhaits d'instruments pour aider le Mestre à équilibrer les pupitres.
+            {t('profileUi.postTrialDesc')}
           </p>
         </div>
       </div>
 
       {savedSuccess && (
         <div className="p-3 bg-green-50 dark:bg-green-950/30 border border-green-500/40 rounded text-xs text-green-800 dark:text-green-300 font-bold flex items-center gap-2">
-          <span>✅</span> Vos souhaits d'instruments ont été enregistrés et transmis au Mestre avec succès !
+          <span>✅</span> {t('profileUi.postTrialSaveSuccess')}
         </div>
       )}
 
@@ -156,73 +145,34 @@ export default function PostTrialWishesCard({ profileData }) {
         </div>
       )}
 
-      {hasExistingWishes && !savedSuccess && (
+      {validWishes.length > 0 && !savedSuccess && (
         <div className="text-[11px] text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 p-2 rounded border border-dashed border-amber-300 flex items-center gap-1.5">
-          <span>💡</span> Vos vœux actuels : <strong>{cleanWishesText([wish1, wish2, wish3])}</strong>. Vous pouvez les ajuster ci-dessous.
+          <span>💡</span> {t('profileUi.postTrialCurrentWishesPrefix')} <strong>{wishesSummary}</strong>. {t('profileUi.postTrialAdjustHint')}
         </div>
       )}
 
       <form onSubmit={handleSaveWishes} className="flex flex-col gap-3 pt-1">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          {/* Vœu 1 (Principal) */}
-          <div className="flex flex-col gap-1 text-left">
-            <label className="text-[10px] font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1">
-              🥇 Vœu 1 (Principal)
-            </label>
-            <select
-              value={wish1}
-              onChange={(e) => setWish1(e.target.value)}
-              disabled={saving}
-              className="theme-input w-full text-xs font-bold bg-white"
-            >
-              <option value="">-- Choix principal --</option>
-              {pupitresList
-                .filter(pup => pup !== wish2 && pup !== wish3)
-                .map(pup => (
-                  <option key={`w1-${pup}`} value={pup}>{pup}</option>
-                ))}
-            </select>
-          </div>
-
-          {/* Vœu 2 (Secondaire) */}
-          <div className="flex flex-col gap-1 text-left">
-            <label className="text-[10px] font-black uppercase tracking-wider text-cordel-master-dark opacity-80 flex items-center gap-1">
-              🥈 Vœu 2 (Secondaire)
-            </label>
-            <select
-              value={wish2}
-              onChange={(e) => setWish2(e.target.value)}
-              disabled={saving}
-              className="theme-input w-full text-xs font-semibold bg-white"
-            >
-              <option value="">-- Optionnel --</option>
-              {pupitresList
-                .filter(pup => pup !== wish1 && pup !== wish3)
-                .map(pup => (
-                  <option key={`w2-${pup}`} value={pup}>{pup}</option>
-                ))}
-            </select>
-          </div>
-
-          {/* Vœu 3 (Tertiaire) */}
-          <div className="flex flex-col gap-1 text-left">
-            <label className="text-[10px] font-black uppercase tracking-wider text-cordel-master-dark opacity-80 flex items-center gap-1">
-              🥉 Vœu 3 (Tertiaire)
-            </label>
-            <select
-              value={wish3}
-              onChange={(e) => setWish3(e.target.value)}
-              disabled={saving}
-              className="theme-input w-full text-xs font-semibold bg-white"
-            >
-              <option value="">-- Optionnel --</option>
-              {pupitresList
-                .filter(pup => pup !== wish1 && pup !== wish2)
-                .map(pup => (
-                  <option key={`w3-${pup}`} value={pup}>{pup}</option>
-                ))}
-            </select>
-          </div>
+          {wishSlots.map((slot) => (
+            <div key={slot.key} className="flex flex-col gap-1 text-left">
+              <label className={`text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${slot.primary ? 'text-cordel-wood' : 'text-cordel-master-dark opacity-80'}`}>
+                {slot.label}
+              </label>
+              <select
+                value={slot.value}
+                onChange={(e) => slot.setter(e.target.value)}
+                disabled={saving}
+                className={`theme-input w-full text-xs ${slot.primary ? 'font-bold' : 'font-semibold'} bg-white`}
+              >
+                <option value="">{slot.empty}</option>
+                {pupitresList
+                  .filter((pup) => !slot.others.includes(pup))
+                  .map((pup) => (
+                    <option key={`${slot.key}-${pup}`} value={pup}>{pup}</option>
+                  ))}
+              </select>
+            </div>
+          ))}
         </div>
 
         <div className="flex justify-end pt-1">
@@ -230,19 +180,13 @@ export default function PostTrialWishesCard({ profileData }) {
             type="submit"
             variant="ocre"
             useExtremeBorder={true}
-            disabled={saving || (!wish1 && !wish2 && !wish3)}
+            disabled={saving || validWishes.length === 0}
             className="w-full sm:w-auto py-2 px-4 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm"
           >
-            <span>{saving ? "⏳ Enregistrement..." : "💾 Transmettre mes vœux au Mestre"}</span>
+            <span>{saving ? `⏳ ${t('onboarding.saving')}` : `💾 ${t('profileUi.postTrialSubmitBtn')}`}</span>
           </CordelButton>
         </div>
       </form>
     </CordelCard>
   );
-}
-
-function cleanWishesText(wishes) {
-  const valid = (wishes || []).filter(Boolean);
-  if (valid.length === 0) return 'Aucun';
-  return valid.join(' > ');
 }

@@ -18,11 +18,6 @@ export default function OnboardingPrivateBlock({
   missingFields = new Set(),
   t
 }) {
-  const translate = (key, fallback) => {
-    const val = t(key);
-    return val === key ? fallback : val;
-  };
-
   const isLateraliteMissing = missingFields.has('lateralite');
   const isTshirtMissing = missingFields.has('tailleTshirt');
   const isPantalonMissing = missingFields.has('taillePantalon');
@@ -38,13 +33,13 @@ export default function OnboardingPrivateBlock({
             <XiloLock size={20} />
           </span>
           <h3 className="font-heading font-bold text-sm uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
-            🔒 Informations Confidentielles <span className="text-[10px] lowercase font-normal opacity-80">(Réservé au Bureau)</span>
+            🔒 {t('onboardingUi.privateBlockTitle')} <span className="text-[10px] lowercase font-normal opacity-80">({t('onboardingUi.boardOnlyTag')})</span>
           </h3>
         </div>
         <p className="text-[10.5px] text-gray-700 dark:text-gray-300 font-medium leading-relaxed bg-white/70 dark:bg-black/40 p-2.5 rounded border border-cordel-master-dark/15 text-left flex items-start gap-2">
           <XiloShield size={16} className="shrink-0 text-red-600 mt-0.5" />
           <span>
-            Ces données sont strictement privées. Elles ne seront jamais affichées publiquement et servent uniquement à l'administration (ex: confection des costumes pour les mensurations).
+            {t('onboardingUi.privateBlockDisclaimer')}
           </span>
         </p>
       </div>
@@ -54,7 +49,7 @@ export default function OnboardingPrivateBlock({
         {isFieldVisible('lateralite') && (
           <div id="field-lateralite" className="flex flex-col gap-1 sm:col-span-2">
             <label className="text-[10px] uppercase font-bold tracking-wider text-cordel-master-dark">
-              {translate('onboarding.lateralite', 'Latéralité (Main dominante)')}
+              {t('onboarding.lateralite')}
               {isFieldRequired('lateralite') && <span className="text-red-500 font-bold ml-1">*</span>}
             </label>
             <select
@@ -64,12 +59,12 @@ export default function OnboardingPrivateBlock({
               disabled={submitting}
               className={`theme-input w-full font-semibold text-xs bg-cordel-bg-light disabled:opacity-50 ${isLateraliteMissing ? 'border-2 border-red-500 bg-red-50 text-red-900' : ''}`}
             >
-              <option value="droitier">{translate('onboarding.handRight', 'Droitier / Droitière')}</option>
-              <option value="gaucher">{translate('onboarding.handLeft', 'Gaucher / Gauchère')}</option>
+              <option value="droitier">{t('onboarding.handRight')}</option>
+              <option value="gaucher">{t('onboarding.handLeft')}</option>
             </select>
             {isLateraliteMissing && (
               <span className="text-[10px] text-red-600 font-black mt-0.5">
-                ⚠️ Veuillez sélectionner votre latéralité
+                ⚠️ {t('onboardingUi.lateraliteRequired')}
               </span>
             )}
           </div>
@@ -80,14 +75,14 @@ export default function OnboardingPrivateBlock({
           <div className="sm:col-span-2 flex flex-col gap-2 p-2.5 rounded bg-white/50 dark:bg-black/20 border border-cordel-master-dark/10">
             <span className="font-extrabold text-cordel-wood uppercase tracking-wider text-[10px] flex items-center gap-1.5">
               <XiloHanger size={14} />
-              <span>Mensurations pour les costumes</span>
+              <span>{t('onboardingUi.costumeSizesTitle')}</span>
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* T-Shirt Size Dropdown */}
               {isFieldVisible('tailleTshirt') && (
                 <div id="field-tailleTshirt" className="flex flex-col gap-1">
                   <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    {translate('onboarding.tshirtSize', 'Taille T-shirt')}
+                    {t('onboarding.tshirtSize')}
                     {isFieldRequired('tailleTshirt') && <span className="text-red-500 font-bold ml-1">*</span>}
                   </label>
                   <select
@@ -105,7 +100,7 @@ export default function OnboardingPrivateBlock({
                   </select>
                   {isTshirtMissing && (
                     <span className="text-[10px] text-red-600 font-black mt-0.5">
-                      ⚠️ Veuillez choisir une taille
+                      ⚠️ {t('onboardingUi.sizeRequired')}
                     </span>
                   )}
                 </div>
@@ -115,7 +110,7 @@ export default function OnboardingPrivateBlock({
               {isFieldVisible('taillePantalon') && (
                 <div id="field-taillePantalon" className="flex flex-col gap-1">
                   <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    {translate('onboarding.pantSize', 'Taille Pantalon')}
+                    {t('onboarding.pantSize')}
                     {isFieldRequired('taillePantalon') && <span className="text-red-500 font-bold ml-1">*</span>}
                   </label>
                   <select
@@ -134,7 +129,7 @@ export default function OnboardingPrivateBlock({
                   </select>
                   {isPantalonMissing && (
                     <span className="text-[10px] text-red-600 font-black mt-0.5">
-                      ⚠️ Veuillez choisir une taille
+                      ⚠️ {t('onboardingUi.sizeRequired')}
                     </span>
                   )}
                 </div>
@@ -158,19 +153,19 @@ export default function OnboardingPrivateBlock({
               className="mt-0.5 cursor-pointer"
             />
             <label htmlFor="droitImage" className="text-xs font-semibold leading-snug cursor-pointer select-none">
-              {translate('onboarding.imageRights', "J'autorise l'exploitation de mon image (Droit à l'image)")}
+              {t('onboarding.imageRights')}
               {isFieldRequired('droitImage') && <span className="text-red-500 font-bold ml-1">*</span>}
             </label>
           </div>
           {isDroitImageMissing && (
             <span className="text-[10px] text-red-600 font-black pl-6 mt-0.5">
-              ⚠️ Veuillez cocher l'autorisation du droit à l'image pour poursuivre
+              ⚠️ {t('onboardingUi.imageRightsRequired')}
             </span>
           )}
           {droitImageDocUrl && (
             <div className="pl-6 text-[10px] font-bold">
               📄 <a href={droitImageDocUrl} target="_blank" rel="noopener noreferrer" className="text-cordel-wood hover:underline">
-                {translate('onboarding.imageRightsDoc', "Consulter la charte du droit à l'image")}
+                {t('onboarding.imageRightsDoc')}
               </a>
             </div>
           )}
@@ -192,19 +187,19 @@ export default function OnboardingPrivateBlock({
               className="mt-0.5 cursor-pointer"
             />
             <label htmlFor="aptitudeMedicale" className="text-xs font-bold leading-snug cursor-pointer select-none text-red-700 dark:text-red-300">
-              {translate('onboarding.medicalCert', "J'atteste n'avoir aucune contre-indication médicale à la pratique du Maracatu")}
+              {t('onboarding.medicalCert')}
               {(demanderAttestationSante || isFieldRequired('aptitudeMedicale')) && <span className="text-red-500 font-bold ml-1">*</span>}
             </label>
           </div>
           {isAptitudeMedicaleMissing && (
             <span className="text-[10.5px] text-red-700 font-black pl-6 mt-0.5">
-              ⚠️ L'attestation de non contre-indication médicale est requise par l'association
+              ⚠️ {t('onboardingUi.medicalCertRequired')}
             </span>
           )}
           {aptitudeMedicaleDocUrl && (
             <div className="pl-6 text-[10px] font-bold">
               📄 <a href={aptitudeMedicaleDocUrl} target="_blank" rel="noopener noreferrer" className="text-cordel-wood hover:underline">
-                {translate('onboarding.medicalCertDoc', "Lire le règlement de santé")}
+                {t('onboarding.medicalCertDoc')}
               </a>
             </div>
           )}

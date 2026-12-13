@@ -118,7 +118,7 @@ export default function AtelierModelPartsProgress({
                               ? 'bg-[var(--color-cordel-wood,#8b2a1a)] text-white border-[var(--theme-ink)] shadow-[1px_1px_0px_0px_#181716]'
                               : 'bg-stone-50 text-encre-noire/80 border-stone-300 hover:bg-stone-100'
                           }`}
-                          title={`Définir l'aisance sur ${part.nom} : ${lvl.label}`}
+                          title={t('pedagogyUi.setPartComfortTooltip', { part: part.nom, level: lvl.label })}
                         >
                           {lvl.label}
                         </button>
@@ -135,7 +135,7 @@ export default function AtelierModelPartsProgress({
                       onLaunchPartQuiz?.({ model, partId: partKey });
                     }}
                     className="text-[9px] font-black uppercase tracking-wider px-2 py-1 bg-cordel-wood/10 text-cordel-wood border border-cordel-wood/30 rounded hover:bg-cordel-wood hover:text-white transition-all flex items-center gap-1 cursor-pointer shadow-xs active:scale-95"
-                    title={`Lancer un QCM d'évaluation centré sur la pièce : ${part.nom}`}
+                    title={t('pedagogyUi.launchPartQuizTooltip', { part: part.nom })}
                   >
                     <span>📝</span>
                     <span>{t('pedagogy.cards.quizPiece')}</span>

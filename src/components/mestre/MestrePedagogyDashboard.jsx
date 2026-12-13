@@ -13,17 +13,34 @@ import { useMestrePedagogyData } from '../../hooks/useMestrePedagogyData';
 import { isDanseMember, isPercuMember, buildPupitresList, buildUnifiedRhythms, computeTopHotPoints } from '../../utils/mestreHotPointsUtils';
 import { pinPedagogyNote, resetAllGroupEvaluations, detectE2EArtifacts, purgeE2ETestData } from '../../utils/mestrePedagogyActions';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
+import { canAccessPedagogyOrMestreClient } from '../../utils/mestriaPedagogyAccessUtils';
 
 /**
  * Cockpit Pédagogique Mestre épuré (< 135 lignes).
  * Conserve en tête le ⚠️ Top 3 des Points Chauds et remplace le bloc massif de simulation (userAisanceMap)
  * par la barre synthétique d'une seule ligne MestreChallengesCompactBar.
  */
-export default function MestrePedagogyDashboard({ profileData }) {
+export default function MestrePedagogyDashboard({
+  profileData,
+  permissionsMatrice = null,
+  effectiveUserTags = [],
+  tagsDisponibles = [],
+  breakGlassActive = false
+}) {
   const { t } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
   const { confirm } = useConfirm();
   const groupId = profileData?.groupId;
-  const isAuthorized = profileData?.role === 'mestre' || profileData?.role === 'super-admin' || profileData?.isSystemAdmin;
+  const isAuthorized = canAccessPedagogyOrMestreClient({
+    profileData,
+    permissionsMatrice,
+    effectiveUserTags,
+    tagsDisponibles,
+    targetGroupId: groupId,
+    tabId: 'mestre-pedagogy-dashboard',
+    breakGlassActive
+  });
 
   const [activeAnalyseTab, setActiveAnalyseTab] = useState('percussion');
   const [pinnedSuccessItem, setPinnedSuccessItem] = useState(null);
@@ -110,7 +127,7 @@ export default function MestrePedagogyDashboard({ profileData }) {
 
   const tabs = [
     { id: 'percussion', icon: '🥁', label: t('mestre.pedagogy.disciplinePercussion') },
-    { id: 'danse', icon: '💃', label: t('pedagogy.tabDanse') },
+    ...(hasDanceSection ? [{ id: 'danse', icon: '💃', label: t('pedagogy.tabDanse') }] : []),
     { id: 'toadas', icon: '📜', label: t('mestre.pedagogy.disciplineChantsToadas') },
     { id: 'entrainement', icon: '⚡', label: `${t('mestre.pedagogy.disciplineTrainingsCount')}${resolvedTrainings.length})` }
   ];
@@ -177,7 +194,7 @@ export default function MestrePedagogyDashboard({ profileData }) {
                 onPinNote={handlePinNote}
               />
             )}
-            {activeAnalyseTab === 'danse' && <DanseChoregraphieAnalytics danseUsers={danseUsers} repertoire={repertoire} steps={dancadorSteps} choreographies={dancadorChoreos} evaluationsMap={evaluationsMap} revisionsCountMap={revisionsCountMap} onProgramDirect={setItemToProgramDirect} onPinNote={handlePinNote} />}
+            {hasDanceSection && activeAnalyseTab === 'danse' && <DanseChoregraphieAnalytics danseUsers={danseUsers} repertoire={repertoire} steps={dancadorSteps} choreographies={dancadorChoreos} evaluationsMap={evaluationsMap} revisionsCountMap={revisionsCountMap} onProgramDirect={setItemToProgramDirect} onPinNote={handlePinNote} />}
             {activeAnalyseTab === 'toadas' && <MestreToadasAnalytics profileData={profileData} allSongs={songs} repertoire={repertoire} usersData={usersData} evaluationsMap={evaluationsMap} piecesProgressMap={piecesProgressMap} revisionsCountMap={revisionsCountMap} onProgramDirect={setItemToProgramDirect} onPinNote={handlePinNote} />}
             {activeAnalyseTab === 'entrainement' && <EntrainementMacroAnalytics usersData={usersData} resolvedTrainings={resolvedTrainings} userAisanceMap={userAisanceMap} evaluationsMap={evaluationsMap} pupitres={pupitres} />}
             {activeAnalyseTab === 'admin' && <MestreSeasonAdminTab onResetAllEvaluations={handleResetAllEvaluations} onPurgeE2ETests={handlePurgeE2ETests} purgingE2E={purgingE2E} detectedE2ECount={detectedE2EItems.length} />}

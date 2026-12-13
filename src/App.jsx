@@ -28,6 +28,7 @@ import LoadingSeal from './components/common/LoadingSeal';
 import ShareTargetModal from './components/share/ShareTargetModal';
 import { lazyWithRetry } from './utils/pwaUtils';
 import { resolveEffectiveUserTags } from './utils/tagUtils';
+import { canManageMembersOrTags } from './utils/memberLifecycleAccessUtils';
 import { buildNormalizedProfileFromSnapshot, evaluateProfileSnapshotAction, runProfileSnapshotMigrations } from './utils/profileSnapshotUtils';
 import { canAccessPole, canAccessTabPermission, canAccessMestre, canPublishAnnonces } from './utils/permissionUtils';
 import PendingValidationScreen from './components/auth/PendingValidationScreen';
@@ -1166,6 +1167,27 @@ export default function App() {
     canAccessMestre(effectiveProfileData, permissionsMatrice, userTags);
 
   const memberTabsVisibility = associationData?.memberTabsVisibility || {};
+  const mestriaRbacProps = {
+    permissionsMatrice,
+    effectiveUserTags: userTags,
+    tagsDisponibles,
+    breakGlassActive: isMasterKeyActive
+  };
+  const associationSettingsBaseProps = {
+    groupId: profileData?.groupId,
+    associationData,
+    role: profileData?.role,
+    isSystemAdmin: profileData?.isSystemAdmin,
+    profileData,
+    permissionsMatrice,
+    effectiveUserTags: userTags,
+    onBack: () => handleNavigateToPole('accueil')
+  };
+  const canAccessMembersAdmin = Boolean(
+    profileData?.isSystemAdmin === true ||
+    isMasterKeyActive ||
+    canManageMembersOrTags({ profileData: effectiveProfileData, permissionsMatrice, tagsDisponibles, effectiveUserTags: userTags, targetGroupId: profileData?.groupId || urlGroupId, breakGlassActive: isMasterKeyActive })
+  );
 
   // Vérification unifiée d'activation SaaS (Niveaux 1 et 2 via moduleAccessUtils)
   const isPoleEnabled = (poleId) => checkPoleEnabled(poleId, { enabledModules, associationData });
@@ -1184,20 +1206,17 @@ export default function App() {
   // Garde de routage réactif global (Niveaux SaaS + RBAC sur tous les pôles et onglets)
   useEffect(() => {
     if (!profileData || profileData.isNew) return;
+    const denyAccessToHome = () => {
+      setCurrentPole('accueil');
+      setCurrentTab('dashboard');
+      setAccessDeniedToast(true);
+      const timer = setTimeout(() => setAccessDeniedToast(false), 4000);
+      return () => clearTimeout(timer);
+    };
     if (!currentPole || currentPole === 'accueil') {
-      if (currentTab === 'system-admin' && !(profileData?.isSystemAdmin === true || isMasterKeyActive)) {
-        setCurrentPole('accueil');
-        setCurrentTab('dashboard');
-        setAccessDeniedToast(true);
-        const timer = setTimeout(() => setAccessDeniedToast(false), 4000);
-        return () => clearTimeout(timer);
-      }
-      if (currentTab === 'tag-manager' && !(isMasterKeyActive || canAccessTabPermission('config-security', 'config', profileData, permissionsMatrice, userTags))) {
-        setCurrentPole('accueil');
-        setCurrentTab('dashboard');
-        setAccessDeniedToast(true);
-        const timer = setTimeout(() => setAccessDeniedToast(false), 4000);
-        return () => clearTimeout(timer);
+      if (currentTab === 'system-admin' && !canAccessMembersAdmin) return denyAccessToHome();
+      if (currentTab === 'tag-manager' && !(canAccessMembersAdmin || canAccessTabPermission('config-security', 'config', profileData, permissionsMatrice, userTags))) {
+        return denyAccessToHome();
       }
       return;
     }
@@ -1217,23 +1236,13 @@ export default function App() {
     }
 
     if (currentTab === 'system-admin') {
-      if (!(profileData?.isSystemAdmin === true || isMasterKeyActive)) {
-        setCurrentPole('accueil');
-        setCurrentTab('dashboard');
-        setAccessDeniedToast(true);
-        const timer = setTimeout(() => setAccessDeniedToast(false), 4000);
-        return () => clearTimeout(timer);
-      }
+      if (!canAccessMembersAdmin) return denyAccessToHome();
       return;
     }
 
     if (currentTab === 'tag-manager') {
-      if (!(isModuleEnabled('config-security', 'config') && (isMasterKeyActive || canAccessTabPermission('config-security', 'config', profileData, permissionsMatrice, userTags)))) {
-        setCurrentPole('accueil');
-        setCurrentTab('dashboard');
-        setAccessDeniedToast(true);
-        const timer = setTimeout(() => setAccessDeniedToast(false), 4000);
-        return () => clearTimeout(timer);
+      if (!(canAccessMembersAdmin || (isModuleEnabled('config-security', 'config') && canAccessTabPermission('config-security', 'config', profileData, permissionsMatrice, userTags)))) {
+        return denyAccessToHome();
       }
       return;
     }
@@ -1970,7 +1979,7 @@ export default function App() {
   };
 
   return (
-    <TerminologyProvider majoriteFeminine={majoriteFeminine} universeId={associationData?.universeId || 'maracatu'}>
+    <TerminologyProvider majoriteFeminine={majoriteFeminine} universeId={associationData?.universeId || 'maracatu'} associationConfig={associationData}>
       <ViewSimulatorProvider
         realProfileData={profileData}
         tagsDisponibles={tagsDisponibles}
@@ -1999,12 +2008,12 @@ export default function App() {
                 if (tab !== 'agenda' && tab !== 'studio-events') {
                   cleanUrlParams(['eventId']);
                 }
-                if (tab === 'system-admin' && !(profileData?.isSystemAdmin === true || isMasterKeyActive)) {
+                if (tab === 'system-admin' && !canAccessMembersAdmin) {
                   setAccessDeniedToast(true);
                   setTimeout(() => setAccessDeniedToast(false), 4000);
                   return;
                 }
-                if (tab === 'tag-manager' && !checkTabAccess('config-security', 'config')) {
+                if (tab === 'tag-manager' && !(canAccessMembersAdmin || checkTabAccess('config-security', 'config'))) {
                   setAccessDeniedToast(true);
                   setTimeout(() => setAccessDeniedToast(false), 4000);
                   return;
@@ -2174,26 +2183,21 @@ export default function App() {
                     groupId={profileData?.groupId || urlGroupId}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
-                ) : (currentTab === 'system-admin' && (profileData?.isSystemAdmin === true || isMasterKeyActive)) ? (
-                  <SystemAdminPanel 
-                    user={user} 
-                    profileData={profileData} 
-                    groupId={profileData?.groupId || urlGroupId}
-                    associationName={associationName}
+                ) : (currentTab === 'system-admin' && canAccessMembersAdmin) ? (
+                  <SystemAdminPanel user={user} profileData={profileData} groupId={profileData?.groupId || urlGroupId} associationName={associationName} permissionsMatrice={permissionsMatrice} effectiveCallerTags={userTags} breakGlassActive={isMasterKeyActive} onBack={() => handleNavigateToPole('accueil')} onNavigateToView={handleNavigateToView} />
+                ) : (currentTab === 'tag-manager' && (canAccessMembersAdmin || checkTabAccess('config-security', 'config'))) ? (
+                  <TagManager
+                    user={user}
+                    profileData={profileData}
                     permissionsMatrice={permissionsMatrice}
                     effectiveCallerTags={userTags}
-                    onBack={() => handleNavigateToPole('accueil')} 
-                    onNavigateToView={handleNavigateToView}
-                  />
-                ) : (currentTab === 'tag-manager' && checkTabAccess('config-security', 'config')) ? (
-                  <TagManager 
                     groupId={profileData?.groupId || urlGroupId}
                     role={profileData?.role}
                     isSystemAdmin={profileData?.isSystemAdmin}
                     onBack={() => {
                       setCurrentPole('config');
                       setCurrentTab('config-security');
-                    }} 
+                    }}
                   />
                 ) : (currentTab === 'gigs-pipeline' && checkTabAccess('gigs-pipeline', 'diffusion')) ? (
                   <GigsPipelineManager
@@ -2471,14 +2475,9 @@ export default function App() {
                     </React.Suspense>
                   </div>
                 ) : (currentTab === 'mestre-pedagogy-dashboard' && checkTabAccess('mestre-pedagogy-dashboard', 'pedagogie')) ? (
-                  <MestrePedagogyDashboard 
-                    profileData={profileData}
-                    sequenceurUrl={sequenceurUrl}
-                  />
+                  <MestrePedagogyDashboard profileData={profileData} sequenceurUrl={sequenceurUrl} {...mestriaRbacProps} />
                 ) : (currentTab === 'mestre-pedagogy-qcm' && checkTabAccess('mestre-pedagogy-qcm', 'pedagogie')) ? (
-                  <MestreAutoEvalConfig 
-                    profileData={profileData}
-                  />
+                  <MestreAutoEvalConfig profileData={profileData} {...mestriaRbacProps} />
                 ) : (currentTab === 'varal-manager' && checkTabAccess('varal-manager', 'pedagogie')) ? (
                   <div className="w-full max-w-none">
                     <React.Suspense fallback={<div className="animate-pulse py-6 text-xs text-center opacity-65">{t('common.loading')}</div>}>
@@ -2496,17 +2495,20 @@ export default function App() {
                     </React.Suspense>
                   </div>
                 ) : (currentTab === 'mestre-repertoire' && checkTabAccess('mestre-repertoire', 'mestre')) ? (
-                  <MestreRepertoireView 
-                    groupId={profileData?.groupId || urlGroupId || ''} 
+                  <MestreRepertoireView
+                    groupId={profileData?.groupId || urlGroupId || ''}
                     user={user}
                     profileData={profileData}
                     sequenceurUrl={sequenceurUrl}
                     features={features}
+                    {...mestriaRbacProps}
                   />
                 ) : (currentTab === 'mestre-categories' && checkTabAccess('mestre-orientation', 'mestre')) ? (
-                  <MestreCustomCategories 
-                    groupId={profileData?.groupId} 
+                  <MestreCustomCategories
+                    groupId={profileData?.groupId}
+                    profileData={profileData}
                     onBack={() => setCurrentTab('mestre-orientation')}
+                    {...mestriaRbacProps}
                   />
                 ) : (currentTab === 'mestre-orientation' && checkTabAccess('mestre-orientation', 'mestre')) ? (
                   <MestreOrientationCasting 
@@ -2526,103 +2528,55 @@ export default function App() {
                     onOpenDetails={(evt) => setActiveMestreEventDetails(evt)}
                   />
                 ) : (currentTab === 'mestre-mot-mestre' && checkTabAccess('mestre-mot-mestre', 'mestre')) ? (
-                  <MestreMotMestre 
+                  <MestreMotMestre
                     groupId={profileData?.groupId}
                     profileData={profileData}
+                    {...mestriaRbacProps}
                   />
                 ) : (currentTab === 'config-identity' && checkTabAccess('config-identity', 'config')) ? (
-                  <AssociationSettings 
-                    groupId={profileData?.groupId}
-                    associationData={associationData}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    profileData={profileData}
-                    permissionsMatrice={permissionsMatrice}
-                    effectiveUserTags={userTags}
+                  <AssociationSettings
+                    {...associationSettingsBaseProps}
                     activeTabProp="identity"
                     mode="identity-only"
-                    onBack={() => handleNavigateToPole('accueil')} 
                     onReopenOnboarding={() => setShowOnboardingWizard(true)}
                   />
                 ) : (currentTab === 'config-profile' && checkTabAccess('config-profile', 'config')) ? (
-                  <AssociationSettings 
-                    groupId={profileData?.groupId}
-                    associationData={associationData}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    profileData={profileData}
-                    permissionsMatrice={permissionsMatrice}
-                    effectiveUserTags={userTags}
+                  <AssociationSettings
+                    {...associationSettingsBaseProps}
                     mode="profile-only"
                     activeTabProp="organisation"
-                    onBack={() => handleNavigateToPole('accueil')} 
                   />
                 ) : (currentTab === 'config-agenda' && checkTabAccess('config-agenda', 'config')) ? (
-                  <AssociationSettings 
-                    groupId={profileData?.groupId}
-                    associationData={associationData}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    profileData={profileData}
-                    permissionsMatrice={permissionsMatrice}
-                    effectiveUserTags={userTags}
+                  <AssociationSettings
+                    {...associationSettingsBaseProps}
                     mode="agenda-only"
                     activeTabProp="agenda"
-                    onBack={() => handleNavigateToPole('accueil')} 
                   />
                 ) : (currentTab === 'config-security' && checkTabAccess('config-security', 'config')) ? (
-                  <AssociationSettings 
-                    groupId={profileData?.groupId}
-                    associationData={associationData}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    profileData={profileData}
-                    permissionsMatrice={permissionsMatrice}
-                    effectiveUserTags={userTags}
+                  <AssociationSettings
+                    {...associationSettingsBaseProps}
                     activeTabProp="security"
                     mode="security-only"
                     onNavigateToView={(view) => setCurrentTab(view)}
-                    onBack={() => handleNavigateToPole('accueil')} 
                   />
                 ) : (currentTab === 'config-comms' && checkTabAccess('config-comms', 'config')) ? (
-                  <AssociationSettings 
-                    groupId={profileData?.groupId}
-                    associationData={associationData}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    profileData={profileData}
-                    permissionsMatrice={permissionsMatrice}
-                    effectiveUserTags={userTags}
+                  <AssociationSettings
+                    {...associationSettingsBaseProps}
                     mode="comms-only"
                     activeTabProp="comms"
-                    onBack={() => handleNavigateToPole('accueil')} 
                   />
                 ) : (currentTab === 'config-modules' && checkTabAccess('config-modules', 'config')) ? (
-                  <AssociationSettings 
-                    groupId={profileData?.groupId}
-                    associationData={associationData}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    profileData={profileData}
-                    permissionsMatrice={permissionsMatrice}
-                    effectiveUserTags={userTags}
+                  <AssociationSettings
+                    {...associationSettingsBaseProps}
                     activeTabProp="modules"
                     mode="modules-only"
-                    onBack={() => handleNavigateToPole('accueil')} 
                   />
                 ) : (['vitrine-general', 'vitrine-presentation', 'vitrine-organisateur', 'vitrine-galerie', 'vitrine-recrutement', 'vitrine-reseaux', 'vitrine-apparence'].includes(currentTab) && checkTabAccess(currentTab, 'vitrine')) ? (
-                  <AssociationSettings 
-                    groupId={profileData?.groupId}
-                    associationData={associationData}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    profileData={profileData}
-                    permissionsMatrice={permissionsMatrice}
-                    effectiveUserTags={userTags}
+                  <AssociationSettings
+                    {...associationSettingsBaseProps}
                     mode="public-theme-only"
                     activeTabProp="public-theme"
                     vitrineSubTabProp={currentTab ? currentTab.replace('vitrine-', '') : 'general'}
-                    onBack={() => handleNavigateToPole('accueil')} 
                   />
                 ) : (currentTab === 'varal' && isModuleEnabled('varal', 'mon-espace')) ? (
                   <div className="w-full max-w-none">

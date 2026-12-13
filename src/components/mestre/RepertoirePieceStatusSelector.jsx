@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from '../LanguageContext';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { updateRepertoireStatus } from '../../services/mestriaPedagogyService';
 
 /**
  * Sélecteur interactif modulaire du statut de saison et de la maturité artistique
@@ -52,22 +51,18 @@ export default function RepertoirePieceStatusSelector({
     setIsUpdating(true);
     setOpenSeasonMenu(false);
     try {
-      const pieceRef = doc(db, 'associations', groupId, 'repertoire', piece.id);
-      await updateDoc(pieceRef, {
-        statutSaison: newStatut,
-        updatedAt: new Date().toISOString()
-      });
+      await updateRepertoireStatus({ groupId, pieceId: piece.id, statutSaison: newStatut });
       if (onStatusChange) {
         const labels = {
-          saison: 'Au programme cette année',
-          chantier: 'En préparation / Chantier',
-          archive: 'Au frigo / Archives'
+          saison: t('mestre.repertoire.statusInProgramThisYear'),
+          chantier: t('mestre.repertoire.statusInPreparation'),
+          archive: t('mestre.repertoire.statusArchived')
         };
-        onStatusChange(`« ${piece.titre} » déplacé vers : ${labels[newStatut] || newStatut}`);
+        onStatusChange(t('repertoireUi.toastMovedToStatus', { title: piece.titre, status: labels[newStatut] || newStatut }));
       }
     } catch (err) {
       console.error("Erreur mise à jour statut saison :", err);
-      if (onStatusChange) onStatusChange("Erreur lors de la mise à jour du statut.");
+      if (onStatusChange) onStatusChange(t('repertoireUi.toastStatusUpdateError'));
     } finally {
       setIsUpdating(false);
     }
@@ -79,21 +74,17 @@ export default function RepertoirePieceStatusSelector({
     setIsUpdating(true);
     const nextValidation = isPret ? 'a_faire' : 'pret';
     try {
-      const pieceRef = doc(db, 'associations', groupId, 'repertoire', piece.id);
-      await updateDoc(pieceRef, {
-        etatValidation: nextValidation,
-        updatedAt: new Date().toISOString()
-      });
+      await updateRepertoireStatus({ groupId, pieceId: piece.id, etatValidation: nextValidation });
       if (onStatusChange) {
         onStatusChange(
           nextValidation === 'pret'
-            ? `« ${piece.titre} » validé pour la scène !`
-            : `« ${piece.titre} » marqué en chantier / en répétition.`
+            ? t('repertoireUi.toastValidatedForStage', { title: piece.titre })
+            : t('repertoireUi.toastMarkedInProgress', { title: piece.titre })
         );
       }
     } catch (err) {
       console.error("Erreur mise à jour maturité artistique :", err);
-      if (onStatusChange) onStatusChange("Erreur lors de la mise à jour de la maturité.");
+      if (onStatusChange) onStatusChange(t('repertoireUi.toastMaturityUpdateError'));
     } finally {
       setIsUpdating(false);
     }
@@ -211,7 +202,9 @@ export default function RepertoirePieceStatusSelector({
             ? 'bg-green-100 text-green-950 border-green-600 hover:bg-green-200'
             : 'bg-amber-100 text-amber-950 border-amber-600 hover:bg-amber-200'
         } ${isUpdating ? 'opacity-50 cursor-wait' : ''}`}
-        title={`Maturité artistique : ${isPret ? 'Validé pour la scène' : 'En chantier / En répétition'}. Cliquer pour basculer.`}
+        title={t('repertoireUi.maturityToggleTooltip', {
+          status: isPret ? t('repertoireUi.maturityValidatedStage') : t('repertoireUi.maturityInProgress')
+        })}
       >
         <span>{isPret ? '🟢' : '🟡'}</span>
         <span>{isPret ? t('mestre.statusReady') : t('mestre.repertoire.statusInPreparation')}</span>

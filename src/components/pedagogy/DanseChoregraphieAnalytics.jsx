@@ -40,9 +40,9 @@ export default function DanseChoregraphieAnalytics({
         items.push({
           id: p.id,
           evalKey: `danse_${p.id}`,
-          titre: p.titre || 'Morceau avec Danse',
-          subtitle: p.rythme ? `Rythme : ${p.rythme}` : 'Morceau de saison',
-          tag: 'Morceau Répertoire',
+          titre: p.titre || t('pedagogyUi.dancePieceFallback'),
+          subtitle: p.rythme ? t('pedagogyUi.rhythmPrefix', { rhythm: p.rythme }) : t('pedagogy.progress.morceauDeSaison'),
+          tag: t('pedagogyUi.repertoirePieceTag'),
           figures: Array.isArray(p.figuresDanse) ? p.figuresDanse : []
         });
       }
@@ -53,10 +53,10 @@ export default function DanseChoregraphieAnalytics({
       items.push({
         id: c.id,
         evalKey: `danse_${c.id}`,
-        titre: c.titre || c.nom || 'Chorégraphie',
-        subtitle: c.description || 'Chorégraphie Dançador',
-        tag: 'Dançador',
-        figures: Array.isArray(c.steps) ? c.steps.map((s) => s.nom || s.name || s.id || 'Pas') : []
+        titre: c.titre || c.nom || t('repertoireUi.videoSugChoreography'),
+        subtitle: c.description || t('pedagogyUi.dancadorChoreoSubtitle'),
+        tag: t('pedagogyUi.dancadorTag'),
+        figures: Array.isArray(c.steps) ? c.steps.map((s) => s.nom || s.name || s.id || t('pedagogyUi.danceStepShort')) : []
       });
     });
 
@@ -65,15 +65,15 @@ export default function DanseChoregraphieAnalytics({
       items.push({
         id: s.id,
         evalKey: `danse_${s.id}`,
-        titre: s.nom || s.name || 'Pas de danse',
-        subtitle: s.famille ? `Famille : ${s.famille}` : 'Pas individuel',
-        tag: 'Pas Dançador',
+        titre: s.nom || s.name || t('pedagogyUi.danceStepFallback'),
+        subtitle: s.famille ? t('pedagogyUi.stepFamilyPrefix', { family: s.famille }) : t('pedagogyUi.individualStepSubtitle'),
+        tag: t('pedagogyUi.dancadorStepTag'),
         figures: []
       });
     });
 
     return items;
-  }, [repertoire, choreographies, steps, danseUsers, evaluationsMap]);
+  }, [repertoire, choreographies, steps, danseUsers, evaluationsMap, t]);
 
   // Calcul du score d'aisance réel de la troupe pour chaque élément
   const itemsWithScores = useMemo(() => {
@@ -121,7 +121,7 @@ export default function DanseChoregraphieAnalytics({
           <p className="text-[10.5px] font-bold text-encre-noire/70 mt-0.5">{t('pedagogy.progress.suiviDesPasEtMorceaux')}</p>
         </div>
         <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-encre-noire/10 text-encre-noire">
-          {danseUsers.length} {t('pedagogy.progress.adherent')}{danseUsers.length > 1 ? 's' : ''} Danse
+          {danseUsers.length} {t('pedagogy.progress.adherent')}{danseUsers.length > 1 ? 's' : ''} {t('pedagogy.tabDanse')}
         </span>
       </div>
 
@@ -130,7 +130,7 @@ export default function DanseChoregraphieAnalytics({
         <div className="p-2.5 bg-white/80 border border-dashed border-encre-noire/20 rounded flex flex-wrap gap-2 items-center">
           <span className="text-[9.5px] font-black uppercase text-cordel-wood tracking-wider mr-1">{t('pedagogy.progress.effectif')}</span>
           {danseUsers.map((u) => {
-            const name = `${u.prenom || ''} ${u.nom || ''}`.trim() || 'Danseur';
+            const name = `${u.prenom || ''} ${u.nom || ''}`.trim() || t('pedagogyUi.dancerFallback');
             return (
               <div key={u.id} className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#fdfaf2] border border-encre-noire/20 text-xs font-bold">
                 <XiloAvatar src={u.photoURL} name={name} size={18} />

@@ -79,7 +79,7 @@ export default function NotificationDiagnostic({
                   onClick={onDisableNotifications}
                   className="text-[10px] font-black uppercase underline text-[var(--color-cordel-rouge,#8b2a1a)] hover:opacity-80 cursor-pointer py-0.5"
                 >
-                  🔕 Désactiver les notifications
+                  🔕 {t('profileUi.disableNotificationsBtn')}
                 </button>
               </div>
             )}
@@ -121,14 +121,14 @@ export default function NotificationDiagnostic({
           disabled={isSubscribingPush}
           className="flex-1 py-2 font-black uppercase tracking-wider text-[11px] shadow-[2.5px_2.5px_0px_0px_#181716] disabled:opacity-50"
         >
-          {isSubscribingPush ? '⏳ Activation en cours...' : '🔔 Activer les alertes'}
+          {isSubscribingPush ? `⏳ ${t('profileUi.activatingNotifications')}` : `🔔 ${t('profileUi.enableAlertsBtn')}`}
         </CordelButton>
         <button
           type="button"
           onClick={() => openPushTutorialModal(env.mode)}
           className="text-[11px] font-black underline text-[var(--color-cordel-rouge,#8b2a1a)] hover:opacity-80 cursor-pointer py-1 px-2 text-center"
         >
-          ❓ Comment débloquer sur mon téléphone ?
+          ❓ {t('profileUi.unblockOnPhoneBtn')}
         </button>
       </div>
 

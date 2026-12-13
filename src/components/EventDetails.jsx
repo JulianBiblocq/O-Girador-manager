@@ -10,6 +10,7 @@ import { resolveSlotRegistrationDeadline } from '../utils/eventScheduleUtils';
 import CordelButton from './CordelButton';
 import { XiloMegaphone } from './XiloIcons';
 import { useTranslation } from './LanguageContext';
+import { useTerminologyContext } from './TerminologyContext';
 
 import { useEventRSVP, checkRegistrationDeadlinePassed } from '../hooks/useEventRSVP';
 import { useEventCarpool, calculateCarStatus } from '../hooks/useEventCarpool';
@@ -20,7 +21,7 @@ import useConfirm from '../hooks/useConfirm';
 import { DEFAULT_CUSTOM_CATEGORIES, resolveCategory, isUserCategoryMatchingEvent } from '../utils/categoryUtils';
 import { resolveEffectiveUserTags, computePupitresList, resolvePupitreForInstrument, resolveParticipantInstrument } from '../utils/tagUtils';
 import { resolveDynamicPupitresList } from '../utils/associationSectionsHelper';
-import { computeMemberRsvpInstrumentOptions } from '../utils/memberInstrumentAssignmentUtils';
+import { computeMemberRsvpInstrumentOptions, resolveDefaultRsvpInstrument } from '../utils/memberInstrumentAssignmentUtils';
 import { canManageEvents } from '../utils/permissionUtils';
 import { useEventAccessFlags } from '../hooks/useEventAccessFlags';
 import EventEditForm from './event-details/EventEditForm';
@@ -204,9 +205,9 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   const [associationUniverseId, setAssociationUniverseId] = useState('maracatu');
   const [linkedInstruments, setLinkedInstruments] = useState([]);
 
+  const { hasDanceSection } = useTerminologyContext();
   const quilomboPupitresList = useMemo(() => computePupitresList(instrumentsDisponibles, linkedInstruments), [instrumentsDisponibles, linkedInstruments]);
-  // Calcul dynamique des vrais pupitres configurés pour l'association (repli par univers culturel)
-  const pupitresList = useMemo(() => resolveDynamicPupitresList({ instrumentsDisponibles, linkedInstruments, universeId: associationUniverseId, includeDance: true }), [instrumentsDisponibles, linkedInstruments, associationUniverseId]);
+  const pupitresList = useMemo(() => resolveDynamicPupitresList({ instrumentsDisponibles, linkedInstruments, universeId: associationUniverseId, includeDance: hasDanceSection, hasDanceSection }), [instrumentsDisponibles, linkedInstruments, associationUniverseId, hasDanceSection]);
   const [enableCarpoolReimbursement, setEnableCarpoolReimbursement] = useState(true);
   const [reimbursementRule, setReimbursementRule] = useState('full_cars_only');
   const [lienGoogleFormRecoltePhotos, setLienGoogleFormRecoltePhotos] = useState('');
@@ -271,7 +272,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   const danseNiveauRequis = resolveCategory(event.niveauDanseRequis || event.danseNiveauRequis, customCategories);
   const userDanceLevel = resolveCategory(profileData?.niveauDanse, customCategories);
   const isDanceEvent = event.includesDance !== false || ['stage', 'prestation', 'atelier', 'repetition'].includes(event.type);
-  const isDanceLevelRestricted = isDanceEvent && danseNiveauRequis && danseNiveauRequis !== 'tous' && danseNiveauRequis !== 'aucun' && (userDanceLevel !== danseNiveauRequis);
+  const isDanceLevelRestricted = hasDanceSection && isDanceEvent && danseNiveauRequis && danseNiveauRequis !== 'tous' && danseNiveauRequis !== 'aucun' && (userDanceLevel !== danseNiveauRequis);
 
   const isPrestationRestricted = isMusicLevelRestricted;
 
@@ -362,31 +363,11 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
     handleFamilyMemberStatusChange, handleFamilyMemberInstrumentChange, handleFamilySave
   } = useEventRSVP(
     sanitizedEvent, user, profileData, effectiveAllUsers, isMusicLevelRestricted, setToastMessage,
-    { workshopPolicy: workshopPollOtherPupitresPolicy, pupitresList, linkedInstruments }
+    { workshopPolicy: workshopPollOtherPupitresPolicy, pupitresList, linkedInstruments, hasDanceSection, universeId: associationUniverseId }
   );
 
   // useEventCarpool hook
-  const {
-    showProposerForm,
-    setShowProposerForm,
-    voitureForm,
-    setVoitureForm,
-    joiningVoitureId,
-    setJoiningVoitureId,
-    joinForm,
-    setJoinForm,
-    submittingCovoit,
-    handleProposerVoiture,
-    handleConfirmJoin,
-    handleQuitterVoiture,
-    handleRetirerVoiture,
-    handleToggleRemboursement,
-    handleChercherPlace,
-    handleAnnulerCherchePlace,
-    handleAssignPassenger,
-    handleRemovePassenger,
-    handleSendCarMessage
-  } = useEventCarpool({
+      const { showProposerForm, setShowProposerForm, voitureForm, setVoitureForm, joiningVoitureId, setJoiningVoitureId, joinForm, setJoinForm, submittingCovoit, handleProposerVoiture, handleConfirmJoin, handleQuitterVoiture, handleRetirerVoiture, handleToggleRemboursement, handleChercherPlace, handleAnnulerCherchePlace, handleAssignPassenger, handleRemovePassenger, handleSendCarMessage } = useEventCarpool({
     event, user, profileData, demandeRemboursementKm, setDemandeRemboursementKm,
     enableCarpoolReimbursement, reimbursementRule, onToast: (msg) => showToast(msg, 3500), t
   });
@@ -508,7 +489,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
         dietaryRestrictions: profileData?.dietaryRestrictions || [],
         allergies: profileData?.allergies || '',
         instrumentPrincipal: profileData?.instrumentPrincipal || profileData?.instrument || '',
-        instrument: profileData?.instrument || profileData?.instrumentPrincipal || profileData?.instrumentsJoues?.[0] || 'Autre',
+        instrument: resolveDefaultRsvpInstrument(profileData),
         ...profileData
       };
     }
@@ -751,7 +732,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
           event.niveauRequis === 'confirme' ? t('eventDetailsUi.levelConfirmed') : t('eventDetailsUi.levelEveryone');
       detailsText += `\n🎯 ${t('eventDetailsUi.exportMusicLevel')} ${musLvl}`;
     }
-    if (event.niveauDanseRequis) {
+    if (hasDanceSection && event.niveauDanseRequis) {
       const danseLvl = event.niveauDanseRequis === 'aucun' ? t('eventDetailsUi.levelNoDance') :
         event.niveauDanseRequis === 'debutant' ? t('eventDetailsUi.levelBeginner') :
           event.niveauDanseRequis === 'confirme' ? t('eventDetailsUi.levelConfirmed') : t('eventDetailsUi.levelEveryone');
@@ -1058,7 +1039,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
         if (ins.status === 'present') {
           const userInfo = resolveUserInfo(ins.userId, ins.userName);
           // Résolution en cascade : date (instrumentChoisi/assignedInstrument) -> profil users (instrumentPrincipal/instrument) -> 'En attente'
-          const rawInst = resolveParticipantInstrument(ins, userInfo);
+          const rawInst = resolveParticipantInstrument(ins, userInfo, { hasDanceSection });
           const resolvedPupitre = rawInst === 'En attente'
             ? 'En attente'
             : (resolvePupitreForInstrument(rawInst, pupitresList, linkedInstruments) || rawInst);

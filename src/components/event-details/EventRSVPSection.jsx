@@ -17,6 +17,7 @@ import { useTerminologyContext } from '../TerminologyContext';
 import EventRsvpAdminForms from './EventRsvpAdminForms';
 import { checkRegistrationDeadlinePassed } from '../../hooks/useEventRSVP';
 import { resolveParticipantInstrument } from '../../utils/tagUtils';
+import { pickConcreteRsvpInstrument } from '../../utils/memberInstrumentAssignmentUtils';
 
 export default function EventRSVPSection({
   event, user, profileData, status, saving, isPrestationRestricted, isMusicLevelRestricted, isDanceLevelRestricted,
@@ -38,15 +39,10 @@ export default function EventRSVPSection({
   const { t: contextT, locale } = useTranslation();
   const tr = typeof t === 'function' ? t : contextT;
   const dateLocale = locale === 'pt' ? 'pt-BR' : 'fr-FR';
-  const { leaderLabel } = useTerminologyContext();
+  const { leaderLabel, hasDanceSection } = useTerminologyContext();
   const { getColorForInstrument } = useInstrumentColor(profileData?.groupId);
   const currentUniverse = resolveBulkyUniverseId(universeId, event?.universeId, event?.universe, profileData?.universe);
-  const effectiveInstruments = useMemo(
-    () => (Array.isArray(instrumentsDisponibles) && instrumentsDisponibles.length > 0
-      ? instrumentsDisponibles
-      : getUniverseDefaultInstruments(currentUniverse)),
-    [instrumentsDisponibles, currentUniverse]
-  );
+  const effectiveInstruments = useMemo(() => (Array.isArray(instrumentsDisponibles) && instrumentsDisponibles.length > 0 ? instrumentsDisponibles : getUniverseDefaultInstruments(currentUniverse)), [instrumentsDisponibles, currentUniverse]);
 
   const [isInviteFormOpen, setIsInviteFormOpen] = useState(false);
   const [inviteNom, setInviteNom] = useState('');
@@ -92,7 +88,7 @@ export default function EventRSVPSection({
   const [_isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [requestStatusTarget, _setRequestStatusTarget] = useState('present');
   const [requestMessage, setRequestMessage] = useState('');
-  const [requestInstrument, _setRequestInstrument] = useState(() => instrumentChoisi || profileData?.instrument || profileData?.instrumentsJoues?.[0] || 'Autre');
+  const [requestInstrument, _setRequestInstrument] = useState(() => pickConcreteRsvpInstrument(instrumentChoisi, profileData));
   const [_submittingRequest, setSubmittingRequest] = useState(false);
 
   // Gestion des modales du sas bienveillant Cordel (Cas 1 : Désistement tardif, Cas 2 : Demande de place tardive)
@@ -515,7 +511,7 @@ export default function EventRSVPSection({
                           <div className="flex items-center gap-2 pl-6 text-[10px] select-none">
                             <span className="font-bold text-cordel-master-dark">{tr('eventRsvpUi.instrumentLabel')}</span>
                             <select
-                              value={mResp.instrumentChoisi || m.instrument || 'Autre'}
+                              value={pickConcreteRsvpInstrument(mResp.instrumentChoisi, m.isParent ? profileData : m)}
                               onChange={(e) => handleFamilyMemberInstrumentChange && handleFamilyMemberInstrumentChange(m.id, e.target.value)}
                               disabled={saving || (m.isParent && isInstrumentLocked) || event.status === 'annule'}
                               className="theme-input text-[10px] py-1 px-2 bg-cordel-bg-light border-encre-noire/20 flex-1 max-w-[220px]"
@@ -622,7 +618,7 @@ export default function EventRSVPSection({
             )}
 
             {/* Dance restriction warning message */}
-            {isDanceLevelRestricted && (
+            {hasDanceSection && isDanceLevelRestricted && (
               <div className="text-[11px] font-extrabold text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/20 p-3 rounded border border-dashed border-amber-600/30 flex items-center justify-center gap-1.5 mt-1 select-none text-center leading-relaxed">
                 🚫 {tr('agenda.reservedConfirmedNotice')}
               </div>
@@ -802,7 +798,7 @@ export default function EventRSVPSection({
         dietaryRestrictions: profileData?.dietaryRestrictions || [],
         allergies: profileData?.allergies || '',
         instrumentPrincipal: profileData?.instrumentPrincipal || profileData?.instrument || '',
-        instrument: profileData?.instrument || profileData?.instrumentPrincipal || profileData?.instrumentsJoues?.[0] || 'Autre',
+        instrument: pickConcreteRsvpInstrument(profileData?.instrument, profileData),
         ...profileData
       };
     }
@@ -1508,7 +1504,7 @@ export default function EventRSVPSection({
         onConfirm={onConfirmLateRegistration}
         saving={submittingLateAction}
         instrumentsDisponibles={effectiveInstruments}
-        defaultInstrument={instrumentChoisi || profileData?.instrument || profileData?.instrumentsJoues?.[0] || 'Autre'}
+        defaultInstrument={pickConcreteRsvpInstrument(instrumentChoisi, profileData)}
         includesPercussion={event?.includesPercussion !== false}
       />
     </>

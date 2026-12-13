@@ -15,7 +15,7 @@ export default function SequencerAccessButtons({
   profileData = null,
   className = ''
 }) {
-  const { t, locale } = useTranslation();
+  const { t } = useTranslation();
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
 
   const presetId = piece?.sequenceurId || piece?.presetId;
@@ -39,9 +39,8 @@ export default function SequencerAccessButtons({
     });
   };
 
-  const isPt = locale === 'pt';
-  const labelListen = isPt ? "Ouvir no Sequenciador" : (t('repertoire.btnListenSequencer') || "Écouter dans Sequenciador");
-  const labelTrain = isPt ? "Treinar (Tocar Junto)" : (t('repertoire.btnTrainTocarJunto') || "S'entraîner (Jouer avec)");
+  const labelListen = t('repertoire.btnListenSequencer');
+  const labelTrain = t('repertoire.btnTrainTocarJunto');
 
   return (
     <>
@@ -54,7 +53,7 @@ export default function SequencerAccessButtons({
             launchGlobalSequencer(presetId, { baseUrl: sequenceurUrl });
           }}
           className="px-2.5 py-1 text-xs font-black rounded border border-encre-noire/25 bg-white text-stone-700 hover:bg-stone-50 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs select-none"
-          title={isPt ? "Ouvir a música completa com todas as faixas" : "Ouvrir le morceau intégral dans Sequenciador"}
+          title={t('repertoire.tooltipListenSequencer')}
         >
           <span>🎧</span>
           <span>{labelListen}</span>
@@ -68,7 +67,7 @@ export default function SequencerAccessButtons({
             handleLaunchPlayAlong();
           }}
           className="px-2.5 py-1 text-xs font-black rounded border border-emerald-300 bg-emerald-50 text-emerald-950 hover:bg-emerald-100 transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs select-none"
-          title={isPt ? "Praticar com seu instrumento mutado" : "Pratiquer en coupant votre pupitre"}
+          title={t('repertoireUi.tooltipMuteMyPupitre')}
         >
           <span>🎯</span>
           <span>{labelTrain}</span>

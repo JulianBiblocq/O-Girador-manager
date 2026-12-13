@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { buildGroupVariants } from '../utils/tenantUtils';
 
 /**
@@ -17,7 +18,8 @@ export default function useMestreSignals(groupId = null) {
 
   useEffect(() => {
     const cleanGroup = String(groupId || '').trim();
-    if (!cleanGroup) {
+    const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!cleanGroup || !hasAuthUid) {
       setSignals([]);
       setError(null);
       setLoading(false);

@@ -45,7 +45,7 @@ export default function MestreVocalSynthesisPanel({ members = [] }) {
           className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black uppercase rounded bg-cordel-vert text-white border border-encre-noire shadow-[2px_2px_0px_0px_#181716] hover:bg-cordel-vert/90 cursor-pointer"
         >
           <span>🎙️</span>
-          <span>{t('mestre.casting.openVocalLab') || "Ouvrir l'Atelier Vocal"}</span>
+          <span>{t('mestre.casting.openVocalLab')}</span>
         </button>
       </CordelCard>
     );
@@ -56,7 +56,7 @@ export default function MestreVocalSynthesisPanel({ members = [] }) {
       {/* 0. En-tête et Passerelle directe Atelier Vocal */}
       <div className="flex items-center justify-between gap-2 flex-wrap pb-1 border-b border-cordel-master-dark/15">
         <span className="text-[11px] font-black uppercase tracking-wider text-cordel-master-dark">
-          {t('mestre.casting.vocalSynthesisTitle') || "Synthèse Vocale & Ambitus"}
+          {t('mestre.casting.vocalSynthesisTitle')}
         </span>
         <button
           type="button"
@@ -64,7 +64,7 @@ export default function MestreVocalSynthesisPanel({ members = [] }) {
           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-black uppercase rounded bg-cordel-vert text-white border border-encre-noire shadow-[2px_2px_0px_0px_#181716] hover:bg-cordel-vert/90 cursor-pointer"
         >
           <span>🎙️</span>
-          <span>{t('mestre.casting.openVocalLab') || "Ouvrir l'Atelier Vocal"}</span>
+          <span>{t('mestre.casting.openVocalLab')}</span>
         </button>
       </div>
 

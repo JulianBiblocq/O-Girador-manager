@@ -3,6 +3,8 @@
  * (« Répartition par pupitre » de la Vie Associative & Adhésions).
  */
 
+import { resolveMemberArtisticProfile } from './memberArtisticProfileUtils.js';
+
 /**
  * Nettoie une chaîne (minuscules, sans accents, sans espaces superflus).
  * @param {string} str
@@ -29,15 +31,6 @@ const PENDING_TOKENS = new Set([
   'en orientation',
   'en-orientation',
   "en cours d'orientation"
-]);
-
-const ACTIVE_DANCE_LEVELS = new Set([
-  'debutant',
-  'confirme',
-  'la releve',
-  'la reference',
-  'intermediaire',
-  'avance'
 ]);
 
 /**
@@ -100,18 +93,9 @@ export const normalizePupitreName = (rawName) => {
  * @param {Object} member Profil de l'adhérent
  * @returns {boolean}
  */
-export const isMemberPracticingDance = (member) => {
+export const isMemberPracticingDance = (member, assocConfig = null) => {
   if (!member || typeof member !== 'object') return false;
-  if (member.pratiqueDanse === true) return true;
-  if (normalizePupitreToken(member.instrument) === 'danse') return true;
-  if (normalizePupitreToken(member.instrumentPrincipal) === 'danse') return true;
-  if (normalizePupitreToken(member.pupitre) === 'danse') return true;
-
-  const normLevel = normalizePupitreToken(member.niveauDanse);
-  if (normLevel && ACTIVE_DANCE_LEVELS.has(normLevel)) {
-    return true;
-  }
-  return false;
+  return resolveMemberArtisticProfile(member, assocConfig).practicesDance;
 };
 
 /**
@@ -119,13 +103,14 @@ export const isMemberPracticingDance = (member) => {
  * 1. Lecture synchronisée de l'instrument de percussion (`instrumentPrincipal` puis `instrument`,
  *    en ignorant `'En attente'` si l'autre champ contient un pupitre valide).
  * 2. Si aucun instrument de percussion validé n'est présent et que le membre pratique la danse,
- *    retourne `'Danse'`.
+ *    retourne `'Danse'` (uniquement si la section Danse est active).
  * 3. Sinon, regroupe sur l'unique ligne `'En attente'`.
  *
  * @param {Object} member Profil de l'adhérent
+ * @param {Object|null} [assocConfig=null] Configuration d'association
  * @returns {string}
  */
-export const resolveMemberReportPupitre = (member) => {
+export const resolveMemberReportPupitre = (member, assocConfig = null) => {
   if (!member || typeof member !== 'object') return 'En attente';
 
   const candidates = [
@@ -142,7 +127,7 @@ export const resolveMemberReportPupitre = (member) => {
     }
   }
 
-  if (isMemberPracticingDance(member)) {
+  if (isMemberPracticingDance(member, assocConfig)) {
     return 'Danse';
   }
 

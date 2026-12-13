@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from '../../LanguageContext';
+import { useTerminologyContext } from '../../TerminologyContext';
 import AgReportAccordionCard from './AgReportAccordionCard';
 
 /**
@@ -8,6 +9,7 @@ import AgReportAccordionCard from './AgReportAccordionCard';
  */
 export default function AgBlock1AssociativeLife({ indicators, isOpen, onToggle }) {
   const { t } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
   const {
     totalMembers = 0,
     activeMembers = 0,
@@ -69,7 +71,9 @@ export default function AgBlock1AssociativeLife({ indicators, isOpen, onToggle }
             🥁 {t('secretariatReports.pupitresBreakdown') || 'Répartition par pupitre'}
           </span>
           <div className="flex flex-col gap-1.5">
-            {sortedPupitres.map((p) => (
+            {sortedPupitres
+              .filter((p) => hasDanceSection || String(p.name || '').trim().toLowerCase() !== 'danse')
+              .map((p) => (
               <div key={p.name} className="flex flex-col gap-0.5">
                 <div className="flex justify-between items-center text-[10.5px] font-bold">
                   <span className="truncate">{p.name === 'En attente' || p.name === 'Non défini' ? t('governance.pupitrePending') : p.name}</span>

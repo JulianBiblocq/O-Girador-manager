@@ -58,7 +58,7 @@ export default function ToadaPrintMarginsControl({ margins, onUpdateMargins }) {
           <div className="grid grid-cols-4 gap-1.5 pt-1">
             {customFields.map((field) => (
               <label key={field.key} className="flex flex-col gap-0.5 text-[10px] font-bold">
-                <span className="opacity-80 truncate">{field.label} (mm)</span>
+                <span className="opacity-80 truncate">{field.label} {t('pedagogyUi.mmUnitSuffix')}</span>
                 <input
                   type="number" min={0} max={35} step={1} value={norm[field.key]}
                   onChange={(e) => handleCustomSideChange(field.key, e.target.value)}

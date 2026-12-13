@@ -4,6 +4,10 @@
  */
 export {
   FIVE_PUPITRES,
+  buildTrombinoscopePupitres,
+  shouldFuseMaracatuSementes,
+  createDynamicFallbackSection,
+  distributeTrombinoscopeMembers,
   isDanseMember,
   isMestreMember,
   isRenfortMember,
@@ -20,5 +24,5 @@ export {
   isInstitutionalTag,
   getCanonicalTagKey,
   resolvePedagogicalRoles
-} from '../components/trombinoscope/trombinoscopeUtils';
+} from '../components/trombinoscope/trombinoscopeUtils.js';
 

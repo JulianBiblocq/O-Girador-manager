@@ -40,7 +40,7 @@ export default function RoleSelectorMiniModal({
         <div className="flex items-center justify-between border-b border-dashed border-cordel-master-dark/20 pb-2">
           <span className="text-xs font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
             <span>🎯</span>
-            <span>{t('repertoire.selectPupitreTitle') || "Choisissez votre pupitre"}</span>
+            <span>{t('repertoire.selectPupitreTitle')}</span>
           </span>
           <button
             type="button"
@@ -52,7 +52,7 @@ export default function RoleSelectorMiniModal({
         </div>
 
         <p className="text-[10px] text-stone-600 font-semibold leading-relaxed">
-          {t('repertoire.selectPupitreSubtitle') || "Sélectionnez votre instrument pour lancer la session « Jouer avec » avec votre piste en sourdine :"}
+          {t('repertoire.selectPupitreSubtitle')}
         </p>
 
         <div className="grid grid-cols-2 gap-2 mt-1">

@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import CordelCard from '../../CordelCard';
 import OnboardingToggleSwitch from '../OnboardingToggleSwitch';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Étape 2 du Wizard : Activité & Pupitres 🥁
  * Configuration du profil d'activité (presets) et des pupitres.
  */
 export default function WizardStepMusic({ wizardData, updateWizardData }) {
-  const instrumentsList = Array.isArray(wizardData.instrumentsDisponibles) 
-    ? wizardData.instrumentsDisponibles 
+  const { t } = useTranslation();
+  const instrumentsList = Array.isArray(wizardData.instrumentsDisponibles)
+    ? wizardData.instrumentsDisponibles
     : [];
 
   const majoriteFeminine = Boolean(wizardData.majoriteFeminine);
@@ -17,25 +19,25 @@ export default function WizardStepMusic({ wizardData, updateWizardData }) {
   const activityPresets = [
     {
       id: 'percussions',
-      name: 'Percussions & Batucada',
+      name: t('onboardingUi.wizPresetPercussion'),
       icon: '🥁',
       roles: ['Percussions graves', 'Percussions médiums', 'Percussions aiguës', 'Chant', 'Danse']
     },
     {
       id: 'harmonie',
-      name: 'Harmonie & Fanfare',
+      name: t('onboardingUi.wizPresetBrass'),
       icon: '🎺',
       roles: ['Bois', 'Cuivres', 'Percussions', 'Direction']
     },
     {
       id: 'chorale',
-      name: 'Chorale & Polyphonie',
+      name: t('onboardingUi.wizPresetChoir'),
       icon: '🎤',
       roles: ['Soprano', 'Alto', 'Ténor', 'Basse', 'Direction de chœur']
     },
     {
       id: 'danse',
-      name: 'Danse & Arts vivants',
+      name: t('onboardingUi.wizPresetDance'),
       icon: '🎭',
       roles: ['Danseurs', 'Comédiens', 'Costumiers', 'Technique/Régie']
     }
@@ -45,13 +47,11 @@ export default function WizardStepMusic({ wizardData, updateWizardData }) {
     updateWizardData('instrumentsDisponibles', [...presetRoles]);
   };
 
-  // Activer ou désactiver un instrument
   const removeInstrument = (instName) => {
-    const updated = instrumentsList.filter(i => i !== instName);
+    const updated = instrumentsList.filter((i) => i !== instName);
     updateWizardData('instrumentsDisponibles', updated);
   };
 
-  // Ajouter un instrument personnalisé
   const handleAddCustomInstrument = (e) => {
     if (e) e.preventDefault();
     const trimmed = newInstInput.trim();
@@ -66,17 +66,17 @@ export default function WizardStepMusic({ wizardData, updateWizardData }) {
       <div className="border-b border-dashed border-stone-300 pb-3">
         <h3 className="text-sm font-extrabold uppercase tracking-wider text-[var(--theme-primary)] flex items-center gap-2">
           <span>🎯</span>
-          <span>Étape 2 : Activité & Pupitres</span>
+          <span>{t('onboardingUi.wizStep2Title')}</span>
         </h3>
         <p className="text-xs text-stone-500 font-bold mt-1 leading-relaxed">
-          Sélectionnez votre profil d'activité pour pré-remplir vos pupitres et ajustez les options de terminologie.
+          {t('onboardingUi.wizStep2Desc')}
         </p>
       </div>
 
       {/* 1. Profil d'activité */}
       <div className="flex flex-col gap-3">
         <label className="text-xs font-black uppercase tracking-wider text-stone-800">
-          Profil d'activité (Pré-remplissage)
+          {t('onboardingUi.wizActivityProfileLabel')}
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {activityPresets.map((preset) => (
@@ -107,10 +107,10 @@ export default function WizardStepMusic({ wizardData, updateWizardData }) {
             <span className="text-xl">👩‍🎤</span>
             <div>
               <h4 className="text-xs font-black uppercase tracking-wider text-[var(--color-cordel-vert)]">
-                Inclusivité / Terminologie Féminine Majoritaire
+                {t('onboardingUi.wizFeminineMajorityTitle')}
               </h4>
               <p className="text-[11px] text-stone-600 font-medium">
-                Adapte les intitulés par défaut dans l'application (ex: "Batuqueuse", "Présente").
+                {t('onboardingUi.wizFeminineMajorityDesc')}
               </p>
             </div>
           </div>
@@ -125,13 +125,13 @@ export default function WizardStepMusic({ wizardData, updateWizardData }) {
       {/* 3. Ajustement des Pupitres & Instruments */}
       <div className="flex flex-col gap-3">
         <label className="text-xs font-black uppercase tracking-wider text-stone-800 flex items-center justify-between">
-          <span>Pupitres & Rôles Actifs ({instrumentsList.length})</span>
-          <span className="text-[10px] text-stone-500 font-normal">Cliquez pour retirer</span>
+          <span>{t('onboardingUi.wizActivePupitresCount', { count: instrumentsList.length })}</span>
+          <span className="text-[10px] text-stone-500 font-normal">{t('onboardingUi.wizClickToRemove')}</span>
         </label>
 
         <div className="flex flex-wrap gap-2">
           {instrumentsList.length === 0 && (
-            <span className="text-xs text-stone-400 italic">Aucun pupitre défini. Choisissez un profil ci-dessus ou ajoutez-les manuellement.</span>
+            <span className="text-xs text-stone-400 italic">{t('onboardingUi.wizNoPupitresDefined')}</span>
           )}
           {instrumentsList.map((inst) => (
             <button
@@ -139,7 +139,7 @@ export default function WizardStepMusic({ wizardData, updateWizardData }) {
               type="button"
               onClick={() => removeInstrument(inst)}
               className="px-3 py-1.5 text-xs font-bold rounded-lg border-2 border-[var(--theme-primary)] bg-[var(--theme-primary)] text-white shadow-xs scale-102 flex items-center gap-1.5 hover:bg-red-700 hover:border-red-700 transition-colors cursor-pointer group"
-              title="Retirer ce pupitre"
+              title={t('onboardingUi.wizRemovePupitreTitle')}
             >
               <span className="group-hover:hidden">✓</span>
               <span className="hidden group-hover:inline">✕</span>
@@ -154,14 +154,14 @@ export default function WizardStepMusic({ wizardData, updateWizardData }) {
             type="text"
             value={newInstInput}
             onChange={(e) => setNewInstInput(e.target.value)}
-            placeholder="Autre pupitre ou rôle (ex: Technique, Basse...)"
+            placeholder={t('onboardingUi.wizCustomPupitrePlaceholder')}
             className="text-xs px-3 py-2 border border-stone-300 rounded-lg bg-white text-stone-900 flex-1 outline-none focus:border-[var(--theme-primary)]"
           />
           <button
             type="submit"
             className="px-4 py-2 text-xs font-extrabold uppercase bg-[var(--theme-primary)] text-white rounded-lg hover:brightness-110 cursor-pointer"
           >
-            + Ajouter
+            + {t('onboardingUi.wizAddBtn')}
           </button>
         </form>
       </div>

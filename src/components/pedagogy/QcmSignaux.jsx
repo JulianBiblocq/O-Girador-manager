@@ -1,14 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { isBlockedByOnboardingSas } from '../../utils/mestriaPedagogyAccessUtils';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { useTranslation } from '../LanguageContext';
 
-export default function QcmSignaux({ onExit, rhythms = [], rhythmsMetadata = {}, groupId = null }) {
+export default function QcmSignaux({ onExit, rhythms = [], rhythmsMetadata = {}, groupId = null, profileData = null }) {
   const { t } = useTranslation();
   const [signals, setSignals] = useState([]);
   const [loading, setLoading] = useState(true);
+  const isSasBlocked = Boolean(profileData) && isBlockedByOnboardingSas(profileData);
+  const effectiveGroupId = String(groupId || profileData?.groupId || '').trim();
   
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -18,9 +22,10 @@ export default function QcmSignaux({ onExit, rhythms = [], rhythmsMetadata = {},
   const [showFeedback, setShowFeedback] = useState(false);
   const [selectedChoice, setSelectedChoice] = useState(null);
 
-  // Récupération des signaux au montage filtrés par groupId avec repli global
+  // Récupération strictement isolée des signaux du `groupId` actif avec garde `uid || isDemoMode()`
   useEffect(() => {
-    if (!groupId || !String(groupId).trim()) {
+    const hasAuthUid = Boolean(profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!effectiveGroupId || !hasAuthUid || isSasBlocked) {
       setSignals([]);
       setLoading(false);
       return;
@@ -29,36 +34,12 @@ export default function QcmSignaux({ onExit, rhythms = [], rhythmsMetadata = {},
     const fetchSignals = async () => {
       try {
         setLoading(true);
-        const signalsMap = new Map();
-
-        // 1. Signaux spécifiques au groupe
-        const qGroup = query(
-          collection(db, 'mestre_signals'),
-          where('groupId', '==', groupId)
+        const snapGroup = await getDocs(
+          query(collection(db, 'mestre_signals'), where('groupId', '==', effectiveGroupId))
         );
-        const snapGroup = await getDocs(qGroup);
-        snapGroup.forEach((d) => {
-          signalsMap.set(d.id, { id: d.id, ...d.data() });
-        });
-
-        // 2. Repli / complément avec les signaux globaux
-        try {
-          const qGlobal = query(
-            collection(db, 'mestre_signals'),
-            where('groupId', '==', 'global')
-          );
-          const snapGlobal = await getDocs(qGlobal);
-          snapGlobal.forEach((d) => {
-            if (!signalsMap.has(d.id)) {
-              signalsMap.set(d.id, { id: d.id, ...d.data() });
-            }
-          });
-        } catch (globalErr) {
-          console.warn("Signaux globaux non disponibles :", globalErr);
-        }
-
-        // Conserver uniquement les signaux avec image et nom
-        const validSignals = Array.from(signalsMap.values()).filter(s => s.imageUrl && s.name);
+        const validSignals = snapGroup.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((s) => s.imageUrl && s.name);
         setSignals(validSignals);
       } catch (err) {
         console.error("Erreur lors de la récupération des signaux :", err);
@@ -68,7 +49,7 @@ export default function QcmSignaux({ onExit, rhythms = [], rhythmsMetadata = {},
     };
     
     fetchSignals();
-  }, [groupId]);
+  }, [effectiveGroupId, isSasBlocked, profileData?.uid]);
 
   const generateQuestions = (numQuestions) => {
     const newQuestions = [];

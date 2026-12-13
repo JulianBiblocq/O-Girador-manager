@@ -1,16 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { saveMestreSignal, deleteMestreSignal } from '../../services/mestriaPedagogyService';
 import MestreSignalFormCard from '../mestre/MestreSignalFormCard';
 import useConfirm from '../../hooks/useConfirm';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 import { useTranslation } from '../LanguageContext';
 
 /**
- * Catalogue des Signaux du Mestre (< 160 lignes utiles, sorti du Mode Cliquet).
+ * Catalogue des Signaux du Mestre (< 170 lignes utiles, étanche par `groupId` & callable Lot 7.2).
  */
-export default function MestreSignalsManager({ profileData }) {
+export default function MestreSignalsManager({ profileData, groupId = null }) {
   const { t } = useTranslation();
   const { confirm } = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
+  const effectiveGroupId = String(groupId || profileData?.groupId || '').trim();
   const [signals, setSignals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -19,10 +25,17 @@ export default function MestreSignalsManager({ profileData }) {
   const [formData, setFormData] = useState({ name: '', description: '', type: 'visuel', imageUrl: '' });
 
   useEffect(() => {
+    const hasAuthUid = Boolean(profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!effectiveGroupId || !hasAuthUid) {
+      setSignals([]);
+      setLoading(false);
+      return;
+    }
     const fetchSignals = async () => {
       setLoading(true);
       try {
-        const querySnapshot = await getDocs(collection(db, 'mestre_signals'));
+        const q = query(collection(db, 'mestre_signals'), where('groupId', '==', effectiveGroupId));
+        const querySnapshot = await getDocs(q);
         const data = querySnapshot.docs
           .map((d) => ({ id: d.id, ...d.data() }))
           .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
@@ -34,7 +47,7 @@ export default function MestreSignalsManager({ profileData }) {
       }
     };
     fetchSignals();
-  }, []);
+  }, [effectiveGroupId, profileData?.uid]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -57,42 +70,44 @@ export default function MestreSignalsManager({ profileData }) {
   };
 
   const handleDelete = async (id) => {
+    if (!effectiveGroupId) return;
     const isOk = await confirm(t('pedagogy.cards.voulezVousVraimentSupprimerCe'));
     if (!isOk) return;
     try {
-      await deleteDoc(doc(db, 'mestre_signals', id));
+      await deleteMestreSignal({ groupId: effectiveGroupId, signalId: id });
       setSignals((prev) => prev.filter((s) => s.id !== id));
     } catch (err) {
       console.error('Erreur lors de la suppression:', err);
-      alert(t('pedagogy.cards.erreurLorsDeLaSuppression'));
+      showToast(t('pedagogy.cards.erreurLorsDeLaSuppression'), 'error');
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) return;
+    if (!formData.name.trim() || !effectiveGroupId) return;
     setSaving(true);
     try {
       const payload = {
         name: formData.name.trim(),
         description: formData.description.trim(),
         type: formData.type,
-        imageUrl: formData.imageUrl.trim(),
-        updatedAt: new Date().toISOString()
+        imageUrl: formData.imageUrl.trim()
       };
+      const res = await saveMestreSignal({
+        groupId: effectiveGroupId,
+        signalId: editingId || null,
+        signalData: payload
+      });
+      const saved = res?.signal || { id: res?.id || editingId, ...payload, groupId: effectiveGroupId };
       if (editingId) {
-        await updateDoc(doc(db, 'mestre_signals', editingId), payload);
-        setSignals((prev) => prev.map((s) => (s.id === editingId ? { ...s, ...payload } : s)));
+        setSignals((prev) => prev.map((s) => (s.id === editingId ? { ...s, ...saved } : s)));
       } else {
-        payload.createdAt = new Date().toISOString();
-        if (profileData?.groupId) payload.groupId = profileData.groupId;
-        const docRef = await addDoc(collection(db, 'mestre_signals'), payload);
-        setSignals((prev) => [...prev, { id: docRef.id, ...payload }].sort((a, b) => (a.name || '').localeCompare(b.name || '')));
+        setSignals((prev) => [...prev, saved].sort((a, b) => (a.name || '').localeCompare(b.name || '')));
       }
       resetForm();
     } catch (err) {
       console.error("Erreur lors de l'enregistrement:", err);
-      alert(t('pedagogy.cards.erreurLorsDeLEnregistrement'));
+      showToast(t('pedagogy.cards.erreurLorsDeLEnregistrement'), 'error');
     } finally {
       setSaving(false);
     }
@@ -166,6 +181,7 @@ export default function MestreSignalsManager({ profileData }) {
           )}
         </div>
       </div>
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

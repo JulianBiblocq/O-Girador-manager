@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { isBlockedByOnboardingSas } from '../../utils/mestriaPedagogyAccessUtils';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import SeloAxeStamp from '../SeloAxeStamp';
@@ -10,7 +11,7 @@ import QuizResultSummaryCard, { QuizAnswerFeedbackBox } from './QuizResultSummar
 import QuizOptionsGrid from '../pedagogy/QuizOptionsGrid';
 import AutoEvalQuizHomeScreen from './AutoEvalQuizHomeScreen';
 import { buildAutoEvalThemeQuestions } from '../../utils/autoEvalThemeBuilder';
-import { persistAutoEvalQuizResults } from '../../utils/autoEvalResultsSync';
+import { persistAutoEvalQuizResults, loadAutoEvalAssociationConfig } from '../../utils/autoEvalResultsSync';
 import { useDancadorSteps } from '../../hooks/useDancadorData';
 import { useTranslation } from '../LanguageContext';
 
@@ -69,33 +70,23 @@ export default function AutoEvalQuizContainer({
   // Charger la configuration associative (quizConfig, quizDistractors, qcmGlobalConfig)
   useEffect(() => {
     let mounted = true;
-    const loadConfig = async () => {
-      if (!profileData?.groupId) return;
-      try {
-        const snap = await getDoc(doc(db, 'associations', profileData.groupId));
-        if (!mounted || !snap.exists()) return;
-        const data = snap.data();
-        if (data.quizConfig) {
-          const cfg = data.quizConfig;
-          setGlobalConfig({
-            themes: { ...DEFAULT_GLOBAL_CONFIG.themes, ...(cfg.themes || {}) },
-            difficulty: cfg.difficulty || 'medium',
-            questionCount: cfg.questionCount || 10
-          });
-          setSelectedDifficulty(cfg.difficulty || 'medium');
-        }
-        if (data.quizDistractors) setCustomDistractors(data.quizDistractors);
-        if (data.qcmGlobalConfig) setLoadedQcmConfig(data.qcmGlobalConfig);
-      } catch (err) {
-        console.error('Error loading quiz config:', err);
-      }
-    };
-    loadConfig();
+    const hasAuthUid = Boolean(profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (profileData?.groupId && hasAuthUid) {
+      loadAutoEvalAssociationConfig(db, profileData, DEFAULT_GLOBAL_CONFIG.themes)
+        .then((res) => {
+          if (!mounted || !res) return;
+          if (res.globalConfig) setGlobalConfig(res.globalConfig);
+          if (res.difficulty) setSelectedDifficulty(res.difficulty);
+          if (res.quizDistractors) setCustomDistractors(res.quizDistractors);
+          if (res.qcmGlobalConfig) setLoadedQcmConfig(res.qcmGlobalConfig);
+        })
+        .catch((err) => console.error('Error loading quiz config:', err));
+    }
     return () => {
       mounted = false;
       if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
     };
-  }, [profileData?.groupId]);
+  }, [profileData]);
 
   const startQuiz = useCallback((theme, specificToadaId = null) => {
     if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
@@ -164,7 +155,7 @@ export default function AutoEvalQuizContainer({
 
   const finishQuiz = async (finalScoreValue, allResultsList) => {
     setStep('RESULT');
-    if (isPreviewMode || !profileData?.uid) return;
+    if (isPreviewMode || !profileData?.uid || isBlockedByOnboardingSas(profileData)) return;
     setSavingScore(true);
     try {
       await persistAutoEvalQuizResults({

@@ -1,34 +1,29 @@
 import { calculateToadaScore } from './toadaProgressEngine';
 import { normalizePupitreName } from './secretariatMetrics';
 import { isTestOrE2ESequence } from '../hooks/useSequencerFirestoreData';
+import { isValidPercussionInstrument, resolveMemberArtisticProfile } from './memberArtisticProfileUtils';
 
 /** Utilitaires d'analyse des pupitres et du Top 3 des Points Chauds branché sur Répertoire (< 160 lignes utiles). */
-export function isDanseMember(u) {
-  if (!u) return false;
-  if (u.pratiqueDanse === true || (u.niveauDanse && u.niveauDanse !== 'aucun')) return true;
-  const inst = (u.instrument || u.instrumentPrincipal || u.pupitre || '').toLowerCase().trim();
-  const secInst = (u.instrumentSecondaire || '').toLowerCase().trim();
-  if (inst.includes('danse') || secInst.includes('danse')) return true;
-  if (Array.isArray(u.instrumentsJoues) && u.instrumentsJoues.some((i) => String(i).toLowerCase().includes('danse'))) return true;
-  return Boolean(Array.isArray(u.voeuxInstruments) && u.voeuxInstruments.some((w) => String(w).toLowerCase().includes('danse')));
+export function isDanseMember(u, assocConfig = null) {
+  return resolveMemberArtisticProfile(u, assocConfig).practicesDance;
 }
 
-export function isPercuMember(u) {
+export function isPercuMember(u, assocConfig = null) {
   if (!u || u.pratiquePercussion === false) return false;
-  if (u.pratiqueDanse === true && !u.instrument && !u.instrumentPrincipal && !u.pupitre && (!Array.isArray(u.voeuxInstruments) || u.voeuxInstruments.length === 0)) return false;
-  const inst = (u.instrument || u.instrumentPrincipal || u.pupitre || '').toLowerCase().trim();
-  return !(inst === 'danse' && u.pratiquePercussion !== true);
+  const profile = resolveMemberArtisticProfile(u, assocConfig);
+  if (profile.isPureDancer) return false;
+  return profile.hasValidatedPercussion || profile.hasActivePercussionWishes || u.pratiquePercussion === true;
 }
 
 export function buildPupitresList(assocInstruments = [], percuUsers = []) {
   const set = new Set();
   (assocInstruments || []).forEach((inst) => {
     const clean = (inst || '').trim();
-    if (clean && clean.toLowerCase() !== 'danse') set.add(clean);
+    if (isValidPercussionInstrument(clean)) set.add(clean);
   });
   percuUsers.forEach((u) => {
     const declared = normalizePupitreName(u.instrumentPrincipal || u.instrument || u.pupitre);
-    if (declared && declared !== 'Non défini' && declared !== 'En attente' && declared.toLowerCase() !== 'danse') set.add(declared);
+    if (isValidPercussionInstrument(declared)) set.add(declared);
   });
   if (set.size === 0) ['Alfaia', 'Caixa', 'Tarol', 'Gonguê', 'Agbê', 'Mineiro'].forEach((i) => set.add(i));
   return Array.from(set);

@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
 
 export default function SystemUserFilterBar({
   statusFilter,
@@ -15,6 +16,7 @@ export default function SystemUserFilterBar({
   setSearchTerm,
   onToggleAll
 }) {
+  const { t } = useTranslation();
   return (
     <>
       {/* Barre d'onglets de statut : Actifs / Archivés / Tous */}
@@ -28,7 +30,7 @@ export default function SystemUserFilterBar({
               : 'bg-cordel-bg-light hover:bg-neutral-200 text-encre-noire border-cordel-master-dark/30'
           }`}
         >
-          <span>👥 Actifs</span>
+          <span>👥 {t('adminMembersUi.filterActiveTab')}</span>
           <span
             className={`text-[9px] px-1.5 py-0.2 rounded-full font-black ${
               statusFilter === 'active' ? 'bg-white/25 text-white' : 'bg-black/10 text-encre-noire'
@@ -47,7 +49,7 @@ export default function SystemUserFilterBar({
               : 'bg-cordel-bg-light hover:bg-neutral-200 text-encre-noire border-cordel-master-dark/30'
           }`}
         >
-          <span>🗄️ Archivés</span>
+          <span>🗄️ {t('adminMembersUi.filterArchivedTab')}</span>
           <span
             className={`text-[9px] px-1.5 py-0.2 rounded-full font-black ${
               statusFilter === 'archived' ? 'bg-white/25 text-white' : 'bg-black/10 text-encre-noire'
@@ -66,7 +68,7 @@ export default function SystemUserFilterBar({
               : 'bg-cordel-bg-light hover:bg-neutral-200 text-encre-noire border-cordel-master-dark/30'
           }`}
         >
-          <span>Tous</span>
+          <span>{t('adminMembersUi.allLabel')}</span>
           <span
             className={`text-[9px] px-1.5 py-0.2 rounded-full font-black ${
               statusFilter === 'all' ? 'bg-white/25 text-white' : 'bg-black/10 text-encre-noire'
@@ -81,7 +83,7 @@ export default function SystemUserFilterBar({
         <div className="flex-1 w-full relative">
           <input
             type="text"
-            placeholder="Rechercher un membre par nom ou email..."
+            placeholder={t('adminMembersUi.searchMemberPlaceholder')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             style={{ paddingLeft: '2.5rem', paddingRight: '2rem' }}
@@ -93,7 +95,7 @@ export default function SystemUserFilterBar({
               type="button"
               onClick={() => setSearchTerm('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-stone-400 hover:text-stone-700 cursor-pointer font-bold"
-              title="Effacer la recherche"
+              title={t('trombiUi.clearSearchTitle')}
             >
               ✕
             </button>
@@ -105,14 +107,14 @@ export default function SystemUserFilterBar({
             onClick={() => onToggleAll(true)}
             className="text-[10px] font-black uppercase bg-cordel-bg border border-encre-noire px-3 py-1.5 rounded shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer hover:bg-neutral-200"
           >
-            Tout déplier
+            {t('adminMembersUi.expandAllBtn')}
           </button>
           <button
             type="button"
             onClick={() => onToggleAll(false)}
             className="text-[10px] font-black uppercase bg-cordel-bg border border-encre-noire px-3 py-1.5 rounded shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer hover:bg-neutral-200"
           >
-            Tout replier
+            {t('adminMembersUi.collapseAllBtn')}
           </button>
         </div>
       </div>

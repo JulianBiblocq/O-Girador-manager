@@ -6,13 +6,19 @@ import { db, storage } from '../../firebase';
 import { seedNewTenant } from '../../services/seedTenantService';
 import { DEFAULT_BRANDING } from '../../hooks/useAssociationSettings';
 import { uploadDualCombinedSealsToStorage } from '../../utils/shareUtils.js';
+import { useTranslation } from '../LanguageContext';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 import CordelButton from '../CordelButton';
-
 import WizardProgressBar from './wizard/WizardProgressBar';
 import WizardStepIdentity from './wizard/WizardStepIdentity';
 import WizardStepMusic from './wizard/WizardStepMusic';
 import WizardStepFinance from './wizard/WizardStepFinance';
 import WizardStepTeamInvite from './wizard/WizardStepTeamInvite';
+import {
+  buildInitialOnboardingWizardData,
+  buildOnboardingWizardStepTitles
+} from './wizard/onboardingWizardUtils';
 
 /**
  * Assistant de Premier Démarrage (Wizard Onboarding Mestre/Bureau).
@@ -25,53 +31,27 @@ export default function OnboardingWizard({
   associationSettings = {},
   onCompleteSuccess
 }) {
+  const { t } = useTranslation();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [currentStep, setCurrentStep] = useState(1);
   const [saving, setSaving] = useState(false);
   const [logoFile, setLogoFile] = useState(null);
 
-  // État local du formulaire d'onboarding initialisé à partir des réglages actuels
-  const [wizardData, setWizardData] = useState({
-    nom: associationSettings.nom || '',
-    branding: associationSettings.branding || DEFAULT_BRANDING,
-    instrumentsDisponibles: associationSettings.instrumentsDisponibles || [],
-    majoriteFeminine: Boolean(associationSettings.majoriteFeminine),
-    montantAdhesion: associationSettings.montantAdhesion !== undefined ? associationSettings.montantAdhesion : 10,
-    optionsCotisation: associationSettings.optionsCotisation || [
-      { id: 'cotis_defaut_1', nom: 'Percussion & Troupe', tarif: 135, description: 'Ateliers hebdomadaires et répétitions.' }
-    ],
-    invitedBureauEmails: []
-  });
+  const [wizardData, setWizardData] = useState(() => buildInitialOnboardingWizardData(associationSettings, t, DEFAULT_BRANDING));
 
-  // Re-synchronisation lors de l'ouverture
   useEffect(() => {
     if (isOpen && associationSettings) {
-      setWizardData({
-        nom: associationSettings.nom || '',
-        branding: associationSettings.branding || DEFAULT_BRANDING,
-        instrumentsDisponibles: associationSettings.instrumentsDisponibles || [],
-        majoriteFeminine: Boolean(associationSettings.majoriteFeminine),
-        montantAdhesion: associationSettings.montantAdhesion !== undefined ? associationSettings.montantAdhesion : 10,
-        optionsCotisation: associationSettings.optionsCotisation || [
-          { id: 'cotis_defaut_1', nom: 'Percussion & Troupe', tarif: 135, description: 'Ateliers hebdomadaires et répétitions.' }
-        ],
-        invitedBureauEmails: []
-      });
+      setWizardData(buildInitialOnboardingWizardData(associationSettings, t, DEFAULT_BRANDING));
       setCurrentStep(1);
     }
-  }, [isOpen, associationSettings]);
+  }, [isOpen, associationSettings, t]);
 
   if (!isOpen) return null;
 
-  const stepTitles = [
-    { num: 1, label: 'Identité' },
-    { num: 2, label: 'Musique' },
-    { num: 3, label: 'Cotisations' },
-    { num: 4, label: 'Bureau' }
-  ];
+  const stepTitles = buildOnboardingWizardStepTitles(t);
 
-  // Mise à jour simplifiée des sous-champs
   const updateWizardData = (key, value) => {
-    setWizardData(prev => {
+    setWizardData((prev) => {
       if (key.includes('.')) {
         const parts = key.split('.');
         const updated = { ...prev };
@@ -87,7 +67,6 @@ export default function OnboardingWizard({
     });
   };
 
-  // Enregistrement final des données et passage de onboardingCompleted à true
   const handleFinalSave = async (isSkipped = false) => {
     if (!groupId) return;
     setSaving(true);
@@ -95,13 +74,12 @@ export default function OnboardingWizard({
     try {
       let finalLogoUrl = wizardData.branding?.logoUrl || '';
 
-      // Upload et compression du logo si sélectionné
       if (logoFile && logoFile instanceof File) {
         let fileToUpload = logoFile;
         try {
           fileToUpload = await imageCompression(logoFile, { maxSizeMB: 0.3, maxWidthOrHeight: 800, useWebWorker: true });
         } catch (compErr) {
-          console.warn("Erreur compression logo wizard :", compErr);
+          console.warn('Erreur compression logo wizard :', compErr);
         }
 
         const logoRef = storageRef(storage, `associations/${groupId}/logo_${Date.now()}`);
@@ -109,7 +87,6 @@ export default function OnboardingWizard({
         finalLogoUrl = await getDownloadURL(snapshot.ref);
       }
 
-      // Génération et persistance du Double Sceau Combiné officiel (`any` détouré + `maskable` plein #8B2A1A)
       let finalCombinedLogoUrl = wizardData.branding?.combinedLogoUrl || '';
       let finalCombinedLogoMaskableUrl = wizardData.branding?.combinedLogoMaskableUrl || '';
       if (finalLogoUrl) {
@@ -144,7 +121,6 @@ export default function OnboardingWizard({
         onboardingCompletedAt: new Date().toISOString()
       }, { merge: true });
 
-      // Appel du service de provisionnement initial
       await seedNewTenant(groupId, associationSettings);
 
       if (onCompleteSuccess) {
@@ -153,16 +129,15 @@ export default function OnboardingWizard({
       onClose();
     } catch (err) {
       console.error("OnboardingWizard - Erreur d'enregistrement :", err);
-      alert("Erreur lors de la sauvegarde du premier démarrage : " + (err.message || err));
+      showToast(t('onboardingUi.wizSaveError', { error: err?.message || String(err) }), 'error');
     } finally {
       setSaving(false);
     }
   };
 
-  // Navigation entre les étapes
   const handleNextStep = () => {
     if (currentStep < 4) {
-      setCurrentStep(prev => prev + 1);
+      setCurrentStep((prev) => prev + 1);
     } else {
       handleFinalSave(false);
     }
@@ -170,7 +145,7 @@ export default function OnboardingWizard({
 
   const handlePrevStep = () => {
     if (currentStep > 1) {
-      setCurrentStep(prev => prev - 1);
+      setCurrentStep((prev) => prev - 1);
     }
   };
 
@@ -181,17 +156,16 @@ export default function OnboardingWizard({
       className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 select-none outline-none animate-fade-in"
     >
       <div className="relative w-full max-w-2xl max-h-[92vh] flex flex-col rounded-xl bg-white shadow-2xl border-3 border-cordel-master-dark overflow-hidden text-left">
-        
         {/* Header Modale */}
         <div className="flex-shrink-0 p-4 border-b border-dashed border-stone-300 flex items-center justify-between bg-[var(--cordel-bg,#f4ecd8)]">
           <div className="flex items-center gap-2.5">
             <span className="text-2xl">🚀</span>
             <div>
               <h2 className="text-sm sm:text-base font-extrabold uppercase tracking-widest text-cordel-wood">
-                Assistant de Premier Démarrage
+                {t('onboardingUi.wizTitle')}
               </h2>
               <p className="text-[10px] text-stone-600 font-bold">
-                Espace Association — Configuration guidée (Moins de 3 min)
+                {t('onboardingUi.wizSubtitle')}
               </p>
             </div>
           </div>
@@ -201,9 +175,9 @@ export default function OnboardingWizard({
             onClick={() => handleFinalSave(true)}
             disabled={saving}
             className="text-stone-500 hover:text-stone-900 font-bold text-xs underline cursor-pointer"
-            title="Ignorer pour le moment"
+            title={t('onboardingUi.wizSkipForNowTitle')}
           >
-            Ignorer
+            {t('onboardingUi.wizSkipShort')}
           </button>
         </div>
 
@@ -214,6 +188,11 @@ export default function OnboardingWizard({
             totalSteps={4}
             stepTitles={stepTitles}
           />
+        </div>
+
+        {/* Notification toast non bloquante */}
+        <div className="px-4 pt-2">
+          <AgendaToastBanner toast={toast} onClose={clearToast} />
         </div>
 
         {/* Corps défilable de l'étape active */}
@@ -238,6 +217,7 @@ export default function OnboardingWizard({
             <WizardStepFinance
               wizardData={wizardData}
               updateWizardData={updateWizardData}
+              groupId={groupId}
             />
           )}
 
@@ -262,7 +242,7 @@ export default function OnboardingWizard({
                 : 'bg-white hover:bg-stone-100 border-stone-300 text-stone-800'
             }`}
           >
-            ⬅️ Précédent
+            ⬅️ {t('onboardingUi.wizPrevBtn')}
           </button>
 
           <div className="flex items-center gap-2">
@@ -272,7 +252,7 @@ export default function OnboardingWizard({
               disabled={saving}
               className="text-[11px] font-bold text-stone-500 hover:text-stone-800 underline px-2 cursor-pointer"
             >
-              Passer l'assistant
+              {t('onboardingUi.wizSkipWizardBtn')}
             </button>
 
             <CordelButton
@@ -283,9 +263,9 @@ export default function OnboardingWizard({
               className="px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-sm"
             >
               <span>
-                {saving 
-                  ? '⏳ Enregistrement...' 
-                  : (currentStep === 4 ? '🎉 Valider et Terminer' : 'Suivant ➡️')}
+                {saving
+                  ? `⏳ ${t('onboardingUi.wizSaving')}`
+                  : (currentStep === 4 ? `🎉 ${t('onboardingUi.wizFinishBtn')}` : `${t('onboardingUi.wizNextBtn')} ➡️`)}
               </span>
             </CordelButton>
           </div>

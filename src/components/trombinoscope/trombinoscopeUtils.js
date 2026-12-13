@@ -4,14 +4,15 @@
  */
 
 import { getTagId } from '../../utils/tagUtils.js';
+import { resolveMemberArtisticProfile } from '../../utils/memberArtisticProfileUtils.js';
+import { formatMemberLevel, resolveMemberLevel, getEffectiveMemberTags, isInstitutionalTag, getCanonicalTagKey, resolvePedagogicalRoles } from '../../utils/memberUtils.js';
 import {
-  formatMemberLevel,
-  resolveMemberLevel,
-  getEffectiveMemberTags,
-  isInstitutionalTag,
-  getCanonicalTagKey,
-  resolvePedagogicalRoles
-} from '../../utils/memberUtils.js';
+  buildTrombinoscopePupitres as buildMultiUniversePupitres,
+  shouldFuseMaracatuSementes,
+  matchInstrumentToDynamicPupitre,
+  createDynamicFallbackSection
+} from '../../utils/trombinoscopeMultiUniverseHelper.js';
+import { buildDistributedTrombinoscopeMembers } from '../../utils/trombinoscopeDistributionHelper.js';
 
 export {
   formatMemberLevel,
@@ -19,7 +20,9 @@ export {
   getEffectiveMemberTags,
   isInstitutionalTag,
   getCanonicalTagKey,
-  resolvePedagogicalRoles
+  resolvePedagogicalRoles,
+  shouldFuseMaracatuSementes,
+  createDynamicFallbackSection
 };
 
 /**
@@ -125,14 +128,9 @@ export const FIVE_PUPITRES = [
 /**
  * Détection inclusive d'un membre pratiquant la danse à titre principal
  */
-export const isDanseMember = (m) => {
-  if (!m) return false;
-  if (m.pratiqueDanse === true) return true;
-  if (m.niveauDanse && m.niveauDanse !== 'aucun') return true;
-  const userInstruments = (Array.isArray(m.instrumentsJoues) && m.instrumentsJoues.length > 0)
-    ? m.instrumentsJoues.filter((i) => String(i).toLowerCase().trim() !== String(m.instrumentSecondaire || '').toLowerCase().trim())
-    : [m.instrumentPrincipal || m.instrument].filter(Boolean);
-  return userInstruments.some((inst) => String(inst).toLowerCase().includes('danse'));
+export const isDanseMember = (m, hasDanceSection = true) => {
+  if (!m || !hasDanceSection) return false;
+  return resolveMemberArtisticProfile(m, { hasDanceSection }).practicesDance;
 };
 
 /**
@@ -205,19 +203,44 @@ export const isChantReferent = (member) => {
   );
 };
 
+/** Construit la liste ordonnée des pupitres du Trombinoscope (Maracatu historique ou dynamique multi-univers). */
+export const buildTrombinoscopePupitres = (options = {}) => buildMultiUniversePupitres({
+  ...options,
+  maracatuDefaultSections: FIVE_PUPITRES
+});
+
+/** Mappe un libellé d'instrument vers l'un des 5 pupitres Maracatu canoniques. */
+const matchMaracatuInstrument = (raw, hasDanceSection) => {
+  const lower = String(raw || '').toLowerCase().trim();
+  if (!lower) return null;
+  if (/(alfaia|surdo|zabumba|marcante|mei[aã]o|repique)/.test(lower)) return 'alfaias';
+  if (/(caixa|tarol|snare|caisse)/.test(lower)) return 'caixas';
+  if (/(gongu[eê]|cloche|agog[oô])/.test(lower)) return 'gongue';
+  if (/(semente|agb[eê]|mineiro|shekere|xequere|ganza|shaker)/.test(lower)) return 'sementes';
+  if (hasDanceSection && /(danse|dance)/.test(lower)) return 'danse';
+  return null;
+};
+
 /**
- * Résout le pupitre principal unique d'un membre parmi la ligne Mestre et les 5 pupitres SaaS
- * (ignore strictement instrumentSecondaire et les instruments de secours).
+ * Résout le pupitre principal unique d'un membre (Mestre, pupitre configuré multi-univers ou Maracatu).
+ * Accepte soit un booléen `hasDanceSection` (compatibilité historique Maracatu), soit un objet d'options
+ * `{ hasDanceSection, universeId, pupitres, instrumentsDisponibles, linkedInstruments }`.
  */
-export const resolveMemberPrimaryPupitre = (member) => {
+export const resolveMemberPrimaryPupitre = (member, optionsOrHasDance = true) => {
   if (!member) return 'en-orientation';
+  const opts = typeof optionsOrHasDance === 'object' && optionsOrHasDance !== null
+    ? optionsOrHasDance
+    : { hasDanceSection: Boolean(optionsOrHasDance), universeId: 'maracatu' };
+  const hasDanceSection = opts.hasDanceSection !== false;
+  const isMaracatuMode = !opts.universeId || String(opts.universeId).toLowerCase().trim() === 'maracatu';
 
-  // 0. Priorité absolue au Mestre afin qu'il ne tombe jamais dans 'en-orientation'
-  if (isMestreMember(member)) {
-    return 'mestre';
-  }
+  if (isMestreMember(member)) return 'mestre';
 
-  const primary = String(member.instrumentPrincipal || member.instrument || '').toLowerCase().trim();
+  const artistic = resolveMemberArtisticProfile(member, { hasDanceSection });
+  if (hasDanceSection && artistic.isPureDancer) return 'danse';
+
+  const rawPrimary = String(member.instrumentPrincipal || member.instrument || '').trim();
+  const primary = rawPrimary.toLowerCase();
   const secondaryLower = String(member.instrumentSecondaire || '').toLowerCase().trim();
   const secoursSet = new Set(
     (Array.isArray(member.dispoSecoursInstruments) ? member.dispoSecoursInstruments : [])
@@ -229,128 +252,47 @@ export const resolveMemberPrimaryPupitre = (member) => {
         return clean && clean !== secondaryLower && (!secoursSet.has(clean) || clean === primary);
       })
     : [];
+  const isDancer = isDanseMember(member, hasDanceSection);
 
-  const isDancer = isDanseMember(member);
-
-  // Si le statut ou l'instrument est explicitement en attente
   if (primary === 'en attente' || primary === 'en_attente') {
-    // Si l'adhérent pratique exclusivement la danse sans percussion
-    if (isDancer && !rawInstruments.some(inst => !String(inst).toLowerCase().includes('danse'))) {
+    if (hasDanceSection && isDancer && !rawInstruments.some((inst) => !String(inst).toLowerCase().includes('danse'))) {
       return 'danse';
     }
     return 'en-orientation';
   }
 
-  // 1. Priorité à l'instrument principal explicite
-  if (primary) {
-    if (
-      primary.includes('alfaia') ||
-      primary.includes('surdo') ||
-      primary.includes('zabumba') ||
-      primary.includes('marcante') ||
-      primary.includes('meiao') ||
-      primary.includes('meião') ||
-      primary.includes('repique')
-    ) {
-      return 'alfaias';
+  const candidates = [rawPrimary, ...rawInstruments].filter(Boolean);
+  if (!isMaracatuMode) {
+    const sections = Array.isArray(opts.pupitres) && opts.pupitres.length > 0
+      ? opts.pupitres
+      : buildTrombinoscopePupitres({
+          universeId: opts.universeId,
+          instrumentsDisponibles: opts.instrumentsDisponibles,
+          linkedInstruments: opts.linkedInstruments,
+          hasDanceSection
+        });
+    for (const candidate of candidates) {
+      const matched = matchInstrumentToDynamicPupitre(candidate, sections);
+      if (matched) return matched;
     }
-    if (
-      primary.includes('caixa') ||
-      primary.includes('tarol') ||
-      primary.includes('snare') ||
-      primary.includes('caisse')
-    ) {
-      return 'caixas';
-    }
-    if (
-      primary.includes('gongue') ||
-      primary.includes('gonguê') ||
-      primary.includes('cloche') ||
-      primary.includes('agogo') ||
-      primary.includes('agogô')
-    ) {
-      return 'gongue';
-    }
-    if (
-      primary.includes('semente') ||
-      primary.includes('agbe') ||
-      primary.includes('agbê') ||
-      primary.includes('mineiro') ||
-      primary.includes('shekere') ||
-      primary.includes('xequere') ||
-      primary.includes('ganza') ||
-      primary.includes('shaker')
-    ) {
-      return 'sementes';
-    }
-    if (primary.includes('danse') || primary.includes('dance')) {
-      return 'danse';
-    }
+    return hasDanceSection && isDancer ? 'danse' : 'en-orientation';
   }
 
-  // 2. Recherche dans les instruments joués
-  for (const inst of rawInstruments) {
-    const lower = String(inst).toLowerCase().trim();
-    if (
-      lower.includes('alfaia') ||
-      lower.includes('surdo') ||
-      lower.includes('zabumba') ||
-      lower.includes('marcante') ||
-      lower.includes('meiao') ||
-      lower.includes('meião') ||
-      lower.includes('repique')
-    ) {
-      return 'alfaias';
-    }
-    if (
-      lower.includes('caixa') ||
-      lower.includes('tarol') ||
-      lower.includes('snare') ||
-      lower.includes('caisse')
-    ) {
-      return 'caixas';
-    }
-    if (
-      lower.includes('gongue') ||
-      lower.includes('gonguê') ||
-      lower.includes('cloche') ||
-      lower.includes('agogo') ||
-      lower.includes('agogô')
-    ) {
-      return 'gongue';
-    }
-    if (
-      lower.includes('semente') ||
-      lower.includes('agbe') ||
-      lower.includes('agbê') ||
-      lower.includes('mineiro') ||
-      lower.includes('shekere') ||
-      lower.includes('xequere')
-    ) {
-      return 'sementes';
-    }
-    if (lower.includes('danse') || lower.includes('dance')) {
-      return 'danse';
-    }
+  for (const candidate of candidates) {
+    const matched = matchMaracatuInstrument(candidate, hasDanceSection);
+    if (matched) return matched;
   }
-
-  // 3. Pratique de la danse si aucun instrument de percussion
-  if (isDancer) {
-    return 'danse';
-  }
-
-  // 4. Par défaut : En cours d'orientation (ne plus forcer 'alfaias' pour les membres non validés)
+  if (hasDanceSection && isDancer) return 'danse';
   return 'en-orientation';
 };
 
 /**
- * Extrait les badges légers des familles de pupitres secondaires (Option 3 :
- * aucun sous-rôle interne tel que Marcante/Meião/Repique/Caixa/Tarol n'est exposé).
+ * Extrait les badges légers des familles de pupitres secondaires (multi-univers).
+ * Ne fusionne Agbê/Mineiro -> Sementes que si l'univers est Maracatu ou Sementes configurée.
  */
-export const extractMemberBadges = (member, primaryPupitreId) => {
+export const extractMemberBadges = (member, primaryPupitreId, hasDanceSection = true, options = {}) => {
   const badges = [];
-
-  // 1. Instruments secondaires déclarés (unifiés par famille de pupitre, hors chant)
+  const fuseSementes = shouldFuseMaracatuSementes(options);
   const allOtherInsts = [
     member.instrumentSecondaire,
     ...(Array.isArray(member.instrumentsJoues) ? member.instrumentsJoues : [])
@@ -359,58 +301,32 @@ export const extractMemberBadges = (member, primaryPupitreId) => {
   allOtherInsts.forEach((rawInst) => {
     const clean = String(rawInst).trim();
     const lower = clean.toLowerCase();
-
-    // Ignorer le chant (couvert par le micro-tampon micro dédié)
     if (lower.includes('chant') || lower.includes('voix') || lower.includes('vocal')) return;
 
-    // Unification stricte : pour le pupitre Sementes, aucune distinction Agbê / Mineiro
-    if (primaryPupitreId === 'sementes') {
-      if (lower.includes('agbe') || lower.includes('agbê') || lower.includes('mineiro') || lower.includes('semente')) return;
-    }
-
-    // Unification stricte : pour le pupitre Caixas, aucune distinction Caixa / Tarol
-    if (primaryPupitreId === 'caixas') {
-      if (lower.includes('caixa') || lower.includes('tarol')) return;
-    }
-
-    // Unification stricte : pour le pupitre Alfaias, aucun sous-rôle Marcante / Meião / Repique
-    if (primaryPupitreId === 'alfaias') {
-      if (
-        lower.includes('alfaia')
-        || lower.includes('marcante')
-        || lower.includes('meião')
-        || lower.includes('meiao')
-        || lower.includes('repique')
-      ) return;
-    }
+    if (fuseSementes && primaryPupitreId === 'sementes' && /(agb[eê]|mineiro|semente)/.test(lower)) return;
+    if (primaryPupitreId === 'caixas' && /(caixa|tarol)/.test(lower)) return;
+    if (primaryPupitreId === 'alfaias' && /(alfaia|marcante|mei[aã]o|repique)/.test(lower)) return;
 
     let label = clean;
-    if (lower.includes('tarol') || lower.includes('caixa')) label = 'Caixas';
-    else if (lower.includes('mineiro') || lower.includes('agbe') || lower.includes('agbê') || lower.includes('semente')) label = 'Sementes';
-    else if (
-      lower.includes('alfaia')
-      || lower.includes('marcante')
-      || lower.includes('meião')
-      || lower.includes('meiao')
-      || lower.includes('repique')
-    ) label = 'Alfaias';
-    else if (lower.includes('gongue') || lower.includes('gonguê')) label = 'Gonguê';
-    else if (lower.includes('danse')) label = 'Danse';
-
-    // Ne pas dupliquer le nom du pupitre principal
-    const currentPupitreLabel = FIVE_PUPITRES.find((p) => p.id === primaryPupitreId)?.label;
-    if (label.toLowerCase() === currentPupitreLabel?.toLowerCase()) return;
-
-    if (!badges.includes(label)) {
-      badges.push(label);
+    if (fuseSementes && /(mineiro|agb[eê]|semente)/.test(lower)) label = 'Sementes';
+    else if (fuseSementes && /(tarol|caixa)/.test(lower)) label = 'Caixas';
+    else if (fuseSementes && /(alfaia|marcante|mei[aã]o|repique)/.test(lower)) label = 'Alfaias';
+    else if (fuseSementes && /gongu[eê]/.test(lower)) label = 'Gonguê';
+    else if (lower.includes('danse')) {
+      if (!hasDanceSection) return;
+      label = 'Danse';
     }
+
+    const activeSections = Array.isArray(options.pupitres) && options.pupitres.length > 0 ? options.pupitres : FIVE_PUPITRES;
+    const currentPupitreLabel = activeSections.find((p) => p.id === primaryPupitreId)?.label;
+    if (label.toLowerCase() === currentPupitreLabel?.toLowerCase() || label.toLowerCase() === String(primaryPupitreId || '').toLowerCase()) return;
+
+    if (!badges.includes(label)) badges.push(label);
   });
 
-  // 2. Danse en pratique secondaire
-  if (isDanseMember(member) && primaryPupitreId !== 'danse' && !badges.includes('Danse')) {
+  if (hasDanceSection && isDanseMember(member, hasDanceSection) && primaryPupitreId !== 'danse' && !badges.includes('Danse')) {
     badges.push('Danse');
   }
-
   return badges;
 };
 
@@ -422,12 +338,13 @@ export const extractMemberBadges = (member, primaryPupitreId) => {
  * @param {Object} member Objet membre
  * @returns {string} Nom unifié (ex: "Sementes", "Caixas", "Alfaias", "Gonguê", "Danse")
  */
-export const resolveMemberInstrumentSubtitle = (member) => {
+export const resolveMemberInstrumentSubtitle = (member, t = null) => {
   if (!member) return '';
+  const inOrientationLabel = typeof t === 'function' ? t('trombiUi.inOrientation') : "En cours d'orientation";
+  const danceLabel = typeof t === 'function' ? t('trombinoscope.dance') : 'Danse';
 
   const { isMestreBatucada, isMestreDanse, pedagogicalTitle } = resolvePedagogicalRoles(member);
 
-  // Mestra / Mestre de Danse : titre honorifique dédié sous la photo
   if (isMestreDanse && pedagogicalTitle) {
     return pedagogicalTitle;
   }
@@ -436,36 +353,26 @@ export const resolveMemberInstrumentSubtitle = (member) => {
   const isMestre = pupitreId === 'mestre' || isMestreMember(member);
   let pupitreLabel = '';
 
-  if (pupitreId === 'en-orientation') pupitreLabel = "En cours d'orientation";
+  if (member.primaryPupitreLabel) pupitreLabel = member.primaryPupitreLabel;
+  else if (pupitreId === 'en-orientation') pupitreLabel = inOrientationLabel;
   else if (pupitreId === 'sementes') pupitreLabel = 'Sementes';
   else if (pupitreId === 'caixas') pupitreLabel = 'Caixas';
   else if (pupitreId === 'alfaias') pupitreLabel = 'Alfaias';
   else if (pupitreId === 'gongue') pupitreLabel = 'Gonguê';
-  else if (pupitreId === 'danse') pupitreLabel = 'Danse';
+  else if (pupitreId === 'danse') pupitreLabel = danceLabel;
   else {
     const raw = String(member.instrumentPrincipal || member.instrument || '').trim();
     const lower = raw.toLowerCase();
     if (!isMestre && (lower === 'en attente' || lower === 'en_attente')) {
-      pupitreLabel = "En cours d'orientation";
-    } else if (lower.includes('agbe') || lower.includes('agbê') || lower.includes('mineiro') || lower.includes('semente')) {
-      pupitreLabel = 'Sementes';
-    } else if (lower.includes('caixa') || lower.includes('tarol')) {
-      pupitreLabel = 'Caixas';
-    } else if (lower.includes('alfaia')) {
-      pupitreLabel = 'Alfaias';
-    } else if (lower.includes('gongue') || lower.includes('gonguê')) {
-      pupitreLabel = 'Gonguê';
-    } else if (lower.includes('danse')) {
-      pupitreLabel = 'Danse';
+      pupitreLabel = inOrientationLabel;
     } else if (!isMestre && !isDefaultMemberBadge(raw) && !isPedagogicalTag(raw)) {
       pupitreLabel = raw;
     }
   }
 
-  // Si le membre est Mestre : retourner uniquement 'MESTRE' s'il n'a pas d'instrument de percussion/danse attribué
   if (isMestre || (isMestreBatucada && pedagogicalTitle)) {
     const titleLabel = pedagogicalTitle ? pedagogicalTitle.toUpperCase() : 'MESTRE';
-    return pupitreLabel && pupitreLabel.toLowerCase() !== 'mestre' && pupitreLabel !== "En cours d'orientation"
+    return pupitreLabel && pupitreLabel.toLowerCase() !== 'mestre' && pupitreLabel !== inOrientationLabel
       ? `${titleLabel} • ${pupitreLabel}`
       : 'MESTRE';
   }
@@ -473,30 +380,33 @@ export const resolveMemberInstrumentSubtitle = (member) => {
   return pupitreLabel || (!isDefaultMemberBadge(member.role) && member.role !== 'mestre' ? member.role : '');
 };
 
+const BIRTHDAY_MONTHS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const BIRTHDAY_MONTHS_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
 /**
- * Formate l'anniversaire sous la forme stricte « 20 Mai » (sans jamais faire apparaître l'année).
- * Évite les décalages de fuseau horaire UTC en découpant directement la chaîne AAAA-MM-JJ.
- *
- * @param {string} dateStr Chaîne de date au format ISO (AAAA-MM-JJ)
- * @returns {string|null} ex: "20 Mai" ou null si date invalide
+ * Formate l'anniversaire sous forme courte jour + mois (sans jamais afficher l'année),
+ * adapté à la langue active (`fr` ou `pt`).
  */
-export const formatBirthdayShort = (dateStr) => {
+export const formatBirthdayShort = (dateStr, locale = 'fr') => {
   if (!dateStr || typeof dateStr !== 'string') return null;
-  const cleanDate = dateStr.trim().split('T')[0].split(' ')[0];
-  const parts = cleanDate.split('-');
+  const parts = dateStr.trim().split('T')[0].split(' ')[0].split('-');
   if (parts.length < 3) return null;
 
-  const [, month, day] = parts;
-  const moisFr = [
-    'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-    'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'
-  ];
-
-  const dayNum = parseInt(day, 10);
-  const monthIdx = parseInt(month, 10) - 1;
+  const dayNum = parseInt(parts[2], 10);
+  const monthIdx = parseInt(parts[1], 10) - 1;
   if (isNaN(dayNum) || isNaN(monthIdx) || monthIdx < 0 || monthIdx > 11) return null;
 
-  const monthName = moisFr[monthIdx] || month;
-
+  const months = String(locale || '').toLowerCase().startsWith('pt') ? BIRTHDAY_MONTHS_PT : BIRTHDAY_MONTHS_FR;
+  const monthName = months[monthIdx] || parts[1];
   return `${dayNum} ${monthName.charAt(0).toUpperCase() + monthName.slice(1)}`;
 };
+
+/** Distribue les membres actifs par pupitre multi-univers (façade publique de `trombinoscopeUtils`). */
+export const distributeTrombinoscopeMembers = (members = [], options = {}) =>
+  buildDistributedTrombinoscopeMembers(members, options, {
+    buildPupitres: buildTrombinoscopePupitres,
+    isRenfort: isRenfortMember,
+    isChantLead: isChantReferent,
+    resolvePrimaryPupitre: resolveMemberPrimaryPupitre,
+    extractBadges: extractMemberBadges
+  });

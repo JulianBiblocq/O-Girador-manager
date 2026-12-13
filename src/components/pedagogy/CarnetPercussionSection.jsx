@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import CordelCard from '../CordelCard';
 import { launchCrossApp } from '../../utils/crossAppAuth';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
 import { getInstrumentLabel } from '../../constants/nomenclature';
 
 /**
@@ -19,6 +20,7 @@ export default function CarnetPercussionSection({
   groupNomenclature = null
 }) {
   const { t } = useTranslation();
+  const { terminology } = useTerminologyContext();
   const effectiveComfortLevels = useMemo(() => comfortLevels || [
     { level: 'decouverte', label: `🌱 ${t('pedagogy.comfortDiscovery')}` },
     { level: 'pratique', label: `🌿 ${t('pedagogy.comfortPractice')}` },
@@ -55,7 +57,7 @@ export default function CarnetPercussionSection({
       {seasonPieces.map((piece) => {
         const currentLevel = evaluations[piece.id] || evaluations[piece.sequenceurId] || null;
         const isRevRequested = Boolean(revisionsDemandees[piece.id] || revisionsDemandees[piece.sequenceurId]);
-        const rhythmLabel = piece.rythme ? getInstrumentLabel(piece.rythme, groupNomenclature) : 'Maracatu de Baque Virado';
+        const rhythmLabel = piece.rythme ? getInstrumentLabel(piece.rythme, groupNomenclature) : (terminology?.name || t('mestriaUi.csvDisciplinePercussion'));
 
         return (
           <CordelCard key={piece.id} className="p-4 flex flex-col gap-3 bg-[#fdfaf2] border-2 border-encre-noire shadow-2xs">
@@ -98,7 +100,7 @@ export default function CarnetPercussionSection({
 
             {/* Rangée tempo */}
             <div className="flex items-center gap-2 pt-1">
-              <span className="text-[9px] font-black uppercase text-cordel-master-dark">⏱️ Calage :</span>
+              <span className="text-[9px] font-black uppercase text-cordel-master-dark">{t('pedagogyUi.tempoDrillLabel')}</span>
               {[80, 100, 120].map((bpm) => (
                 <button
                   key={bpm}

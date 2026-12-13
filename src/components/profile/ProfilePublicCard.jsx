@@ -6,7 +6,7 @@ import { XiloEye, XiloSparkles } from '../XiloIcons';
  * Carte 1 du profil en lecture : Informations publiques d'pupitre et vœux d'orientation
  * (sans répétition du prénom/nom/surnom/rôle déjà présents dans l'en-tête).
  */
-export default function ProfilePublicCard({ profileData, t, translate }) {
+export default function ProfilePublicCard({ profileData, t }) {
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="flex flex-col gap-2.5 p-3.5 text-left">
       <div className="flex items-center gap-2 border-b border-dashed border-emerald-600/30 pb-1.5">
@@ -18,7 +18,7 @@ export default function ProfilePublicCard({ profileData, t, translate }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs text-encre-noire font-semibold">
         <div>
           <span className="text-[9px] uppercase font-bold text-cordel-master-dark/70 block">
-            {translate('onboarding.pupitre', t('userProfile.pupitrePrincipal'))}
+            {t('userProfile.pupitrePrincipal')}
           </span>
           <span className="font-extrabold text-cordel-wood flex items-center gap-1.5 flex-wrap">
             {profileData?.instrumentPrincipal || profileData?.instrument || (

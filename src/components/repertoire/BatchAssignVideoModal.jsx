@@ -63,8 +63,14 @@ export default function BatchAssignVideoModal({
 
   const handleConfirmBatch = async () => {
     const trimmedUrl = videoUrl.trim();
-    if (!trimmedUrl) { setErrorMsg('Veuillez renseigner une URL de vidéo valide.'); return; }
-    if (selectedPieceIds.size === 0) { setErrorMsg('Veuillez cocher au moins un morceau du répertoire.'); return; }
+    if (!trimmedUrl) {
+      setErrorMsg(t('repertoireUi.errValidVideoUrl'));
+      return;
+    }
+    if (selectedPieceIds.size === 0) {
+      setErrorMsg(t('repertoireUi.errSelectOnePiece'));
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
 
@@ -72,7 +78,7 @@ export default function BatchAssignVideoModal({
       const batch = writeBatch(db);
       const newVideoObj = {
         id: `vid_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-        titre: videoTitle.trim() || 'Vidéo',
+        titre: videoTitle.trim() || t('repertoireUi.videoFallbackLabel'),
         url: trimmedUrl,
         instruments: isLive ? [] : selectedInstruments,
         isLiveOrGlobal: Boolean(isLive || selectedInstruments.length === 0)
@@ -93,7 +99,7 @@ export default function BatchAssignVideoModal({
       onClose();
     } catch (err) {
       console.error('Erreur affectation par lot vidéo :', err);
-      setErrorMsg('Erreur lors de l’enregistrement par lot.');
+      setErrorMsg(t('repertoireUi.errBatchVideoSave'));
     } finally {
       setSubmitting(false);
     }
@@ -111,8 +117,8 @@ export default function BatchAssignVideoModal({
             type="button"
             onClick={onClose}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-cordel-master-dark hover:text-cordel-wood hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer shrink-0 select-none touch-manipulation"
-            title={t('common.close', 'Fermer')}
-            aria-label={t('common.close', 'Fermer')}
+            title={t('common.close')}
+            aria-label={t('common.close')}
           >
             <XiloClose size={20} />
           </button>
@@ -150,7 +156,7 @@ export default function BatchAssignVideoModal({
                 return (
                   <label key={piece.id} className={`flex items-center gap-2 p-1.5 rounded border text-xs cursor-pointer select-none ${isChecked ? 'bg-amber-100/80 border-amber-400 font-black text-amber-950' : 'bg-[#fdfaf2] border-encre-noire/15 hover:bg-white text-stone-800'}`}>
                     <input type="checkbox" checked={isChecked} onChange={() => togglePiece(piece.id)} className="accent-amber-600 w-3.5 h-3.5" />
-                    <span className="truncate flex-1">{piece.titre || 'Sans titre'}</span>
+                    <span className="truncate flex-1">{piece.titre || t('repertoire.untitledPiece')}</span>
                     {hasSame && <span className="text-[8px] px-1 py-0.2 rounded bg-stone-200 text-stone-600 shrink-0 font-normal">{t('mestre.repertoire.alreadyPresentBadge')}</span>}
                   </label>
                 );
@@ -163,7 +169,7 @@ export default function BatchAssignVideoModal({
           <CordelButton type="button" variant="default" onClick={onClose} disabled={submitting} className="text-xs">{t('common.cancel')}</CordelButton>
           <CordelButton type="button" variant="vert" onClick={handleConfirmBatch} disabled={submitting || selectedPieceIds.size === 0 || !videoUrl.trim()} className="text-xs font-black uppercase flex items-center gap-1.5">
             <span>💾</span>
-            <span>{submitting ? 'Enregistrement...' : t('repertoire.btnBatchAssign')}</span>
+            <span>{submitting ? t('common.saving') : t('repertoire.btnBatchAssign')}</span>
           </CordelButton>
         </div>
       </CordelCard>

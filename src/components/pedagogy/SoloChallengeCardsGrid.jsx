@@ -8,6 +8,7 @@ import React from 'react';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
 
 export default function SoloChallengeCardsGrid({
   leadingCard = null,
@@ -20,11 +21,12 @@ export default function SoloChallengeCardsGrid({
   onStartDance
 }) {
   const { t } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
 
   const showChantCard = enabledModules?.monParcoursChant !== false;
   const showCultureCard = enabledModules?.monParcoursCulture !== false;
   const showBlindTestCard = audioPiecesCount >= 4 && enabledModules?.monParcoursPercussion !== false;
-  const showDanceCard = dancadorStepsCount > 0 && enabledModules?.monParcoursDanse !== false;
+  const showDanceCard = hasDanceSection && dancadorStepsCount > 0 && enabledModules?.monParcoursDanse !== false;
 
   if (!leadingCard && !showChantCard && !showCultureCard && !showBlindTestCard && !showDanceCard) {
     return null;

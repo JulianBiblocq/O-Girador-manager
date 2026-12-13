@@ -2,10 +2,21 @@ import React, { useState } from 'react';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import useConfirm from '../../hooks/useConfirm';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 import { useAssociationSettings } from '../../hooks/useAssociationSettings';
 import { useTranslation } from '../LanguageContext';
-import { batchMigrateUserCategories, DEFAULT_CUSTOM_CATEGORIES } from '../../utils/categoryUtils';
-import { db } from '../../firebase';
+import { DEFAULT_CUSTOM_CATEGORIES } from '../../utils/categoryUtils';
+import { auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import {
+  CORDEL_COLOR_PRESETS,
+  normalizeCustomCategoryEntries,
+  persistMestreCustomCategories,
+  syncMestreMemberCategories,
+  formatCategorySyncFeedback,
+  formatCategoryRenameFeedback
+} from '../../utils/mestreCategoriesHelper';
 import CategoryCardItem from './CategoryCardItem';
 
 /**
@@ -15,47 +26,18 @@ import CategoryCardItem from './CategoryCardItem';
 export default function MestreCustomCategories({ groupId, onBack }) {
   const { t } = useTranslation();
   const { confirm } = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
+  const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
 
-  // Chargement des données de l'association
-  const {
-    formData,
-    handleChange,
-    saving,
-    loading,
-    toastMessage,
-    handleSave
-  } = useAssociationSettings(groupId, true, onBack, t);
-
-  // État du formulaire d'ajout d'une nouvelle catégorie
+  const { formData, handleChange, loading } = useAssociationSettings(groupId, hasAuthUid, onBack, t);
+  const [saving, setSaving] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [newCatColor, setNewCatColor] = useState('#8b2a1a');
   const [editingCatId, setEditingCatId] = useState(null);
   const [migrating, setMigrating] = useState(false);
   const [migrationStatus, setMigrationStatus] = useState(null);
 
-  // Palette prédéfinie aux teintes Cordel pour un choix rapide
-  const CORDEL_COLOR_PRESETS = [
-    { label: 'Terre cuite', color: '#8b2a1a' },
-    { label: 'Vert Cordel', color: '#2d6a4f' },
-    { label: 'Ocre ambré', color: '#c05621' },
-    { label: 'Jaune paille', color: '#d99f4d' },
-    { label: 'Bleu nuit', color: '#1e3a8a' },
-    { label: 'Violet profond', color: '#581c87' },
-    { label: 'Sauge', color: '#52796f' },
-    { label: 'Ardoise', color: '#475569' }
-  ];
-
-  // Normalisation de la liste des catégories
-  const rawCategories = Array.isArray(formData.customCategories) && formData.customCategories.length > 0
-    ? formData.customCategories
-    : DEFAULT_CUSTOM_CATEGORIES;
-
-  const categories = rawCategories.map((cat, idx) => {
-    if (typeof cat === 'string') {
-      return { id: `cat_${idx}_${cat.toLowerCase()}`, name: cat, color: idx === 0 ? '#2d6a4f' : '#8b2a1a' };
-    }
-    return cat;
-  });
+  const categories = normalizeCustomCategoryEntries(formData.customCategories, DEFAULT_CUSTOM_CATEGORIES);
 
   // Ajout d'une nouvelle catégorie
   const handleAddCategory = () => {
@@ -67,7 +49,7 @@ export default function MestreCustomCategories({ groupId, onBack }) {
     );
 
     if (exists) {
-      alert(t('mestre.casting.categoryAlreadyExistsAlert'));
+      showToast(t('mestre.casting.categoryAlreadyExistsAlert'), 'error');
       return;
     }
 
@@ -93,27 +75,22 @@ export default function MestreCustomCategories({ groupId, onBack }) {
       const newName = updatedCat.name.trim();
 
       const shouldMigrate = await confirm({
-        title: `Mettre à jour les profils membres ?`,
-        message: `Vous venez de renommer la catégorie « ${oldName} » en « ${newName} ».\n\nSouhaitez-vous répercuter automatiquement ce changement sur tous les profils des membres dans la base de données ?`,
-        confirmText: "Oui, mettre à jour les membres",
-        cancelText: "Ne modifier que la catégorie",
-        variant: "warning"
+        title: t('mestriaUi.catRenameConfirmTitle'),
+        message: t('mestriaUi.catRenameConfirmMsg', { oldName, newName }),
+        confirmText: t('mestriaUi.catRenameConfirmYes'),
+        cancelText: t('mestriaUi.catRenameConfirmNo'),
+        variant: 'warning'
       });
 
       if (shouldMigrate) {
         setMigrating(true);
         setMigrationStatus(null);
         try {
-          const res = await batchMigrateUserCategories(db, groupId, updatedList, { [oldName]: newName });
-          const count = res?.count || 0;
-          setMigrationStatus(
-            count > 0
-              ? `✅ Catégorie renommée en « ${newName} » et ${count} profil(s) membre(s) mis à jour !`
-              : `✅ Catégorie renommée en « ${newName} » (aucun profil membre n'avait l'ancien intitulé).`
-          );
+          const res = await syncMestreMemberCategories(groupId, updatedList, { [oldName]: newName });
+          setMigrationStatus(formatCategoryRenameFeedback(res?.count || 0, newName, t));
         } catch (err) {
           console.error("Erreur lors de la migration du renommage :", err);
-          setMigrationStatus("Catégorie renommée, mais une erreur est survenue lors de la mise à jour des membres.");
+          setMigrationStatus(t('mestriaUi.catRenameMigrationError'));
         } finally {
           setMigrating(false);
         }
@@ -127,11 +104,11 @@ export default function MestreCustomCategories({ groupId, onBack }) {
   // Suppression d'une catégorie
   const handleRemoveCategory = async (catId, catName) => {
     const isOk = await confirm({
-      title: `Supprimer la catégorie « ${catName} »`,
-      message: "Êtes-vous sûr de vouloir supprimer cette catégorie de pratique ? Les membres qui ont déjà cette catégorie assignée la conserveront dans leur historique, mais elle ne sera plus proposée pour les nouvelles inscriptions ou filtrages.",
-      confirmText: "Oui, supprimer",
-      cancelText: "Annuler",
-      variant: "danger"
+      title: t('mestriaUi.catDeleteConfirmTitle', { name: catName }),
+      message: t('mestriaUi.catDeleteConfirmMsg'),
+      confirmText: t('common.yesDelete'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
     });
 
     if (isOk) {
@@ -143,15 +120,15 @@ export default function MestreCustomCategories({ groupId, onBack }) {
 
   // Synchronisation globale des anciens membres ('débutant' / 'confirmé' vers les catégories officielles)
   const handleBatchSyncMembers = async () => {
-    const catDebutant = categories[0]?.name || 'Débutant';
-    const catConfirme = categories[1]?.name || 'Confirmé';
+    const catDebutant = categories[0]?.name || t('mestriaUi.catDefaultBeginner');
+    const catConfirme = categories[1]?.name || t('mestriaUi.catDefaultConfirmed');
 
     const isConfirmed = await confirm({
-      title: "Synchroniser les profils membres",
-      message: `Cette opération va analyser tous les membres de la troupe et mettre à jour les anciens statuts génériques vers vos catégories officielles actuelles :\n\n• Débutants ➔ « ${catDebutant} »\n• Confirmés ➔ « ${catConfirme} »\n\nVoulez-vous lancer la synchronisation ?`,
-      confirmText: "Oui, synchroniser",
-      cancelText: "Annuler",
-      variant: "warning"
+      title: t('mestriaUi.catSyncConfirmTitle'),
+      message: t('mestriaUi.catSyncConfirmMsg', { catDebutant, catConfirme }),
+      confirmText: t('mestriaUi.catSyncConfirmYes'),
+      cancelText: t('common.cancel'),
+      variant: 'warning'
     });
 
     if (!isConfirmed) return;
@@ -159,18 +136,26 @@ export default function MestreCustomCategories({ groupId, onBack }) {
     setMigrating(true);
     setMigrationStatus(null);
     try {
-      const res = await batchMigrateUserCategories(db, groupId, categories);
-      const count = res?.count || 0;
-      if (count > 0) {
-        setMigrationStatus(`✅ ${count} profil(s) membre(s) synchronisé(s) vers « ${catDebutant} » et « ${catConfirme} » !`);
-      } else {
-        setMigrationStatus(`ℹ️ Tous les profils membres sont déjà parfaitement alignés avec vos catégories actuelles.`);
-      }
+      const res = await syncMestreMemberCategories(groupId, categories);
+      setMigrationStatus(formatCategorySyncFeedback(res?.count || 0, catDebutant, catConfirme, t));
     } catch (err) {
       console.error("Erreur synchronisation membres :", err);
-      setMigrationStatus("Erreur lors de la synchronisation des membres.");
+      setMigrationStatus(t('mestriaUi.catSyncError'));
     } finally {
       setMigrating(false);
+    }
+  };
+
+  const handleSaveCategories = async () => {
+    setSaving(true);
+    try {
+      await persistMestreCustomCategories(groupId, categories);
+      showToast(t('mestriaUi.catSavedSuccess'), 'success');
+    } catch (err) {
+      console.error('Erreur sauvegarde catégories :', err);
+      showToast(t('mestre.casting.errSave'), 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -273,7 +258,7 @@ export default function MestreCustomCategories({ groupId, onBack }) {
                 onClick={() => setNewCatColor(preset.color)}
                 className="w-5 h-5 rounded-full border border-encre-noire/40 transition-transform hover:scale-110 cursor-pointer"
                 style={{ backgroundColor: preset.color }}
-                title={preset.label}
+                title={preset.labelKey ? t(preset.labelKey) : preset.label}
               />
             ))}
           </div>
@@ -324,6 +309,7 @@ export default function MestreCustomCategories({ groupId, onBack }) {
                 disabled={saving || migrating}
                 cordelPresets={CORDEL_COLOR_PRESETS}
                 allCategories={categories}
+                onNotify={showToast}
               />
             ))}
           </div>
@@ -345,7 +331,7 @@ export default function MestreCustomCategories({ groupId, onBack }) {
             disabled={migrating || saving || categories.length === 0}
             className="text-[10px] uppercase font-bold py-1 px-3"
           >
-            {migrating ? "Synchronisation..." : "🔄 Synchroniser les profils membres"}
+            {migrating ? t('mestriaUi.catSyncing') : t('mestriaUi.catSyncBtn')}
           </CordelButton>
         </div>
       </CordelCard>
@@ -356,21 +342,16 @@ export default function MestreCustomCategories({ groupId, onBack }) {
           type="button"
           variant="vert"
           useExtremeBorder={true}
-          onClick={handleSave}
+          onClick={handleSaveCategories}
           disabled={saving}
           className="px-6 py-2.5 uppercase font-black tracking-wider text-xs shadow-[2px_2px_0px_0px_#181716]"
         >
-          {saving ? "Enregistrement..." : "💾 Enregistrer les Catégories"}
+          {saving ? t('common.saving') : t('mestriaUi.catSaveBtn')}
         </CordelButton>
       </div>
 
-      {/* Notification toast */}
-      {toastMessage && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[100] bg-emerald-900 text-white font-black text-xs px-6 py-3 rounded-lg shadow-[3px_3px_0px_0px_#181716] border-2 border-encre-noire flex items-center gap-2.5 select-none animate-fade-in">
-          <span className="text-base">✅</span>
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      {/* Notification toast Cordel */}
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

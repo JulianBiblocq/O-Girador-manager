@@ -1,6 +1,7 @@
 import { resolvePupitreForInstrument } from './tagUtils.js';
 import { isMemberArchived } from './memberUtils.js';
 import { getEffectiveEventVotes } from './pollVoteUtils.js';
+import { hasAssociationDanceSection } from './associationSectionsHelper.js';
 
 const PLACEHOLDER_INSTRUMENTS = new Set(['en attente', 'en_attente', 'aucun', 'autre', 'none']);
 
@@ -26,13 +27,17 @@ function matchInstrumentToTargetPupitre(rawInst, targetPupitres = [], linkedInst
  * d'un adhérent parmi une liste de pupitres cibles (Option 2 : `instrumentSecondaire`,
  * `ancienInstrumentRenfort` si volontaire, autres `instrumentsJoues` actifs et `Danse`).
  */
-export function resolveMemberPollPupitres(user, targetPupitres = [], linkedInstruments = []) {
+export function resolveMemberPollPupitres(user, targetPupitres = [], linkedInstruments = [], assocConfig = null) {
+  const danceAllowed = assocConfig ? hasAssociationDanceSection(assocConfig) : true;
+  const effectiveTargets = danceAllowed
+    ? targetPupitres
+    : (targetPupitres || []).filter((p) => String(p || '').trim().toLowerCase() !== 'danse');
   const firstPlayed = Array.isArray(user?.instrumentsJoues) ? user.instrumentsJoues[0] : '';
   const primaryCandidates = [user?.instrumentPrincipal, user?.instrument, firstPlayed];
-  const concretePrimary = primaryCandidates.find((c) => isConcretePollInstrument(c)) || '';
-  const isPureDancer = !concretePrimary && user?.pratiqueDanse === true;
+  const concretePrimary = primaryCandidates.find((c) => isConcretePollInstrument(c) && (danceAllowed || String(c).trim().toLowerCase() !== 'danse')) || '';
+  const isPureDancer = danceAllowed && !concretePrimary && user?.pratiqueDanse === true;
   const rawPrimary = concretePrimary || (isPureDancer ? 'Danse' : '');
-  const matchedPrimary = matchInstrumentToTargetPupitre(rawPrimary, targetPupitres, linkedInstruments);
+  const matchedPrimary = matchInstrumentToTargetPupitre(rawPrimary, effectiveTargets, linkedInstruments);
 
   const isVoluntaryRenfort =
     user?.volontaireAncienInstrument === true || user?.accordRenfortAncienInstrument === true;
@@ -40,12 +45,12 @@ export function resolveMemberPollPupitres(user, targetPupitres = [], linkedInstr
     user?.instrumentSecondaire,
     isVoluntaryRenfort ? user?.ancienInstrumentRenfort : '',
     ...(user?.isNew !== true && Array.isArray(user?.instrumentsJoues) ? user.instrumentsJoues : []),
-    ...(user?.pratiqueDanse === true ? ['Danse'] : [])
-  ].filter((inst) => isConcretePollInstrument(inst));
+    ...(danceAllowed && user?.pratiqueDanse === true ? ['Danse'] : [])
+  ].filter((inst) => isConcretePollInstrument(inst) && (danceAllowed || String(inst).trim().toLowerCase() !== 'danse'));
 
   const secondarySet = new Set();
   rawSecondaries.forEach((inst) => {
-    const match = matchInstrumentToTargetPupitre(inst, targetPupitres, linkedInstruments);
+    const match = matchInstrumentToTargetPupitre(inst, effectiveTargets, linkedInstruments);
     if (match && match !== matchedPrimary) secondarySet.add(match);
   });
 
@@ -73,12 +78,16 @@ export function getMemberPrimaryPupitre(user, targetPupitres = [], linkedInstrum
 }
 
 /** Construit la matrice croisée (Dates x Pupitres) avec titulaires, renforts/secondaires, Indispo et Sans réponse. */
-export function buildPollPupitreMatrix({ pollEvents = [], allUsers = [], targetPupitres = [], linkedInstruments = [] }) {
+export function buildPollPupitreMatrix({ pollEvents = [], allUsers = [], targetPupitres = [], linkedInstruments = [], assocConfig = null }) {
+  const danceAllowed = assocConfig ? hasAssociationDanceSection(assocConfig) : true;
+  const effectiveTargetPupitres = danceAllowed
+    ? targetPupitres
+    : (targetPupitres || []).filter((p) => String(p || '').trim().toLowerCase() !== 'danse');
   const activeMembers = (allUsers || [])
     .filter((u) => u && !isMemberArchived(u))
     .map((u) => {
       const uid = u.id || u.uid;
-      const { primaryPupitre, primaryInstrument, secondaryPupitres } = resolveMemberPollPupitres(u, targetPupitres, linkedInstruments);
+      const { primaryPupitre, primaryInstrument, secondaryPupitres } = resolveMemberPollPupitres(u, effectiveTargetPupitres, linkedInstruments, assocConfig);
       return {
         id: uid,
         uid,
@@ -94,7 +103,7 @@ export function buildPollPupitreMatrix({ pollEvents = [], allUsers = [], targetP
   const validEvents = (pollEvents || []).filter((ev) => ev?.id);
   const votesByEvent = Object.fromEntries(validEvents.map((ev) => [ev.id, getEffectiveEventVotes(ev)]));
   const pupitreStats = {};
-  (targetPupitres || []).forEach((p) => {
+  (effectiveTargetPupitres || []).forEach((p) => {
     const members = activeMembers.filter((m) => m.primaryPupitre === p);
     const totallyUnansweredMembers = members.filter(
       (m) => !validEvents.some((ev) => ['dispo', 'indispo'].includes(votesByEvent[ev.id]?.[m.uid]))
@@ -111,7 +120,7 @@ export function buildPollPupitreMatrix({ pollEvents = [], allUsers = [], targetP
   validEvents.forEach((ev) => {
     const votes = votesByEvent[ev.id] || {};
     matrix[ev.id] = {};
-    (targetPupitres || []).forEach((p) => {
+    (effectiveTargetPupitres || []).forEach((p) => {
       const { members = [], totalPupitre = 0, respondedCount = 0, totallyUnansweredMembers = [] } = pupitreStats[p] || {};
       const availableMembers = members.filter((m) => votes[m.uid] === 'dispo');
       const unavailableMembers = members.filter((m) => votes[m.uid] === 'indispo');

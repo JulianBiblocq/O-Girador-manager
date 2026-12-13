@@ -14,6 +14,8 @@ import FamilyMembersManager from './profile/FamilyMembersManager';
 import NotificationDiagnostic from './profile/NotificationDiagnostic';
 import MemberExpenseSection from './expenses/MemberExpenseSection';
 import QRScannerModal from './auth/QRScannerModal';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
+import { getMissingProfileFieldLabels } from '../utils/userProfileFormUtils';
 const CordelImageEditor = React.lazy(() => import('./CordelImageEditor'));
 
 import { formatTagGender, filterUserAssignedTags } from '../utils/tagUtils';
@@ -82,6 +84,8 @@ export default function UserProfile({ user, profileData, associationName, enable
     setShowEditor,
     notificationPermission,
     isSubscribingPush,
+    toast,
+    clearToast,
     handleEnableNotifications,
     handleDisableNotifications,
     handleStartEdit,
@@ -141,24 +145,13 @@ export default function UserProfile({ user, profileData, associationName, enable
     return diet;
   };
 
-  const FIELD_LABELS = {
-    telephone: 'Téléphone',
-    surnom: 'Surnom',
-    adresse: 'Adresse',
-    tailleTshirt: 'Taille T-shirt',
-    taillePantalon: 'Taille Pantalon',
-    lateralite: 'Latéralité',
-    dateNaissance: 'Date de naissance',
-    droitImage: "Droit à l'image",
-    aptitudeMedicale: 'Aptitude médicale'
-  };
-
   const missingKeys = getMissingRequiredFields ? getMissingRequiredFields() : [];
-  const missingLabels = missingKeys.map((k) => FIELD_LABELS[k] || k);
+  const missingLabels = getMissingProfileFieldLabels(missingKeys, t);
   const currentNiveau = profileData?.niveauMusique || profileData?.niveau;
 
   return (
     <div className="flex flex-col gap-4 text-left w-full max-w-none">
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating={true} />
       {/* Bannière d'alerte en cas de champs obligatoires manquants */}
       {missingKeys.length > 0 && (
         <div className="bg-amber-100 dark:bg-amber-950/40 border-2 border-dashed border-amber-600 text-amber-900 dark:text-amber-200 p-3 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-left shadow-sm animate-fade-in select-none">
@@ -326,7 +319,7 @@ export default function UserProfile({ user, profileData, associationName, enable
                 <CordelCard variant="default" useExtremeBorder={true} className="p-8 flex flex-col items-center justify-center bg-cordel-bg">
                   <div className="animate-spin text-4xl mb-4 select-none">⏳</div>
                   <span className="font-bold text-xs uppercase tracking-widest text-cordel-master-dark opacity-75">
-                    Chargement de l&apos;éditeur...
+                    {t('profileUi.loadingEditor')}
                   </span>
                 </CordelCard>
               }

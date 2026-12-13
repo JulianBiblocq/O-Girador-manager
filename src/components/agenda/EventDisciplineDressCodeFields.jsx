@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTerminologyContext } from '../TerminologyContext';
 
 /**
  * Sous-composant des niveaux requis et tenues vestimentaires par discipline (Percussion & Danse)
@@ -12,7 +13,9 @@ export default function EventDisciplineDressCodeFields({
   combinedCostumeOptions = [],
   tr
 }) {
-  if (formData.includesPercussion === false && formData.includesDance === false) {
+  const { hasDanceSection } = useTerminologyContext();
+  const showDance = hasDanceSection && formData.includesDance !== false;
+  if (formData.includesPercussion === false && !showDance) {
     return null;
   }
 
@@ -63,7 +66,7 @@ export default function EventDisciplineDressCodeFields({
       )}
 
       {/* Danse : Niveau & Tenue */}
-      {formData.includesDance !== false && (
+      {showDance && (
         <div className="flex flex-col gap-2 p-2.5 bg-pink-50/50 dark:bg-pink-950/10 rounded border border-pink-300/40">
           <span className="text-[10px] font-black uppercase text-pink-900 dark:text-pink-300 flex items-center gap-1">
             💃 {tr('agenda.danceSectionTitle') || 'Section Danse'}

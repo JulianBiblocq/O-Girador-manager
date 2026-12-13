@@ -25,6 +25,62 @@ const TEXT_FIELD_MAPPING = {
   dateNaissance: 'dateNaissance'
 };
 
+const FIELD_LABEL_KEYS = {
+  telephone: 'onboarding.phone',
+  adresse: 'onboarding.adresse',
+  surnom: 'onboarding.surnom',
+  tailleTshirt: 'onboarding.tshirtSize',
+  taillePantalon: 'onboarding.pantSize',
+  droitImage: 'onboarding.imageRights',
+  aptitudeMedicale: 'onboarding.medicalCert',
+  lateralite: 'onboarding.lateralite',
+  dateNaissance: 'onboarding.birthdate'
+};
+
+/**
+ * Construit l'état initial du formulaire d'inscription adhérent depuis l'utilisateur Auth et un éventuel profil partiel.
+ *
+ * @param {Object} params Utilisateur connecté et profil partiel existant
+ * @returns {Object} État initial du formulaire `Onboarding`
+ */
+export function buildInitialOnboardingFormData(user = null, profileData = null) {
+  const nameParts = user?.displayName ? user.displayName.split(' ') : [];
+  const initialFirstName = profileData?.prenom || nameParts[0] || '';
+  const initialLastName = profileData?.nom || nameParts.slice(1).join(' ') || '';
+
+  return {
+    firstName: initialFirstName,
+    lastName: initialLastName,
+    phone: profileData?.telephone || '',
+    adresseRue: profileData?.adresseRue || '',
+    adresseCP: profileData?.adresseCP || '',
+    adresseVille: profileData?.adresseVille || '',
+    surnom: profileData?.surnom || '',
+    tailleTshirt: profileData?.tailleTshirt || 'M',
+    taillePantalon: profileData?.taillePantalon || 'M',
+    droitImage: Boolean(profileData?.droitImage),
+    aptitudeMedicale: Boolean(profileData?.aptitudeMedicale),
+    lateralite: profileData?.lateralite || 'droitier',
+    dateNaissance: profileData?.dateNaissance || '',
+    instrument: profileData?.instrument || '',
+    instrumentSecondaire: profileData?.instrumentSecondaire || '',
+    voeuPrincipal: profileData?.voeuPrincipal || '',
+    voeuSecondaire: profileData?.voeuSecondaire || '',
+    instrumentsJoues: Array.isArray(profileData?.instrumentsJoues) ? profileData.instrumentsJoues : [],
+    voeuxInstruments: Array.isArray(profileData?.voeuxInstruments) ? profileData.voeuxInstruments : [],
+    pratiqueDanse: Boolean(profileData?.pratiqueDanse),
+    pratiquePercussion: profileData?.pratiquePercussion !== undefined ? Boolean(profileData.pratiquePercussion) : true,
+    hasDeclaredPupitre: Boolean(profileData?.instrumentDeclare),
+    instrumentDeclare: profileData?.instrumentDeclare || '',
+    genre: profileData?.genre || 'femme',
+    afficherTelephone: profileData?.afficherTelephone !== undefined ? Boolean(profileData.afficherTelephone) : true,
+    afficherDateNaissance: Boolean(profileData?.afficherDateNaissance),
+    visibiliteAdresse: profileData?.visibiliteAdresse || 'ville',
+    publierTelephone: profileData?.publierTelephone !== undefined ? Boolean(profileData.publierTelephone) : true,
+    publierDateNaissance: Boolean(profileData?.publierDateNaissance)
+  };
+}
+
 /**
  * Collecte la liste ordonnée des champs requis manquants lors de la soumission du formulaire.
  *
@@ -37,14 +93,11 @@ export function collectOnboardingMissingFields({
   isFieldRequired = () => false,
   demanderDroitImage = false,
   demanderAttestationSante = false,
+  hasDanceSection = true,
   t = (k) => k
 }) {
-  const isDanse = Boolean(formData.pratiqueDanse);
-  const isPercussion = Boolean(formData.pratiquePercussion);
-  const isAncien = Boolean(formData.estAncienMembre);
-  const cleanVoeux = isPercussion && Array.isArray(formData.voeuxInstruments)
-    ? formData.voeuxInstruments.filter(Boolean)
-    : [];
+  const isDanse = hasDanceSection ? Boolean(formData.pratiqueDanse) : false;
+  const isPercussion = hasDanceSection ? Boolean(formData.pratiquePercussion) : true;
   const missing = [];
 
   if (!String(formData.firstName || '').trim()) {
@@ -60,26 +113,21 @@ export function collectOnboardingMissingFields({
       anchorId: 'field-discipline'
     });
   }
-  if (isAncien && isPercussion) {
-    if (!String(formData.instrumentPrincipal || '').trim()) {
-      missing.push({
-        key: 'instrumentPrincipal',
-        label: t('onboarding.currentInstrument') || 'Instrument actuel',
-        anchorId: 'field-instrumentPrincipal'
-      });
-    }
-    if (formData.souhaiteChangerInstrument && cleanVoeux.length === 0) {
-      missing.push({
-        key: 'voeuxInstruments',
-        label: t('onboarding.newInstrumentWish') || "Au moins 1 nouveau vœu d'instrument",
-        anchorId: 'field-instrumentPrincipal'
-      });
-    }
+  if (isPercussion && Boolean(formData.hasDeclaredPupitre) && !String(formData.instrumentDeclare || '').trim()) {
+    missing.push({
+      key: 'instrumentDeclare',
+      label: t('onboarding.currentPupitreLabel') || 'Mon pupitre actuel',
+      anchorId: 'field-instrumentDeclare'
+    });
   }
 
   Object.keys(fieldsConfig || {}).forEach((key) => {
     if (!isFieldRequired(key)) return;
-    const label = fieldsConfig[key]?.label || key;
+    const translatedKey = FIELD_LABEL_KEYS[key];
+    const translatedLabel = translatedKey ? t(translatedKey) : '';
+    const label = (translatedLabel && translatedLabel !== translatedKey)
+      ? translatedLabel
+      : (fieldsConfig[key]?.label || key);
     const formProp = TEXT_FIELD_MAPPING[key];
     if (formProp) {
       if (!String(formData[formProp] || '').trim()) {

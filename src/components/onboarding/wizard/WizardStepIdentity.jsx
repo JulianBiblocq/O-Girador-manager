@@ -1,40 +1,42 @@
 import React from 'react';
 import CordelCard from '../../CordelCard';
 import { DEFAULT_BRANDING } from '../../../hooks/useAssociationSettings';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Étape 1 du Wizard : Identité & Couleurs 🎨
  * Saisie du nom de l'association, upload du logo et choix de la palette de couleurs.
  */
 export default function WizardStepIdentity({ wizardData, updateWizardData, logoFile, setLogoFile }) {
+  const { t } = useTranslation();
   const { nom = '', branding = {} } = wizardData;
   const colors = branding.colors || DEFAULT_BRANDING.colors;
 
   // Palettes de couleurs prédéfinies thématiques Cordel (chaleureuses et artisanales)
   const colorPresets = [
     {
-      name: 'Terre Cuite & Fougère (Classique)',
+      name: t('onboardingUi.wizPaletteTerracottaFern'),
       primary: '#8B2A1A',
       secondary: '#15803D',
       background: '#F4ECD8',
       text: '#181716'
     },
     {
-      name: 'Cordel Cuivré (Orange & Vert nature)',
+      name: t('onboardingUi.wizPaletteCopperCordel'),
       primary: '#C85A17',
       secondary: '#15803D',
       background: '#F4ECD8',
       text: '#181716'
     },
     {
-      name: 'Terre Cuite & Soleil (Sertão)',
+      name: t('onboardingUi.wizPaletteTerracottaSun'),
       primary: '#8B2A1A',
       secondary: '#C05621',
       background: '#FDFAF2',
       text: '#181716'
     },
     {
-      name: 'Cordel Traditionnel (Ocre & Sauge)',
+      name: t('onboardingUi.wizPaletteTraditionalCordel'),
       primary: '#D99F4D',
       secondary: '#84967A',
       background: '#F4ECD8',
@@ -42,7 +44,6 @@ export default function WizardStepIdentity({ wizardData, updateWizardData, logoF
     }
   ];
 
-  // Sélection d'un preset de couleurs
   const handleApplyPreset = (preset) => {
     updateWizardData('branding.colors', {
       primary: preset.primary,
@@ -52,7 +53,6 @@ export default function WizardStepIdentity({ wizardData, updateWizardData, logoF
     });
   };
 
-  // Mise à jour d'une couleur spécifique
   const handleColorChange = (key, value) => {
     updateWizardData('branding.colors', {
       ...colors,
@@ -60,7 +60,6 @@ export default function WizardStepIdentity({ wizardData, updateWizardData, logoF
     });
   };
 
-  // Aperçu local de l'image importée
   const logoPreviewUrl = logoFile
     ? URL.createObjectURL(logoFile)
     : (branding.logoUrl || '');
@@ -70,24 +69,24 @@ export default function WizardStepIdentity({ wizardData, updateWizardData, logoF
       <div className="border-b border-dashed border-stone-300 pb-3">
         <h3 className="text-sm font-extrabold uppercase tracking-wider text-cordel-wood flex items-center gap-2">
           <span>🎨</span>
-          <span>Étape 1 : Identité visuelle & Couleurs du Groupe</span>
+          <span>{t('onboardingUi.wizStep1Title')}</span>
         </h3>
         <p className="text-xs text-stone-500 font-bold mt-1 leading-relaxed">
-          Définissez le nom officiel de votre association, importez votre emblème et choisissez la palette de couleurs qui habillera votre espace.
+          {t('onboardingUi.wizStep1Desc')}
         </p>
       </div>
 
       {/* 1. Nom de l'association */}
       <div className="flex flex-col gap-1.5">
         <label className="text-xs font-black uppercase tracking-wider text-stone-800">
-          Nom de l'association ou de la troupe *
+          {t('onboardingUi.wizAssocNameLabel')}
         </label>
         <input
           type="text"
           required
           value={nom}
           onChange={(e) => updateWizardData('nom', e.target.value)}
-          placeholder="Ex: Association Musicale, Collectif Artistique..."
+          placeholder={t('onboardingUi.wizAssocNamePlaceholder')}
           className="text-xs px-3.5 py-2.5 border-2 border-stone-300 rounded-lg bg-white font-bold text-stone-900 focus:border-[var(--color-cordel-vert,#2d6a4f)] outline-none shadow-xs"
         />
       </div>
@@ -95,13 +94,13 @@ export default function WizardStepIdentity({ wizardData, updateWizardData, logoF
       {/* 2. Upload du Logo */}
       <div className="flex flex-col gap-2">
         <label className="text-xs font-black uppercase tracking-wider text-stone-800">
-          Logo officiel de l'association
+          {t('onboardingUi.wizLogoLabel')}
         </label>
-        
+
         <div className="flex flex-col sm:flex-row items-center gap-4 bg-stone-50 p-3.5 rounded-lg border-2 border-dashed border-stone-300">
           <div className="w-20 h-20 rounded-lg border border-stone-300 bg-white flex items-center justify-center overflow-hidden flex-shrink-0 shadow-xs">
             {logoPreviewUrl ? (
-              <img src={logoPreviewUrl} alt="Aperçu Logo" className="w-full h-full object-contain p-1" />
+              <img src={logoPreviewUrl} alt={t('onboardingUi.wizLogoPreviewAlt')} className="w-full h-full object-contain p-1" />
             ) : (
               <span className="text-2xl opacity-40">🥁</span>
             )}
@@ -123,10 +122,10 @@ export default function WizardStepIdentity({ wizardData, updateWizardData, logoF
               htmlFor="wizard-logo-input"
               className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-extrabold uppercase tracking-wider bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 rounded-lg shadow-xs cursor-pointer transition-all"
             >
-              <span>📷 Choisir une image (PNG, JPG, SVG)</span>
+              <span>📷 {t('onboardingUi.wizChooseLogoBtn')}</span>
             </label>
             <span className="text-[10px] text-stone-500 font-medium">
-              Image carrée recommandée. Taille max conseillée : 2 Mo.
+              {t('onboardingUi.wizLogoSizeHint')}
             </span>
           </div>
         </div>
@@ -135,8 +134,8 @@ export default function WizardStepIdentity({ wizardData, updateWizardData, logoF
       {/* 3. Choix des couleurs du thème */}
       <div className="flex flex-col gap-3 pt-2">
         <label className="text-xs font-black uppercase tracking-wider text-stone-800 flex items-center justify-between">
-          <span>Palette de Couleurs & Thème Visuel</span>
-          <span className="text-[10px] text-stone-500 font-normal">Personnalisable ultérieurement</span>
+          <span>{t('onboardingUi.wizColorsTitle')}</span>
+          <span className="text-[10px] text-stone-500 font-normal">{t('onboardingUi.wizCustomizableLater')}</span>
         </label>
 
         {/* Presets rapides */}
@@ -160,10 +159,10 @@ export default function WizardStepIdentity({ wizardData, updateWizardData, logoF
           ))}
         </div>
 
-        {/* Custom Color Pickers */}
+        {/* Sélecteurs de couleurs personnalisées */}
         <CordelCard variant="default" className="p-3 bg-stone-50 border border-stone-300 mt-1 grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-bold text-stone-700 uppercase">Principale</label>
+            <label className="text-[10px] font-bold text-stone-700 uppercase">{t('onboardingUi.wizColorPrimary')}</label>
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -176,7 +175,7 @@ export default function WizardStepIdentity({ wizardData, updateWizardData, logoF
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-bold text-stone-700 uppercase">Secondaire</label>
+            <label className="text-[10px] font-bold text-stone-700 uppercase">{t('onboardingUi.wizColorSecondary')}</label>
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -189,7 +188,7 @@ export default function WizardStepIdentity({ wizardData, updateWizardData, logoF
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-bold text-stone-700 uppercase">Arrière-plan</label>
+            <label className="text-[10px] font-bold text-stone-700 uppercase">{t('onboardingUi.wizColorBackground')}</label>
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -202,7 +201,7 @@ export default function WizardStepIdentity({ wizardData, updateWizardData, logoF
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-bold text-stone-700 uppercase">Texte</label>
+            <label className="text-[10px] font-bold text-stone-700 uppercase">{t('onboardingUi.wizColorText')}</label>
             <div className="flex items-center gap-2">
               <input
                 type="color"

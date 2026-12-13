@@ -33,7 +33,8 @@ export default function MemberDetailCardContent({
   isCurrentUser = false,
   onContactUser,
   onClose,
-  t = (key) => key
+  t = (key) => key,
+  locale = 'fr'
 }) {
   const { isMestreDanse, pedagogicalTitle } = resolvePedagogicalRoles(member);
 
@@ -63,7 +64,7 @@ export default function MemberDetailCardContent({
       {/* Pupitres et Instruments */}
       <div className="w-full p-2.5 rounded-lg bg-white/70 border border-encre-noire/20 text-left flex flex-col gap-1.5">
         <span className="text-[10px] uppercase font-bold text-stone-600 block border-b border-stone-200 pb-0.5">
-          Pratique musicale &amp; Pupitre
+          {t('trombiUi.musicPracticeHeading')}
         </span>
         {percussions.length > 0 && (
           <div className="flex flex-wrap gap-1 items-center">
@@ -85,12 +86,12 @@ export default function MemberDetailCardContent({
         )}
         {hasDanse && (
           <div className="pt-1 border-t border-dotted border-stone-200 text-[11px] font-bold text-[var(--color-cordel-marron,#8b2a1a)]">
-            💃 Danse {isMestreDanse ? `• ${pedagogicalTitle || 'Mestra de danse'} ` : ''}{niveauDanse && niveauDanse !== 'aucun' && formatMemberLevel(niveauDanse) ? `(${formatMemberLevel(niveauDanse)})` : ''}
+            💃 {t('trombinoscope.dance')} {isMestreDanse ? `• ${pedagogicalTitle || t('trombiUi.danceMestraFallback')} ` : ''}{niveauDanse && niveauDanse !== 'aucun' && formatMemberLevel(niveauDanse) ? `(${formatMemberLevel(niveauDanse)})` : ''}
           </div>
         )}
         {member?.isLeadSinger && (
           <div className="pt-1 border-t border-dotted border-stone-200 text-[11px] font-bold text-amber-800 dark:text-amber-300">
-            🎤 Soliste / Chanteur(se) référent(e)
+            🎤 {t('trombiUi.leadSingerBadge')}
           </div>
         )}
       </div>
@@ -99,25 +100,25 @@ export default function MemberDetailCardContent({
       {(showPhone || showBirthdate || displayCity) && (
         <div className="w-full p-2.5 rounded-lg bg-white/70 border border-encre-noire/20 text-left text-[11px] flex flex-col gap-1">
           <span className="text-[10px] uppercase font-bold text-stone-600 block border-b border-stone-200 pb-0.5">
-            Coordonnées &amp; Informations
+            {t('trombiUi.contactInfoHeading')}
           </span>
           {showPhone && (
             <div className="flex items-center justify-between">
-              <span className="text-stone-600">Téléphone :</span>
+              <span className="text-stone-600">{t('trombiUi.phoneLabel')}</span>
               <a href={`tel:${telephone.replace(/\s+/g, '')}`} className="font-bold text-[var(--color-cordel-vert)] hover:underline">
                 📞 {telephone}
               </a>
             </div>
           )}
-          {showBirthdate && formatBirthdayShort(dateNaissance) && (
+          {showBirthdate && formatBirthdayShort(dateNaissance, locale) && (
             <div className="flex items-center justify-between">
-              <span className="text-stone-600">Anniversaire :</span>
-              <strong className="text-encre-noire">🎂 {formatBirthdayShort(dateNaissance)}</strong>
+              <span className="text-stone-600">{t('trombiUi.birthdayLabel')}</span>
+              <strong className="text-encre-noire">🎂 {formatBirthdayShort(dateNaissance, locale)}</strong>
             </div>
           )}
           {displayCity && (
             <div className="flex items-center justify-between">
-              <span className="text-stone-600">Localité :</span>
+              <span className="text-stone-600">{t('trombiUi.cityLabel')}</span>
               <strong className="text-encre-noire">📍 {displayCity}</strong>
             </div>
           )}
@@ -149,7 +150,7 @@ export default function MemberDetailCardContent({
             }}
             className="w-full py-2 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm"
           >
-            <span>✉️</span> {t('trombinoscope.contact') || 'Envoyer un message'}
+            <span>✉️</span> {t('trombinoscope.contact')}
           </CordelButton>
         </div>
       )}

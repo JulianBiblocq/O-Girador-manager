@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Sous-composant pour les cases à cocher des droits d'écriture sur les applications satellites
@@ -18,16 +19,17 @@ export default function UserAppRightsToggles({
   orchZero,
   onToggle
 }) {
+  const { t } = useTranslation();
   const getQuotaTitle = (isZero, isReached, hasRight) => {
-    if (isZero && !hasRight) return "Aucun badge disponible dans le forfait de l'association";
-    if (isReached && !hasRight) return "Quota maximum atteint pour l'association";
+    if (isZero && !hasRight) return t('adminMembersUi.quotaZeroTooltip');
+    if (isReached && !hasRight) return t('adminMembersUi.quotaReachedTooltip');
     return undefined;
   };
 
   return (
     <div className="flex flex-col gap-1.5 border-t border-dashed border-cordel-master-dark/10 pt-3">
       <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-        Accès Autres Applications (Écriture)
+        {t('adminMembersUi.otherAppsWriteAccessLabel')}
       </label>
       <div className="flex flex-wrap gap-x-4 gap-y-2 mt-0.5">
         <label
@@ -43,7 +45,7 @@ export default function UserAppRightsToggles({
             className="w-3 h-3 cursor-pointer"
           />
           <span>
-            Sequenciador (Mestre)
+            {t('adminMembersUi.appRightSequenciador')}
             {quotas.sequenciador !== undefined && quotas.sequenciador !== null && (
               <span className="text-[7px] text-cordel-master-dark ml-1">({appRightsUsage.sequenciador}/{quotas.sequenciador})</span>
             )}
@@ -63,7 +65,7 @@ export default function UserAppRightsToggles({
             className="w-3 h-3 cursor-pointer"
           />
           <span>
-            Dançador (Mestre)
+            {t('adminMembersUi.appRightDancador')}
             {quotas.dansador !== undefined && quotas.dansador !== null && (
               <span className="text-[7px] text-cordel-master-dark ml-1">({appRightsUsage.dansador}/{quotas.dansador})</span>
             )}
@@ -83,7 +85,7 @@ export default function UserAppRightsToggles({
             className="w-3 h-3 cursor-pointer"
           />
           <span>
-            Orquestrador (Mestre)
+            {t('adminMembersUi.appRightOrquestrador')}
             {quotas.orchestrador !== undefined && quotas.orchestrador !== null && (
               <span className="text-[7px] text-cordel-master-dark ml-1">({appRightsUsage.orchestrador}/{quotas.orchestrador})</span>
             )}

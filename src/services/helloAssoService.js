@@ -7,22 +7,10 @@
  * Conforme aux règles d'architecture et de modularité O-Girador-manager.
  */
 
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  setDoc,
-  deleteDoc,
-  updateDoc,
-  query,
-  where,
-  limit,
-  serverTimestamp,
-  Timestamp
-} from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, query, where, limit, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { isMemberArchived } from '../utils/memberUtils.js';
+import { hasAssociationDanceSection } from '../utils/associationSectionsHelper.js';
 import { normalizeTextKey as normalizeStr } from '../utils/treasuryMathUtils.js';
 import { resolveBaseAdhesionAmount, deduplicateMemberOptions, computeMemberDueEuros } from '../utils/memberTreasuryHelper.js';
 import { buildHelloAssoWebhookUrl, centsToEuros, resolveHelloAssoAmountEuros } from '../utils/helloAssoUtils.js';
@@ -38,9 +26,10 @@ export { buildHelloAssoWebhookUrl, centsToEuros, resolveHelloAssoAmountEuros };
  * @param {Array<Object>} [configuredOptions=[]] Liste des options configurées dans l'association
  * @returns {Object} Analyse complète des options, drapeaux métier et identifiants
  */
-export function detectHelloAssoOptions(items = [], rawData = {}, configuredOptions = []) {
+export function detectHelloAssoOptions(items = [], rawData = {}, configuredOptions = [], assocConfig = null) {
   const safeItems = Array.isArray(items) ? items : [];
   const safeConfiguredOptions = Array.isArray(configuredOptions) ? configuredOptions : [];
+  const danceSectionActive = assocConfig ? hasAssociationDanceSection(assocConfig) : true;
 
   let formulePrincipale = null;
   const optionsAdditionnelles = [];
@@ -118,10 +107,12 @@ export function detectHelloAssoOptions(items = [], rawData = {}, configuredOptio
       }
     }
 
-    // 4. Option Danse (comptant ou échelonné)
+    // 4. Option Danse (comptant ou échelonné, uniquement si section Danse active)
     if (
-      cleanLower.includes('danse') ||
-      cleanNormalized.includes('danse')
+      danceSectionActive && (
+        cleanLower.includes('danse') ||
+        cleanNormalized.includes('danse')
+      )
     ) {
       hasDanse = true;
       matchedOptionIds.add('danse');

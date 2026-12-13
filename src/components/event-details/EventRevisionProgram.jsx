@@ -4,6 +4,7 @@ import { launchDancador } from '../../utils/dancadorLauncher';
 import { resolvePieceLiveTechnicalData } from '../../utils/repertoireMatcher';
 import { findMatchingRepertoirePiece } from '../../utils/setlistItemNormalizer';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
 import { useEventRevisionData } from './revision/useEventRevisionData';
 import EventRevisionSetlistItem from './revision/EventRevisionSetlistItem';
 import EventRevisionFilConducteurFooter from './revision/EventRevisionFilConducteurFooter';
@@ -21,6 +22,7 @@ export default function EventRevisionProgram({
   linkedPatterns = [], onCloseEventDetails = null
 }) {
   const { t } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
   const [activeTab, setActiveTab] = useState('filConducteur');
 
   const {
@@ -68,6 +70,7 @@ export default function EventRevisionProgram({
           <span>🧭</span><span>{t('agenda.filConducteurTitle') || 'Fil conducteur'}</span>
           {setlist.length > 0 && <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-cordel-wood/10 text-cordel-wood font-black">{setlist.length}</span>}
         </button>
+        {hasDanceSection && (
         <button
           type="button"
           onClick={() => setActiveTab('danse')}
@@ -78,6 +81,7 @@ export default function EventRevisionProgram({
           <span>💃</span><span>{t('agenda.danceTrackTitle') || 'Danse'}</span>
           {eventChoreographies.length > 0 && <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-cordel-wood/10 text-cordel-wood font-black">{eventChoreographies.length}</span>}
         </button>
+        )}
       </div>
 
       <div className="p-4 sm:p-5">

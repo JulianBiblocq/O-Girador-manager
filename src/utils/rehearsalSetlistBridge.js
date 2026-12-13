@@ -4,6 +4,8 @@
  */
 
 import { collection, query, where, getDocs, doc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { auth } from '../firebase.js';
+import { isDemoMode } from '../demo/demoManager.js';
 import { extractPieceDisplayTitle } from './repertoirePreviewHelpers.js';
 
 /** Résout la date ISO YYYY-MM-DD d'un événement quelle que soit sa clé (dateDebut, date, startDate). */
@@ -29,7 +31,8 @@ export function isRehearsalEvent(ev) {
 
 /** Charge les répétitions futures d'un groupe avec requête Firestore scopée par groupId. */
 export async function fetchUpcomingRehearsals(db, groupId, todayIso = null) {
-  if (!db || !groupId) return [];
+  const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+  if (!db || !groupId || !hasAuthUid) return [];
   const today = todayIso || new Date().toISOString().slice(0, 10);
   const qEvents = query(collection(db, 'events'), where('groupId', '==', groupId));
   const snap = await getDocs(qEvents);

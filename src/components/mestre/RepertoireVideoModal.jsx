@@ -26,7 +26,7 @@ export default function RepertoireVideoModal({ isOpen, onClose, video }) {
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-lg shrink-0">🎥</span>
             <h3 className="text-xs md:text-sm font-black uppercase tracking-wider text-encre-noire truncate">
-              {video.titre || "Vidéo du morceau"}
+              {video.titre || t('repertoireUi.pieceVideoFallback')}
             </h3>
           </div>
 
@@ -67,7 +67,7 @@ export default function RepertoireVideoModal({ isOpen, onClose, video }) {
           ) : embedUrl ? (
             <iframe
               src={embedUrl}
-              title={video.titre || "Lecteur vidéo"}
+              title={video.titre || t('repertoireUi.videoPlayerTitle')}
               className="w-full h-full border-0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen

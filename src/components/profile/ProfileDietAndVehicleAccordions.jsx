@@ -6,6 +6,7 @@ import {
   readProfileTrunkBulkyCapacity,
   formatBulkyUnit
 } from '../../utils/carpoolBulkyUtils';
+import { translateVehicleTypeLabel } from '../../utils/userProfileFormUtils';
 
 /**
  * Accordéons pliables du profil : « Alimentation & Allergies » et « Véhicule associatif » (grille grid-cols-3).
@@ -35,7 +36,7 @@ export default function ProfileDietAndVehicleAccordions({
   const bulkyTerm = getCarpoolBulkyTerminology(universe, locale);
   const bulkyUnit = formatBulkyUnit(bulkyTerm, trunkCapacity);
   const rawVehicleType = profileData?.vehicleType || 'Berline';
-  const vehicleType = rawVehicleType === 'Break / Ludospace' ? t('userProfile.vehicleTypeBreak') : rawVehicleType;
+  const vehicleType = translateVehicleTypeLabel(rawVehicleType, t);
 
   return (
     <>
@@ -125,7 +126,7 @@ export default function ProfileDietAndVehicleAccordions({
               </div>
               {(profileData?.hasRoofBars || profileData?.hasTowHitch) && (
                 <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
-                  {profileData.hasRoofBars && <span className="bg-white/80 px-2 py-0.5 rounded border border-encre-noire/15">📦 Barres de toit</span>}
+                  {profileData.hasRoofBars && <span className="bg-white/80 px-2 py-0.5 rounded border border-encre-noire/15">📦 {t('profileUi.roofBarsShort')}</span>}
                   {profileData.hasTowHitch && <span className="bg-white/80 px-2 py-0.5 rounded border border-encre-noire/15">🔗 {t('userProfile.vehicleTowHitch')}</span>}
                 </div>
               )}

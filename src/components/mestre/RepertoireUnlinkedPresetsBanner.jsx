@@ -57,7 +57,7 @@ export default function RepertoireUnlinkedPresetsBanner({
         <div className="mt-3 pt-3 border-t border-dashed border-[var(--color-cordel-ocre,#c05621)]/30 flex flex-col gap-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
             {unlinkedPresets.map((preset) => {
-              const pTitle = preset.titre || preset.name || 'Morceau Sequenciador';
+              const pTitle = preset.titre || preset.name || t('repertoireUi.sequencerPieceFallback');
               const isImporting = importingPresetId === preset.id;
 
               return (

@@ -1,5 +1,6 @@
 import { collection, query, where, onSnapshot, doc, setDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { computeTrainingStages } from '../utils/aisanceStagesUtils';
 
 export { computeTrainingStages };
@@ -19,7 +20,8 @@ export { resolvePieceTrainings } from '../utils/repertoireMatcher.js';
  * @returns {Function} Fonction de désinscription (unsubscribe)
  */
 export function subscribeGroupTrainings(groupId, callback) {
-  if (!groupId) {
+  const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+  if (!groupId || !hasAuthUid) {
     if (typeof callback === 'function') callback([]);
     return () => {};
   }
@@ -59,7 +61,8 @@ export function subscribeGroupTrainings(groupId, callback) {
  * @returns {Function} Fonction de désinscription (unsubscribe)
  */
 export function subscribeUserAisance(userId, callback) {
-  if (!userId) {
+  const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+  if (!userId || !hasAuthUid) {
     if (typeof callback === 'function') callback({});
     return () => {};
   }
@@ -177,7 +180,8 @@ export async function saveReflexProgress(userId, {
  * @returns {Function} Désinscription onSnapshot
  */
 export function subscribeUserReflexes(userId, callback) {
-  if (!userId) {
+  const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+  if (!userId || !hasAuthUid) {
     if (typeof callback === 'function') callback({});
     return () => {};
   }
@@ -245,7 +249,8 @@ export async function saveConductorProgress(userId, {
  * @returns {Function} Désinscription onSnapshot
  */
 export function subscribeUserConducteurs(userId, callback) {
-  if (!userId) {
+  const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+  if (!userId || !hasAuthUid) {
     if (typeof callback === 'function') callback({});
     return () => {};
   }

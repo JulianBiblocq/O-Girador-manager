@@ -1,34 +1,9 @@
 import React from 'react';
 import PublicRichText from './PublicRichText';
 import { XiloMegaphone } from '../XiloIcons';
-
-// Formules d'adhésion par défaut si l'administrateur n'a pas configuré de cartes personnalisées
-const DEFAULT_FORMULES = [
-  {
-    id: 'percussion',
-    titre: 'Formule Percussion',
-    icone: '🥁',
-    description: 'Ateliers hebdomadaires de percussion maracatu (Alfaia, Caixa, Gonguê, Agbê, Mineiro).',
-    tarif: 'Adhésion annuelle',
-    avantages: ['Prêt des instruments inclus', 'Accès aux répétitions & prestations', 'Apprentissage des rythmes et de la technique']
-  },
-  {
-    id: 'danse',
-    titre: 'Formule Danse & Chant',
-    icone: '💃',
-    description: 'Ateliers de danse traditionnelle brésilienne, expression scénique et chant polyphonique.',
-    tarif: 'Adhésion annuelle',
-    avantages: ['Développement corporel & chorégraphies', 'Accès aux costumes et sorties scéniques', 'Ouvert à tous niveaux']
-  },
-  {
-    id: 'complete',
-    titre: 'Formule Complète',
-    icone: '✨',
-    description: 'Accès illimité à l\'ensemble des ateliers de percussion, de danse, de chant et aux stages.',
-    tarif: 'Tarif préférentiel',
-    avantages: ['Accès à tous les ateliers de la semaine', 'Participation prioritaire aux stages', 'Immersion totale dans la culture Maracatu']
-  }
-];
+import { useTerminologyContext } from '../TerminologyContext';
+import { hasAssociationDanceSection } from '../../utils/associationSectionsHelper';
+import { getDefaultPublicFormules } from '../../utils/recruitmentFormulesDefaults';
 
 /**
  * Composant de la Section Publique de Recrutement & Formules d'Adhésion.
@@ -39,7 +14,10 @@ const DEFAULT_FORMULES = [
  * @param {Object} props.publicTheme - Objet de configuration dynamique du thème vitrine.
  */
 export default function PublicRecruitmentSection({ publicTheme }) {
-  // État local pour l'ouverture de la modale "En savoir plus"
+  const { hasDanceSection } = useTerminologyContext();
+  const showDance = publicTheme?.hasDanceSection !== undefined || publicTheme?.universeId !== undefined
+    ? hasAssociationDanceSection(publicTheme)
+    : hasDanceSection;
   const [selectedFormuleModal, setSelectedFormuleModal] = React.useState(null);
 
   // Masquage si la section a été désactivée par l'administrateur
@@ -73,9 +51,8 @@ export default function PublicRecruitmentSection({ publicTheme }) {
     buttonText = contactEmail ? "Nous contacter pour s'inscrire" : "Rejoindre l'association";
   }
 
-  // Récupération des formules configurées ou des formules par défaut
   const hasConfiguredFormules = Array.isArray(publicTheme.formulesRecrutement) && publicTheme.formulesRecrutement.length > 0;
-  const formules = hasConfiguredFormules ? publicTheme.formulesRecrutement : DEFAULT_FORMULES;
+  const formules = hasConfiguredFormules ? publicTheme.formulesRecrutement : getDefaultPublicFormules(showDance);
 
   return (
     <section 

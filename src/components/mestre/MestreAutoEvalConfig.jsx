@@ -5,6 +5,7 @@
  */
 import React, { useState } from 'react';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
 import { useMestreDefisConfigData } from '../../hooks/useMestreDefisConfigData';
 import MestreQuizConfigManager from '../pedagogy/MestreQuizConfigManager';
 import MestreQuestionsInspector from './MestreQuestionsInspector';
@@ -12,11 +13,28 @@ import MestreSignalsManager from '../pedagogy/MestreSignalsManager';
 import QuizDistractorManager from '../pedagogy/QuizDistractorManager';
 import SoloQuizModal from '../pedagogy/SoloQuizModal';
 import AutoEvalQuizContainer from '../student/AutoEvalQuizContainer';
+import { canAccessPedagogyOrMestreClient } from '../../utils/mestriaPedagogyAccessUtils';
 
-export default function MestreAutoEvalConfig({ profileData, isEmbedded }) {
+export default function MestreAutoEvalConfig({
+  profileData,
+  isEmbedded,
+  permissionsMatrice = null,
+  effectiveUserTags = [],
+  tagsDisponibles = [],
+  breakGlassActive = false
+}) {
   const { t } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
   const groupId = profileData?.groupId;
-  const isAuthorized = profileData?.role === 'mestre' || profileData?.role === 'super-admin' || profileData?.isSystemAdmin;
+  const isAuthorized = canAccessPedagogyOrMestreClient({
+    profileData,
+    permissionsMatrice,
+    effectiveUserTags,
+    tagsDisponibles,
+    targetGroupId: groupId,
+    tabId: 'mestre-pedagogy-qcm',
+    breakGlassActive
+  });
 
   const [activeSection, setActiveSection] = useState('cartes_reglages');
   const [previewTheme, setPreviewTheme] = useState(null);
@@ -116,8 +134,8 @@ export default function MestreAutoEvalConfig({ profileData, isEmbedded }) {
                   songs={songs}
                   cultureFiches={cultureFiches}
                   sequencerRhythms={sequencerRhythms}
-                  dancadorSteps={dancadorSteps}
-                  dancadorChoreos={dancadorChoreos}
+                  dancadorSteps={hasDanceSection ? dancadorSteps : []}
+                  dancadorChoreos={hasDanceSection ? dancadorChoreos : []}
                   mestreSignals={mestreSignals}
                   qcmGlobalConfig={qcmGlobalConfig}
                   quizConfig={quizConfig}
@@ -126,7 +144,7 @@ export default function MestreAutoEvalConfig({ profileData, isEmbedded }) {
                 />
               )}
 
-              {activeSection === 'signaux' && <MestreSignalsManager profileData={profileData} />}
+              {activeSection === 'signaux' && <MestreSignalsManager profileData={profileData} groupId={groupId} />}
               {activeSection === 'leurres' && <QuizDistractorManager profileData={profileData} />}
             </>
           )}
@@ -147,7 +165,7 @@ export default function MestreAutoEvalConfig({ profileData, isEmbedded }) {
             allSheets={cultureFiches}
             initialTheme={previewTheme}
             qcmGlobalConfig={qcmGlobalConfig}
-            dancadorSteps={dancadorSteps}
+            dancadorSteps={hasDanceSection ? dancadorSteps : []}
             inModal
             isPreviewMode
             onProgressChange={setPreviewProgress}

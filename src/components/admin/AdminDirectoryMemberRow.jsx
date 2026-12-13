@@ -80,7 +80,7 @@ export default function AdminDirectoryMemberRow({
             }`}
             title={pushDiag.tooltip || pushDiag.label}
           >
-            {isPushReachable ? '🔔 PUSH' : `🔕 ${t('lot2.secretariatUi.memberMuted', { label: pushDiag.shortLabel })}`}
+            {isPushReachable ? `🔔 ${t('adminMembersUi.pushBadge')}` : `🔕 ${t('lot2.secretariatUi.memberMuted', { label: pushDiag.shortLabel })}`}
           </span>
           {isArchived ? (
             <span className="theme-stamp-badge text-[7.5px] bg-red-600/15 border-red-700/40 text-red-900 dark:text-red-300 font-black px-1.5 py-0.5">
@@ -96,8 +96,8 @@ export default function AdminDirectoryMemberRow({
               type="button"
               onClick={() => onOpenAccessRescue(member)}
               className="text-[10px] font-black px-1.5 py-0.5 rounded shadow-xs active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer transition-colors border bg-[var(--cordel-paper)] hover:bg-[var(--color-cordel-ocre)] text-encre-noire hover:text-white border-encre-noire/40"
-              title={t('accessRescue.btnTooltip') || 'Accès / Mot de passe'}
-              aria-label={t('accessRescue.btnTooltip') || 'Accès / Mot de passe'}
+              title={t('accessRescue.btnTooltip')}
+              aria-label={t('accessRescue.btnTooltip')}
             >
               🔑
             </button>

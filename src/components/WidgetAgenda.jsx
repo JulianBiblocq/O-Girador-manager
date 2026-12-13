@@ -17,15 +17,10 @@ import AgendaEventTicketCard from './agenda/AgendaEventTicketCard';
 import AgendaSetlistBadge from './agenda/AgendaSetlistBadge';
 import EventDisciplineBadges from './agenda/EventDisciplineBadges';
 import { useTranslation } from './LanguageContext';
+import { useTerminologyContext } from './TerminologyContext';
 import { XiloCalendar, XiloMegaphone } from './XiloIcons';
 import { splitEventsByTime } from '../utils/dateUtils';
-import {
-  getSeasonFromDate,
-  getCurrentSeason,
-  getSeasonOptions,
-  getPreviousSeason,
-  DEFAULT_SEASON_START_MONTH
-} from '../utils/seasonUtils';
+import { getSeasonFromDate, getCurrentSeason, getSeasonOptions, getPreviousSeason, DEFAULT_SEASON_START_MONTH } from '../utils/seasonUtils';
 import AgendaTemporalTabs from './agenda/AgendaTemporalTabs';
 import BatchRehearsalModal from './agenda/BatchRehearsalModal';
 import AgendaAddMenu from './agenda/AgendaAddMenu';
@@ -190,7 +185,8 @@ export default function WidgetAgenda({
   const [associationUniverseId, setAssociationUniverseId] = useState('maracatu');
   const [linkedInstruments, setLinkedInstruments] = useState([]);
 
-  const pupitresList = useMemo(() => resolveDynamicPupitresList({ instrumentsDisponibles, linkedInstruments, universeId: associationUniverseId, includeDance: true }), [instrumentsDisponibles, linkedInstruments, associationUniverseId]);
+  const { hasDanceSection } = useTerminologyContext();
+  const pupitresList = useMemo(() => resolveDynamicPupitresList({ instrumentsDisponibles, linkedInstruments, universeId: associationUniverseId, includeDance: hasDanceSection, hasDanceSection }), [instrumentsDisponibles, linkedInstruments, associationUniverseId, hasDanceSection]);
 
   useEffect(() => {
     if (!groupId || !canQueryPrivateData) return;
@@ -340,8 +336,8 @@ export default function WidgetAgenda({
 
   const filterFn = (e) => {
     // Filtre de discipline (percussion vs danse)
-    if (disciplineFilter === 'percussion' && !e.includesPercussion) return false;
-    if (disciplineFilter === 'dance' && !e.includesDance) return false;
+    if (hasDanceSection && disciplineFilter === 'percussion' && !e.includesPercussion) return false;
+    if (hasDanceSection && disciplineFilter === 'dance' && !e.includesDance) return false;
 
     // Filtre de type d'événement
     if (hiddenTypes.includes(e.type)) return false;
@@ -565,7 +561,7 @@ export default function WidgetAgenda({
     const initialFormBase = {
       type: defaultType,
       includesPercussion: typeCfg.includesPercussion !== false,
-      includesDance: typeCfg.includesDance !== false,
+      includesDance: hasDanceSection && typeCfg.includesDance !== false,
       niveauRequis: 'tous'
     };
     const initialSchedule = buildDefaultScheduleForDay(
@@ -602,7 +598,7 @@ export default function WidgetAgenda({
       dateLimiteInscription: '',
       registrationDeadlineMode: 'none',
       registrationDeadlineDaysBefore: 7,
-      includesPercussion: typeCfg.includesPercussion !== false, includesDance: typeCfg.includesDance !== false,
+      includesPercussion: typeCfg.includesPercussion !== false, includesDance: hasDanceSection && typeCfg.includesDance !== false,
       enableCarpool: typeCfg.enableCarpool !== false, isPublic: Boolean(typeCfg.isPublic), enableInscriptions: true,
       hasCommissions: Boolean(typeCfg.hasCommissionsByDefault ?? typeCfg.hasCommissions),
       enableVolunteers: typeCfg.enableVolunteers !== undefined ? Boolean(typeCfg.enableVolunteers) : (typeCfg.agendaEnableVolunteerShifts !== undefined ? Boolean(typeCfg.agendaEnableVolunteerShifts) : true),

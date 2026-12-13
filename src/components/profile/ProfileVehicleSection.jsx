@@ -6,6 +6,7 @@ import {
   readProfileTrunkBulkyCapacity,
   formatBulkyUnit
 } from '../../utils/carpoolBulkyUtils';
+import { translateVehicleTypeLabel } from '../../utils/userProfileFormUtils';
 
 /**
  * Liste des types de véhicules disponibles pour la sélection
@@ -77,10 +78,10 @@ export default function ProfileVehicleSection({ formData, handleChange, disabled
         />
         <div className="flex flex-col">
           <span className="text-xs font-bold text-encre-noire">
-            Je dispose d'un véhicule utilisable pour les trajets de l'association
+            {t('profileUi.hasVehicleCheckboxTitle')}
           </span>
           <span className="text-[10px] text-cordel-master-dark/75 leading-relaxed">
-            Permet de pré-remplir automatiquement vos propositions de covoiturage lors des événements et informe le pôle logistique des capacités de transport disponibles.
+            {t('profileUi.hasVehicleCheckboxDesc')}
           </span>
         </div>
       </label>
@@ -102,7 +103,7 @@ export default function ProfileVehicleSection({ formData, handleChange, disabled
             >
               {VEHICLE_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {type === 'Break / Ludospace' ? t('userProfile.vehicleTypeBreak') : type}
+                  {translateVehicleTypeLabel(type, t)}
                 </option>
               ))}
             </select>
@@ -147,7 +148,7 @@ export default function ProfileVehicleSection({ formData, handleChange, disabled
                 </button>
               </div>
               <span className="text-[8.5px] text-cordel-master-dark/65 mt-0.5">
-                Places réelles pour les autres membres de la troupe.
+                {t('profileUi.realPassengerSeatsHint')}
               </span>
             </div>
 
@@ -200,7 +201,7 @@ export default function ProfileVehicleSection({ formData, handleChange, disabled
           {/* Équipements spécifiques (Barres de toit / Attelage) */}
           <div className="flex flex-col gap-1.5 pt-1">
             <span className="text-[9.5px] uppercase font-extrabold tracking-wider text-cordel-wood">
-              Équipements spécifiques
+              {t('profileUi.vehicleEquipmentTitle')}
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <label className="flex items-center gap-2 p-2 rounded border border-dashed border-cordel-master-dark/15 bg-white/60 cursor-pointer select-none hover:bg-white transition-colors">
@@ -213,7 +214,7 @@ export default function ProfileVehicleSection({ formData, handleChange, disabled
                   className="w-3.5 h-3.5 rounded border border-encre-noire accent-cordel-wood cursor-pointer"
                 />
                 <span className="text-xs font-semibold text-encre-noire">
-                  📦 Barres de toit / Galerie
+                  📦 {t('profileUi.roofBarsFull')}
                 </span>
               </label>
 

@@ -89,7 +89,7 @@ export default function PieceReflexConfigModal({
               {piece.titre}
             </h3>
             <p className="text-xs font-bold text-cordel-master-dark/75 mt-0.5">
-              {interactiveCount} / {signalsList.length} signaux actifs au Défi Réflexe « Temps 1 »
+              {t('mestriaUi.reflexActiveSignalsCount', { active: interactiveCount, total: signalsList.length })}
             </p>
           </div>
           <button

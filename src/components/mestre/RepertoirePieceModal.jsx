@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { collection, doc, addDoc, updateDoc, onSnapshot } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '../../firebase';
+import { collection, doc, onSnapshot } from 'firebase/firestore';
+import { useRepertoirePieceAudioUpload, RepertoirePieceToast } from './repertoirePieceAudioUpload';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { saveRepertoirePiece } from '../../services/mestriaPedagogyService';
 import { DEFAULT_INSTRUMENTS } from '../../hooks/useAssociationSettings';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
@@ -16,7 +18,7 @@ import RepertoireCulturePicker from './RepertoireCulturePicker';
 import YouTubeVideoPickerModal from '../common/YouTubeVideoPickerModal';
 import RepertoireTrainingsManager from './RepertoireTrainingsManager';
 import RepertoireModalNavArrows from './RepertoireModalNavArrows';
-import SongCard from '../SongCard';
+import RepertoireToadaPreviewModal from './RepertoireToadaPreviewModal';
 import { useDancadorChoreographies } from '../../hooks/useDancadorData';
 import { useRepertoireVaralDocs } from '../../hooks/useRepertoireVaralDocs';
 import { useCantadorToadas } from '../../hooks/useCantadorToadas';
@@ -24,14 +26,9 @@ import { getEcosystemUrl } from '../../constants/ecosystemUrls';
 import { launchCrossApp } from '../../utils/crossAppAuth';
 import { cleanFirestorePayload } from '../../utils/firestoreUtils';
 import { subscribeGroupTrainings } from '../../services/aisanceService';
-import {
-  findMatchingPreset,
-  findMatchingToada,
-  findMatchingCultureDoc,
-  findMatchingChoreography,
-  findMatchingCantadorPack
-} from '../../utils/repertoireMatcher';
+import { findMatchingPreset, findMatchingToada, findMatchingCultureDoc, findMatchingChoreography, findMatchingCantadorPack } from '../../utils/repertoireMatcher';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
 import { useConfirm } from '../../context/ConfirmContext';
 
 /**
@@ -57,6 +54,7 @@ export default function RepertoirePieceModal({
   onNavigatePiece = null
 }) {
   const { t } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
   const { prompt } = useConfirm();
   // Champs administratifs & de direction artistique
   const [titre, setTitre] = useState('');
@@ -85,7 +83,8 @@ export default function RepertoirePieceModal({
 
   // Écoute de secours des morceaux du répertoire si non fournis en props
   useEffect(() => {
-    if (!isOpen || !groupId || piecesList !== null) return;
+    const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!isOpen || !groupId || piecesList !== null || !hasAuthUid) return;
     const unsub = onSnapshot(collection(db, 'associations', groupId, 'repertoire'), (snap) => {
       const items = [];
       snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
@@ -127,7 +126,7 @@ export default function RepertoirePieceModal({
     const map = new Map();
     (effectivePiecesList || []).forEach((p) => {
       if (p && p.toadaDocId && p.id !== pieceToEdit?.id) {
-        map.set(p.toadaDocId, p.titre || 'Morceau sans titre');
+        map.set(p.toadaDocId, p.titre || t('repertoire.untitledPiece'));
       }
     });
     return map;
@@ -143,7 +142,8 @@ export default function RepertoirePieceModal({
   // Écoute des pupitres de l'association
   const [instrumentsList, setInstrumentsList] = useState(DEFAULT_INSTRUMENTS);
   useEffect(() => {
-    if (!isOpen || !groupId) return;
+    const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!isOpen || !groupId || !hasAuthUid) return;
     const unsub = onSnapshot(doc(db, 'associations', groupId), (snap) => {
       if (snap.exists()) {
         const data = snap.data();
@@ -161,7 +161,7 @@ export default function RepertoirePieceModal({
   const [showTabPreview, setShowTabPreview] = useState(false);
   const [isCultureModalOpen, setIsCultureModalOpen] = useState(false);
   const [toadaToPreview, setToadaToPreview] = useState(null);
-  const [uploadingAudio, setUploadingAudio] = useState(false);
+  const { uploadingAudio, handleAudioFileUpload, toast, clearToast } = useRepertoirePieceAudioUpload({ groupId, setCustomAudioUrl, t });
   const [isVideoPickerOpen, setIsVideoPickerOpen] = useState(false);
   const [pickerTargetIndex, setPickerTargetIndex] = useState(null); // null = nouvelle vidéo ajoutée, number = remplacement de la ligne à cet index, 'reference' = vidéo principale
   const [pickerInitialPupitre, setPickerInitialPupitre] = useState('');
@@ -512,33 +512,6 @@ export default function RepertoirePieceModal({
     }
   };
 
-  // Téléversement d'un fichier audio autonome vers Storage
-  const handleAudioFileUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 25 * 1024 * 1024) {
-      alert(t('mestre.repertoire.errAudioTooLarge'));
-      return;
-    }
-
-    setUploadingAudio(true);
-    try {
-      const cleanFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const storagePath = `associations/${groupId}/repertoire/audio_${Date.now()}_${cleanFileName}`;
-      const audioRef = ref(storage, storagePath);
-      const snapshot = await uploadBytes(audioRef, file);
-      const downloadUrl = await getDownloadURL(snapshot.ref);
-      setCustomAudioUrl(downloadUrl);
-    } catch (err) {
-      console.error("Erreur lors du téléversement audio :", err);
-      alert(t('mestre.repertoire.errUploadAudio'));
-    } finally {
-      setUploadingAudio(false);
-      e.target.value = '';
-    }
-  };
-
   // Construction du payload réactif propre pour Firestore
   const buildPiecePayload = () => {
     if (!titre.trim()) return null;
@@ -619,7 +592,7 @@ export default function RepertoirePieceModal({
       if (!cleanVideos.some((v) => v.url === vTrim)) {
         cleanVideos.unshift({
           id: `vid_yt_${Date.now()}`,
-          titre: 'Vidéo principale',
+          titre: t('repertoireUi.mainVideoFallbackTitle'),
           url: vTrim,
           instruments: [],
           pupitre: '',
@@ -677,7 +650,7 @@ export default function RepertoirePieceModal({
   const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!titre.trim()) {
-      setErrorMsg("Veuillez renseigner le titre du morceau.");
+      setErrorMsg(t('repertoireUi.errPieceTitleRequired'));
       return;
     }
 
@@ -688,21 +661,18 @@ export default function RepertoirePieceModal({
       const payload = buildPiecePayload();
       const sanitizedData = cleanFirestorePayload(payload);
 
-      if (pieceToEdit?.id) {
-        const pieceRef = doc(db, 'associations', groupId, 'repertoire', pieceToEdit.id);
-        await updateDoc(pieceRef, sanitizedData);
-        if (onSaveSuccess) onSaveSuccess({ id: pieceToEdit.id, ...sanitizedData });
-      } else {
-        sanitizedData.createdAt = new Date().toISOString();
-        const colRef = collection(db, 'associations', groupId, 'repertoire');
-        const docRef = await addDoc(colRef, sanitizedData);
-        if (onSaveSuccess) onSaveSuccess({ id: docRef.id, ...sanitizedData });
-      }
+      const res = await saveRepertoirePiece({
+        groupId,
+        pieceId: pieceToEdit?.id || null,
+        pieceData: pieceToEdit?.id ? sanitizedData : { ...sanitizedData, createdAt: new Date().toISOString() }
+      });
+      const savedId = pieceToEdit?.id || res?.id;
+      if (onSaveSuccess) onSaveSuccess({ id: savedId, ...sanitizedData });
 
       onClose();
     } catch (err) {
       console.error("Erreur lors de l'enregistrement du morceau :", err);
-      setErrorMsg("Erreur lors de l'enregistrement dans le répertoire.");
+      setErrorMsg(t('repertoireUi.errSaveRepertoire'));
     } finally {
       setSubmitting(false);
     }
@@ -717,8 +687,7 @@ export default function RepertoirePieceModal({
         const payload = buildPiecePayload();
         if (payload) {
           const sanitizedData = cleanFirestorePayload(payload);
-          const pieceRef = doc(db, 'associations', groupId, 'repertoire', pieceToEdit.id);
-          await updateDoc(pieceRef, sanitizedData);
+          await saveRepertoirePiece({ groupId, pieceId: pieceToEdit.id, pieceData: sanitizedData });
           if (onSaveSuccess) onSaveSuccess({ id: pieceToEdit.id, ...sanitizedData });
         }
       } catch (err) {
@@ -753,7 +722,7 @@ export default function RepertoirePieceModal({
   if (!isOpen) return null;
 
   return (
-    <ErrorBoundary compact title="Fiche Morceau Répertoire">
+    <ErrorBoundary compact title={t('repertoireUi.pieceSheetErrorBoundaryTitle')}>
       <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
       {/* Flèches de navigation persistantes au centre vertical de l'écran ("en dehors de la fiche d'ailleurs sur PC") */}
       {pieceToEdit && effectivePiecesList.length > 1 && (
@@ -786,7 +755,7 @@ export default function RepertoirePieceModal({
                   disabled={currentIndex <= 0 || submitting}
                   onClick={() => handleNavigatePiece(effectivePiecesList[currentIndex - 1])}
                   className="px-1 text-[11px] font-black hover:text-cordel-wood disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed select-none transition-colors"
-                  title={currentIndex > 0 ? `Morceau précédent : « ${effectivePiecesList[currentIndex - 1].titre} »` : 'Premier morceau'}
+                  title={currentIndex > 0 ? t('repertoireUi.navPrevPieceShort', { title: effectivePiecesList[currentIndex - 1].titre }) : t('repertoireUi.navFirstPiece')}
                 >
                   ◀
                 </button>
@@ -798,7 +767,7 @@ export default function RepertoirePieceModal({
                   disabled={currentIndex >= effectivePiecesList.length - 1 || submitting}
                   onClick={() => handleNavigatePiece(effectivePiecesList[currentIndex + 1])}
                   className="px-1 text-[11px] font-black hover:text-cordel-wood disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed select-none transition-colors"
-                  title={currentIndex < effectivePiecesList.length - 1 ? `Morceau suivant : « ${effectivePiecesList[currentIndex + 1].titre} »` : 'Dernier morceau'}
+                  title={currentIndex < effectivePiecesList.length - 1 ? t('repertoireUi.navNextPieceShort', { title: effectivePiecesList[currentIndex + 1].titre }) : t('repertoireUi.navLastPiece')}
                 >
                   ▶
                 </button>
@@ -881,7 +850,7 @@ export default function RepertoirePieceModal({
                     <span>{t('mestre.repertoire.linkToToadaBtn')}{detectedSuggestions.toadaMatch.titre} »</span>
                   </button>
                 )}
-                {detectedSuggestions.choreoMatch && (
+                {hasDanceSection && detectedSuggestions.choreoMatch && (
                   <button
                     type="button"
                     onClick={() => setSelectedChoreoId(detectedSuggestions.choreoMatch.id)}
@@ -1015,7 +984,7 @@ export default function RepertoirePieceModal({
                 onClick={() => toggleSection('liaisons')}
                 className="text-[9.5px] font-bold text-cordel-wood underline cursor-pointer"
               >
-                {collapsedSections.liaisons ? 'Déplier' : 'Replier'}
+                {collapsedSections.liaisons ? t('repertoireUi.expandLabel') : t('repertoireUi.collapseLabel')}
               </button>
             </div>
 
@@ -1072,7 +1041,7 @@ export default function RepertoirePieceModal({
                         value={song.id}
                         style={isLinked ? { opacity: 0.5, color: '#888' } : {}}
                       >
-                        🗣️ {song.titre} {song.nacao ? `(${song.nacao})` : ''} {isLinked ? `— [✓ ${t('repertoire.toadaAlreadyLinked', 'Déjà liée à : {{piece}}', { piece: linkedTitle })}]` : ''}
+                        🗣️ {song.titre} {song.nacao ? `(${song.nacao})` : ''} {isLinked ? `— [✓ ${t('repertoire.toadaAlreadyLinked', { piece: linkedTitle })}]` : ''}
                       </option>
                     );
                   })}
@@ -1082,7 +1051,7 @@ export default function RepertoirePieceModal({
                 {currentSelectedLinkedPiece && (
                   <div className="flex items-center gap-1.5 px-2 py-1 text-[9.5px] font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded">
                     <span>ℹ️</span>
-                    <span>{t('repertoire.toadaAlreadyLinked', 'Déjà liée à : {{piece}}', { piece: currentSelectedLinkedPiece })}</span>
+                    <span>{t('repertoire.toadaAlreadyLinked', { piece: currentSelectedLinkedPiece })}</span>
                   </div>
                 )}
 
@@ -1116,10 +1085,10 @@ export default function RepertoirePieceModal({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <label className="text-[9px] uppercase font-bold tracking-wider text-orange-950 dark:text-orange-200 flex items-center gap-1">
                     <span>🎙️</span>
-                    <span>{t('repertoire.fieldCantadorToada') || "Chant Cantador associé (Toada)"}</span>
+                    <span>{t('repertoire.fieldCantadorToada')}</span>
                     {cantadorToadaId && (
                       <span className="text-[8.5px] text-orange-700 font-bold lowercase">
-                        ✓ liée
+                        {t('repertoireUi.linkedFemCheck')}
                       </span>
                     )}
                   </label>
@@ -1133,10 +1102,10 @@ export default function RepertoirePieceModal({
                       );
                     }}
                     className="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-black uppercase text-white bg-cordel-vert hover:bg-cordel-vert/90 rounded border border-encre-noire shadow-2xs cursor-pointer select-none"
-                    title={t('repertoire.tooltipCreateCantador') || "Ouvrir le Studio Cantador pour enregistrer ou éditer ce chant"}
+                    title={t('repertoire.tooltipCreateCantador')}
                   >
                     <span>🎙️</span>
-                    <span>{t('repertoire.btnCreateCantador') || "Créer / Enregistrer dans Cantador"}</span>
+                    <span>{t('repertoire.btnCreateCantador')}</span>
                     <span className="text-[8px] opacity-70">↗</span>
                   </button>
                 </div>
@@ -1147,7 +1116,7 @@ export default function RepertoirePieceModal({
                   disabled={submitting || loadingToadaPacks}
                   className="theme-input text-xs font-semibold p-2 bg-cordel-bg-light border border-encre-noire/30 rounded cursor-pointer"
                 >
-                  <option value="">-- {t('repertoire.selectCantadorToadaPlaceholder') || "Sélectionner une Toada Cantador publiée..."} --</option>
+                  <option value="">-- {t('repertoire.selectCantadorToadaPlaceholder')} --</option>
                   {toadaPacks.map((pack) => (
                     <option key={pack.id} value={pack.id}>
                       🎙️ {pack.title || pack.id} {pack.bpm ? `(${pack.bpm} BPM)` : ''}
@@ -1157,7 +1126,7 @@ export default function RepertoirePieceModal({
 
                 {cantadorToadaId && (
                   <span className="text-[8.5px] text-orange-900/80 dark:text-orange-300 font-semibold italic">
-                    ✓ {t('repertoire.cantadorToadaLinkedNotice') || "Toada Cantador liée. Les élèves accèderont directement à l'entraînement de ce chant."}
+                    ✓ {t('repertoire.cantadorToadaLinkedNotice')}
                   </span>
                 )}
 
@@ -1170,7 +1139,7 @@ export default function RepertoirePieceModal({
                     className="w-4 h-4 accent-[var(--color-cordel-vert,#2d6a4f)] rounded cursor-pointer"
                   />
                   <span className="text-[10px] font-bold text-encre-noire">
-                    ✅ Chant prêt et validé dans Cantador (afficher le bouton aux adhérents)
+                    {t('repertoireUi.cantadorValidatedCheckbox')}
                   </span>
                 </label>
               </div>
@@ -1184,7 +1153,7 @@ export default function RepertoirePieceModal({
                   </span>
                   {selectedSeqUrl && (
                     <span className="text-[8.5px] text-amber-700 font-bold lowercase">
-                      {selectedSeqType === 'presets' ? '✓ preset vivant' : selectedSeqType === 'sections' ? '✓ séquence' : '✓ rythme'}
+                      {selectedSeqType === 'presets' ? t('repertoireUi.seqBadgeLivePreset') : selectedSeqType === 'sections' ? t('repertoireUi.seqBadgeSection') : t('repertoireUi.seqBadgeRhythm')}
                     </span>
                   )}
                 </label>
@@ -1256,7 +1225,7 @@ export default function RepertoirePieceModal({
                   className="theme-input text-xs font-semibold p-2 bg-cordel-bg-light border border-encre-noire/30 rounded cursor-pointer"
                 >
                   <option value="">
-                    {selectedPreset?.audioUrl ? `✓ Audio direct du preset Sequenciador (recommandé)` : `-- Aucun audio personnalisé --`}
+                    {selectedPreset?.audioUrl ? t('repertoireUi.directPresetAudioOption') : t('repertoireUi.noCustomAudioOption')}
                   </option>
                   {audioMastersList.length > 0 && (
                     <optgroup label={t('mestre.repertoire.optGroupMastersAudio')}>
@@ -1271,7 +1240,7 @@ export default function RepertoirePieceModal({
                     !audioMastersList.some((a) => (a.audioUrl || a.jsonUrl) === customAudioUrl) && (
                       <optgroup label={t('mestre.repertoire.optGroupCustomAudio')}>
                         <option value={customAudioUrl}>
-                          {t('mestre.repertoire.linkedFilePrefix')}{customAudioUrl.split('/').pop()?.split('?')[0] || 'Lien externe'})
+                          {t('mestre.repertoire.linkedFilePrefix')}{customAudioUrl.split('/').pop()?.split('?')[0] || t('repertoireUi.externalLinkLabel')})
                         </option>
                       </optgroup>
                     )}
@@ -1280,7 +1249,7 @@ export default function RepertoirePieceModal({
                 {/* Actions d'ajout : Fichier local ou URL */}
                 <div className="flex items-center gap-2 pt-0.5">
                   <label className="inline-flex items-center gap-1 px-2.5 py-1 text-[9.5px] font-black uppercase text-encre-noire bg-cordel-bg-light hover:bg-stone-200 border border-encre-noire/30 rounded shadow-xs cursor-pointer select-none">
-                    <span>{uploadingAudio ? '⏳ Téléversement...' : '📁 Téléverser un MP3 / WAV'}</span>
+                    <span>{uploadingAudio ? t('repertoireUi.audioUploading') : t('repertoireUi.uploadAudioBtn')}</span>
                     <input
                       type="file"
                       accept="audio/*,.mp3,.wav,.ogg,.m4a"
@@ -1296,15 +1265,15 @@ export default function RepertoirePieceModal({
                     type="button"
                     onClick={async () => {
                       const custom = await prompt({
-                        title: "URL audio direct",
-                        message: "Entrez l'URL directe du fichier audio (MP3, WAV, etc.) :",
+                        title: t('repertoireUi.directAudioUrlTitle'),
+                        message: t('repertoireUi.directAudioUrlMsg'),
                         defaultValue: customAudioUrl || '',
                         placeholder: "https://...",
                         inputType: "url",
-                        confirmLabel: "Valider",
-                        cancelLabel: "Annuler",
+                        confirmLabel: t('common.validate'),
+                        cancelLabel: t('common.cancel'),
                         variant: "vert",
-                        badge: "🎵 Fichier audio"
+                        badge: t('repertoireUi.audioFileBadge')
                       });
                       if (custom !== null) {
                         setCustomAudioUrl(custom.trim());
@@ -1327,7 +1296,8 @@ export default function RepertoirePieceModal({
                 )}
               </div>
 
-              {/* 4. Chorégraphie Dançador */}
+              {/* 4. Chorégraphie Dançador (masquée si section Danse inactive, sauf liaison historique existante) */}
+              {(hasDanceSection || Boolean(selectedChoreoId)) && (
               <div className="flex flex-col gap-1">
                 <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark flex items-center gap-1">
                   <span>💃</span>
@@ -1347,6 +1317,7 @@ export default function RepertoirePieceModal({
                   ))}
                 </select>
               </div>
+              )}
 
               {/* 5. Fiches Culturelles Multi-liaison */}
               {/* 5. Sélecteur Culture dynamique avec recherche et filtres (Rattacher une fiche culturelle, Détacher cette fiche culturelle) */}
@@ -1393,7 +1364,7 @@ export default function RepertoirePieceModal({
                 )}
                 {cantadorToadaId && (
                   <span className="bg-orange-50 text-orange-950 px-2 py-0.5 rounded border border-orange-300">
-                    🎙️ Cantador
+                    🎙️ {t('repertoireUi.cantadorChipLabel')}
                   </span>
                 )}
                 {!selectedSong && !cantadorToadaId && !selectedPreset && !selectedChoreoId && selectedCultureIds.length === 0 && (
@@ -1415,7 +1386,7 @@ export default function RepertoirePieceModal({
                   <span>📄</span>
                   <span>{t('mestre.repertoire.resolvedTablatureHeading')}</span>
                   <span className="text-[11px] font-bold text-cordel-wood underline ml-1">
-                    {showTabPreview ? '▲ Replier' : '▼ Déplier l\'aperçu (calcul à la volée)'}
+                    {showTabPreview ? t('repertoireUi.collapsePreviewBtn') : t('repertoireUi.expandLivePreviewBtn')}
                   </span>
                 </button>
               </div>
@@ -1456,7 +1427,7 @@ export default function RepertoirePieceModal({
                   onClick={() => toggleSection('histoire')}
                   className="text-[9.5px] font-bold text-cordel-wood underline cursor-pointer"
                 >
-                  {collapsedSections.histoire ? 'Déplier' : 'Replier'}
+                  {collapsedSections.histoire ? t('repertoireUi.expandLabel') : t('repertoireUi.collapseLabel')}
                 </button>
               </div>
             </div>
@@ -1580,14 +1551,14 @@ export default function RepertoirePieceModal({
               className="flex items-center gap-1.5 text-[10px] uppercase font-black tracking-wider text-cordel-wood hover:text-cordel-master-dark cursor-pointer select-none text-left"
             >
               <span>{collapsedSections.sinais ? '▶' : '▼'}</span>
-              <span>{t('mestre.repertoire.mestreSignalsHeading')} {isSequenced ? '& Mesures' : ''} ({sinaisDoMestre.length})</span>
+              <span>{t('mestre.repertoire.mestreSignalsHeading')} {isSequenced ? t('repertoireUi.andMeasuresSuffix') : ''} ({sinaisDoMestre.length})</span>
             </button>
             <button
               type="button"
               onClick={() => toggleSection('sinais')}
               className="text-[9.5px] font-bold text-cordel-wood underline cursor-pointer"
             >
-              {collapsedSections.sinais ? 'Déplier' : 'Replier'}
+              {collapsedSections.sinais ? t('repertoireUi.expandLabel') : t('repertoireUi.collapseLabel')}
             </button>
           </div>
 
@@ -1621,14 +1592,14 @@ export default function RepertoirePieceModal({
               className="flex items-center gap-1.5 text-[10px] uppercase font-black tracking-wider text-cordel-master-dark hover:text-cordel-wood cursor-pointer select-none text-left"
             >
               <span>{collapsedSections.notes ? '▶' : '▼'}</span>
-              <span>📝 {t('repertoire.fieldMestreNotes')} {notes.trim() ? '(renseignées)' : ''}</span>
+              <span>📝 {t('repertoire.fieldMestreNotes')} {notes.trim() ? t('repertoireUi.notesFilledTag') : ''}</span>
             </button>
             <button
               type="button"
               onClick={() => toggleSection('notes')}
               className="text-[9.5px] font-bold text-cordel-wood underline cursor-pointer"
             >
-              {collapsedSections.notes ? 'Déplier' : 'Replier'}
+              {collapsedSections.notes ? t('repertoireUi.expandLabel') : t('repertoireUi.collapseLabel')}
             </button>
           </div>
 
@@ -1657,7 +1628,7 @@ export default function RepertoirePieceModal({
       <div className="shrink-0 px-5 py-3 border-t-2 border-dashed border-cordel-master-dark/20 bg-[#fdfaf2] flex items-center justify-between gap-3 z-20 shadow-[0_-4px_10px_rgba(0,0,0,0.06)]">
         <div className="flex items-center gap-2 text-xs truncate max-w-[40%] text-cordel-master-dark font-medium">
           <span className="truncate opacity-75 hidden sm:inline">
-            {titre.trim() ? `« ${titre.trim()} »` : (pieceToEdit ? "Édition morceau" : "Nouveau morceau")}
+            {titre.trim() ? `« ${titre.trim()} »` : (pieceToEdit ? t('repertoireUi.footerEditingPiece') : t('repertoireUi.footerNewPiece'))}
           </span>
         </div>
 
@@ -1678,7 +1649,7 @@ export default function RepertoirePieceModal({
             disabled={submitting || !titre.trim()}
             className="px-5 py-2 text-xs font-black uppercase tracking-wider shadow-sm"
           >
-            {submitting ? "Enregistrement..." : (pieceToEdit ? `💾 ${t('repertoire.btnSavePiece')}` : `➕ ${t('repertoire.btnSavePiece')}`)}
+            {submitting ? t('common.saving') : (pieceToEdit ? `💾 ${t('repertoire.btnSavePiece')}` : `➕ ${t('repertoire.btnSavePiece')}`)}
           </CordelButton>
         </div>
       </div>
@@ -1706,37 +1677,14 @@ export default function RepertoirePieceModal({
       />
 
       {/* Modale d'aperçu d'une Toada (Chant & Paroles) */}
-      {toadaToPreview && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-3 bg-black/60 backdrop-blur-xs">
-          <div className="relative w-full max-w-3xl max-h-[92vh] flex flex-col min-h-0 bg-[#fdfaf2] rounded-lg shadow-2xl overflow-hidden border-2 border-encre-noire text-left">
-            <div className="w-full flex justify-between items-center px-4 py-2.5 border-b-2 border-dashed border-cordel-master-dark/20 shrink-0 bg-[#fdfaf2]">
-              <div className="flex items-center gap-2">
-                <span className="text-base">🗣️</span>
-                <span className="text-xs font-black uppercase text-cordel-wood tracking-wider">
-                  {t('mestre.repertoire.songAndLyricsHeading')} {toadaToPreview.titre ? `— ${toadaToPreview.titre}` : ''}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setToadaToPreview(null)}
-                className="w-7 h-7 rounded-full bg-encre-noire text-white font-black text-sm flex items-center justify-center border-2 border-white shadow-md hover:bg-red-700 transition-colors cursor-pointer"
-                title={t('common.close')}
-              >
-                ✕
-              </button>
-            </div>
-            <div className="w-full flex-1 min-h-0 overflow-y-auto p-2 sm:p-4 bg-cordel-bg-light flex flex-col items-center">
-              <div className="w-full max-w-full">
-                <SongCard
-                  song={toadaToPreview}
-                  defaultRevisionMode={false}
-                  groupId={groupId}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <RepertoireToadaPreviewModal
+        toada={toadaToPreview}
+        groupId={groupId}
+        onClose={() => setToadaToPreview(null)}
+      />
+
+      {/* Notification toast Cordel non bloquante */}
+      <RepertoirePieceToast toast={toast} onClose={clearToast} floating />
 
       {/* Modale de sélection vidéo contextuelle YouTube */}
       <YouTubeVideoPickerModal

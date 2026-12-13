@@ -273,15 +273,12 @@ export const resolvePedagogicalRoles = (member) => {
     return raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   });
 
-  const firstName = String(member.prenom || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   const primaryInst = String(member.instrumentPrincipal || member.instrument || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-  const isFemale = member.genre === 'F' || member.genre === 'femme' || member.genre === 'feminin' ||
-    firstName === 'amandine' || firstName === 'irene' || firstName.includes('amandine') || firstName.includes('irene');
+  const isFemale = member.genre === 'F' || member.genre === 'femme' || member.genre === 'feminin';
 
   // 1. Détection Mestra / Mestre de Danse :
   // - Tag ou instrument lié à la danse et à l'encadrement/mestre/prof
   // - Ou tag 'mestre'/'mestra' avec pratique de la danse ou pupitre danse
-  // - Ou Amandine / Irène (maîtresses de danse référentes de l'association)
   const hasDanseTeachingTag = normalizedTags.some(t =>
     (t.includes('danse') || t.includes('dance')) &&
     (t.includes('mestre') || t.includes('mestra') || t.includes('prof') || t.includes('enseign') || t.includes('maitr') || t.includes('responsable') || t.includes('referent'))
@@ -299,14 +296,7 @@ export const resolvePedagogicalRoles = (member) => {
     primaryInst.includes('danse')
   );
 
-  const isNamedDanseMestra = (
-    firstName === 'amandine' ||
-    firstName === 'irene' ||
-    firstName.includes('amandine') ||
-    firstName.includes('irene')
-  );
-
-  const isMestreDanse = hasDanseTeachingTag || isDancerWithMestreTag || isNamedDanseMestra;
+  const isMestreDanse = hasDanseTeachingTag || isDancerWithMestreTag;
 
   // 2. Détection Mestre de Batucada :
   // - Tag ou instrument 'mestre', 'mestre batucada', 'direction musicale', etc. (hors danse)

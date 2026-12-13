@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { doc, setDoc, getDoc, arrayUnion } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { isBlockedByOnboardingSas } from '../../utils/mestriaPedagogyAccessUtils';
+import { memberSaveParcours } from '../../services/mestriaPedagogyService';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import SeloAxeStamp from '../SeloAxeStamp';
@@ -98,19 +101,19 @@ export default function AutoEvalQuiz({
   if (questions.length === 0) {
     const isAdmin = profileData?.isSystemAdmin || profileData?.role === 'super-admin' || profileData?.role === 'mestre' || profileData?.role === 'admin';
     const adminMsg = isTranslationQuiz
-      ? t('pedagogyQuiz.emptyAdminTranslation', "Le dictionnaire bilingue ne contient pas assez d'entrées pour générer ce quiz.")
+      ? t('pedagogyQuiz.emptyAdminTranslation')
       : isSong
-        ? t('pedagogyQuiz.emptyAdminSong', 'Impossible de générer un quiz pour ce chant avec la configuration actuelle.')
+        ? t('pedagogyQuiz.emptyAdminSong')
         : instrumentModelData
-          ? t('pedagogyQuiz.emptyAdminModel', 'Ce modèle ne contient pas assez de pièces ou matériels pour générer un quiz.')
-          : t('pedagogyQuiz.emptyAdminSheet', 'Cette fiche ne contient pas assez de termes ou de lexique pour générer un quiz.');
+          ? t('pedagogyQuiz.emptyAdminModel')
+          : t('pedagogyQuiz.emptyAdminSheet');
     const studentMsg = isTranslationQuiz
-      ? t('pedagogyQuiz.emptyStudentTranslation', "Le quiz de traduction n'est pas disponible pour le moment.")
+      ? t('pedagogyQuiz.emptyStudentTranslation')
       : isSong
-        ? t('pedagogyQuiz.emptyStudentSong', "Ce chant n'a pas de quiz associé pour le moment.")
+        ? t('pedagogyQuiz.emptyStudentSong')
         : instrumentModelData
-          ? t('pedagogyQuiz.emptyStudentModel', "Ce modèle n'a pas de quiz de fabrication pour le moment.")
-          : t('pedagogyQuiz.emptyStudentSheet', "Cette fiche n'a pas de quiz associé pour le moment.");
+          ? t('pedagogyQuiz.emptyStudentModel')
+          : t('pedagogyQuiz.emptyStudentSheet');
 
     return (
       <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
@@ -151,7 +154,7 @@ export default function AutoEvalQuiz({
     const percentage = questions.length > 0 ? finalScore / questions.length : 0;
     const isAtelier = !!instrumentModelData;
     const targetId = customQuizId || (isSong ? songData?.id : (isAtelier ? instrumentModelData.id : sheetData?.id));
-    const targetTitle = isAtelier ? (instrumentModelData?.nom || 'Atelier') : (sheetData?.titre || songData?.titre || customQuizTitle || 'Atelier');
+    const targetTitle = isAtelier ? (instrumentModelData?.nom || t('mestriaUi.eventTypeWorkshop')) : (sheetData?.titre || songData?.titre || customQuizTitle || t('mestriaUi.eventTypeWorkshop'));
 
     // Résolution précise des libellés de pièce et d'étape pour les quiz d'atelier
     let resolvedPartTitle = null;
@@ -167,85 +170,67 @@ export default function AutoEvalQuiz({
           const steps = normalizePartSteps(p);
           const s = steps[Number(targetStepIndex)];
           if (s) {
-            resolvedStepTitle = s.titre || `Étape ${Number(targetStepIndex) + 1}`;
+            resolvedStepTitle = s.titre || t('pedagogyUi.stepNumberLabel', { num: Number(targetStepIndex) + 1 });
           }
         }
       }
     }
 
-    // 1. Enregistrement systématique de la tentative dans users/{uid}.quizHistory
-    if (profileData?.uid) {
+    const hasAuthUid = Boolean(profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!hasAuthUid || isBlockedByOnboardingSas(profileData) || !profileData?.uid || !profileData?.groupId) {
+      return;
+    }
+
+    const historyEntry = {
+      date: new Date().toISOString(),
+      theme: isAtelier ? 'atelier' : (sheetData?.themeCulture || (isSong ? 'toadas' : 'pedagogie')),
+      difficulty: qcmGlobalConfig?.difficulty || 'medium',
+      score: finalScore,
+      total: questions.length,
+      targetId: targetId || null,
+      targetTitle: targetTitle,
+      type: isAtelier ? 'instrument_model' : (isSong ? 'song' : 'sheet'),
+      passed: percentage >= 0.75,
+      toadaId: isSong ? (songData?.id || null) : null
+    };
+    if (isAtelier) {
+      historyEntry.granularity = targetPartId
+        ? (targetStepIndex !== undefined && targetStepIndex !== null ? 'step' : 'part')
+        : 'model';
+      historyEntry.partId = targetPartId || null;
+      historyEntry.partTitle = resolvedPartTitle || null;
+      historyEntry.stepIndex = targetStepIndex ?? null;
+      historyEntry.stepTitle = resolvedStepTitle || null;
+    }
+
+    let updatedEvals = null;
+    if (percentage >= 0.75 && targetId) {
+      setIsSaving(true);
       try {
-        const userRef = doc(db, 'users', profileData.uid);
-        const historyEntry = {
-          date: new Date().toISOString(),
-          theme: isAtelier ? 'atelier' : (sheetData?.themeCulture || (isSong ? 'toadas' : 'pedagogie')),
-          difficulty: qcmGlobalConfig?.difficulty || 'medium',
-          score: finalScore,
-          total: questions.length,
-          targetId: targetId || null,
-          targetTitle: targetTitle,
-          type: isAtelier ? 'instrument_model' : (isSong ? 'song' : 'sheet'),
-          passed: percentage >= 0.75,
-          toadaId: isSong ? (songData?.id || null) : null
-        };
-
-        // Enrichissement granulaire d'atelier (pièce, étape, granularité)
-        if (isAtelier) {
-          historyEntry.granularity = targetPartId 
-            ? (targetStepIndex !== undefined && targetStepIndex !== null ? 'step' : 'part') 
-            : 'model';
-          historyEntry.partId = targetPartId || null;
-          historyEntry.partTitle = resolvedPartTitle || null;
-          historyEntry.stepIndex = targetStepIndex ?? null;
-          historyEntry.stepTitle = resolvedStepTitle || null;
+        const docSnap = await getDoc(doc(db, 'users', profileData.uid, 'parcours', profileData.groupId));
+        const currentEvals = docSnap.exists() ? (docSnap.data().evaluations || {}) : {};
+        const elevate = (lvl) => (lvl === 'pratique' ? 'alaise' : (lvl === 'alaise' || lvl === 'referent' ? 'referent' : 'pratique'));
+        updatedEvals = { ...currentEvals, [targetId]: elevate(currentEvals[targetId]) };
+        if (isAtelier && targetPartId) {
+          const compositeKey = `${instrumentModelData.id}__${targetPartId}`;
+          updatedEvals[compositeKey] = elevate(currentEvals[compositeKey]);
         }
-
-        await setDoc(userRef, { quizHistory: arrayUnion(historyEntry) }, { merge: true });
       } catch (err) {
-        console.error("Erreur lors de l'enregistrement dans quizHistory :", err);
+        console.error("Erreur lecture parcours quiz :", err);
       }
     }
 
-    // 2. Si bon score (>= 75%), on sauvegarde l'aisance dans le parcours
-    if (percentage >= 0.75 && profileData?.uid && profileData?.groupId) {
-      if (!targetId) return;
-      setIsSaving(true);
-      try {
-        const parcoursRef = doc(db, 'users', profileData.uid, 'parcours', profileData.groupId);
-        const docSnap = await getDoc(parcoursRef);
-        let currentEvals = {};
-        if (docSnap.exists() && docSnap.data().evaluations) {
-          currentEvals = docSnap.data().evaluations;
-        }
-        
-        // Calcul d'élévation du niveau de confort
-        const getElevatedLevel = (currentLevel) => {
-          if (currentLevel === 'pratique') return 'alaise';
-          if (currentLevel === 'alaise' || currentLevel === 'referent') return 'referent';
-          return 'pratique'; // 🌿 Palier initial
-        };
-
-        const updatedEvals = { ...currentEvals };
-
-        // 1. Clé principale du modèle (préserve la jauge globale de l'instrument ou de la fiche)
-        const currentGlobalLevel = currentEvals[targetId];
-        updatedEvals[targetId] = getElevatedLevel(currentGlobalLevel);
-
-        // 2. Clé composite si une pièce spécifique est évaluée
-        if (isAtelier && targetPartId) {
-          const compositeKey = `${instrumentModelData.id}__${targetPartId}`;
-          const currentPartLevel = currentEvals[compositeKey];
-          updatedEvals[compositeKey] = getElevatedLevel(currentPartLevel);
-        }
-        
-        await setDoc(parcoursRef, { evaluations: updatedEvals }, { merge: true });
-        setSavedSuccess(true);
-      } catch (err) {
-        console.error("Erreur de sauvegarde parcours quiz :", err);
-      } finally {
-        setIsSaving(false);
-      }
+    try {
+      await memberSaveParcours({
+        groupId: profileData.groupId,
+        evaluations: updatedEvals || undefined,
+        quizHistoryEntries: [historyEntry]
+      });
+      if (updatedEvals) setSavedSuccess(true);
+    } catch (err) {
+      console.error("Erreur de sauvegarde parcours quiz :", err);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -282,8 +267,8 @@ export default function AutoEvalQuiz({
           type="button"
           onClick={onClose}
           className="absolute top-2 right-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-cordel-wood hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer select-none touch-manipulation z-10"
-          title={t('common.close', 'Fermer')}
-          aria-label={t('common.close', 'Fermer')}
+          title={t('common.close')}
+          aria-label={t('common.close')}
         >
           <span className="text-xl font-black leading-none pointer-events-none">✕</span>
         </button>
@@ -292,7 +277,7 @@ export default function AutoEvalQuiz({
           <div className="flex flex-col gap-5">
             <div className="flex justify-between items-end border-b-2 border-dashed border-cordel-master-dark/20 pb-2 pr-10">
               <h3 className="text-sm font-extrabold text-cordel-wood uppercase tracking-wider">
-                {t('pedagogy.progress.quiz')} {isTranslationQuiz ? (customQuizTitle || t('pedagogy.translationQuizTitle', "Traduction & Vocabulaire")) : (isSong ? songData?.titre : (sheetData?.themeCulture === 'orixas' && sheetData?.personnageOrisha ? sheetData.personnageOrisha : (sheetData?.titre || customQuizTitle || 'Personnalisé')))}
+                {t('pedagogy.progress.quiz')} {isTranslationQuiz ? (customQuizTitle || t('pedagogy.translationQuizTitle')) : (isSong ? songData?.titre : (sheetData?.themeCulture === 'orixas' && sheetData?.personnageOrisha ? sheetData.personnageOrisha : (sheetData?.titre || customQuizTitle || t('pedagogyUi.customQuizFallback'))))}
               </h3>
               <span className="text-[10px] font-black text-cordel-master-dark/50">
                 {t('pedagogy.questionProgress', { current: currentIndex + 1, total: questions.length })}
@@ -412,10 +397,10 @@ export default function AutoEvalQuiz({
                 {isSuccess
                   ? t('pedagogy.progress.fermer')
                   : isTranslationQuiz
-                    ? t('pedagogyQuiz.retryBtn', 'Réessayer')
+                    ? t('pedagogyQuiz.retryBtn')
                     : isSong
-                      ? t('pedagogyQuiz.rereadSongBtn', 'Relire le chant')
-                      : t('pedagogyQuiz.rereadSheetBtn', 'Relire la fiche')}
+                      ? t('pedagogyQuiz.rereadSongBtn')
+                      : t('pedagogyQuiz.rereadSheetBtn')}
               </CordelButton>
               {seqUrl && (
                 <button 

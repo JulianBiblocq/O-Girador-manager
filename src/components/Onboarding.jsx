@@ -5,6 +5,7 @@ import LayoutShell from './LayoutShell';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import { useTranslation } from './LanguageContext';
+import { useAssociationCurrency } from '../hooks/useAssociationCurrency';
 import OnboardingPublicBlock from './onboarding/OnboardingPublicBlock';
 import OnboardingVisibilityBlock from './onboarding/OnboardingVisibilityBlock';
 import OnboardingPrivateBlock from './onboarding/OnboardingPrivateBlock';
@@ -17,48 +18,16 @@ import { reconcilePreExistingMember } from '../services/memberService';
 import { useOnboardingGroupGuard } from '../hooks/useOnboardingGroupGuard';
 import { fetchScopedPendingPayment, hasVerifiedDirectEmailPendingPayment } from '../utils/helloAssoUtils';
 import { buildOnboardingUserPayload } from '../utils/onboardingPayloadUtils';
-import { DEFAULT_ONBOARDING_FIELDS_CONFIG, collectOnboardingMissingFields } from '../utils/onboardingValidationUtils';
+import {
+  DEFAULT_ONBOARDING_FIELDS_CONFIG,
+  buildInitialOnboardingFormData,
+  collectOnboardingMissingFields
+} from '../utils/onboardingValidationUtils';
 import { clearKnownCompletedProfile } from './auth/ProfileNetworkRetryScreen';
 
 export default function Onboarding({ user, branding, onComplete, profileData, onProfileRecovered, onSignOut }) {
   const { t } = useTranslation();
-  // Séparation du nom d'affichage en prénom et nom de famille
-  const nameParts = user?.displayName ? user.displayName.split(' ') : [];
-  const initialFirstName = profileData?.prenom || nameParts[0] || '';
-  const initialLastName = profileData?.nom || nameParts.slice(1).join(' ') || '';
-
-  const [formData, setFormData] = useState({
-    firstName: initialFirstName,
-    lastName: initialLastName,
-    phone: profileData?.telephone || '',
-    adresseRue: profileData?.adresseRue || '',
-    adresseCP: profileData?.adresseCP || '',
-    adresseVille: profileData?.adresseVille || '',
-    surnom: profileData?.surnom || '',
-    tailleTshirt: profileData?.tailleTshirt || 'M',
-    taillePantalon: profileData?.taillePantalon || 'M',
-    droitImage: Boolean(profileData?.droitImage),
-    aptitudeMedicale: Boolean(profileData?.aptitudeMedicale),
-    lateralite: profileData?.lateralite || 'droitier',
-    dateNaissance: profileData?.dateNaissance || '',
-    instrument: profileData?.instrument || '',
-    instrumentSecondaire: profileData?.instrumentSecondaire || '',
-    voeuPrincipal: profileData?.voeuPrincipal || '',
-    voeuSecondaire: profileData?.voeuSecondaire || '',
-    instrumentsJoues: Array.isArray(profileData?.instrumentsJoues) ? profileData.instrumentsJoues : [],
-    voeuxInstruments: Array.isArray(profileData?.voeuxInstruments) ? profileData.voeuxInstruments : [],
-    pratiqueDanse: Boolean(profileData?.pratiqueDanse),
-    pratiquePercussion: Boolean(profileData?.pratiquePercussion),
-    estAncienMembre: Boolean(profileData?.estAncienMembre),
-    souhaiteChangerInstrument: Boolean(profileData?.souhaiteChangerInstrument),
-    volontaireAncienInstrument: Boolean(profileData?.volontaireAncienInstrument),
-    genre: profileData?.genre || 'femme',
-    afficherTelephone: profileData?.afficherTelephone !== undefined ? Boolean(profileData.afficherTelephone) : true,
-    afficherDateNaissance: Boolean(profileData?.afficherDateNaissance),
-    visibiliteAdresse: profileData?.visibiliteAdresse || 'ville',
-    publierTelephone: profileData?.publierTelephone !== undefined ? Boolean(profileData.publierTelephone) : true,
-    publierDateNaissance: Boolean(profileData?.publierDateNaissance)
-  });
+  const [formData, setFormData] = useState(() => buildInitialOnboardingFormData(user, profileData));
 
   const [submitting, setSubmitting] = useState(false);
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
@@ -66,11 +35,6 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
   const [hasVerifiedPendingPayment, setHasVerifiedPendingPayment] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const errorTimerRef = useRef(null);
-
-  const tr = (key, fallback) => {
-    const val = t(key);
-    return val && val !== key ? val : fallback;
-  };
 
   useEffect(() => {
     return () => {
@@ -104,14 +68,14 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
     droitImageDocUrl,
     aptitudeMedicaleDocUrl,
     demanderDroitImage,
-    demanderAttestationSante
+    demanderAttestationSante,
+    hasDanceSection
   } = useOnboardingGroupGuard({ profileData, branding, defaultFieldsConfig: DEFAULT_ONBOARDING_FIELDS_CONFIG });
   const targetGroupId = verifiedGroupId;
+  const { formatAmount } = useAssociationCurrency(targetGroupId);
 
   // Détection visuelle préalable du statut de paiement dans le sas HelloAsso (pending_payments).
-  // Conformément aux règles de sécurité, cela reste un affichage purement informatif pour l'adhérent.
-  // Aucune écriture cliente de paymentStatus ou de drapeau de trésorerie n'est effectuée ici :
-  // c'est le trigger backend onUserCreate qui réconcilie officiellement la fiche avec les privilèges admin.
+  // Affichage purement informatif : aucune écriture cliente de paymentStatus ou de drapeau de trésorerie.
   useEffect(() => {
     let isMounted = true;
     const checkPendingPayment = async () => {
@@ -129,7 +93,7 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
           setPendingPaymentInfo({
             detected: true,
             amountEuros: data.amountEuros || 0,
-            formule: data.formule || "Adhésion HelloAsso",
+            formule: data.formule || t('onboardingUi.helloAssoDefaultPlan'),
             paymentDate: data.paymentDate,
             pratiqueDanse: Boolean(data.pratiqueDanse),
             pratiquePercussion: Boolean(data.pratiquePercussion)
@@ -142,7 +106,7 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
         }
       } catch (err) {
         if (isMounted) setHasVerifiedPendingPayment(false);
-        console.info("Onboarding - Information sas pending_payments non accessible ou absente :", err?.message);
+        console.info('Onboarding - Information sas pending_payments non accessible ou absente :', err?.message);
       }
     };
 
@@ -150,7 +114,7 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
     return () => {
       isMounted = false;
     };
-  }, [user?.email, targetGroupId]);
+  }, [user?.email, targetGroupId, t]);
 
   // Callback de clôture de la visite guidée et passage au flux applicatif suivant
   const handleFinishTour = () => {
@@ -166,7 +130,7 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
       reconcilePreExistingMember(user, verifiedGroupId).then((reconciled) => {
         if (reconciled && onComplete) onComplete();
       }).catch((err) => {
-        console.warn("Onboarding - Avertissement réconciliation automatique :", err);
+        console.warn('Onboarding - Avertissement réconciliation automatique :', err);
       });
     }
   }, [user?.email, verifiedGroupId, onComplete]);
@@ -175,11 +139,11 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
 
   // Ensemble des clés manquantes pour un affichage réactif dans les sous-blocs
   const missingFields = useMemo(() => {
-    return new Set(missingFieldsList.map(item => item.key));
+    return new Set(missingFieldsList.map((item) => item.key));
   }, [missingFieldsList]);
 
   const isFieldVisible = (key) => {
-    if (!fieldsConfig) return true; // show by default while chargement de
+    if (!fieldsConfig) return true;
     const cfg = fieldsConfig[key];
     return cfg ? (cfg.enabled && cfg.filledBy === 'member') : true;
   };
@@ -192,10 +156,9 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
-    // Si l'utilisateur modifie un champ en anomalie, on nettoie son alerte si renseigné
+    setFormData((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
     if (missingFieldsList.length > 0) {
-      setMissingFieldsList(prevList => prevList.filter(item => {
+      setMissingFieldsList((prevList) => prevList.filter((item) => {
         if (item.key === name) {
           return type === 'checkbox' ? !checked : !value?.trim();
         }
@@ -208,23 +171,14 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
     e.preventDefault();
     setSubmitError('');
 
-    const isPercussion = Boolean(formData.pratiquePercussion);
-    const isAncien = Boolean(formData.estAncienMembre);
-    const cleanVoeux = isPercussion ? (Array.isArray(formData.voeuxInstruments) ? formData.voeuxInstruments.filter(Boolean) : []) : [];
-
-    const champsManquants = collectOnboardingMissingFields({
-      formData,
-      fieldsConfig,
-      isFieldRequired,
-      demanderDroitImage,
-      demanderAttestationSante,
-      t
-    });
+    const isPercussion = hasDanceSection ? Boolean(formData.pratiquePercussion) : true;
+    const declaredPupitre = isPercussion && formData.hasDeclaredPupitre ? String(formData.instrumentDeclare || '').trim() : '';
+    const cleanVoeux = isPercussion && Array.isArray(formData.voeuxInstruments) ? formData.voeuxInstruments.filter(Boolean) : [];
+    const champsManquants = collectOnboardingMissingFields({ formData, fieldsConfig, isFieldRequired, demanderDroitImage, demanderAttestationSante, hasDanceSection, t });
 
     if (champsManquants.length > 0) {
       setMissingFieldsList(champsManquants);
 
-      // Auto-focus et défilement fluide vers le premier champ manquant
       const firstTargetId = champsManquants[0]?.anchorId;
       if (firstTargetId) {
         const el = document.getElementById(firstTargetId);
@@ -240,12 +194,7 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
     }
 
     if (!verifiedGroupId) {
-      showSubmitError(
-        tr(
-          'onboarding.groupRequiredError',
-          "Veuillez d'abord renseigner le code de votre association avant de finaliser votre inscription."
-        )
-      );
+      showSubmitError(t('onboarding.groupRequiredError'));
       return;
     }
 
@@ -253,7 +202,7 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
 
     try {
       if (!user?.uid) {
-        throw new Error("Identifiant utilisateur manquant. Veuillez vous reconnecter.");
+        throw new Error(t('onboardingUi.missingUserIdError'));
       }
 
       const userRef = doc(db, 'users', user.uid);
@@ -261,41 +210,27 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
       const isNewAssociation = !assocExists;
 
       const sanitizedUserDoc = buildOnboardingUserPayload({
-        formData,
-        user,
-        verifiedGroupId,
-        profileData,
-        pendingPaymentInfo,
-        hasVerifiedPendingPayment,
-        isAssociationOwner,
-        isNewAssociation,
-        isFieldVisible,
-        demanderDroitImage,
-        demanderAttestationSante
+        formData, user, verifiedGroupId, profileData, pendingPaymentInfo, hasVerifiedPendingPayment,
+        isAssociationOwner, isNewAssociation, isFieldVisible, demanderDroitImage, demanderAttestationSante, hasDanceSection
       });
 
       // Verrou défensif explicite côté client avant setDoc (audit sécurité HelloAsso)
       delete sanitizedUserDoc.paymentStatus;
       delete sanitizedUserDoc.isSystemAdmin;
 
-      // Écriture unifiée et résiliente en un seul appel setDoc avec merge
-      // Couvre à 100% tant la création de compte que la mise à jour d'un document partiel préexistant
       await setDoc(userRef, sanitizedUserDoc, { merge: true });
 
-      // Notification non bloquante aux responsables/Mestres (vœux d'instruments et/ou réinscription ancien membre)
-      if (isAncien || cleanVoeux.length > 0) {
+      // Notification non bloquante aux responsables/Mestres (pupitre déclaré à confirmer ou vœux)
+      if (declaredPupitre || cleanVoeux.length > 0) {
         try {
-          const userName = `${formData.firstName || ''} ${formData.lastName || ''}`.trim() || user?.displayName || 'Un membre';
-          const instLabel = sanitizedUserDoc.instrumentPrincipal || 'membre';
-          const notifTitle = isAncien
-            ? (cleanVoeux.length > 0
-              ? tr('onboarding.notifReturningWishesTitle', '🔄 Réinscription ancien membre & vœux')
-              : tr('onboarding.notifReturningTitle', "🔄 Réinscription d'un ancien membre"))
-            : "🥁 Vœux d'instruments mis à jour";
-          const notifMessage = isAncien
-            ? `${userName} (${instLabel}) demande sa réinscription et attend la validation de son accès.`
-            : `${userName} a formulé ses souhaits de pupitre`;
-          const notifTags = isAncien
+          const userName = `${formData.firstName || ''} ${formData.lastName || ''}`.trim() || user?.displayName || t('onboardingUi.defaultMemberName');
+          const notifTitle = declaredPupitre
+            ? t('onboarding.notifDeclaredPupitreTitle')
+            : t('onboardingUi.notifWishesUpdatedTitle');
+          const notifMessage = declaredPupitre
+            ? t('onboardingUi.notifDeclaredPupitreBody', { name: userName, pupitre: declaredPupitre })
+            : t('onboardingUi.notifWishesUpdatedBody', { name: userName });
+          const notifTags = declaredPupitre
             ? ['Mestre', 'mestre', 'Direction', 'admin', 'Admin', 'Bureau', 'Secrétariat']
             : ['Mestre', 'mestre', 'Direction'];
 
@@ -305,24 +240,20 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
             title: notifTitle,
             message: notifMessage,
             targetUrl: '/app/mestre?tab=casting',
-            icon: isAncien ? '🔄' : '🥁'
-          }).catch((err) => console.warn("Onboarding - Notification mestre ignorée (non-bloquante) :", err?.message));
+            icon: '🥁'
+          }).catch((err) => console.warn('Onboarding - Notification mestre ignorée (non-bloquante) :', err?.message));
         } catch (notifErr) {
-          console.warn("Onboarding - Erreur notification mestre (non-bloquante) :", notifErr?.message);
+          console.warn('Onboarding - Erreur notification mestre (non-bloquante) :', notifErr?.message);
         }
       }
 
-      // Activation immédiate de la modale de visite guidée de bienvenue (sans redirection prématurée)
       setShowWelcomeModal(true);
     } catch (error) {
       console.error("Onboarding - Erreur d'écriture dans Firestore :", error);
       clearKnownCompletedProfile(user?.uid);
       const baseErrorMsg = error?.code === 'permission-denied'
-        ? tr(
-          'onboarding.errorSavePermission',
-          "L'enregistrement a été refusé par les règles de sécurité. Vérifiez votre code d'association ou contactez l'équipe."
-        )
-        : tr('onboarding.errorSave', "Erreur lors de l'enregistrement de votre profil. Veuillez réessayer.");
+        ? t('onboarding.errorSavePermission')
+        : t('onboarding.errorSave');
       showSubmitError(error?.message ? `${baseErrorMsg} (${error.message})` : baseErrorMsg);
     } finally {
       setSubmitting(false);
@@ -334,10 +265,10 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
       <LayoutShell logoUrl={branding?.logoUrl} forceLight={true}>
         <div className="text-center py-4 border-b-2 border-dashed border-cordel-master-dark/30 max-w-2xl mx-auto w-full">
           <h1 className="panel-title text-2xl font-extrabold tracking-wider text-cordel-wood">
-            {t('onboarding.title') || "NOUVEAU PROFIL"}
+            {t('onboarding.title')}
           </h1>
           <p className="text-[10px] font-bold tracking-widest text-cordel-master-dark opacity-75 mt-1">
-            {t('onboarding.step') || "INSCRIPTION • COMPLÉTER MON PROFIL"}
+            {t('onboarding.step')}
           </p>
         </div>
 
@@ -345,144 +276,146 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
           {!verifiedGroupId ? (
             isResolvingGroup ? (
               <CordelCard variant="default" useExtremeBorder={true} className="py-10 text-center text-xs font-bold text-cordel-wood">
-                ⏳ Vérification de l'association en cours...
+                ⏳ {t('onboardingUi.checkingAssociation')}
               </CordelCard>
             ) : (
               <GroupSelectorStep onSelectGroup={selectManualGroup} externalError={groupError} loading={isResolvingGroup} />
             )
           ) : (
-          <CordelCard variant="default" useExtremeBorder={true}>
-            {/* Bandeau de secours en 1 clic pour les membres existants sur nouvel appareil */}
-            <OnboardingExistingMemberRescueBanner
-              user={user}
-              groupId={targetGroupId}
-              onProfileRecovered={(recoveredData) => {
-                if (onProfileRecovered) {
-                  onProfileRecovered(recoveredData);
-                } else if (onComplete) {
-                  onComplete();
-                }
-              }}
-              onSignOut={onSignOut}
-            />
+            <CordelCard variant="default" useExtremeBorder={true}>
+              {/* Bandeau de secours en 1 clic pour les membres existants sur nouvel appareil */}
+              <OnboardingExistingMemberRescueBanner
+                user={user}
+                groupId={targetGroupId}
+                onProfileRecovered={(recoveredData) => {
+                  if (onProfileRecovered) {
+                    onProfileRecovered(recoveredData);
+                  } else if (onComplete) {
+                    onComplete();
+                  }
+                }}
+                onSignOut={onSignOut}
+              />
 
-            <h2 className="panel-title text-lg font-bold mb-1">
-              {t('onboarding.welcome') || "Bienvenue dans l'association !"}
-            </h2>
-            <p className="text-xs leading-relaxed opacity-80 mb-5">
-              {t('onboarding.welcomeDesc') || "Nous avons besoin de quelques informations pour compléter votre fiche de membre."}
-            </p>
+              <h2 className="panel-title text-lg font-bold mb-1">
+                {t('onboarding.welcome')}
+              </h2>
+              <p className="text-xs leading-relaxed opacity-80 mb-5">
+                {t('onboarding.welcomeDesc')}
+              </p>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-6 text-left">
-              {/* Encart informatif Cordel : Détection d'un paiement HelloAsso préalable (affichage visuel uniquement) */}
-              {pendingPaymentInfo?.detected && (
-                <div 
-                  className="p-3.5 rounded-[var(--theme-border-radius,6px)] border-[var(--theme-border-width,2px)] border-[var(--color-cordel-vert,#2d6a4f)] bg-emerald-50/90 text-stone-900 flex items-start gap-3 shadow-sm"
-                  role="status"
-                  aria-live="polite"
-                >
-                  <div className="text-2xl select-none" aria-hidden="true">
-                    💳
-                  </div>
-                  <div className="flex-1 text-xs">
-                    <div className="font-extrabold uppercase tracking-wider text-[var(--color-cordel-vert,#2d6a4f)] flex items-center gap-1.5 flex-wrap">
-                      <span>{t('onboarding.paymentDetectedTitle') || "Paiement HelloAsso reconnu"}</span>
-                      <span className="text-[10px] bg-[var(--color-cordel-vert,#2d6a4f)] text-white px-2 py-0.5 rounded-full font-bold">
-                        {t('onboarding.paidBadge') || "Règlement validé"}
-                      </span>
-                    </div>
-                    <p className="mt-1 leading-relaxed opacity-90">
-                      {t('onboarding.paymentDetectedDesc') || "Votre adhésion a déjà été réglée sur HelloAsso"}
-                      {pendingPaymentInfo.formule ? ` (${pendingPaymentInfo.formule}${pendingPaymentInfo.amountEuros ? ` • ${pendingPaymentInfo.amountEuros} €` : ''})` : ''}.
-                      {" "}{t('onboarding.paymentDetectedReconciliation') || "Votre profil sera automatiquement synchronisé avec votre statut de cotisation dès la finalisation."}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Bannière d'erreur Cordel non bloquante (remplace les dialogues natifs) */}
-              {submitError && (
-                <div
-                  id="onboarding-submit-error"
-                  role="alert"
-                  aria-live="assertive"
-                  className="p-3.5 rounded-[var(--theme-border-radius,6px)] border-2 border-dashed border-[#8b2a1a] bg-[#fff5f3] text-[#8b2a1a] shadow-xs flex items-start justify-between gap-3 text-xs font-bold"
-                >
-                  <div className="flex items-start gap-2">
-                    <span className="text-base shrink-0" aria-hidden="true">⚠️</span>
-                    <span className="leading-snug">{submitError}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSubmitError('')}
-                    aria-label={tr('onboarding.dismissError', "Fermer le message d'erreur")}
-                    className="shrink-0 px-1.5 py-0.5 rounded bg-white/80 hover:bg-red-100 border border-[#8b2a1a]/30 text-[11px] font-black cursor-pointer"
+              <form onSubmit={handleSubmit} className="flex flex-col gap-6 text-left">
+                {/* Encart informatif Cordel : Détection d'un paiement HelloAsso préalable (affichage visuel uniquement) */}
+                {pendingPaymentInfo?.detected && (
+                  <div
+                    className="p-3.5 rounded-[var(--theme-border-radius,6px)] border-[var(--theme-border-width,2px)] border-[var(--color-cordel-vert,#2d6a4f)] bg-emerald-50/90 text-stone-900 flex items-start gap-3 shadow-sm"
+                    role="status"
+                    aria-live="polite"
                   >
-                    ✕
-                  </button>
-                </div>
-              )}
+                    <div className="text-2xl select-none" aria-hidden="true">
+                      💳
+                    </div>
+                    <div className="flex-1 text-xs">
+                      <div className="font-extrabold uppercase tracking-wider text-[var(--color-cordel-vert,#2d6a4f)] flex items-center gap-1.5 flex-wrap">
+                        <span>{t('onboarding.paymentDetectedTitle')}</span>
+                        <span className="text-[10px] bg-[var(--color-cordel-vert,#2d6a4f)] text-white px-2 py-0.5 rounded-full font-bold">
+                          {t('onboarding.paidBadge')}
+                        </span>
+                      </div>
+                      <p className="mt-1 leading-relaxed opacity-90">
+                        {t('onboarding.paymentDetectedDesc')}
+                        {pendingPaymentInfo.formule
+                          ? ` (${pendingPaymentInfo.formule}${pendingPaymentInfo.amountEuros ? ` • ${formatAmount(pendingPaymentInfo.amountEuros)}` : ''})`
+                          : ''}.
+                        {' '}{t('onboarding.paymentDetectedReconciliation')}
+                      </p>
+                    </div>
+                  </div>
+                )}
 
-              {/* Alerte Cordel interactive listant les champs requis manquants avec raccourcis de navigation */}
-              <OnboardingMissingFieldsAlert missingFieldsList={missingFieldsList} />
+                {/* Bannière d'erreur Cordel non bloquante */}
+                {submitError && (
+                  <div
+                    id="onboarding-submit-error"
+                    role="alert"
+                    aria-live="assertive"
+                    className="p-3.5 rounded-[var(--theme-border-radius,6px)] border-2 border-dashed border-[#8b2a1a] bg-[#fff5f3] text-[#8b2a1a] shadow-xs flex items-start justify-between gap-3 text-xs font-bold"
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className="text-base shrink-0" aria-hidden="true">⚠️</span>
+                      <span className="leading-snug">{submitError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSubmitError('')}
+                      aria-label={t('onboarding.dismissError')}
+                      className="shrink-0 px-1.5 py-0.5 rounded bg-white/80 hover:bg-red-100 border border-[#8b2a1a]/30 text-[11px] font-black cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
 
-              {/* Bloc 1 : Ton Profil Public (Trombinoscope) */}
-              <OnboardingPublicBlock
-                formData={formData}
-                setFormData={setFormData}
-                handleChange={handleChange}
-                submitting={submitting}
-                isFieldVisible={isFieldVisible}
-                isFieldRequired={isFieldRequired}
-                instrumentsDisponibles={instrumentsDisponibles}
-                linkedInstruments={linkedInstruments}
-                nomAssociation={nomAssociation}
-                missingFields={missingFields}
-                t={t}
-              />
-
-              {/* Bloc 2 : Visibilité & Partage (Trombinoscope) */}
-              <OnboardingVisibilityBlock
-                formData={formData}
-                setFormData={setFormData}
-                handleChange={handleChange}
-                submitting={submitting}
-                isFieldVisible={isFieldVisible}
-                isFieldRequired={isFieldRequired}
-                missingFields={missingFields}
-                t={t}
-              />
-
-              {/* Bloc 3 : Informations Confidentielles (Réservé au Bureau) */}
-              <OnboardingPrivateBlock
-                formData={formData}
-                handleChange={handleChange}
-                submitting={submitting}
-                isFieldVisible={isFieldVisible}
-                isFieldRequired={isFieldRequired}
-                demanderDroitImage={demanderDroitImage}
-                demanderAttestationSante={demanderAttestationSante}
-                droitImageDocUrl={droitImageDocUrl}
-                aptitudeMedicaleDocUrl={aptitudeMedicaleDocUrl}
-                missingFields={missingFields}
-                t={t}
-              />
-
-              {/* Rappel d'alerte en bas de formulaire avant le bouton si des champs sont manquants */}
-              {missingFieldsList.length > 0 && (
+                {/* Alerte Cordel interactive listant les champs requis manquants */}
                 <OnboardingMissingFieldsAlert missingFieldsList={missingFieldsList} />
-              )}
 
-              <CordelButton 
-                variant="ocre" 
-                useExtremeBorder={true}
-                className="w-full mt-2 py-3 text-xs font-bold uppercase tracking-wider opacity-100 disabled:opacity-50"
-                disabled={submitting}
-              >
-                {submitting ? (t('onboarding.saving') || "Enregistrement...") : (t('onboarding.nextStep') || "Finaliser mon inscription")}
-              </CordelButton>
-            </form>
-          </CordelCard>
+                {/* Bloc 1 : Profil Public (Trombinoscope) */}
+                <OnboardingPublicBlock
+                  formData={formData}
+                  setFormData={setFormData}
+                  handleChange={handleChange}
+                  submitting={submitting}
+                  isFieldVisible={isFieldVisible}
+                  isFieldRequired={isFieldRequired}
+                  instrumentsDisponibles={instrumentsDisponibles}
+                  linkedInstruments={linkedInstruments}
+                  nomAssociation={nomAssociation}
+                  missingFields={missingFields}
+                  hasDanceSection={hasDanceSection}
+                  t={t}
+                />
+
+                {/* Bloc 2 : Visibilité & Partage (Trombinoscope) */}
+                <OnboardingVisibilityBlock
+                  formData={formData}
+                  setFormData={setFormData}
+                  handleChange={handleChange}
+                  submitting={submitting}
+                  isFieldVisible={isFieldVisible}
+                  isFieldRequired={isFieldRequired}
+                  missingFields={missingFields}
+                  t={t}
+                />
+
+                {/* Bloc 3 : Informations Confidentielles (Réservé au Bureau) */}
+                <OnboardingPrivateBlock
+                  formData={formData}
+                  handleChange={handleChange}
+                  submitting={submitting}
+                  isFieldVisible={isFieldVisible}
+                  isFieldRequired={isFieldRequired}
+                  demanderDroitImage={demanderDroitImage}
+                  demanderAttestationSante={demanderAttestationSante}
+                  droitImageDocUrl={droitImageDocUrl}
+                  aptitudeMedicaleDocUrl={aptitudeMedicaleDocUrl}
+                  missingFields={missingFields}
+                  t={t}
+                />
+
+                {missingFieldsList.length > 0 && (
+                  <OnboardingMissingFieldsAlert missingFieldsList={missingFieldsList} />
+                )}
+
+                <CordelButton
+                  variant="ocre"
+                  useExtremeBorder={true}
+                  className="w-full mt-2 py-3 text-xs font-bold uppercase tracking-wider opacity-100 disabled:opacity-50"
+                  disabled={submitting}
+                >
+                  {submitting ? t('onboarding.saving') : t('onboarding.nextStep')}
+                </CordelButton>
+              </form>
+            </CordelCard>
           )}
         </div>
 

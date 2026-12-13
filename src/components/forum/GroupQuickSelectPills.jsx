@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useTerminologyContext } from '../TerminologyContext';
 import {
   isRenfortMember,
   resolveMemberPrimaryPupitre,
@@ -47,6 +48,7 @@ export default function GroupQuickSelectPills({
   selectedMemberIds = [],
   onToggleGroupMembers
 }) {
+  const { hasDanceSection } = useTerminologyContext();
   const { pupitrePills, tagPills } = useMemo(() => {
     const byPupitre = {
       alfaias: [],
@@ -62,7 +64,7 @@ export default function GroupQuickSelectPills({
 
       // 1. Pupitre principal uniquement (en ignorant instrumentSecondaire et les renforts/secours)
       if (!isRenfortMember(member)) {
-        const primaryPupitre = resolveMemberPrimaryPupitre(member);
+        const primaryPupitre = resolveMemberPrimaryPupitre(member, hasDanceSection);
         if (byPupitre[primaryPupitre]) {
           byPupitre[primaryPupitre].push(member.id);
         }
@@ -89,6 +91,7 @@ export default function GroupQuickSelectPills({
     });
 
     const resolvedPupitres = PRIMARY_PUPITRE_PILLS
+      .filter((p) => hasDanceSection || p.id !== 'danse')
       .map((p) => ({
         id: p.id,
         label: p.label,

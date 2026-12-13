@@ -69,11 +69,11 @@ export default function RepertoirePasserelleButton({
       type="button"
       onClick={handleClick}
       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px_6px_3px_5px] border-2 border-encre-noire bg-amber-100 hover:bg-amber-200 text-amber-950 font-black text-xs uppercase tracking-wider shadow-[1.5px_1.5px_0px_0px_#181716] transition-all cursor-pointer select-none active:translate-x-[0.5px] active:translate-y-[0.5px] ${className}`}
-      title={`Accéder directement à la fiche du morceau « ${matchedPiece.titre} » dans le Répertoire`}
+      title={t('repertoireUi.passerelleTooltip', { title: matchedPiece.titre })}
     >
       <span>📜</span>
       <span className="truncate max-w-[220px]">
-        {t('mestre.repertoire.repertoireSheetPrefix')} {matchedPiece.titre || (t('common.piece') || 'Morceau')}
+        {t('mestre.repertoire.repertoireSheetPrefix')} {matchedPiece.titre || t('common.piece')}
       </span>
       <span className="text-[10px] font-black">↗</span>
     </button>

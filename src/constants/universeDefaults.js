@@ -36,8 +36,7 @@ export const UNIVERSE_DEFAULT_INSTRUMENTS = {
     'Chocalho',
     'Tambourin',
     'Agogô',
-    'Chant',
-    'Danse'
+    'Chant'
   ],
   sambareggae: [
     'Surdo Fundo',

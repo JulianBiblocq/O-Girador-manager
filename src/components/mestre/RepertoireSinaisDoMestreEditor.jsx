@@ -346,10 +346,10 @@ export default function RepertoireSinaisDoMestreEditor({
                     }`}
                     title={
                       isSequenced
-                        ? `Ajouter « ${sig.name} » à la mesure ${selectedMesure}`
+                        ? t('repertoireUi.addSignalAtMeasureTitle', { name: sig.name, measure: selectedMesure })
                         : isSelected
-                          ? `Retirer « ${sig.name} »`
-                          : `Associer « ${sig.name} » à ce morceau`
+                          ? t('repertoireUi.removeSignalTitle', { name: sig.name })
+                          : t('repertoireUi.linkSignalToPieceTitle', { name: sig.name })
                     }
                   >
                     <div className="w-7 h-7 rounded bg-stone-900 shrink-0 overflow-hidden flex items-center justify-center border border-encre-noire/20">
@@ -414,7 +414,7 @@ export default function RepertoireSinaisDoMestreEditor({
               )}
               <input
                 type="text"
-                placeholder={isSequenced ? "Ex: Break solo, Virada 2 temps..." : "Ex: Appel de fin, Coupure générale..."}
+                placeholder={isSequenced ? t('repertoireUi.customSignalSequencedPlaceholder') : t('repertoireUi.customSignalFreePlaceholder')}
                 value={customNom}
                 onChange={(e) => setCustomNom(e.target.value)}
                 className="flex-1 text-[10px] font-semibold p-1 bg-white border border-amber-300 rounded"

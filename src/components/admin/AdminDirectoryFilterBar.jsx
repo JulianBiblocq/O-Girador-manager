@@ -34,7 +34,7 @@ export default function AdminDirectoryFilterBar({
         </h3>
         <span
           className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[var(--color-cordel-vert,#2d6a4f)]/40 bg-[var(--color-cordel-vert,#2d6a4f)]/10 text-[var(--color-cordel-vert,#2d6a4f)] text-[10px] font-black uppercase tracking-wider"
-          title="Nombre de membres actifs ayant activé les notifications Push sur au moins un appareil"
+          title={t('adminMembersUi.reachablePushTooltip')}
         >
           🔔 {t('secretariat.reachableActiveMembers', { reachable: reachableActiveCount, total: activeCount })}
         </span>
@@ -45,7 +45,7 @@ export default function AdminDirectoryFilterBar({
           onClick={onOpenExportModal}
           className="px-3 py-1 text-xs font-black uppercase tracking-wider shadow-xs flex items-center gap-1.5 ml-2 cursor-pointer"
         >
-          📥 {t('secretariat.btnExportData') || 'Exporter les données'}
+          📥 {t('secretariat.btnExportData')}
         </CordelButton>
 
         {canCreateMember && (
@@ -55,7 +55,7 @@ export default function AdminDirectoryFilterBar({
             useExtremeBorder={true}
             onClick={onOpenManualModal}
             className="px-3 py-1 text-xs font-black uppercase tracking-wider shadow-xs flex items-center gap-1.5 ml-1 cursor-pointer"
-            title="Inscrire manuellement un membre dans l'application sans qu'il ait besoin de créer son compte"
+            title={t('adminMembersUi.manualMemberTooltip')}
           >
             + {t('secretariat.btnRegisterMember')}
           </CordelButton>
@@ -128,11 +128,11 @@ export default function AdminDirectoryFilterBar({
           value={pushFilter}
           onChange={(e) => setPushFilter(e.target.value)}
           className="theme-input text-xs font-bold py-1 px-2 bg-white"
-          title="Filtrer par réception des notifications Push"
+          title={t('adminMembersUi.filterPushTooltip')}
         >
           <option value="all">🔔 {t('secretariat.filterAllPush')}</option>
-          <option value="reachable">{t('secretariat.pushFilterReachable') || '🔔 Joignables'}</option>
-          <option value="unreachable">{t('secretariat.pushFilterUnreachable') || '🔕 Non joignables'}</option>
+          <option value="reachable">{t('secretariat.pushFilterReachable')}</option>
+          <option value="unreachable">{t('secretariat.pushFilterUnreachable')}</option>
         </select>
 
         {/* Filtre de rôle */}
@@ -141,18 +141,18 @@ export default function AdminDirectoryFilterBar({
           onChange={(e) => setRoleFilter(e.target.value)}
           className="theme-input text-xs font-bold py-1 px-2 bg-white"
         >
-          <option value="all">{t('secretariat.allRoles') || 'Tous les rôles'}</option>
-          <option value="mestre">Mestre</option>
-          <option value="admin">Administrateur</option>
-          <option value="bureau">Bureau</option>
-          <option value="ca">Conseil d&apos;Administration</option>
-          <option value="membre">{t('secretariat.badgeMemberMasc') || 'Adhérent'}</option>
+          <option value="all">{t('secretariat.allRoles')}</option>
+          <option value="mestre">{t('trombiUi.mestreSectionTitle')}</option>
+          <option value="admin">{t('adminMembersUi.roleAdminFull')}</option>
+          <option value="bureau">{t('trombiUi.tagBureau')}</option>
+          <option value="ca">{t('adminMembersUi.roleBoardFull')}</option>
+          <option value="membre">{t('secretariat.badgeMemberMasc')}</option>
         </select>
 
         {/* Barre de recherche textuelle */}
         <input
           type="text"
-          placeholder={t('secretariat.searchMemberDirectoryPlaceholder') || 'Rechercher nom, email, instrument...'}
+          placeholder={t('secretariat.searchMemberDirectoryPlaceholder')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="theme-input text-xs w-full md:w-56"

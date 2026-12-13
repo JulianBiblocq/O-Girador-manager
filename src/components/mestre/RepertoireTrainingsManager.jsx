@@ -91,19 +91,19 @@ export default function RepertoireTrainingsManager({
       {attachedTrainings.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 p-2 bg-cordel-bg-light/60 border border-encre-noire/20 rounded">
           {attachedTrainings.map((tr) => {
-            const title = tr.title || tr.titre || tr.name || 'Entraînement';
+            const title = tr.title || tr.titre || tr.name || t('pedagogy.admin.entrainement');
             return (
               <span key={tr.id} className="inline-flex items-center gap-2 px-2.5 py-1.5 text-xs font-bold rounded-[4px_6px_3px_5px] bg-white text-encre-noire border border-amber-300 shadow-2xs hover:border-amber-400 transition-all">
                 <span>⚡</span>
                 <span className="truncate max-w-[200px]" title={title}>{title}</span>
-                <span className="text-[9px] font-semibold text-stone-500">({tr.startBpm || 60} ➔ {tr.targetBpm || 100} BPM)</span>
+                <span className="text-[9px] font-semibold text-stone-500">({tr.startBpm || 60} ➔ {tr.targetBpm || 100} {t('mestre.sequenceur.bpmCloseParen')}</span>
                 {tr.isAuto && !tr.isManual && (
                   <span className="text-[8px] font-extrabold uppercase px-1 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300">{t('pedagogy.admin.auto')}</span>
                 )}
                 {tr.isManual && !tr.isAuto && (
                   <span className="text-[8px] font-extrabold uppercase px-1 py-0.2 rounded bg-blue-50 text-blue-900 border border-blue-200">{t('mestre.sequenceur.manualBadge')}</span>
                 )}
-                <button type="button" onClick={() => handleDetachTraining(tr)} disabled={disabled} className="text-stone-400 hover:text-red-700 font-black text-xs p-0.5 ml-0.5 cursor-pointer leading-none transition-colors" title={t('mestre.sequenceur.detachTrainingTitle') || 'Détacher cet entraînement du morceau'}>✕</button>
+                <button type="button" onClick={() => handleDetachTraining(tr)} disabled={disabled} className="text-stone-400 hover:text-red-700 font-black text-xs p-0.5 ml-0.5 cursor-pointer leading-none transition-colors" title={t('mestre.sequenceur.detachTrainingTitle')}>✕</button>
               </span>
             );
           })}
@@ -123,8 +123,8 @@ export default function RepertoireTrainingsManager({
         >
           <option value="">
             {availableToAdd.length > 0
-              ? (t('pedagogy.admin.associerUnAutreEntrainement') || '➕ Associer un autre entraînement existant...')
-              : (t('pedagogy.admin.tousLesEntrainementsDu') || 'Tous les entraînements du groupe sont déjà rattachés')}
+              ? t('pedagogy.admin.associerUnAutreEntrainement')
+              : t('pedagogy.admin.tousLesEntrainementsDu')}
           </option>
           {availableToAdd.map((tr) => (
             <option key={tr.id} value={tr.id}>

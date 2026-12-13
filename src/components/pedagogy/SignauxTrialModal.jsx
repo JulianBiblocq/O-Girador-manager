@@ -26,8 +26,8 @@ export default function SignauxTrialModal({ isOpen, onClose, groupId = null }) {
             type="button"
             onClick={onClose}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-[var(--color-cordel-wood,#8b2a1a)] hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer shrink-0 select-none touch-manipulation"
-            title={t('common.close', 'Fermer')}
-            aria-label={t('common.close', 'Fermer')}
+            title={t('common.close')}
+            aria-label={t('common.close')}
           >
             <span className="text-xl font-black leading-none pointer-events-none">✕</span>
           </button>

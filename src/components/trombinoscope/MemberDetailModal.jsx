@@ -21,7 +21,7 @@ import {
 export default function MemberDetailModal({
   member, isOpen, onClose, isOnline = false, isCurrentUser = false,
   fieldsConfig = {}, tagsDisponibles = [], majoriteFeminine = false,
-  getPupitreName = (i) => i, onContactUser, onEditPhoto, t = (k) => k, tRole = (r) => r
+  getPupitreName = (i) => i, onContactUser, onEditPhoto, t = (k) => k, tRole = (r) => r, locale = 'fr'
 }) {
   // Tags valides du membre calculés avec expansion automatique et déduplication canonique
   const validTags = useMemo(() => {
@@ -63,7 +63,7 @@ export default function MemberDetailModal({
     isDependent = false, isGhost = false, primaryInstrumentName = ''
   } = member;
 
-  const fullName = `${prenom} ${nom}`.trim() || 'Membre';
+  const fullName = `${prenom} ${nom}`.trim() || t('trombiUi.memberFallback');
 
   // Confidentialité stricte des coordonnées
   const isPhoneAllowed = afficherTelephone !== undefined ? (afficherTelephone === true) : (publierTelephone === true);
@@ -92,15 +92,15 @@ export default function MemberDetailModal({
         <div className="p-3 bg-cordel-bg border-b-2 border-encre-noire flex items-start justify-between gap-3 shrink-0">
           <div className="flex-1 min-w-0 pr-2">
             <span className="text-xs font-black uppercase tracking-wider text-encre-noire flex items-center gap-1.5 break-words">
-              <span>🎭</span> {t('trombinoscope.memberCard') || 'Fiche Membre'}
+              <span>🎭</span> {t('trombinoscope.memberCard')}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-[var(--color-cordel-wood,#8b2a1a)] hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer shrink-0 select-none touch-manipulation"
-            title={t('common.close', 'Fermer')}
-            aria-label={t('common.close', 'Fermer')}
+            title={t('common.close')}
+            aria-label={t('common.close')}
           >
             <span className="text-xl font-black leading-none pointer-events-none">✕</span>
           </button>
@@ -112,7 +112,7 @@ export default function MemberDetailModal({
           <div className="relative group">
             <XiloAvatar src={photoURL} name={fullName} size={96} />
             {isOnline && (
-              <span className="absolute bottom-0 right-0 z-20 w-4 h-4 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center shadow-xs" title="En ligne">
+              <span className="absolute bottom-0 right-0 z-20 w-4 h-4 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center shadow-xs" title={t('trombinoscope.onlineNow')}>
                 <span className="w-1.5 h-1.5 bg-white rounded-full animate-ping" />
               </span>
             )}
@@ -121,7 +121,7 @@ export default function MemberDetailModal({
                 type="button"
                 onClick={() => { onEditPhoto(photoURL); onClose(); }}
                 className="absolute -top-1 -right-1 z-30 w-7 h-7 rounded-full bg-encre-noire text-white border border-white flex items-center justify-center text-xs hover:scale-110 shadow-xs cursor-pointer"
-                title="Modifier ma photo"
+                title={t('trombinoscope.editPhotoFilter')}
               >
                 📸
               </button>
@@ -132,7 +132,7 @@ export default function MemberDetailModal({
           <div className="flex flex-col items-center">
             {isGhost && (
               <span className="bg-amber-100 text-amber-900 border border-dashed border-amber-600 text-[8.5px] font-black px-1.5 py-0.5 rounded uppercase mb-1">
-                👻 Polyvalence • Principal : {primaryInstrumentName || 'Autre'}
+                👻 {t('trombiUi.polyvalencePrincipalBadge', { primary: primaryInstrumentName || t('trombinoscope.other') })}
               </span>
             )}
             <h3 className="text-base font-black text-encre-noire leading-tight">
@@ -168,7 +168,7 @@ export default function MemberDetailModal({
                       {memberLevel === 'La référence' ? '🏆 ' : '🌱 '}{memberLevel}
                     </span>
                   )}
-                  {isDependent && <span className="theme-stamp-badge text-[8px] bg-pink-100 text-pink-900 border border-stone-900">👶 Enfant</span>}
+                  {isDependent && <span className="theme-stamp-badge text-[8px] bg-pink-100 text-pink-900 border border-stone-900">👶 {t('profileUi.childBadge')}</span>}
                 </div>
               );
             })()}
@@ -181,7 +181,7 @@ export default function MemberDetailModal({
             showPhone={showPhone} telephone={telephone} showBirthdate={showBirthdate} dateNaissance={dateNaissance}
             displayCity={displayCity} validTags={validTags} majoriteFeminine={majoriteFeminine}
             tagsDisponibles={tagsDisponibles} isCurrentUser={isCurrentUser} onContactUser={onContactUser}
-            onClose={onClose} t={t}
+            onClose={onClose} t={t} locale={locale}
           />
         </div>
       </div>

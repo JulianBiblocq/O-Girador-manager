@@ -29,7 +29,7 @@ export default function ReflexSignalBanner({
     );
   }
 
-  const signalName = currentSignal?.name || 'Signal du Mestre';
+  const signalName = currentSignal?.name || t('pedagogyUi.mestreSignalFallback');
   const mesureNum = currentSignal?.mesure || 1;
   const isRepereOnly = currentSignal && !currentSignal.isInteractive;
 
@@ -67,8 +67,8 @@ export default function ReflexSignalBanner({
                 {isPausedForQuiz
                   ? t('pedagogy.reflex.temps1ConventionAJouer')
                   : isSignalActive
-                    ? `✋ ANNONCE MESTRE (Mesure ${mesureNum})`
-                    : `Repère Mesure ${mesureNum}`}
+                    ? t('pedagogyUi.reflexMestreAnnounceMeasure', { measure: mesureNum })
+                    : t('pedagogyUi.reflexCueMeasure', { measure: mesureNum })}
               </span>
               {isRepereOnly && (
                 <span className="text-[9px] px-1.5 py-0.2 rounded font-black uppercase bg-stone-200 text-stone-800">{t('pedagogy.reflex.simpleRepere')}</span>

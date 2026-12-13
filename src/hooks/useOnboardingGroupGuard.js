@@ -7,6 +7,7 @@ import {
   saveLastKnownTenantId
 } from '../utils/tenantUtils';
 import { resolveResilientGroupId, setStoredGroupId } from './useGroupContext';
+import { hasAssociationDanceSection } from '../utils/associationSectionsHelper';
 
 /**
  * Hook de garde multi-associations pour `Onboarding.jsx` :
@@ -36,6 +37,7 @@ export function useOnboardingGroupGuard({ profileData, branding, defaultFieldsCo
   const [aptitudeMedicaleDocUrl, setAptitudeMedicaleDocUrl] = useState('');
   const [demanderDroitImage, setDemanderDroitImage] = useState(false);
   const [demanderAttestationSante, setDemanderAttestationSante] = useState(false);
+  const [hasDanceSection, setHasDanceSection] = useState(true);
 
   useEffect(() => {
     if (isValidTenantIdentifier(profileData?.groupId) && !candidateGroupId) {
@@ -70,6 +72,7 @@ export function useOnboardingGroupGuard({ profileData, branding, defaultFieldsCo
           }
           setDemanderDroitImage(Boolean(data.demanderDroitImage));
           setDemanderAttestationSante(Boolean(data.demanderAttestationSante));
+          setHasDanceSection(hasAssociationDanceSection(data));
           if (Array.isArray(data.instrumentsDisponibles) && data.instrumentsDisponibles.length > 0) {
             setInstrumentsDisponibles(data.instrumentsDisponibles);
           }
@@ -122,6 +125,7 @@ export function useOnboardingGroupGuard({ profileData, branding, defaultFieldsCo
     droitImageDocUrl,
     aptitudeMedicaleDocUrl,
     demanderDroitImage,
-    demanderAttestationSante
+    demanderAttestationSante,
+    hasDanceSection
   };
 }

@@ -58,15 +58,21 @@ export function buildOnboardingUserPayload({
   isFieldVisible = () => true,
   demanderDroitImage = false,
   demanderAttestationSante = false,
+  hasDanceSection = true,
   now = new Date()
 } = {}) {
-  const isDanse = Boolean(formData.pratiqueDanse);
-  const isPercussion = Boolean(formData.pratiquePercussion);
-  const isAncien = Boolean(formData.estAncienMembre);
+  const isDanse = hasDanceSection ? Boolean(formData.pratiqueDanse) : false;
+  const isPercussion = hasDanceSection ? Boolean(formData.pratiquePercussion) : true;
   const cleanVoeux = isPercussion && Array.isArray(formData.voeuxInstruments)
     ? formData.voeuxInstruments.filter(Boolean)
     : [];
-  const currentInstVal = isAncien ? (formData.instrumentPrincipal || '') : (isPercussion ? 'En attente' : '');
+  const rawDeclared = String(formData.instrumentDeclare || '').trim();
+  const hasDeclaredPupitre = isPercussion && (
+    formData.hasDeclaredPupitre === true ||
+    (formData.hasDeclaredPupitre !== false && Boolean(rawDeclared))
+  );
+  const declaredPupitre = hasDeclaredPupitre ? rawDeclared : '';
+  const currentInstVal = isPercussion ? 'En attente' : '';
   const cleanEmail = String(user?.email || '').trim().toLowerCase();
   const existingGroupId = String(profileData?.groupId || '').trim();
   const hasExistingProfile = Boolean(profileData && (profileData.uid || profileData.id || existingGroupId || profileData.email));
@@ -100,16 +106,17 @@ export function buildOnboardingUserPayload({
     droitImage: demanderDroitImage ? Boolean(formData.droitImage) : false,
     lateralite: isFieldVisible('lateralite') ? (formData.lateralite || 'droitier') : 'droitier',
     dateNaissance: isFieldVisible('dateNaissance') ? (formData.dateNaissance || '') : '',
-    pratiquePercussion: isPercussion || Boolean(pendingPaymentInfo?.pratiquePercussion),
-    pratiqueDanse: isDanse || Boolean(pendingPaymentInfo?.pratiqueDanse),
-    estAncienMembre: isAncien,
-    souhaiteChangerInstrument: Boolean(formData.souhaiteChangerInstrument),
-    volontaireAncienInstrument: Boolean(formData.volontaireAncienInstrument),
-    accordRenfortAncienInstrument: Boolean(formData.volontaireAncienInstrument),
+    pratiquePercussion: hasDanceSection ? (isPercussion || Boolean(pendingPaymentInfo?.pratiquePercussion)) : true,
+    pratiqueDanse: hasDanceSection ? (isDanse || Boolean(pendingPaymentInfo?.pratiqueDanse)) : false,
+    estAncienMembre: false,
+    souhaiteChangerInstrument: false,
+    volontaireAncienInstrument: false,
+    accordRenfortAncienInstrument: false,
     voeuxInstruments: cleanVoeux,
     voeuPrincipal: cleanVoeux[0] || '',
     voeuSecondaire: cleanVoeux[1] || '',
     voeuTertiaire: cleanVoeux[2] || '',
+    instrumentDeclare: declaredPupitre,
     instrument: currentInstVal,
     instrumentPrincipal: currentInstVal,
     instrumentSecondaire: '',

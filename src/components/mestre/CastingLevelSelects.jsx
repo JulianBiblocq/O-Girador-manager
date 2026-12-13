@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
 import {
   sanitizeCastingCategories,
   normalizeCastingLevelValue
@@ -12,11 +13,13 @@ export function CastingInstrumentLevelSelect({
   onChange,
   disabled = false,
   customCategories = [],
-  placeholderLabel = '- Niv. -',
+  placeholderLabel = null,
   className = 'theme-input text-[10px] py-1 bg-white max-w-[80px]'
 }) {
+  const { t } = useTranslation();
   const categories = sanitizeCastingCategories(customCategories);
   const resolvedValue = normalizeCastingLevelValue(value, categories, false);
+  const effectivePlaceholder = placeholderLabel || t('mestre.casting.optionLevelShort');
 
   return (
     <select
@@ -25,7 +28,7 @@ export function CastingInstrumentLevelSelect({
       disabled={disabled}
       className={className}
     >
-      <option value="aucun">{placeholderLabel}</option>
+      <option value="aucun">{effectivePlaceholder}</option>
       {categories.map((catName) => (
         <option key={`inst-lvl-${catName}`} value={catName}>
           {catName}
@@ -43,8 +46,9 @@ export function CastingDanceLevelSelect({
   onChange,
   disabled = false,
   customCategories = [],
-  notEnrolledLabel = 'Non inscrit(e)'
+  notEnrolledLabel = null
 }) {
+  const { t } = useTranslation();
   const categories = sanitizeCastingCategories(customCategories);
   const isEnrolledInDance = Boolean(
     member?.pratiqueDanse || (member?.niveauDanse && member.niveauDanse !== 'aucun')
@@ -52,6 +56,7 @@ export function CastingDanceLevelSelect({
   const resolvedValue = isEnrolledInDance
     ? normalizeCastingLevelValue(member?.niveauDanse, categories, true)
     : 'aucun';
+  const effectiveNotEnrolled = notEnrolledLabel || t('mestre.casting.danceNotEnrolled');
 
   return (
     <select
@@ -64,7 +69,7 @@ export function CastingDanceLevelSelect({
           : 'text-cordel-master-dark/60 border-cordel-master-dark/20'
       }`}
     >
-      <option value="aucun">{notEnrolledLabel}</option>
+      <option value="aucun">{effectiveNotEnrolled}</option>
       {categories.map((catName) => (
         <option key={`danse-lvl-${catName}`} value={catName}>
           💃 {catName}

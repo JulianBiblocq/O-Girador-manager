@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { collection, doc, deleteDoc, onSnapshot } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { collection, onSnapshot } from 'firebase/firestore';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { deletePedagogyNote, pushNotesToRehearsal } from '../../services/mestriaPedagogyService';
 import { useTranslation } from '../LanguageContext';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import {
   fetchUpcomingRehearsals,
   buildNormalizedSetlistItem,
-  appendItemsToRehearsalSetlist,
   resolveEventDateIso
 } from '../../utils/rehearsalSetlistBridge';
 
@@ -27,7 +28,12 @@ export default function MestrePedagogyNotepad({ groupId }) {
   const dateLocale = locale === 'pt' ? 'pt-BR' : 'fr-FR';
 
   useEffect(() => {
-    if (!groupId) return undefined;
+    const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuthUid) {
+      setNotes([]);
+      setLoading(false);
+      return undefined;
+    }
     const colRef = collection(db, 'associations', groupId, 'blocNotes');
     const unsubscribe = onSnapshot(
       colRef,
@@ -70,16 +76,12 @@ export default function MestrePedagogyNotepad({ groupId }) {
     if (!selectedEventId || selectedNotes.size === 0) return;
     setPushing(true);
     try {
-      const items = Array.from(selectedNotes).map((noteId) => {
+      const noteIds = Array.from(selectedNotes);
+      const items = noteIds.map((noteId) => {
         const note = notes.find((n) => n.id === noteId) || {};
         return buildNormalizedSetlistItem(note, t('mestre.pedagogy.noteToWorkPrefix'));
       });
-      await appendItemsToRehearsalSetlist(db, selectedEventId, items);
-      await Promise.all(
-        Array.from(selectedNotes).map((noteId) =>
-          deleteDoc(doc(db, 'associations', groupId, 'blocNotes', noteId))
-        )
-      );
+      await pushNotesToRehearsal({ groupId, eventId: selectedEventId, items, noteIds });
       setSelectedNotes(new Set());
       setIsModalOpen(false);
     } catch (err) {
@@ -91,7 +93,7 @@ export default function MestrePedagogyNotepad({ groupId }) {
 
   const handleDeleteNote = async (noteId) => {
     try {
-      await deleteDoc(doc(db, 'associations', groupId, 'blocNotes', noteId));
+      await deletePedagogyNote({ groupId, noteId });
       const next = new Set(selectedNotes);
       next.delete(noteId);
       setSelectedNotes(next);

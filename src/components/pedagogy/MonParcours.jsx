@@ -6,7 +6,9 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { isBlockedByOnboardingSas } from '../../utils/mestriaPedagogyAccessUtils';
 import { XiloCompass } from '../XiloIcons';
 import AtelierEntrainement from './AtelierEntrainement';
 import RodaQuizStatsBanner from './RodaQuizStatsBanner';
@@ -14,11 +16,15 @@ import { useRepertoireCatalog } from '../../hooks/useRepertoireCatalog';
 import { useDancadorSteps } from '../../hooks/useDancadorData';
 import { isDefisEnLigneEnabled } from '../../utils/gameUtils';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
 
 export default function MonParcours({ profileData, sequenceurUrl, enabledModules = {} }) {
   const { t } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
   const groupId = profileData?.groupId;
   const userId = profileData?.uid || profileData?.id;
+  const isSasBlocked = isBlockedByOnboardingSas(profileData);
+  const activeGroupId = isSasBlocked ? null : groupId;
 
   const [qcmGlobalConfig, setQcmGlobalConfig] = useState({});
   const [quizConfig, setQuizConfig] = useState({});
@@ -33,9 +39,9 @@ export default function MonParcours({ profileData, sequenceurUrl, enabledModules
     cultureDocsList,
     choreographies,
     mestreSignals
-  } = useRepertoireCatalog({ groupId, mode: 'member', onlySeason: false });
+  } = useRepertoireCatalog({ groupId: activeGroupId, mode: 'member', onlySeason: false });
 
-  const { steps: dancadorSteps } = useDancadorSteps(groupId);
+  const { steps: dancadorSteps } = useDancadorSteps(activeGroupId);
 
   const songs = useMemo(
     () => (toadasList || []).filter((d) => !d.isHidden && !d.excludeFromPedagogy),
@@ -56,10 +62,11 @@ export default function MonParcours({ profileData, sequenceurUrl, enabledModules
   }, [rhythms]);
 
   useEffect(() => {
-    if (!groupId) return undefined;
+    const hasAuthUid = Boolean(userId || auth?.currentUser?.uid) || isDemoMode();
+    if (!activeGroupId || !hasAuthUid) return undefined;
     let isMounted = true;
 
-    getDoc(doc(db, 'associations', groupId))
+    getDoc(doc(db, 'associations', activeGroupId))
       .then((snap) => {
         if (!isMounted || !snap.exists()) return;
         const data = snap.data();
@@ -71,7 +78,7 @@ export default function MonParcours({ profileData, sequenceurUrl, enabledModules
 
     let unsubEval = null;
     if (userId) {
-      const parcoursRef = doc(db, 'users', userId, 'parcours', groupId);
+      const parcoursRef = doc(db, 'users', userId, 'parcours', activeGroupId);
       unsubEval = onSnapshot(parcoursRef, (docSnap) => {
         if (docSnap.exists()) setEvaluations(docSnap.data().evaluations || {});
       }, () => {});
@@ -81,7 +88,15 @@ export default function MonParcours({ profileData, sequenceurUrl, enabledModules
       isMounted = false;
       if (unsubEval) unsubEval();
     };
-  }, [groupId, userId]);
+  }, [activeGroupId, userId]);
+
+  if (isSasBlocked) {
+    return (
+      <div className="p-8 text-center text-xs font-black uppercase text-cordel-wood">
+        {t('mestre.pedagogy.accessDenied')}
+      </div>
+    );
+  }
 
   const showLiveStatsBanner = isDefisEnLigneEnabled(enabledModules, profileData);
 
@@ -112,8 +127,8 @@ export default function MonParcours({ profileData, sequenceurUrl, enabledModules
           repertoire={pieces}
           piecesResolved
           mestreSignals={mestreSignals}
-          choreographies={choreographies}
-          dancadorSteps={dancadorSteps}
+          choreographies={hasDanceSection ? choreographies : []}
+          dancadorSteps={hasDanceSection ? dancadorSteps : []}
           evaluations={evaluations}
           sequenceurUrl={sequenceurUrl}
           qcmGlobalConfig={qcmGlobalConfig}

@@ -7,6 +7,8 @@
  * `'Percussion'`, `'Danse'`, `'Neuf'`, `'Bon'`, `'local'`, `'rendu'`, etc.).
  */
 
+import { hasAssociationDanceSection } from './associationSectionsHelper.js';
+
 export const UNSPECIFIED_SIZE_KEY = '__unspecified__';
 
 const PIECE_STATE_KEYS = {
@@ -47,10 +49,7 @@ const RETURN_STATUS_KEYS = {
  * @returns {boolean} Vrai si la section Danse est désactivée
  */
 export function isDanceSectionDisabled(associationConfig) {
-  return Boolean(
-    associationConfig?.hasDanceSection === false ||
-    associationConfig?.sections?.danse === false
-  );
+  return !hasAssociationDanceSection(associationConfig);
 }
 
 /**

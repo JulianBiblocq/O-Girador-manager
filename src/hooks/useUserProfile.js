@@ -5,83 +5,24 @@ import { db, auth } from '../firebase';
 import { useAvatarUpload } from './useAvatarUpload';
 import { forceUpdateAndClearCache } from '../utils/pwaUtils';
 import useConfirm from './useConfirm';
+import { useAgendaToast } from './useAgendaToast';
 import { notifyMembersByTag } from '../utils/inAppNotificationService';
 import { sanitizeUserDocPayload } from '../utils/firestoreUtils';
 import { useProfilePushActions } from './useProfilePushActions';
-import {
-  getUniverseDefaultInstruments
-} from '../constants/universeDefaults';
-import {
-  buildProfileVehicleFields
-} from '../utils/carpoolBulkyUtils';
-
-export const DEFAULT_FIELDS_CONFIG = {
-  telephone: { key: "telephone", label: "Téléphone", enabled: true, filledBy: "member", isRequired: false },
-  adresse: { key: "adresse", label: "Adresse physique", enabled: true, filledBy: "member", isRequired: false },
-  surnom: { key: "surnom", label: "Surnom", enabled: true, filledBy: "member", isRequired: false },
-  tailleTshirt: { key: "tailleTshirt", label: "Taille T-shirt", enabled: true, filledBy: "member", isRequired: false },
-  taillePantalon: { key: "taillePantalon", label: "Taille Pantalon/Bas", enabled: true, filledBy: "member", isRequired: false },
-  droitImage: { key: "droitImage", label: "Droit à l'image", enabled: true, filledBy: "member", isRequired: false },
-  aptitudeMedicale: { key: "aptitudeMedicale", label: "Aptitude médicale", enabled: true, filledBy: "member", isRequired: false },
-  lateralite: { key: "lateralite", label: "Latéralité (Gaucher/Droitier)", enabled: true, filledBy: "member", isRequired: false },
-  dateNaissance: { key: "dateNaissance", label: "Date de naissance", enabled: true, filledBy: "member", isRequired: false },
-  niveaux: { key: "niveaux", label: "Affichage des niveaux dans le trombinoscope", enabled: true, filledBy: "admin", isRequired: false }
-};
+import { getUniverseDefaultInstruments } from '../constants/universeDefaults';
+import { buildProfileVehicleFields } from '../utils/carpoolBulkyUtils';
+import { resolveProfileSaveInstrumentFields, resolveMemberArtisticProfile } from '../utils/memberArtisticProfileUtils';
+import { buildProfileFormData } from '../utils/userProfileFormUtils';
+import { DEFAULT_FIELDS_CONFIG } from './useAssociationSettings';
+export { DEFAULT_FIELDS_CONFIG };
 
 export const DEFAULT_INSTRUMENTS = getUniverseDefaultInstruments('maracatu');
 
-const getFullAddress = (pd) => {
-  if (!pd) return '';
-  if (pd.adresse && typeof pd.adresse === 'string' && pd.adresse.trim()) return pd.adresse;
-  const parts = [pd.adresseRue, pd.adresseCP || pd.adresseCodePostal, pd.adresseVille].filter(Boolean);
-  return parts.join(', ');
-};
-
 export function useUserProfile(user, profileData, t) {
   const { confirm } = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [isEditing, setIsEditing] = useState(false);
-  const [formData, setFormData] = useState({
-    prenom: profileData?.prenom || '',
-    nom: profileData?.nom || '',
-    instrument: profileData?.instrument || profileData?.instrumentPrincipal || '',
-    instrumentPrincipal: profileData?.instrumentPrincipal || profileData?.instrument || '',
-    instrumentSecondaire: profileData?.instrumentSecondaire || '',
-    pratiquePercussion: profileData?.pratiquePercussion !== undefined ? profileData.pratiquePercussion : true,
-    pratiqueDanse: profileData?.pratiqueDanse !== undefined ? profileData.pratiqueDanse : (profileData?.instrument === 'Danse' || (Array.isArray(profileData?.instrumentsJoues) && profileData.instrumentsJoues.includes('Danse'))),
-    estAncienMembre: profileData?.estAncienMembre !== undefined ? profileData.estAncienMembre : Boolean(profileData?.instrument || profileData?.instrumentPrincipal),
-    voeuxInstruments: Array.isArray(profileData?.voeuxInstruments) ? profileData.voeuxInstruments : ([profileData?.voeuPrincipal, profileData?.voeuSecondaire, profileData?.voeuTertiaire].filter(Boolean)),
-    souhaiteChangerInstrument: profileData?.souhaiteChangerInstrument || false,
-    volontaireAncienInstrument: profileData?.volontaireAncienInstrument !== undefined ? profileData.volontaireAncienInstrument : (profileData?.accordRenfortAncienInstrument || false),
-    voeuPrincipal: profileData?.voeuPrincipal || '',
-    voeuSecondaire: profileData?.voeuSecondaire || '',
-    voeuTertiaire: profileData?.voeuTertiaire || '',
-    accordRenfortAncienInstrument: profileData?.volontaireAncienInstrument !== undefined ? profileData.volontaireAncienInstrument : (profileData?.accordRenfortAncienInstrument || false),
-    instrumentsJoues: profileData?.instrumentsJoues || ([profileData?.instrument, profileData?.instrumentSecondaire].filter(Boolean)),
-    telephone: profileData?.telephone || '',
-    adresse: getFullAddress(profileData),
-    adresseRue: profileData?.adresseRue || profileData?.adresse || '',
-    adresseCP: profileData?.adresseCP || profileData?.adresseCodePostal || '',
-    adresseVille: profileData?.adresseVille || '',
-    surnom: profileData?.surnom || '',
-    tailleTshirt: profileData?.tailleTshirt || 'M',
-    taillePantalon: profileData?.taillePantalon || 'M',
-    droitImage: profileData?.droitImage !== undefined ? profileData.droitImage : true,
-    aptitudeMedicale: profileData?.aptitudeMedicale !== undefined ? profileData.aptitudeMedicale : false,
-    lateralite: profileData?.lateralite || 'droitier',
-    dateNaissance: profileData?.dateNaissance || '',
-    genre: profileData?.genre || 'autre',
-    afficherTelephone: profileData?.afficherTelephone !== undefined ? profileData.afficherTelephone : (profileData?.publierTelephone !== undefined ? profileData.publierTelephone : true),
-    afficherVille: profileData?.afficherVille !== undefined ? profileData.afficherVille : (profileData?.visibiliteAdresse !== 'masquee'),
-    afficherDateNaissance: profileData?.afficherDateNaissance !== undefined ? profileData.afficherDateNaissance : (profileData?.publierDateNaissance !== undefined ? profileData.publierDateNaissance : false),
-    visibiliteAdresse: profileData?.visibiliteAdresse || 'ville',
-    publierTelephone: profileData?.afficherTelephone !== undefined ? profileData.afficherTelephone : (profileData?.publierTelephone !== undefined ? profileData.publierTelephone : true),
-    publierDateNaissance: profileData?.afficherDateNaissance !== undefined ? profileData.afficherDateNaissance : (profileData?.publierDateNaissance !== undefined ? profileData.publierDateNaissance : false),
-    dietaryRestrictions: Array.isArray(profileData?.dietaryRestrictions) ? profileData.dietaryRestrictions : [],
-    allergies: profileData?.allergies || '',
-    niveauxParInstrument: profileData?.niveauxParInstrument || {},
-    ...buildProfileVehicleFields(profileData, profileData),
-    iban: profileData?.iban || profileData?.ribIban || ''
-  });
+  const [formData, setFormData] = useState(() => buildProfileFormData(profileData));
 
   const [saving, setSaving] = useState(false);
   const { uploadAvatar, compressAndPrepareFile, isCompressing, isUploading } = useAvatarUpload();
@@ -108,49 +49,7 @@ export function useUserProfile(user, profileData, t) {
   } = useProfilePushActions(user, profileData);
 
   const handleStartEdit = () => {
-    setFormData({
-      prenom: profileData?.prenom || '',
-      nom: profileData?.nom || '',
-      instrument: profileData?.instrument || '',
-      instrumentPrincipal: profileData?.instrumentPrincipal || profileData?.instrument || '',
-      instrumentSecondaire: profileData?.instrumentSecondaire || '',
-      pratiquePercussion: profileData?.pratiquePercussion !== undefined ? profileData.pratiquePercussion : true,
-      pratiqueDanse: profileData?.pratiqueDanse !== undefined ? profileData.pratiqueDanse : (profileData?.instrument === 'Danse' || (Array.isArray(profileData?.instrumentsJoues) && profileData.instrumentsJoues.includes('Danse'))),
-      estAncienMembre: profileData?.estAncienMembre !== undefined ? profileData.estAncienMembre : Boolean(profileData?.instrument || profileData?.instrumentPrincipal),
-      voeuxInstruments: Array.isArray(profileData?.voeuxInstruments) ? profileData.voeuxInstruments : ([profileData?.voeuPrincipal, profileData?.voeuSecondaire, profileData?.voeuTertiaire].filter(Boolean)),
-      souhaiteChangerInstrument: profileData?.souhaiteChangerInstrument || false,
-      volontaireAncienInstrument: profileData?.volontaireAncienInstrument !== undefined ? profileData.volontaireAncienInstrument : (profileData?.accordRenfortAncienInstrument || false),
-      accordRenfortAncienInstrument: profileData?.volontaireAncienInstrument !== undefined ? profileData.volontaireAncienInstrument : (profileData?.accordRenfortAncienInstrument || false),
-      voeuPrincipal: profileData?.voeuPrincipal || '',
-      voeuSecondaire: profileData?.voeuSecondaire || '',
-      voeuTertiaire: profileData?.voeuTertiaire || '',
-      instrumentsJoues: profileData?.instrumentsJoues || ([profileData?.instrument, profileData?.instrumentSecondaire].filter(Boolean)),
-      telephone: profileData?.telephone || profileData?.phone || '',
-      phone: profileData?.phone || profileData?.telephone || '',
-      adresse: getFullAddress(profileData),
-      adresseRue: profileData?.adresseRue || profileData?.adresse || '',
-      adresseCP: profileData?.adresseCP || profileData?.adresseCodePostal || '',
-      adresseVille: profileData?.adresseVille || '',
-      surnom: profileData?.surnom || '',
-      tailleTshirt: profileData?.tailleTshirt || 'M',
-      taillePantalon: profileData?.taillePantalon || 'M',
-      droitImage: profileData?.droitImage !== undefined ? profileData.droitImage : true,
-      aptitudeMedicale: profileData?.aptitudeMedicale !== undefined ? profileData.aptitudeMedicale : false,
-      lateralite: profileData?.lateralite || 'droitier',
-      dateNaissance: profileData?.dateNaissance || '',
-      genre: profileData?.genre || 'autre',
-      afficherTelephone: profileData?.afficherTelephone !== undefined ? profileData.afficherTelephone : (profileData?.publierTelephone !== undefined ? profileData.publierTelephone : true),
-      afficherVille: profileData?.afficherVille !== undefined ? profileData.afficherVille : (profileData?.visibiliteAdresse !== 'masquee'),
-      afficherDateNaissance: profileData?.afficherDateNaissance !== undefined ? profileData.afficherDateNaissance : (profileData?.publierDateNaissance !== undefined ? profileData.publierDateNaissance : false),
-      visibiliteAdresse: profileData?.visibiliteAdresse || 'ville',
-      publierTelephone: profileData?.afficherTelephone !== undefined ? profileData.afficherTelephone : (profileData?.publierTelephone !== undefined ? profileData.publierTelephone : true),
-      publierDateNaissance: profileData?.afficherDateNaissance !== undefined ? profileData.afficherDateNaissance : (profileData?.publierDateNaissance !== undefined ? profileData.publierDateNaissance : false),
-      dietaryRestrictions: Array.isArray(profileData?.dietaryRestrictions) ? profileData.dietaryRestrictions : [],
-      allergies: profileData?.allergies || '',
-      niveauxParInstrument: profileData?.niveauxParInstrument || {},
-      ...buildProfileVehicleFields(profileData, profileData),
-      iban: profileData?.iban || profileData?.ribIban || ''
-    });
+    setFormData(buildProfileFormData(profileData));
     setIsEditing(true);
   };
 
@@ -196,7 +95,7 @@ export function useUserProfile(user, profileData, t) {
       }
       setLoadingInst(false);
     }, (error) => {
-      console.error("UserProfile - Erreur onSnapshot fieldsConfig :", error);
+      console.error('UserProfile - Erreur onSnapshot fieldsConfig :', error);
       setFieldsConfig(DEFAULT_FIELDS_CONFIG);
       setInstrumentsDisponibles(DEFAULT_INSTRUMENTS);
       setLinkedInstruments([]);
@@ -220,16 +119,16 @@ export function useUserProfile(user, profileData, t) {
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const fetched = [];
-      querySnapshot.forEach((doc) => {
+      querySnapshot.forEach((docItem) => {
         fetched.push({
-          id: doc.id,
-          ...doc.data()
+          id: docItem.id,
+          ...docItem.data()
         });
       });
       setMyInstruments(fetched);
       setLoadingInst(false);
     }, (error) => {
-      console.error("UserProfile - Erreur onSnapshot inventory :", error);
+      console.error('UserProfile - Erreur onSnapshot inventory :', error);
       setLoadingInst(false);
     });
 
@@ -253,7 +152,7 @@ export function useUserProfile(user, profileData, t) {
   const getMissingRequiredFields = () => {
     if (!fieldsConfig) return [];
     const missing = [];
-    Object.keys(fieldsConfig).forEach(key => {
+    Object.keys(fieldsConfig).forEach((key) => {
       if (!isFieldRequired(key)) return;
       if (key === 'telephone' && (!formData.telephone || !formData.telephone.trim()) && (!formData.phone || !formData.phone.trim())) missing.push('telephone');
       if (key === 'surnom' && (!formData.surnom || !formData.surnom.trim())) missing.push('surnom');
@@ -279,8 +178,8 @@ export function useUserProfile(user, profileData, t) {
         setShowEditor(true);
       }
     } catch (err) {
-      console.error("UserProfile - Erreur sélection photo :", err);
-      alert(t('common.saveError') || "Erreur lors du traitement de l'image.");
+      console.error('UserProfile - Erreur sélection photo :', err);
+      showToast(t('profileUi.imageProcessError'), 'error');
     } finally {
       if (e.target) e.target.value = '';
     }
@@ -293,23 +192,22 @@ export function useUserProfile(user, profileData, t) {
 
     try {
       await uploadAvatar(user.uid, processedBase64);
-      alert(t('common.saveSuccess'));
+      showToast(t('common.saveSuccess'), 'success');
     } catch (err) {
       console.error("UserProfile - Erreur d'upload de photo :", err);
-      alert(t('common.saveError'));
+      showToast(t('common.saveError'), 'error');
     }
   };
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
+    setFormData((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
   };
 
   const handleSave = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!user?.uid) return;
 
-    // Récupérer les vœux existants ou ceux transmis par le formulaire
     const existingVoeux = Array.isArray(profileData?.voeuxInstruments)
       ? profileData.voeuxInstruments.filter(Boolean)
       : [profileData?.voeuPrincipal, profileData?.voeuSecondaire, profileData?.voeuTertiaire].filter(Boolean);
@@ -318,31 +216,16 @@ export function useUserProfile(user, profileData, t) {
       ? formData.voeuxInstruments.filter(Boolean)
       : existingVoeux;
 
-    const missingRequired = Object.keys(fieldsConfig || {}).some(key => {
-      if (!isFieldRequired(key)) return false;
-      if (key === 'telephone') return (!formData.telephone || !formData.telephone.trim()) && (!formData.phone || !formData.phone.trim());
-      if (key === 'surnom') return !formData.surnom || !formData.surnom.trim();
-      if (key === 'adresse') return (!formData.adresse || !formData.adresse.trim()) && (!formData.adresseRue || !formData.adresseRue.trim());
-      if (key === 'tailleTshirt') return !formData.tailleTshirt || !formData.tailleTshirt.trim();
-      if (key === 'taillePantalon') return !formData.taillePantalon || !formData.taillePantalon.trim();
-      if (key === 'lateralite') return !formData.lateralite || !formData.lateralite.trim();
-      if (key === 'dateNaissance') return !formData.dateNaissance || !formData.dateNaissance.trim();
-      if (key === 'droitImage') return demanderDroitImage && (formData.droitImage === undefined || formData.droitImage === null);
-      if (key === 'aptitudeMedicale') return demanderAttestationSante && (formData.aptitudeMedicale === undefined || formData.aptitudeMedicale === null);
-      return false;
-    });
-
-    if (missingRequired) {
-      const errMsg = "Veuillez remplir tous les champs obligatoires.";
+    if (getMissingRequiredFields().length > 0) {
+      const errMsg = t('profileUi.fillRequiredFieldsError');
       setValidationError(errMsg);
-      alert(errMsg);
+      showToast(errMsg, 'error');
       return;
     }
 
+    setValidationError('');
     setSaving(true);
     try {
-      // Sécurisation stricte : le pupitre officiel relève exclusivement de l'arbitrage de la Mestria / du Bureau.
-      // Un membre standard ne peut modifier que ses vœux et ses déclarations de pupitres pratiqués.
       const isPrivileged = Boolean(
         profileData?.role === 'mestre' ||
         profileData?.role === 'admin' ||
@@ -350,8 +233,16 @@ export function useUserProfile(user, profileData, t) {
         profileData?.isSystemAdmin === true
       );
 
-      const resolvedInstrument = profileData?.instrument || (isPrivileged ? (formData.instrument || 'En attente') : 'En attente');
-      const resolvedInstrumentPrincipal = profileData?.instrumentPrincipal || resolvedInstrument;
+      const {
+        pratiquePercussion: resolvedPratiquePercussion,
+        instrument: resolvedInstrument,
+        instrumentPrincipal: resolvedInstrumentPrincipal
+      } = resolveProfileSaveInstrumentFields({
+        profileData,
+        formData,
+        cleanVoeux,
+        isPrivileged
+      });
 
       const updatePayload = {
         prenom: formData.prenom,
@@ -360,7 +251,7 @@ export function useUserProfile(user, profileData, t) {
         instrument: resolvedInstrument,
         instrumentPrincipal: resolvedInstrumentPrincipal,
         instrumentSecondaire: profileData?.instrumentSecondaire || formData.instrumentSecondaire || '',
-        pratiquePercussion: formData.pratiquePercussion !== undefined ? Boolean(formData.pratiquePercussion) : (profileData?.pratiquePercussion !== undefined ? profileData.pratiquePercussion : true),
+        pratiquePercussion: resolvedPratiquePercussion,
         pratiqueDanse: Boolean(formData.pratiqueDanse),
         estAncienMembre: formData.estAncienMembre !== undefined ? Boolean(formData.estAncienMembre) : Boolean(profileData?.estAncienMembre),
         voeuxInstruments: cleanVoeux,
@@ -376,8 +267,8 @@ export function useUserProfile(user, profileData, t) {
             profileData?.instrumentSecondaire || formData.instrumentSecondaire,
             ...(formData.instrumentsJoues || [])
           ]
-          .map(i => i ? i.trim() : '')
-          .filter(i => i && i.toLowerCase() !== 'autre' && i.toLowerCase() !== 'mestre' && i.toLowerCase() !== 'danse' && i.toLowerCase() !== 'en attente' && i.toLowerCase() !== 'en_attente')
+            .map((i) => (i ? i.trim() : ''))
+            .filter((i) => i && i.toLowerCase() !== 'autre' && i.toLowerCase() !== 'mestre' && i.toLowerCase() !== 'danse' && i.toLowerCase() !== 'en attente' && i.toLowerCase() !== 'en_attente')
         )),
         telephone: isFieldVisible('telephone') ? (formData.telephone || formData.phone || '').trim() : (profileData?.telephone || profileData?.phone || ''),
         phone: isFieldVisible('telephone') ? (formData.telephone || formData.phone || '').trim() : (profileData?.phone || profileData?.telephone || ''),
@@ -430,35 +321,37 @@ export function useUserProfile(user, profileData, t) {
       const sanitizedPayload = sanitizeUserDocPayload(updatePayload);
       await setDoc(userRef, sanitizedPayload, { merge: true });
 
-      // Notification interne pour la direction artistique / mestre si les choix ou vœux ont changé
       const prevInsts = (profileData?.instrumentsJoues || []).slice().sort();
       const nextInsts = (updatePayload.instrumentsJoues || []).slice().sort();
       const hasInstsChanged = JSON.stringify(prevInsts) !== JSON.stringify(nextInsts);
       const hasVoeuxChanged = cleanVoeux.length > 0 && JSON.stringify(cleanVoeux) !== JSON.stringify(existingVoeux);
       const hasOrientationChanged = updatePayload.souhaiteChangerInstrument && !profileData?.souhaiteChangerInstrument;
 
-      if (hasInstsChanged || hasVoeuxChanged || hasOrientationChanged) {
+      if ((hasInstsChanged || hasVoeuxChanged || hasOrientationChanged) && profileData?.groupId) {
         try {
-          const userName = `${formData.prenom || profileData?.prenom || ''} ${formData.nom || profileData?.nom || ''}`.trim() || user?.displayName || 'Un membre';
+          const userName = `${formData.prenom || profileData?.prenom || ''} ${formData.nom || profileData?.nom || ''}`.trim() || user?.displayName || t('onboardingUi.defaultMemberName');
           const chosenList = (updatePayload.instrumentsJoues || cleanVoeux || []).join(', ');
           notifyMembersByTag({
-            groupId: profileData?.groupId || 'o-girador',
+            groupId: profileData.groupId,
             tags: ['Mestre', 'mestre', 'Direction'],
-            title: "🥁 Choix d'instruments mis à jour",
-            message: `${userName} a mis à jour ses choix de pupitres (${chosenList || 'Nouveaux choix'})`,
-            targetUrl: "/app?pole=mestre&tab=mestre-orientation",
-            icon: "🥁"
-          }).catch((err) => console.warn("useUserProfile - Notification vœux mestre ignorée :", err));
+            title: t('profileUi.notifChoicesUpdatedTitle'),
+            message: t('profileUi.notifChoicesUpdatedBody', {
+              name: userName,
+              choices: chosenList || t('profileUi.newChoicesFallback')
+            }),
+            targetUrl: '/app?pole=mestre&tab=mestre-orientation',
+            icon: '🥁'
+          }).catch((err) => console.warn('useUserProfile - Notification vœux mestre ignorée :', err));
         } catch (notifErr) {
-          console.warn("useUserProfile - Erreur notification mestre :", notifErr);
+          console.warn('useUserProfile - Erreur notification mestre :', notifErr);
         }
       }
 
-      alert(t('userProfile.successMsg'));
+      showToast(t('userProfile.successMsg'), 'success');
       setIsEditing(false);
     } catch (error) {
-      console.error("UserProfile - Erreur lors de la sauvegarde :", error);
-      alert(t('userProfile.errorMsg'));
+      console.error('UserProfile - Erreur lors de la sauvegarde :', error);
+      showToast(t('userProfile.errorMsg'), 'error');
     } finally {
       setSaving(false);
     }
@@ -468,17 +361,17 @@ export function useUserProfile(user, profileData, t) {
     try {
       await signOut(auth);
     } catch (error) {
-      console.error("UserProfile - Erreur déconnexion :", error);
+      console.error('UserProfile - Erreur déconnexion :', error);
     }
   };
 
   const handleForceUpdate = async () => {
     const isOk = await confirm({
-      title: "Forcer la mise à jour",
-      message: t('pwa.confirmForceUpdate') || "Voulez-vous vraiment vider le cache et forcer la mise à jour ?",
-      confirmText: "Oui, forcer la mise à jour",
-      cancelText: "Annuler",
-      variant: "warning"
+      title: t('profileUi.forceUpdateTitle'),
+      message: t('pwa.confirmForceUpdate'),
+      confirmText: t('profileUi.forceUpdateConfirmBtn'),
+      cancelText: t('common.cancel'),
+      variant: 'warning'
     });
     if (isOk) {
       forceUpdateAndClearCache();
@@ -491,8 +384,8 @@ export function useUserProfile(user, profileData, t) {
     try {
       const userRef = doc(db, 'users', user.uid);
       const cleanInsts = (profileData?.instrumentsJoues || [])
-        .map(i => i ? i.trim() : '')
-        .filter(i => i && i.toLowerCase() !== 'autre' && i.toLowerCase() !== 'mestre');
+        .map((i) => (i ? i.trim() : ''))
+        .filter((i) => i && i.toLowerCase() !== 'autre' && i.toLowerCase() !== 'mestre');
 
       const cleanPrimary = (profileData?.instrument || '').toLowerCase() === 'mestre' || (profileData?.instrument || '').toLowerCase() === 'autre'
         ? 'Autre'
@@ -502,24 +395,20 @@ export function useUserProfile(user, profileData, t) {
         instrumentsJoues: cleanInsts,
         instrument: cleanPrimary
       });
-      alert("Instruments du profil réinitialisés et purgés avec succès !");
+      showToast(t('profileUi.purgeInstrumentsSuccess'), 'success');
       forceUpdateAndClearCache();
     } catch (err) {
-      console.error("Erreur lors de la réinitialisation des instruments :", err);
-      alert("Erreur lors de la réinitialisation.");
+      console.error('Erreur lors de la réinitialisation des instruments :', err);
+      showToast(t('profileUi.purgeInstrumentsError'), 'error');
     } finally {
       setSaving(false);
     }
   };
 
-  const isAncien = Boolean(
-    (profileData?.instrument || formData.instrument || '').trim() !== '' ||
-    (profileData?.instrumentsJoues && profileData.instrumentsJoues.length > 0)
-  );
-
-  const isInstrumentsValid = isAncien ? true : Boolean(
+  const hasValidatedPercussion = resolveMemberArtisticProfile({ ...profileData, ...formData }).hasValidatedPercussion;
+  const isInstrumentsValid = hasValidatedPercussion ? true : Boolean(
     (formData.voeuPrincipal && formData.voeuPrincipal.trim()) ||
-    (formData.instrument && formData.instrument.trim())
+    resolveMemberArtisticProfile(formData).isPureDancer
   );
 
   return {
@@ -546,6 +435,8 @@ export function useUserProfile(user, profileData, t) {
     setShowEditor,
     notificationPermission,
     isSubscribingPush,
+    toast,
+    clearToast,
     handleStartEdit,
     handleEnableNotifications,
     handleDisableNotifications,

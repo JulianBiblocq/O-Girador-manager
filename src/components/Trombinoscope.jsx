@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { collection, query, where, onSnapshot, doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import { useTerminologie } from '../hooks/useTerminologie';
+import { useTerminologyContext } from './TerminologyContext';
 import { useTranslation } from './LanguageContext';
 import { XiloPeople } from './XiloIcons';
 import { useInstrumentColor } from '../hooks/useInstrumentColor';
@@ -11,25 +13,17 @@ import ImageLightboxModal from './ImageLightboxModal';
 import { formatTagGender, getTagId } from '../utils/tagUtils';
 import useHardwareBack from '../hooks/useHardwareBack';
 import { useAvatarUpload } from '../hooks/useAvatarUpload';
-const CordelImageEditor = React.lazy(() => import('./CordelImageEditor'));
-
-// Sous-composants modulaires du Trombinoscope (Planche de timbres et modale détaillée)
+import { useAgendaToast } from '../hooks/useAgendaToast';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
 import TrombinoscopeSectionsGrid from './trombinoscope/TrombinoscopeSectionsGrid';
 import TrombinoscopeFilterBar from './trombinoscope/TrombinoscopeFilterBar';
 import MemberDetailModal from './trombinoscope/MemberDetailModal';
 import {
-  FIVE_PUPITRES,
+  distributeTrombinoscopeMembers,
   isRenfortMember,
-  isChantReferent,
-  resolveMemberPrimaryPupitre,
-  extractMemberBadges,
-  getEffectiveMemberTags,
   isDefaultMemberBadge
 } from '../utils/trombinoscopeUtils';
-
-
-
-
+import { resolvePupitreDisplayName } from '../utils/trombinoscopeMultiUniverseHelper';
 import { useTenantContext } from '../context/TenantContext';
 import useGroupContext from '../hooks/useGroupContext';
 import {
@@ -37,15 +31,17 @@ import {
   getAssociationGroupVariants,
   matchesAssociationTenant
 } from '../hooks/useAssociationMembers';
-import { isMemberArchived, isActiveMember, isMemberCaOrBureau } from '../utils/memberUtils';
+import { isActiveMember, isMemberCaOrBureau } from '../utils/memberUtils';
+
+const CordelImageEditor = React.lazy(() => import('./CordelImageEditor'));
 
 export default function Trombinoscope({ user, profileData, groupId: propGroupId, onBack, onContactUser }) {
   const { t, locale } = useTranslation();
   const { tRole, majoriteFeminine } = useTerminologie();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const tenantCtx = useTenantContext();
   const groupCtx = useGroupContext(profileData);
 
-  // Résolution résiliente et prioritaire du groupe actif (Multi-Tenant strict)
   const currentGroupId = useMemo(() => resolveAssociationGroupId({
     propGroupId,
     profileData,
@@ -53,9 +49,11 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
     storedGroupId: groupCtx?.groupId
   }), [propGroupId, profileData, tenantCtx?.groupId, groupCtx?.groupId]);
 
+  const { hasDanceSection, universeId } = useTerminologyContext();
   const { getColorForInstrument } = useInstrumentColor(currentGroupId);
   const [members, setMembers] = useState([]);
   const [tagsDisponibles, setTagsDisponibles] = useState([]);
+  const [instrumentsDisponibles, setInstrumentsDisponibles] = useState([]);
   const [fieldsConfig, setFieldsConfig] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -73,8 +71,6 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
   useHardwareBack(!!selectedMember, () => setSelectedMember(null));
 
   const [linkedInstruments, setLinkedInstruments] = useState([]);
-
-  // États des filtres
   const [searchQuery, setSearchQuery] = useState('');
   const [filterInstrument, setFilterInstrument] = useState('all');
   const [filterTag, setFilterTag] = useState('all');
@@ -82,50 +78,18 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
   const isViewerAdmin = profileData?.role === 'mestre' || profileData?.role === 'super-admin' || profileData?.isSystemAdmin === true;
   const canSeePushStatus = isViewerAdmin || isMemberCaOrBureau(profileData);
 
-
-  const getPupitreName = useCallback((inst) => {
-    if (!inst) return null;
-    const cleanInst = String(inst).trim();
-    const parts = cleanInst.split(' + ').map(p => p.trim());
-    
-    // 1. Recherche par correspondance exacte ou inversée du groupe multi-instruments
-    const match = linkedInstruments.find(group => {
-      const groupInsts = group.instruments || (Array.isArray(group) ? group : [group.inst1, group.inst2].filter(Boolean));
-      if (groupInsts.length !== parts.length) return false;
-      const sortedGroup = [...groupInsts].map(s => String(s).toLowerCase().trim()).sort();
-      const sortedParts = [...parts].map(s => String(s).toLowerCase().trim()).sort();
-      return sortedGroup.every((val, idx) => val === sortedParts[idx]);
-    });
-    if (match && match.name && match.name.trim()) return match.name.trim();
-
-    // 2. Recherche si l'instrument unique appartient à un pupitre lié
-    const lowerClean = cleanInst.toLowerCase();
-    const containingGroup = linkedInstruments.find(group => {
-      const groupInsts = (group.instruments || (Array.isArray(group) ? group : [group.inst1, group.inst2].filter(Boolean)))
-        .map(i => String(i).toLowerCase().trim());
-      return groupInsts.includes(lowerClean) || (group.name && group.name.toLowerCase().trim() === lowerClean);
-    });
-    if (containingGroup && containingGroup.name && containingGroup.name.trim()) {
-      return containingGroup.name.trim();
-    }
-
-    // 3. Unification canonique Maracatu (Sementes & Caixas)
-    if (lowerClean.includes('agbe') || lowerClean.includes('agbê') || lowerClean.includes('mineiro') || lowerClean.includes('semente')) {
-      return 'Sementes';
-    }
-    if (lowerClean.includes('caixa') || lowerClean.includes('tarol')) {
-      return 'Caixas';
-    }
-
-    return null;
-  }, [linkedInstruments]);
-
+  const getPupitreName = useCallback(
+    (inst) => resolvePupitreDisplayName(inst, { linkedInstruments, universeId, instrumentsDisponibles }),
+    [linkedInstruments, universeId, instrumentsDisponibles]
+  );
 
   // Charger les étiquettes et instruments de l'association
   useEffect(() => {
-    if (!currentGroupId) {
+    const hasAuthUid = Boolean(user?.uid || profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!currentGroupId || !hasAuthUid) {
       setTagsDisponibles([]);
       setLinkedInstruments([]);
+      setInstrumentsDisponibles([]);
       return;
     }
     const loadAssocData = async () => {
@@ -137,19 +101,17 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
         }
         if (docSnap.exists()) {
           const data = docSnap.data();
-          if (Array.isArray(data.tagsDisponibles)) {
-            setTagsDisponibles(data.tagsDisponibles);
-          }
+          if (Array.isArray(data.tagsDisponibles)) setTagsDisponibles(data.tagsDisponibles);
+          const rawInsts = Array.isArray(data.instrumentsDisponibles) && data.instrumentsDisponibles.length > 0
+            ? data.instrumentsDisponibles
+            : (Array.isArray(data.instrumentsActifs) ? data.instrumentsActifs : []);
+          setInstrumentsDisponibles(rawInsts);
           if (Array.isArray(data.linkedInstruments)) {
-            const normalized = data.linkedInstruments.map(link => {
-              if (Array.isArray(link)) {
-                return { name: '', instruments: link };
-              } else if (link && typeof link === 'object') {
-                if (Array.isArray(link.instruments)) {
-                  return { name: link.name || '', instruments: link.instruments };
-                } else if (link.inst1 && link.inst2) {
-                  return { name: link.name || '', instruments: [link.inst1, link.inst2] };
-                }
+            const normalized = data.linkedInstruments.map((link) => {
+              if (Array.isArray(link)) return { name: '', instruments: link };
+              if (link && typeof link === 'object') {
+                if (Array.isArray(link.instruments)) return { name: link.name || '', instruments: link.instruments };
+                if (link.inst1 && link.inst2) return { name: link.name || '', instruments: [link.inst1, link.inst2] };
               }
               return null;
             }).filter(Boolean);
@@ -157,21 +119,19 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
           } else {
             setLinkedInstruments([]);
           }
-          if (data.fieldsConfig) {
-            setFieldsConfig(data.fieldsConfig);
-          }
+          if (data.fieldsConfig) setFieldsConfig(data.fieldsConfig);
         }
       } catch (err) {
-        console.error("Trombinoscope - Erreur chargement config association :", err);
+        console.error('Trombinoscope - Erreur chargement config association :', err);
       }
     };
     loadAssocData();
-  }, [currentGroupId]);
+  }, [currentGroupId, user?.uid, profileData?.uid]);
 
   // Écoute en temps réel des adhérents du groupe actif (Cloisonnement strict multi-tenant)
   useEffect(() => {
-    // Si aucun groupId n'est résolu, ne renvoyer aucun membre plutôt que de charger la collection complète
-    if (!currentGroupId) {
+    const hasAuthUid = Boolean(user?.uid || profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!currentGroupId || !hasAuthUid) {
       setMembers([]);
       setLoading(false);
       return;
@@ -181,10 +141,7 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
     setError(null);
 
     const usersRef = collection(db, 'users');
-
-    // Variantes de casse dédoublonnées pour compatibilité multi-tenant
     const groupVariants = getAssociationGroupVariants(currentGroupId);
-
     const q = query(usersRef, where('groupId', 'in', groupVariants));
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -194,8 +151,6 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
 
       querySnapshot.forEach((docSnap) => {
         const data = docSnap.data();
-
-        // Cloisonnement strict : ignorer tout profil n'appartenant pas rigoureusement au groupe actif
         if (!matchesAssociationTenant(data, currentGroupId, docSnap.id)) {
           return;
         }
@@ -214,13 +169,11 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
         });
       });
 
-      // Si aucun membre n'est retourné et que l'utilisateur connecté appartient au groupe actif,
-      // on peut afficher son propre profil de secours
       const userBelongsToGroup = String(profileData?.groupId || '').trim().toLowerCase() === canonicalLower;
       if (fetchedMembers.length === 0 && userBelongsToGroup && user) {
         fetchedMembers.push({
           id: user?.uid || 'temp',
-          prenom: profileData?.prenom || 'Vous',
+          prenom: profileData?.prenom || t('trombiUi.youFallback'),
           nom: profileData?.nom || '',
           email: user?.email || '',
           photoURL: profileData?.photoURL || user?.photoURL || null,
@@ -236,7 +189,7 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
       setMembers(fetchedMembers);
       setLoading(false);
     }, (err) => {
-      console.error("Trombinoscope - Erreur Firestore :", err);
+      console.error('Trombinoscope - Erreur Firestore :', err);
       setError(t('trombinoscope.error'));
       setMembers([]);
       setLoading(false);
@@ -256,8 +209,8 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
         setShowEditor(true);
       }
     } catch (err) {
-      console.error("Trombinoscope - Erreur sélection photo :", err);
-      alert(t('common.saveError') || "Erreur lors de la lecture de la photo.");
+      console.error('Trombinoscope - Erreur sélection photo :', err);
+      showToast(t('trombiUi.photoReadError'), 'error');
     } finally {
       if (e.target) e.target.value = '';
     }
@@ -270,15 +223,14 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
 
     try {
       const downloadURL = await uploadAvatar(user.uid, processedBase64);
-      setMembers(prev => prev.map(m => m.id === user.uid ? { ...m, photoURL: downloadURL } : m));
-      alert(t('common.saveSuccess') || "Photo mise à jour !");
+      setMembers((prev) => prev.map((m) => (m.id === user.uid ? { ...m, photoURL: downloadURL } : m)));
+      showToast(t('trombiUi.photoUpdatedSuccess'), 'success');
     } catch (err) {
       console.error("Trombinoscope - Erreur d'upload de photo :", err);
-      alert(t('common.saveError') || "Erreur lors de la sauvegarde.");
+      showToast(t('common.saveError'), 'error');
     }
   };
 
-  // Liste consolidée des étiquettes disponibles pour le filtre (inclut systématiquement Bureau et C.A.)
   const availableFilterTags = useMemo(() => {
     const list = [];
     const seen = new Set();
@@ -291,123 +243,42 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
       }
     };
 
-    // 1. Tags institutionnels prioritaires garantis dans le filtre
-    addTag('Bureau', '🏛️ Bureau');
-    addTag('C.A.', '📜 C.A.');
+    addTag('Bureau', `🏛️ ${t('trombiUi.tagBureau')}`);
+    addTag('C.A.', `📜 ${t('trombiUi.tagBoard')}`);
 
-    // 2. Tags configurés de l'association
-    (tagsDisponibles || []).forEach((t) => {
-      const id = getTagId(t);
-      const label = formatTagGender(t, null, majoriteFeminine, tagsDisponibles);
+    (tagsDisponibles || []).forEach((tagItem) => {
+      const id = getTagId(tagItem);
+      const label = formatTagGender(tagItem, null, majoriteFeminine, tagsDisponibles);
       if (id) addTag(id, label);
     });
 
     return list;
-  }, [tagsDisponibles, majoriteFeminine]);
+  }, [tagsDisponibles, majoriteFeminine, t]);
 
-  // Distribution des membres dans les 5 pupitres SaaS et isolation des renforts (Dédoublonnage strict)
-  const { regularByPupitre, renfortsList, totalFilteredCount } = useMemo(() => {
-    const queryStr = searchQuery.trim().toLowerCase();
+  const { pupitreSections, regularByPupitre, renfortsList, totalFilteredCount } = useMemo(
+    () => distributeTrombinoscopeMembers(members, {
+      searchQuery,
+      filterInstrument,
+      filterTag,
+      hasDanceSection,
+      universeId,
+      instrumentsDisponibles,
+      linkedInstruments
+    }),
+    [members, searchQuery, filterInstrument, filterTag, hasDanceSection, universeId, instrumentsDisponibles, linkedInstruments]
+  );
 
-    const byPupitre = {
-      mestre: [],
-      alfaias: [],
-      caixas: [],
-      gongue: [],
-      sementes: [],
-      danse: [],
-      'en-orientation': []
-    };
-    const renforts = [];
-    let count = 0;
-
-    members.forEach((member) => {
-      // Masquer strictement les membres archivés
-      if (isMemberArchived(member)) return;
-
-      // Expansion automatique des étiquettes (Présidence -> Bureau -> C.A.)
-      const effectiveTags = getEffectiveMemberTags(member);
-
-      // 1. Recherche textuelle (Prénom, Nom, Surnom, Ville)
-      const fullName = `${member.prenom || ''} ${member.nom || ''} ${member.surnom || ''} ${member.adresseVille || ''}`.toLowerCase();
-      if (queryStr && !fullName.includes(queryStr)) return;
-
-      // 2. Filtre par étiquettes (Tags) avec prise en compte des tags effectifs
-      if (filterTag !== 'all') {
-        const cleanFilter = String(filterTag).toLowerCase().replace(/\./g, '').trim();
-        const hasTag = effectiveTags.some((t) => {
-          const rawTag = String(getTagId(t) || t).toLowerCase().trim();
-          const cleanTag = rawTag.replace(/\./g, '');
-          return (
-            rawTag === cleanFilter ||
-            cleanTag === cleanFilter ||
-            (cleanFilter === 'ca' && (cleanTag === 'ca' || cleanTag.includes('conseil'))) ||
-            (cleanFilter === 'bureau' && cleanTag === 'bureau')
-          );
-        });
-        if (!hasTag) return;
-      }
-
-      const isRenfort = isRenfortMember(member);
-      const primaryPupitreId = resolveMemberPrimaryPupitre(member);
-      const badges = extractMemberBadges(member, isRenfort ? 'renfort' : primaryPupitreId);
-      const isLead = isChantReferent(member);
-
-      const enrichedMember = {
-        ...member,
-        tags: effectiveTags,
-        primaryPupitreId: isRenfort ? 'renfort' : primaryPupitreId,
-        secondaryBadges: badges,
-        isLeadSinger: isLead,
-        isGhost: false
-      };
-
-      // 3. Filtre par pupitre / sélection
-      if (isRenfort) {
-        if (filterInstrument === 'all' || filterInstrument === 'renforts') {
-          renforts.push(enrichedMember);
-          count++;
-        }
-      } else {
-        if (filterInstrument === 'renforts') {
-          return;
-        }
-        if (filterInstrument === 'all' || filterInstrument === primaryPupitreId) {
-          if (byPupitre[primaryPupitreId]) {
-            byPupitre[primaryPupitreId].push(enrichedMember);
-            count++;
-          }
-        }
-      }
-    });
-
-    return { regularByPupitre: byPupitre, renfortsList: renforts, totalFilteredCount: count };
-  }, [members, searchQuery, filterInstrument, filterTag]);
-
-  // Détection conditionnelle stricte : y a-t-il des musiciens extérieurs / renforts dans l'association ?
-  const hasRenforts = useMemo(() => {
-    return (members || []).some((m) => isActiveMember(m) && isRenfortMember(m));
-  }, [members]);
-
-  // Détection des membres en cours d'orientation
-  const hasEnOrientation = useMemo(() => {
-    return (regularByPupitre['en-orientation'] || []).length > 0;
-  }, [regularByPupitre]);
-
-  // Indique si au moins un filtre est actif
+  const hasRenforts = useMemo(() => (members || []).some((m) => isActiveMember(m) && isRenfortMember(m)), [members]);
+  const hasEnOrientation = useMemo(() => (regularByPupitre['en-orientation'] || []).length > 0, [regularByPupitre]);
   const hasActiveFilter = Boolean(searchQuery.trim() || filterInstrument !== 'all' || filterTag !== 'all');
 
-  // Memoized callback handlers
   const handleContactUser = useCallback((memberId) => {
-    if (onContactUser) {
-      onContactUser(memberId);
-    }
+    if (onContactUser) onContactUser(memberId);
   }, [onContactUser]);
 
   const handleEditPhoto = useCallback((photoURL) => {
     const currentPhoto = photoURL || profileData?.photoURL || user?.photoURL;
     if (!currentPhoto) {
-      // Si le membre n'a pas encore de photo, déclencher directement le sélecteur de fichier
       if (fileInputRef.current) {
         fileInputRef.current.click();
         return;
@@ -419,6 +290,8 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
 
   return (
     <div className="flex flex-col gap-6">
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating={true} />
+
       {/* Header */}
       <div className="text-center py-2 border-b-2 border-dashed border-cordel-master-dark/30 flex justify-between items-center">
         <CordelButton variant="default" onClick={onBack} className="px-3 py-1 text-xs select-none">
@@ -444,10 +317,10 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
             <span className="text-2xl shrink-0">📸</span>
             <div>
               <span className="font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 text-[10px] block">
-                {t('trombinoscope.bannerMissingTitle') || "Votre photo est manquante dans le Trombinoscope"}
+                {t('trombinoscope.bannerMissingTitle')}
               </span>
               <span className="font-bold text-[11px] leading-tight">
-                {t('trombinoscope.bannerMissingDesc') || "Ajoutez votre portrait pour permettre aux autres membres du groupe de vous reconnaître facilement !"}
+                {t('trombinoscope.bannerMissingDesc')}
               </span>
             </div>
           </div>
@@ -458,12 +331,11 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
             onClick={() => fileInputRef.current?.click()}
             className="text-[10px] py-1.5 px-3 uppercase font-black shrink-0 flex items-center justify-center gap-1"
           >
-            📸 {isCompressing ? (t('common.loading') || "Chargement...") : (t('trombinoscope.addMyPhoto') || "Ajouter ma photo")}
+            📸 {isCompressing ? t('common.loading') : t('trombinoscope.addMyPhoto')}
           </CordelButton>
         </div>
       )}
 
-      {/* Barre de recherche et filtres unifiée (1 seule ligne desktop md:flex-row, empilée verticalement sur mobile) */}
       {!loading && !error && (
         <TrombinoscopeFilterBar
           searchQuery={searchQuery}
@@ -472,7 +344,7 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
           setFilterInstrument={setFilterInstrument}
           filterTag={filterTag}
           setFilterTag={setFilterTag}
-          fivePupitres={FIVE_PUPITRES}
+          fivePupitres={pupitreSections}
           hasEnOrientation={hasEnOrientation}
           hasRenforts={hasRenforts}
           availableFilterTags={availableFilterTags}
@@ -482,7 +354,6 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
         />
       )}
 
-      {/* Main Content Area */}
       {loading ? (
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8 gap-2 sm:gap-3 min-h-[300px] animate-pulse select-none">
           {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map((n) => (
@@ -502,7 +373,6 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
         </CordelCard>
       ) : (
         <div className="flex flex-col gap-4">
-          {/* Group Warning if no groupId */}
           {!currentGroupId && (
             <CordelCard variant="ocre" useExtremeBorder={false} className="p-3 text-left">
               <p className="text-xs leading-relaxed font-semibold">
@@ -511,7 +381,6 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
             </CordelCard>
           )}
 
-          {/* Grille responsive de portraits */}
           {totalFilteredCount === 0 ? (
             <CordelCard variant="default" useExtremeBorder={false} className="p-8 text-center bg-cordel-bg">
               <p className="text-xs font-bold opacity-75">{t('trombinoscope.noMembers')}</p>
@@ -522,18 +391,19 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
               renfortsList={renfortsList}
               hasRenforts={hasRenforts}
               filterInstrument={filterInstrument}
+              pupitreSections={pupitreSections}
               user={user}
               canSeePushStatus={canSeePushStatus}
               getColorForInstrument={getColorForInstrument}
               onSelectMember={(m) => setSelectedMember(m)}
               onEditPhoto={handleEditPhoto}
               t={t}
+              locale={locale}
             />
           )}
         </div>
       )}
 
-      {/* Editeur Photo Cordel / Xylogravure */}
       {showEditor && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="max-w-md w-full max-h-[95vh] overflow-y-auto">
@@ -541,11 +411,11 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
               <CordelCard variant="default" useExtremeBorder={true} className="p-8 flex flex-col items-center justify-center bg-cordel-bg">
                 <div className="animate-spin text-4xl mb-4 select-none">⏳</div>
                 <span className="font-bold text-xs uppercase tracking-widest text-cordel-master-dark opacity-75">
-                  Chargement de l'éditeur...
+                  {t('profileUi.loadingEditor')}
                 </span>
               </CordelCard>
             }>
-              <CordelImageEditor 
+              <CordelImageEditor
                 imageSrc={selectedImage}
                 lang={locale || 'fr'}
                 onComplete={handleEditorComplete}
@@ -559,8 +429,7 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
         </div>
       )}
 
-      {/* Input de sélection de fichier masqué pour le Trombinoscope */}
-      <input 
+      <input
         type="file"
         ref={fileInputRef}
         accept="image/*"
@@ -568,15 +437,13 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
         className="hidden"
       />
 
-      {/* Lightbox Photo Modal */}
-      <ImageLightboxModal 
+      <ImageLightboxModal
         isOpen={!!lightboxPhoto}
         photoURL={lightboxPhoto?.url}
         name={lightboxPhoto?.name}
         onClose={() => setLightboxPhoto(null)}
       />
 
-      {/* Modale Fiche Membre détaillée (Lightbox Cordel) */}
       <MemberDetailModal
         member={selectedMember}
         isOpen={Boolean(selectedMember)}

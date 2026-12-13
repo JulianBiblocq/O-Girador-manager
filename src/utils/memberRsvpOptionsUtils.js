@@ -4,6 +4,8 @@
  */
 import { computePupitresList, resolvePupitreForInstrument } from './tagUtils.js';
 import { normalizePupitreKey } from './pupitreSpecialtiesUtils.js';
+import { hasAssociationDanceSection } from './associationSectionsHelper.js';
+import { resolveMemberArtisticProfile, isConcreteRsvpChoice } from './memberArtisticProfileUtils.js';
 
 const PENDING_VALUES = new Set(['en attente', 'en_attente', 'aucun']);
 
@@ -81,7 +83,9 @@ export function computeMemberRsvpInstrumentOptions(memberDoc = {}, associationSe
     return clean;
   };
 
-  const isDanseOnly = memberDoc.pratiqueDanse === true && memberDoc.pratiquePercussion === false;
+  const danceSectionActive = hasAssociationDanceSection(associationSettings);
+  const artisticProfile = resolveMemberArtisticProfile(memberDoc, associationSettings);
+  const isDanseOnly = artisticProfile.isPureDancer;
   const rawPercCandidates = [];
 
   if (!isDanseOnly) {
@@ -120,9 +124,8 @@ export function computeMemberRsvpInstrumentOptions(memberDoc = {}, associationSe
     });
   }
 
-  const primaryLower = String(memberDoc.instrumentPrincipal || memberDoc.instrument || '').toLowerCase();
   const hasDanseAlready = options.some((opt) => opt.toLowerCase() === 'danse');
-  if ((memberDoc.pratiqueDanse === true || primaryLower.includes('danse')) && !hasDanseAlready) {
+  if (danceSectionActive && artisticProfile.practicesDance && !hasDanseAlready) {
     options.push('Danse');
   }
 
@@ -137,5 +140,22 @@ export function computeMemberRsvpInstrumentOptions(memberDoc = {}, associationSe
  */
 export function resolveDefaultRsvpInstrument(memberDoc = {}, associationSettings = {}) {
   const options = computeMemberRsvpInstrumentOptions(memberDoc, associationSettings);
-  return options[0] || 'Autre';
+  if (options.length > 0) return options[0];
+  const profile = resolveMemberArtisticProfile(memberDoc, associationSettings);
+  if (profile.isPureDancer) return 'Danse';
+  return profile.isAwaitingPercussionOrientation ? 'En attente' : 'Autre';
+}
+
+/**
+ * Conserve un choix RSVP concret déjà sélectionné ou retombe sur le pupitre par défaut du membre.
+ *
+ * @param {*} rawChoice Valeur brute (`instrumentChoisi`)
+ * @param {Object} memberDoc Profil du membre
+ * @param {Object} [associationSettings] Paramètres de l'association
+ * @returns {string}
+ */
+export function pickConcreteRsvpInstrument(rawChoice, memberDoc = {}, associationSettings = {}) {
+  return isConcreteRsvpChoice(rawChoice)
+    ? String(rawChoice).trim()
+    : resolveDefaultRsvpInstrument(memberDoc, associationSettings);
 }

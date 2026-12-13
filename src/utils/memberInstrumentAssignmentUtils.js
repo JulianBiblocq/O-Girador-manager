@@ -15,12 +15,14 @@ import {
   isValidPrimaryMusicPupitre,
   dedupePupitresByKey,
   computeMemberRsvpInstrumentOptions,
-  resolveDefaultRsvpInstrument
+  resolveDefaultRsvpInstrument,
+  pickConcreteRsvpInstrument
 } from './memberRsvpOptionsUtils.js';
 
 export {
   computeMemberRsvpInstrumentOptions,
-  resolveDefaultRsvpInstrument
+  resolveDefaultRsvpInstrument,
+  pickConcreteRsvpInstrument
 };
 
 /**

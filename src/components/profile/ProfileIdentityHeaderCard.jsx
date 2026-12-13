@@ -4,6 +4,7 @@ import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { resolveCategory } from '../../utils/categoryUtils';
 import { getInstrumentIconPath } from '../../utils/instrumentUtils';
+import { useTerminologyContext } from '../TerminologyContext';
 
 /**
  * Carte d'identité principale en haut de la page « Mon Profil ».
@@ -29,6 +30,7 @@ export default function ProfileIdentityHeaderCard({
   t,
   translate
 }) {
+  const { hasDanceSection } = useTerminologyContext();
   const instrumentsList =
     profileData?.instrumentsJoues && profileData.instrumentsJoues.length > 0
       ? profileData.instrumentsJoues
@@ -54,7 +56,7 @@ export default function ProfileIdentityHeaderCard({
                 🎵 {resolveCategory(currentNiveau)}
               </span>
             )}
-            {profileData?.niveauDanse && profileData.niveauDanse !== 'aucun' && (
+            {hasDanceSection && profileData?.niveauDanse && profileData.niveauDanse !== 'aucun' && (
               <span className="theme-stamp-badge theme-stamp-badge-ocre text-[7.5px] font-black uppercase tracking-wider rotate-[2deg] shadow-xs">
                 💃 {resolveCategory(profileData.niveauDanse)}
               </span>
@@ -148,7 +150,7 @@ export default function ProfileIdentityHeaderCard({
             onClick={handleStartEdit}
             className="w-full sm:w-auto sm:min-w-[240px] mt-1 py-2.5 px-5 font-black uppercase tracking-wider text-xs shadow-[2.5px_2.5px_0px_0px_#181716]"
           >
-            ✏️ {translate('userProfile.editBtn', 'Modifier mon profil')}
+            ✏️ {t('userProfile.editBtn')}
           </CordelButton>
         )}
       </div>

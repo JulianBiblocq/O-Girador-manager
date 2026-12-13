@@ -1,35 +1,29 @@
 import React, { useMemo } from 'react';
 import { filterPublicPercussionInstruments, computePupitresList } from '../../utils/tagUtils';
 import { DEFAULT_CUSTOM_CATEGORIES } from '../../utils/categoryUtils';
-
-const DEFAULT_INSTRUMENTS = [
-  "Alfaia",
-  "Caixa",
-  "Tarol",
-  "Gonguê",
-  "Agbê",
-  "Mineiro",
-  "Chant"
-];
+import { useTerminologyContext } from '../TerminologyContext';
+import { getUniverseDefaultInstruments } from '../../constants/universeDefaults';
+import ProfileInstrumentWishesSection from './ProfileInstrumentWishesSection';
 
 /**
  * Composant MusicalOrientationForm
  * Rend la section "Pratique de la Danse & Orientation Percussions" avec niveaux granulaires.
- * Gère les pupitres consolidés (ex: Agbê & Mineiro) en conformité avec la configuration d'association.
+ * Gère les pupitres consolidés en conformité avec l'univers et la configuration d'association.
  */
 export default function MusicalOrientationForm({
   formData,
   setFormData,
   handleChange,
   saving,
-  instrumentsDisponibles = DEFAULT_INSTRUMENTS,
+  instrumentsDisponibles = [],
   linkedInstruments = [],
   isAncien: _isAncien = false,
-  t: _t = (key, fallback) => fallback
+  t = (key, fallback) => fallback
 }) {
+  const { hasDanceSection, universeId } = useTerminologyContext();
   const rawList = Array.isArray(instrumentsDisponibles) && instrumentsDisponibles.length > 0
     ? instrumentsDisponibles
-    : DEFAULT_INSTRUMENTS;
+    : getUniverseDefaultInstruments(universeId);
 
   // Filtrage automatique des percussions publiques (exclut Danse, Mestre, Direction)
   const instrumentsList = filterPublicPercussionInstruments(rawList);
@@ -115,19 +109,20 @@ export default function MusicalOrientationForm({
   return (
     <div className="border-t border-dashed border-cordel-master-dark/15 pt-3.5 flex flex-col gap-3.5 text-left">
       <h5 className="font-bold text-xs uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
-        🥁 Pupitres Joués & Niveaux
+        🥁 {t('profileUi.playedPupitresAndLevels')}
       </h5>
 
-      {/* Section Choix des Disciplines */}
+      {/* Section Choix des Disciplines (masquée lorsque la section Danse est inactive) */}
+      {hasDanceSection && (
       <div className="p-3 rounded bg-white/60 dark:bg-black/20 border border-cordel-master-dark/15 flex flex-col gap-2 text-left">
         <label className="text-[11px] font-black uppercase text-cordel-wood tracking-wider">
-          🎭 Disciplines pratiquées
+          🎭 {t('profileUi.disciplinesPracticed')}
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {/* Percussion */}
           <div className="p-2.5 rounded bg-amber-50 dark:bg-amber-950/30 border border-cordel-wood/30 flex items-center justify-between gap-2">
             <span className="font-heading font-bold text-xs uppercase text-cordel-wood flex items-center gap-1.5">
-              🥁 Percussion
+              🥁 {t('onboardingUi.disciplinePercussion')}
             </span>
             <input
               type="checkbox"
@@ -142,7 +137,7 @@ export default function MusicalOrientationForm({
           {/* Danse */}
           <div className="p-2.5 rounded bg-amber-50 dark:bg-amber-950/30 border border-cordel-wood/30 flex items-center justify-between gap-2">
             <span className="font-heading font-bold text-xs uppercase text-cordel-wood flex items-center gap-1.5">
-              💃 Danse
+              💃 {t('onboardingUi.disciplineDance')}
             </span>
             <input
               type="checkbox"
@@ -155,10 +150,11 @@ export default function MusicalOrientationForm({
           </div>
         </div>
       </div>
+      )}
 
       <div className="flex flex-col gap-3 p-3 rounded bg-white/60 dark:bg-black/20 border border-cordel-master-dark/15">
         <label className="text-[11px] font-black uppercase text-cordel-wood tracking-wider">
-          Pupitre(s) joué(s)
+          {t('profileUi.pupitresPlayedLabel')}
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto p-2 bg-cordel-bg-light/60 border border-encre-noire/20 rounded">
           {pupitresList.map((pup) => (
@@ -179,7 +175,7 @@ export default function MusicalOrientationForm({
       {activeSelectedPupitres.length > 0 && (
         <div className="p-3 rounded bg-amber-50 dark:bg-amber-950/30 border border-cordel-wood/30 flex flex-col gap-2 text-left">
           <label className="text-[11px] font-black uppercase text-cordel-wood tracking-wider">
-            Niveaux par pupitre joué
+            {t('profileUi.levelsPerPupitreLabel')}
           </label>
           <div className="grid grid-cols-1 gap-2 mt-1">
             {activeSelectedPupitres.map((pup) => {
@@ -195,7 +191,7 @@ export default function MusicalOrientationForm({
                     disabled={saving}
                     className="theme-input text-[11px] font-bold py-1.5 px-2 w-full sm:w-40 bg-white"
                   >
-                    <option value="debutant">Débutant</option>
+                    <option value="debutant">{t('userProfile.levelBeginner')}</option>
                     {niveauxOptions.filter(cat => cat.toLowerCase() !== 'debutant').map(cat => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
@@ -207,116 +203,15 @@ export default function MusicalOrientationForm({
         </div>
       )}
 
-      {/* Section Souhaits d'instruments & Réorientation (Accessible à tous, notamment post-essai) */}
-      <div className="flex flex-col gap-3 p-3.5 rounded bg-amber-50/80 dark:bg-amber-950/20 border-2 border-dashed border-cordel-wood/30 text-left">
-        <div className="flex items-center justify-between flex-wrap gap-1">
-          <label className="text-[11px] font-black uppercase text-cordel-wood tracking-wider flex items-center gap-1.5">
-            <span>🎯</span> Mes Souhaits d'Instruments (Orientation & Casting)
-          </label>
-          <span className="text-[9px] font-semibold text-cordel-master-dark opacity-75">
-            3 vœux par ordre de préférence
-          </span>
-        </div>
-
-        <p className="text-[10px] text-cordel-master-dark leading-relaxed font-medium">
-          Indiquez ici les pupitres que vous souhaitez apprendre ou jouer en priorité. Ces vœux aident le Mestre à équilibrer les pupitres lors du casting.
-        </p>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          {/* Vœu 1 (Principal) */}
-          <div className="flex flex-col gap-1">
-            <span className="text-[9px] font-black uppercase text-cordel-wood flex items-center gap-1">
-              🥇 Vœu 1 (Principal)
-            </span>
-            <select
-              value={(formData.voeuxInstruments || [])[0] || formData.voeuPrincipal || ''}
-              onChange={(e) => {
-                const val = e.target.value;
-                setFormData(prev => {
-                  const updated = [...(prev.voeuxInstruments || [])];
-                  updated[0] = val;
-                  return {
-                    ...prev,
-                    voeuxInstruments: updated,
-                    voeuPrincipal: val
-                  };
-                });
-              }}
-              disabled={saving}
-              className="theme-input w-full text-xs font-bold bg-white"
-            >
-              <option value="">-- Choix principal --</option>
-              {pupitresList
-                .filter(pup => pup !== (formData.voeuxInstruments || [])[1] && pup !== (formData.voeuxInstruments || [])[2])
-                .map(pup => (
-                  <option key={`v1-${pup}`} value={pup}>{pup}</option>
-                ))}
-            </select>
-          </div>
-
-          {/* Vœu 2 (Secondaire) */}
-          <div className="flex flex-col gap-1">
-            <span className="text-[9px] font-black uppercase text-cordel-master-dark opacity-80 flex items-center gap-1">
-              🥈 Vœu 2 (Secondaire)
-            </span>
-            <select
-              value={(formData.voeuxInstruments || [])[1] || formData.voeuSecondaire || ''}
-              onChange={(e) => {
-                const val = e.target.value;
-                setFormData(prev => {
-                  const updated = [...(prev.voeuxInstruments || [])];
-                  updated[1] = val;
-                  return {
-                    ...prev,
-                    voeuxInstruments: updated,
-                    voeuSecondaire: val
-                  };
-                });
-              }}
-              disabled={saving}
-              className="theme-input w-full text-xs font-semibold bg-white"
-            >
-              <option value="">-- Optionnel --</option>
-              {pupitresList
-                .filter(pup => pup !== (formData.voeuxInstruments || [])[0] && pup !== (formData.voeuxInstruments || [])[2])
-                .map(pup => (
-                  <option key={`v2-${pup}`} value={pup}>{pup}</option>
-                ))}
-            </select>
-          </div>
-
-          {/* Vœu 3 (Tertiaire) */}
-          <div className="flex flex-col gap-1">
-            <span className="text-[9px] font-black uppercase text-cordel-master-dark opacity-80 flex items-center gap-1">
-              🥉 Vœu 3 (Tertiaire)
-            </span>
-            <select
-              value={(formData.voeuxInstruments || [])[2] || formData.voeuTertiaire || ''}
-              onChange={(e) => {
-                const val = e.target.value;
-                setFormData(prev => {
-                  const updated = [...(prev.voeuxInstruments || [])];
-                  updated[2] = val;
-                  return {
-                    ...prev,
-                    voeuxInstruments: updated,
-                    voeuTertiaire: val
-                  };
-                });
-              }}
-              disabled={saving}
-              className="theme-input w-full text-xs font-semibold bg-white"
-            >
-              <option value="">-- Optionnel --</option>
-              {pupitresList
-                .filter(pup => pup !== (formData.voeuxInstruments || [])[0] && pup !== (formData.voeuxInstruments || [])[1])
-                .map(pup => (
-                  <option key={`v3-${pup}`} value={pup}>{pup}</option>
-                ))}
-            </select>
-          </div>
-        </div>
-      </div>
+      {/* Section Souhaits d'instruments & Évolution Saison N+1 (basée sur hasValidatedPercussion) */}
+      <ProfileInstrumentWishesSection
+        formData={formData}
+        setFormData={setFormData}
+        pupitresList={pupitresList}
+        hasDanceSection={hasDanceSection}
+        saving={saving}
+        t={t}
+      />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTerminologyContext } from '../TerminologyContext';
 
 /**
  * Grille des interrupteurs rapides d'options & modules actifs d'un événement
@@ -10,9 +11,10 @@ export default function EventQuickTogglesGrid({
   saving = false,
   tr
 }) {
+  const { hasDanceSection } = useTerminologyContext();
   const buttons = [
     { field: 'includesPercussion', active: formData.includesPercussion !== false, icon: '🥁', label: tr('agenda.togglePercussion'), activeClass: 'bg-amber-100 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border-amber-500 shadow-xs' },
-    { field: 'includesDance', active: formData.includesDance !== false, icon: '💃', label: tr('agenda.toggleDance'), activeClass: 'bg-pink-100 dark:bg-pink-950/40 text-pink-900 dark:text-pink-200 border-pink-500 shadow-xs' },
+    ...(hasDanceSection ? [{ field: 'includesDance', active: formData.includesDance !== false, icon: '💃', label: tr('agenda.toggleDance'), activeClass: 'bg-pink-100 dark:bg-pink-950/40 text-pink-900 dark:text-pink-200 border-pink-500 shadow-xs' }] : []),
     { field: 'enableCarpool', active: formData.enableCarpool !== false, icon: '🚗', label: tr('agenda.toggleCarpool'), activeClass: 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border-emerald-500 shadow-xs' },
     { field: 'isPublic', active: Boolean(formData.isPublic), icon: '🌍', label: tr('agenda.togglePublic'), activeClass: 'bg-sky-100 dark:bg-sky-950/40 text-sky-900 dark:text-sky-200 border-sky-500 shadow-xs' },
     { field: 'enableInscriptions', active: formData.enableInscriptions !== false, icon: '📝', label: tr('agenda.toggleRsvp'), activeClass: 'bg-blue-100 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 border-blue-500 shadow-xs' },

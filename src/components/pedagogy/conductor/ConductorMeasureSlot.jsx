@@ -76,7 +76,10 @@ export default function ConductorMeasureSlot({
       className={`relative flex flex-col justify-between w-20 sm:w-22 h-20 p-1.5 rounded-lg transition-all shrink-0 cursor-pointer text-left select-none ${borderClass} ${
         isCurrentPlayhead ? 'ring-2 ring-amber-500' : ''
       }`}
-      title={`Mesure ${measure} : ${assignedSignal ? assignedSignal.name : 'Cliquer pour choisir le signal'}`}
+      title={t('pedagogyUi.conductorMeasureTooltip', {
+        measure,
+        signal: assignedSignal ? assignedSignal.name : t('pedagogyUi.clickToPickSignal')
+      })}
     >
       {badge}
 

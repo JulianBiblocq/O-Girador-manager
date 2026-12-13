@@ -19,11 +19,6 @@ export default function OnboardingVisibilityBlock({
   missingFields = new Set(),
   t
 }) {
-  const translate = (key, fallback) => {
-    const val = t(key);
-    return val === key ? fallback : val;
-  };
-
   const isPhoneMissing = missingFields.has('telephone');
   const isAddressMissing = missingFields.has('adresse');
   const isBirthdateMissing = missingFields.has('dateNaissance');
@@ -46,12 +41,12 @@ export default function OnboardingVisibilityBlock({
             <XiloEye size={20} />
           </span>
           <h3 className="font-heading font-bold text-sm uppercase tracking-wider text-cordel-wood">
-            Visibilité & Partage (Trombinoscope)
+            {t('onboardingUi.visibilityBlockTitle')}
           </h3>
         </div>
         <p className="text-[11px] text-amber-800 dark:text-amber-300 font-bold italic flex items-center gap-1.5 mt-0.5 bg-amber-50 dark:bg-amber-950/40 p-2 rounded border border-amber-200/50">
           <XiloInfo size={14} className="shrink-0 text-amber-600" />
-          <span>"C'est toi qui décides, tu peux changer d'avis plus tard."</span>
+          <span>{t('onboardingUi.visibilityBlockQuote')}</span>
         </p>
       </div>
 
@@ -60,13 +55,13 @@ export default function OnboardingVisibilityBlock({
         <div id="field-telephone" className={`flex flex-col gap-2 p-2.5 rounded border ${isPhoneMissing ? 'bg-red-50/80 border-2 border-red-500' : 'bg-white/50 dark:bg-black/20 border-cordel-master-dark/10'}`}>
           <div className="flex flex-col gap-1 text-left">
             <label className="text-[10px] uppercase font-bold tracking-wider text-cordel-master-dark">
-              {translate('onboarding.phone', 'Numéro de téléphone')}
+              {t('onboarding.phone')}
               {isFieldRequired('telephone') && <span className="text-red-500 font-bold ml-1">*</span>}
             </label>
             <input
               type="tel"
               name="phone"
-              placeholder="06 12 34 56 78"
+              placeholder={t('onboardingUi.phonePlaceholder')}
               value={formData.phone}
               onChange={handleChange}
               required={isFieldRequired('telephone')}
@@ -75,7 +70,7 @@ export default function OnboardingVisibilityBlock({
             />
             {isPhoneMissing && (
               <span className="text-[10px] text-red-600 font-black mt-0.5">
-                ⚠️ Veuillez renseigner votre numéro de téléphone
+                ⚠️ {t('onboardingUi.phoneRequired')}
               </span>
             )}
           </div>
@@ -85,8 +80,8 @@ export default function OnboardingVisibilityBlock({
             checked={Boolean(formData.afficherTelephone)}
             onChange={(checked) => setFormData(prev => ({ ...prev, afficherTelephone: checked, publierTelephone: checked }))}
             disabled={submitting}
-            label="Afficher mon numéro dans le Trombinoscope"
-            sublabel="Permet aux autres membres de te contacter en cas de besoin"
+            label={t('onboardingUi.showPhoneLabel')}
+            sublabel={t('onboardingUi.showPhoneSublabel')}
           />
         </div>
       )}
@@ -96,12 +91,12 @@ export default function OnboardingVisibilityBlock({
         <div id="field-adresse" className={`flex flex-col gap-2.5 p-2.5 rounded border text-left ${isAddressMissing ? 'bg-red-50/80 border-2 border-red-500' : 'bg-white/50 dark:bg-black/20 border-cordel-master-dark/10'}`}>
           <div className="flex flex-col gap-1">
             <label className="text-[10px] uppercase font-bold tracking-wider text-cordel-master-dark">
-              {translate('onboarding.adresseRue', 'Adresse (Rue & Numéro)')}
+              {t('onboarding.adresseRue')}
               {isFieldRequired('adresse') && <span className="text-red-500 font-bold ml-1">*</span>}
             </label>
             <React.Suspense fallback={
               <div className="text-[10px] font-bold py-2 text-cordel-wood animate-pulse">
-                ⏳ Chargement de l'autoplétion d'adresse...
+                ⏳ {t('onboardingUi.loadingAddressAutocomplete')}
               </div>
             }>
               <AddressAutocomplete
@@ -118,13 +113,13 @@ export default function OnboardingVisibilityBlock({
                 }}
                 required={isFieldRequired('adresse')}
                 disabled={submitting}
-                placeholder="123 Rue de la Roda"
+                placeholder={t('onboardingUi.streetPlaceholder')}
                 className={`theme-input w-full text-xs disabled:opacity-50 ${isAddressMissing ? 'border-2 border-red-500 bg-red-50 text-red-900' : ''}`}
               />
             </React.Suspense>
             {isAddressMissing && (
               <span className="text-[10px] text-red-600 font-black mt-0.5">
-                ⚠️ Veuillez renseigner votre adresse
+                ⚠️ {t('onboardingUi.addressRequired')}
               </span>
             )}
           </div>
@@ -132,12 +127,12 @@ export default function OnboardingVisibilityBlock({
           <div className="grid grid-cols-3 gap-2">
             <div className="flex flex-col gap-1 col-span-1">
               <label className="text-[10px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                {translate('onboarding.adresseCP', 'Code Postal')}
+                {t('onboarding.adresseCP')}
               </label>
               <input
                 type="text"
                 name="adresseCP"
-                placeholder="75000"
+                placeholder={t('onboardingUi.zipPlaceholder')}
                 value={formData.adresseCP}
                 onChange={handleChange}
                 required={isFieldRequired('adresse')}
@@ -147,12 +142,12 @@ export default function OnboardingVisibilityBlock({
             </div>
             <div className="flex flex-col gap-1 col-span-2">
               <label className="text-[10px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                {translate('onboarding.adresseVille', 'Ville')}
+                {t('onboarding.adresseVille')}
               </label>
               <input
                 type="text"
                 name="adresseVille"
-                placeholder="Paris"
+                placeholder={t('onboardingUi.cityPlaceholder')}
                 value={formData.adresseVille}
                 onChange={handleChange}
                 required={isFieldRequired('adresse')}
@@ -167,8 +162,8 @@ export default function OnboardingVisibilityBlock({
             checked={isCityOnlyVisible}
             onChange={handleCityToggle}
             disabled={submitting}
-            label="Afficher la ville dans le Trombinoscope"
-            sublabel="Seule ta ville sera visible sur la carte/annuaire, ton adresse exacte reste confidentielle"
+            label={t('onboardingUi.showCityLabel')}
+            sublabel={t('onboardingUi.showCitySublabel')}
           />
         </div>
       )}
@@ -178,7 +173,7 @@ export default function OnboardingVisibilityBlock({
         <div id="field-dateNaissance" className={`flex flex-col gap-2 p-2.5 rounded border text-left ${isBirthdateMissing ? 'bg-red-50/80 border-2 border-red-500' : 'bg-white/50 dark:bg-black/20 border-cordel-master-dark/10'}`}>
           <div className="flex flex-col gap-1">
             <label className="text-[10px] uppercase font-bold tracking-wider text-cordel-master-dark">
-              {translate('onboarding.birthdate', 'Date de naissance')}
+              {t('onboarding.birthdate')}
               {isFieldRequired('dateNaissance') && <span className="text-red-500 font-bold ml-1">*</span>}
             </label>
             <input
@@ -192,7 +187,7 @@ export default function OnboardingVisibilityBlock({
             />
             {isBirthdateMissing && (
               <span className="text-[10px] text-red-600 font-black mt-0.5">
-                ⚠️ Veuillez renseigner votre date de naissance
+                ⚠️ {t('onboardingUi.birthdateRequired')}
               </span>
             )}
           </div>
@@ -202,8 +197,8 @@ export default function OnboardingVisibilityBlock({
             checked={Boolean(formData.afficherDateNaissance)}
             onChange={(checked) => setFormData(prev => ({ ...prev, afficherDateNaissance: checked, publierDateNaissance: checked }))}
             disabled={submitting}
-            label="Afficher mon anniversaire dans le Trombinoscope"
-            sublabel="🔒 Note : Seuls le jour et le mois seront notés, ton année de naissance ne sera jamais affichée !"
+            label={t('onboardingUi.showBirthdayLabel')}
+            sublabel={t('onboardingUi.showBirthdaySublabel')}
           />
         </div>
       )}

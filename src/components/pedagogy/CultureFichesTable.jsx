@@ -1,55 +1,19 @@
 import React, { useState, useMemo } from 'react';
 import CordelCard from '../CordelCard';
 import { useTranslation } from '../LanguageContext';
+import {
+  matchesCultureTheme,
+  getThemeBadgeLabel,
+  extractCustomCultureThemes
+} from './cultureFichesTableUtils';
 
 /**
- * Prédicat tolérant de détection du thème d'une fiche culturelle.
- * Recherche insensible à la casse dans theme, categorieFiche, nacao, selo, titre, description.
- */
-function matchesCultureTheme(fiche, filterId) {
-  if (!filterId || filterId === 'all') return true;
-
-  const corpus = `${fiche.theme || ''} ${fiche.themeCulture || ''} ${fiche.categorieFiche || ''} ${fiche.nacao || ''} ${fiche.selo || ''} ${fiche.titre || ''} ${fiche.description || ''}`.toLowerCase();
-
-  switch (filterId) {
-    case 'orixas':
-      return corpus.includes('orix') || corpus.includes('spirit') || corpus.includes('candombl') || corpus.includes('divin') || corpus.includes('entité');
-    case 'musique':
-      return corpus.includes('musique') || corpus.includes('música') || corpus.includes('naç') || corpus.includes('nacao') || corpus.includes('baque') || corpus.includes('rythme') || corpus.includes('toada');
-    case 'histoire':
-      return corpus.includes('histoire') || corpus.includes('história') || corpus.includes('cortège') || corpus.includes('cortejo') || corpus.includes('origine') || corpus.includes('roi') || corpus.includes('reine') || corpus.includes('dame');
-    case 'cuisine':
-      return corpus.includes('cuisin') || corpus.includes('recette') || corpus.includes('gastronom') || corpus.includes('plat') || corpus.includes('aliment');
-    case 'territoire':
-      return corpus.includes('territoire') || corpus.includes('territór') || corpus.includes('nordeste') || corpus.includes('recife') || corpus.includes('olinda') || corpus.includes('pernambuco') || corpus.includes('géograph');
-    case 'cour_royale':
-      return corpus.includes('cour royale') || corpus.includes('corte real') || corpus.includes('roi') || corpus.includes('reine') || corpus.includes('rainha') || corpus.includes('rei') || corpus.includes('dama');
-    default:
-      return corpus.includes(filterId.toLowerCase());
-  }
-}
-
-/**
- * Traduit ou normalise le libellé d'un thème culturel affiché dans le badge tampon.
- */
-function getThemeBadgeLabel(rawTheme, t) {
-  if (!rawTheme) return t ? t('documents.catHistoireCortege') : 'Histoire & Cortège';
-  const lower = rawTheme.toLowerCase();
-  if (lower.includes('orix') || lower.includes('spirit') || lower.includes('candombl')) return t('documents.catOrixasSpiritualite');
-  if (lower.includes('musique') || lower.includes('música') || lower.includes('naç') || lower.includes('nacao') || lower.includes('baque') || lower.includes('toada')) return t('documents.catMusiqueNacoes');
-  if (lower.includes('cour royale') || lower.includes('corte real') || lower.includes('roi') || lower.includes('reine') || lower.includes('rainha')) return t('documents.catCourRoyale');
-  if (lower.includes('histoire') || lower.includes('história') || lower.includes('cortège') || lower.includes('cortejo')) return t('documents.catHistoireCortege');
-  if (lower.includes('cuisin') || lower.includes('recette') || lower.includes('gastronom')) return t('documents.catCuisineRecettes');
-  if (lower.includes('territoire') || lower.includes('territór') || lower.includes('geograph')) return t('documents.catTerritoire');
-  return rawTheme;
-}
-
-/**
- * Tableau B du Pôle Pédagogie : Fiches Culture & Histoire avec barre de filtres thématiques
+ * Tableau B du Pôle Pédagogie : Fiches Culture & Histoire avec barre de filtres thématiques.
  * Options par défaut : Tous, Orixás & Spiritualité, Musique & Nações, Histoire & Cortège, Cuisine & Recettes
  * + Détection dynamique de tout nouveau thème personnalisé.
  */
-export default function CultureFichesTable({  fiches = [],
+export default function CultureFichesTable({
+  fiches = [],
   canWrite = false,
   onSelectDoc,
   onEditDoc,
@@ -59,26 +23,7 @@ export default function CultureFichesTable({  fiches = [],
   const [selectedTheme, setSelectedTheme] = useState('all');
 
   // Extraction dynamique des thèmes personnalisés présents dans les fiches
-  const customThemes = useMemo(() => {
-    const defaultKeywords = ['orix', 'spirit', 'musique', 'naç', 'nacao', 'baque', 'histoir', 'cortège', 'cortejo', 'cuisin', 'recette', 'territoire', 'territór', 'cour royale', 'corte real'];
-    const customSet = new Set();
-
-    fiches.forEach((f) => {
-      const candidates = [f.theme, f.themeCulture, f.categorieFiche, f.selo];
-      candidates.forEach((val) => {
-        if (typeof val === 'string' && val.trim().length > 2) {
-          const clean = val.trim();
-          const lower = clean.toLowerCase();
-          const isCovered = defaultKeywords.some(kw => lower.includes(kw));
-          if (!isCovered) {
-            customSet.add(clean);
-          }
-        }
-      });
-    });
-
-    return Array.from(customSet);
-  }, [fiches]);
+  const customThemes = useMemo(() => extractCustomCultureThemes(fiches), [fiches]);
 
   // Fiches filtrées selon le thème sélectionné
   const filteredFiches = useMemo(() => {
@@ -195,7 +140,7 @@ export default function CultureFichesTable({  fiches = [],
             </thead>
             <tbody className="divide-y divide-cordel-master-dark/10 font-semibold">
               {filteredFiches.map((fiche) => {
-                const theme = fiche.themeCulture || fiche.categorieFiche || fiche.theme || "Histoire & Culture";
+                const theme = fiche.themeCulture || fiche.categorieFiche || fiche.theme || '';
 
                 return (
                   <tr key={fiche.id} className="hover:bg-cordel-bg/40 transition-colors">

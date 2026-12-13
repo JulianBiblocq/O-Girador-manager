@@ -12,6 +12,10 @@ import CordelAccordion, { CordelAccordionGroup } from '../CordelAccordion';
 import { useTranslation } from '../LanguageContext';
 import { canUserRescueMemberTarget } from '../../services/memberAccessService';
 import { isMemberArchived } from '../../utils/memberUtils';
+import { hasAssociationDanceSection, getUniverseDefaultInstruments } from '../../utils/associationSectionsHelper';
+import { canEditMemberSystemRole } from '../../utils/memberLifecycleAccessUtils';
+import SystemUserHeaderBadges from './SystemUserHeaderBadges';
+import PendingMemberOneClickApproval from './PendingMemberOneClickApproval';
 
 /**
  * Composant SystemUserList
@@ -53,6 +57,7 @@ export default function SystemUserList({
   handleDeleteUser
 }) {
   const { t } = useTranslation();
+  const hasDanceSection = hasAssociationDanceSection(associationSettings);
   const [modalUser, setModalUser] = useState(null);
   const [rescueUser, setRescueUser] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -67,32 +72,21 @@ export default function SystemUserList({
   const pupitresList = useMemo(() => {
     const base = (Array.isArray(instrumentsDisponibles) && instrumentsDisponibles.length > 0)
       ? instrumentsDisponibles
-      : ["Alfaia", "Caixa", "Tarol", "Gonguê", "Agbê", "Mineiro", "Chant"];
+      : getUniverseDefaultInstruments(associationSettings?.universeId);
     return computePupitresList(base, linkedInstruments);
-  }, [instrumentsDisponibles, linkedInstruments]);
+  }, [instrumentsDisponibles, linkedInstruments, associationSettings?.universeId]);
 
   const handleSaveFromModal = async (userId, payload) => {
-    if (handleSaveFullModalProfile) {
-      await handleSaveFullModalProfile(userId, payload);
-    }
+    await handleSaveFullModalProfile?.(userId, payload);
     setModalUser(null);
   };
 
   const toggleAll = (expand) => {
-    if (expand) {
-      const allIds = {};
-      usersList.forEach(u => allIds[u.id] = true);
-      setExpandedUsers(allIds);
-    } else {
-      setExpandedUsers({});
-    }
+    setExpandedUsers(expand ? Object.fromEntries(usersList.map((u) => [u.id, true])) : {});
   };
 
   const toggleUser = (userId, expand) => {
-    setExpandedUsers(prev => ({
-      ...prev,
-      [userId]: expand
-    }));
+    setExpandedUsers((prev) => ({ ...prev, [userId]: expand }));
   };
 
   const filteredUsers = usersList.filter(user => {
@@ -151,7 +145,7 @@ export default function SystemUserList({
           };
 
           const isArchived = isMemberArchived(userItem);
-          const isNewMember = userItem.isNew === true;
+          const isNewMember = userItem.isNew === true || userItem.status === 'pending' || userItem.statutActuel === 'pending';
 
           const isQuotaReached = (app) => {
             if (quotas[app] === undefined || quotas[app] === null) return false;
@@ -198,52 +192,24 @@ export default function SystemUserList({
                   </span>
                   {isNewMember && (
                     <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-amber-500 text-white border border-encre-noire animate-pulse shadow-xs">
-                      🆕 Nouveau
+                      🆕 {t('adminMembersUi.newMemberBadge')}
                     </span>
                   )}
                   {isArchived && (
                     <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-red-600 text-white border border-encre-noire shadow-xs">
-                      Archivé
+                      {t('adminMembersUi.archivedBadge')}
                     </span>
                   )}
                 </div>
                 <span className="text-[9px] font-bold text-cordel-master-dark opacity-60 leading-none break-all mt-1">
                   {userItem.email}
                 </span>
-                <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-                  {(userItem.instrument || userItem.instrumentPrincipal) && (
-                    <span className="theme-stamp-badge theme-stamp-badge-wood text-[8px] px-1.5 py-0.2 normal-case tracking-normal">
-                      🥁 {userItem.instrument || userItem.instrumentPrincipal}
-                    </span>
-                  )}
-                  {/* Badges discrets pour chaque vœu formulé par l'adhérent */}
-                  {(() => {
-                    const wishes = [
-                      userItem.voeuPrincipal || (Array.isArray(userItem.voeuxInstruments) ? (typeof userItem.voeuxInstruments[0] === 'string' ? userItem.voeuxInstruments[0] : userItem.voeuxInstruments[0]?.instrument) : null),
-                      userItem.voeuSecondaire || (Array.isArray(userItem.voeuxInstruments) ? (typeof userItem.voeuxInstruments[1] === 'string' ? userItem.voeuxInstruments[1] : userItem.voeuxInstruments[1]?.instrument) : null),
-                      userItem.voeuTertiaire || (Array.isArray(userItem.voeuxInstruments) ? (typeof userItem.voeuxInstruments[2] === 'string' ? userItem.voeuxInstruments[2] : userItem.voeuxInstruments[2]?.instrument) : null)
-                    ].filter(Boolean);
-
-                    // Afficher les vœux si le membre n'a pas encore d'instrument attribué ou s'il s'agit d'un nouveau membre
-                    if (wishes.length > 0 && (!userItem.instrument && !userItem.instrumentPrincipal || isNewMember)) {
-                      return wishes.map((wish, idx) => (
-                        <span
-                          key={idx}
-                          className="text-[8px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-400/40"
-                          title={`Vœu ${idx + 1} de l'adhérent`}
-                        >
-                          Vœu {idx + 1} : {wish}
-                        </span>
-                      ));
-                    }
-                    return null;
-                  })()}
-                  {(userItem.pratiqueDanse === true || (userItem.niveauDanse && userItem.niveauDanse !== 'aucun')) && (
-                    <span className="theme-stamp-badge theme-stamp-badge-wood text-[8px] px-1.5 py-0.2 normal-case tracking-normal">
-                      💃 Danse {userItem.niveauDanse && userItem.niveauDanse !== 'aucun' ? `(${userItem.niveauDanse})` : ''}
-                    </span>
-                  )}
-                </div>
+                <SystemUserHeaderBadges
+                  userItem={userItem}
+                  associationSettings={associationSettings}
+                  hasDanceSection={hasDanceSection}
+                  isNewMember={isNewMember}
+                />
               </div>
             </div>
           );
@@ -254,7 +220,7 @@ export default function SystemUserList({
               title={userTitleContent}
               isOpen={isUserExpanded}
               onToggle={(isOpen) => toggleUser(userItem.id, isOpen)}
-              badge={hasChanged ? "Modifié" : null}
+              badge={hasChanged ? t('adminMembersUi.modifiedBadge') : null}
               className={`${isNewMember ? 'border-amber-600 shadow-[3px_3px_0px_0px_#c05621]' : 'shadow-[3px_3px_0px_0px_#181716] border-encre-noire'}`}
             >
               <div className="flex flex-col gap-3 relative text-left select-none">
@@ -262,7 +228,7 @@ export default function SystemUserList({
 
               {/* Actions panel */}
               <div className="flex flex-wrap justify-between items-center gap-2 pt-1">
-                <span className="text-[10px] font-black uppercase text-cordel-wood">Actions & Validation</span>
+                <span className="text-[10px] font-black uppercase text-cordel-wood">{t('adminMembersUi.actionsValidationHeading')}</span>
                 
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {/* Bouton d'édition du profil complet par l'administrateur */}
@@ -270,33 +236,31 @@ export default function SystemUserList({
                     type="button"
                     onClick={() => setModalUser(userItem)}
                     className="text-[9px] font-black uppercase bg-cordel-bg hover:bg-neutral-200 text-encre-noire border border-encre-noire px-2.5 py-1 rounded shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer flex items-center gap-1"
-                    title="Ouvrir la fiche complète et éditer tous les champs du profil"
+                    title={t('adminMembersUi.openFullProfileTooltip')}
                   >
-                    ✏️ Profil complet
+                    ✏️ {t('adminMembersUi.fullProfileBtn')}
                   </button>
                   {canUserRescueMemberTarget(currentUserProfile, userItem, permissionsMatrice, effectiveCallerTags) && Boolean(userItem.email) && (
                     <button
                       type="button"
                       onClick={() => setRescueUser(userItem)}
                       className="text-[9px] font-black bg-[var(--cordel-paper,#fef3c7)] hover:bg-[var(--color-cordel-ocre,#c05621)] text-encre-noire hover:text-white border border-encre-noire px-2 py-1 rounded shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer"
-                      title={t('accessRescue.btnTooltip') || 'Accès / Mot de passe'}
-                      aria-label={t('accessRescue.btnTooltip') || 'Accès / Mot de passe'}
+                      title={t('accessRescue.btnTooltip')}
+                      aria-label={t('accessRescue.btnTooltip')}
                     >
                       🔑
                     </button>
                   )}
 
-                  {/* Bouton de validation pour les nouveaux membres (vert sémantique) */}
+                  {/* Validation 1 clic Bureau / Mestre avec pupitre déclaré */}
                   {isNewMember && handleValidateNewMember && (
-                    <button
-                      type="button"
-                      onClick={() => handleValidateNewMember(userItem.id)}
-                      disabled={savingId === userItem.id}
-                      className="text-[9px] font-black uppercase bg-[var(--color-cordel-vert)] hover:bg-[var(--color-cordel-vert)]/90 text-white border border-encre-noire px-2.5 py-1 rounded shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer animate-pulse"
-                      title="Valider l'inscription de ce nouveau membre"
-                    >
-                      {savingId === userItem.id ? "..." : "✅ Valider l'inscription"}
-                    </button>
+                    <PendingMemberOneClickApproval
+                      member={userItem}
+                      pupitresList={pupitresList}
+                      associationSettings={associationSettings}
+                      saving={savingId === userItem.id}
+                      onApprove={handleValidateNewMember}
+                    />
                   )}
 
                   {isArchived ? (
@@ -306,7 +270,7 @@ export default function SystemUserList({
                       disabled={savingId === userItem.id}
                       className="text-[9px] font-black uppercase bg-[var(--color-cordel-vert)]/10 hover:bg-[var(--color-cordel-vert)] text-[var(--color-cordel-vert)] hover:text-white border border-[#2d6a4f]/40 px-2.5 py-1 rounded shadow-xs active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer transition-colors"
                     >
-                      Désarchiver
+                      {t('lot2.secretariatUi.btnUnarchive')}
                     </button>
                   ) : (
                     <>
@@ -315,9 +279,9 @@ export default function SystemUserList({
                         onClick={() => handleToggleArchive(userItem.id, false)}
                         disabled={savingId === userItem.id}
                         className="text-[9px] font-black uppercase bg-[var(--theme-primary)]/10 hover:bg-[var(--theme-primary)] text-[var(--theme-primary)] hover:text-white border border-[var(--theme-primary)]/40 px-2 py-1 rounded shadow-xs active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer transition-colors"
-                        title="Masquer le membre de l'annuaire actif"
+                        title={t('adminMembersUi.archiveMemberTooltip')}
                       >
-                        Archiver
+                        {t('lot2.secretariatUi.btnArchive')}
                       </button>
                       {hasChanged && (
                         <button
@@ -326,7 +290,7 @@ export default function SystemUserList({
                           disabled={savingId === userItem.id}
                           className="text-[9px] font-black uppercase bg-amber-500 hover:bg-amber-600 border border-encre-noire text-white px-2.5 py-1 rounded shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer animate-pulse"
                         >
-                          {savingId === userItem.id ? "..." : "Enregistrer"}
+                          {savingId === userItem.id ? '...' : t('common.save')}
                         </button>
                       )}
                     </>
@@ -338,9 +302,9 @@ export default function SystemUserList({
                       onClick={() => handleDeleteUser(userItem.id, `${userItem.prenom || ''} ${userItem.nom || ''}`.trim())}
                       disabled={savingId === userItem.id}
                       className="text-[9px] font-black uppercase bg-red-700 hover:bg-red-800 border border-encre-noire text-white px-2 py-1 rounded shadow-[1px_1px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer"
-                      title="Supprimer définitivement la fiche de ce membre"
+                      title={t('adminMembersUi.deleteMemberTooltip')}
                     >
-                      🗑️ Supprimer
+                      🗑️ {t('adminMembersUi.deleteBtn')}
                     </button>
                   )}
                 </div>
@@ -348,26 +312,26 @@ export default function SystemUserList({
 
               {/* Role dropdown and Levels */}
               {!isArchived && (
-                <div className="grid grid-cols-3 gap-2 border-t border-dashed border-cordel-master-dark/10 pt-3">
+                <div className={`grid ${hasDanceSection ? 'grid-cols-3' : 'grid-cols-2'} gap-2 border-t border-dashed border-cordel-master-dark/10 pt-3`}>
                   <div className="flex flex-col gap-0.5">
                     <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                      Attribuer un rôle
+                      {t('adminMembersUi.assignRoleLabel')}
                     </label>
                     <select
                       value={normalizedActiveRole}
                       onChange={(e) => handleRoleChange(userItem.id, e.target.value)}
-                      disabled={savingId === userItem.id}
-                      className="theme-input text-[10px] font-bold py-1 px-1.5 bg-cordel-bg-light"
+                      disabled={savingId === userItem.id || !canEditMemberSystemRole(currentUserProfile, userItem)}
+                      className="theme-input text-[10px] font-bold py-1 px-1.5 bg-cordel-bg-light disabled:opacity-50"
                     >
-                      <option value="membre">Membre</option>
-                      <option value="admin">Admin</option>
-                      <option value="mestre">Mestre (Super-Admin)</option>
+                      <option value="membre">{t('trombiUi.memberFallback')}</option>
+                      <option value="admin">{t('adminMembersUi.roleAdminShort')}</option>
+                      <option value="mestre">{t('adminMembersUi.roleMestreSuperAdmin')}</option>
                     </select>
                   </div>
 
                   <div className="flex flex-col gap-0.5">
                     <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                      Niveau Musique
+                      {t('systemAdmin.musicLevel')}
                     </label>
                     <select
                       value={activeLevel}
@@ -375,16 +339,17 @@ export default function SystemUserList({
                       disabled={savingId === userItem.id}
                       className="theme-input text-[10px] font-bold py-1 px-1.5 bg-cordel-bg-light"
                     >
-                      <option value="aucun">Aucun</option>
+                      <option value="aucun">{t('profileUi.noneLabel')}</option>
                       {customCategories.map(cat => (
                         <option key={cat} value={cat}>{cat}</option>
                       ))}
                     </select>
                   </div>
 
+                  {hasDanceSection && (
                   <div className="flex flex-col gap-0.5">
                     <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                      Niveau Danse
+                      {t('systemAdmin.danceLevel')}
                     </label>
                     <select
                       value={activeDanceLevel}
@@ -392,12 +357,13 @@ export default function SystemUserList({
                       disabled={savingId === userItem.id}
                       className="theme-input text-[10px] font-bold py-1 px-1.5 bg-cordel-bg-light"
                     >
-                      <option value="aucun">Aucun</option>
+                      <option value="aucun">{t('profileUi.noneLabel')}</option>
                       {customCategories.map(cat => (
                         <option key={cat} value={cat}>{cat}</option>
                       ))}
                     </select>
                   </div>
+                  )}
                 </div>
               )}
 
@@ -406,11 +372,11 @@ export default function SystemUserList({
                 <div className="flex flex-col gap-2 border-t border-dashed border-cordel-master-dark/10 pt-3 text-left">
                   <div className="flex items-center justify-between">
                     <span className="text-[9px] font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1">
-                      🥁 Pupitres & Orientation
+                      🥁 {t('adminMembersUi.pupitresOrientationHeading')}
                     </span>
-                    {(userItem.pratiqueDanse === true || (userItem.niveauDanse && userItem.niveauDanse !== 'aucun')) && (
+                    {hasDanceSection && (userItem.pratiqueDanse === true || (userItem.niveauDanse && userItem.niveauDanse !== 'aucun')) && (
                       <span className="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">
-                        💃 Pratique la danse ({userItem.niveauDanse || 'Inscrit'})
+                        💃 {t('adminMembersUi.practicesDanceBadge', { level: userItem.niveauDanse || t('adminMembersUi.enrolledFallback') })}
                       </span>
                     )}
                   </div>
@@ -419,7 +385,7 @@ export default function SystemUserList({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div className="flex flex-col gap-0.5">
                       <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                        Pupitre Principal (Attribué)
+                        {t('adminMembersUi.assignedPrimaryPupitreLabel')}
                       </label>
                       <select
                         value={userDraft.instrument !== undefined ? userDraft.instrument : (userItem.instrument || userItem.instrumentPrincipal || '')}
@@ -427,7 +393,7 @@ export default function SystemUserList({
                         disabled={savingId === userItem.id}
                         className="theme-input text-[10px] font-bold py-1 px-1.5 bg-cordel-bg-light"
                       >
-                        <option value="">-- Non attribué --</option>
+                        <option value="">{t('adminMembersUi.unassignedOption')}</option>
                         {(userItem.instrument || userItem.instrumentPrincipal) && !pupitresList.includes(userItem.instrument || userItem.instrumentPrincipal) && (
                           <option value={userItem.instrument || userItem.instrumentPrincipal}>
                             {userItem.instrument || userItem.instrumentPrincipal}
@@ -441,7 +407,7 @@ export default function SystemUserList({
 
                     <div className="flex flex-col gap-0.5">
                       <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                        Pupitre Secondaire
+                        {t('userProfile.pupitreSecondaire')}
                       </label>
                       <select
                         value={userDraft.instrumentSecondaire !== undefined ? userDraft.instrumentSecondaire : (userItem.instrumentSecondaire || '')}
@@ -449,7 +415,7 @@ export default function SystemUserList({
                         disabled={savingId === userItem.id}
                         className="theme-input text-[10px] font-bold py-1 px-1.5 bg-cordel-bg-light"
                       >
-                        <option value="">-- Aucun --</option>
+                        <option value="">{t('adminMembersUi.noneOptionDashes')}</option>
                         {userItem.instrumentSecondaire && !pupitresList.includes(userItem.instrumentSecondaire) && (
                           <option value={userItem.instrumentSecondaire}>{userItem.instrumentSecondaire}</option>
                         )}
@@ -463,34 +429,34 @@ export default function SystemUserList({
                   {/* Vœux et intentions formulés par le membre */}
                   <div className="p-2 rounded bg-cordel-bg-light/60 border border-cordel-master-dark/15 flex flex-col gap-1.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-1 text-[9px] font-bold">
-                      <span className="text-cordel-master-dark uppercase opacity-75">Vœux d'orientation :</span>
+                      <span className="text-cordel-master-dark uppercase opacity-75">{t('adminMembersUi.orientationWishesHeading')}</span>
                       {userItem.souhaiteChangerInstrument && (
                         <span className="text-[8px] font-bold text-amber-800 bg-amber-200/60 px-1.5 py-0.2 rounded">
-                          🔄 Souhaite changer d'instrument
+                          🔄 {t('adminMembersUi.wantsInstrumentChangeBadge')}
                         </span>
                       )}
                       {userItem.accordRenfortAncienInstrument && (
                         <span className="text-[8px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded">
-                          🤝 Renfort ancien instrument OK
+                          🤝 {t('adminMembersUi.oldInstrumentBackupOkBadge')}
                         </span>
                       )}
                     </div>
 
                     <div className="grid grid-cols-3 gap-1.5 text-[9px]">
                       <div className="bg-white/80 dark:bg-black/20 p-1 rounded border border-cordel-master-dark/10">
-                        <span className="block text-[7px] uppercase opacity-60 font-bold">Vœu 1</span>
+                        <span className="block text-[7px] uppercase opacity-60 font-bold">{t('userProfile.voeu1')}</span>
                         <span className="font-black text-cordel-wood truncate block">
                           {userItem.voeuPrincipal || userItem.voeuxInstruments?.[0] || '—'}
                         </span>
                       </div>
                       <div className="bg-white/80 dark:bg-black/20 p-1 rounded border border-cordel-master-dark/10">
-                        <span className="block text-[7px] uppercase opacity-60 font-bold">Vœu 2</span>
+                        <span className="block text-[7px] uppercase opacity-60 font-bold">{t('userProfile.voeu2')}</span>
                         <span className="font-bold text-cordel-master-dark truncate block">
                           {userItem.voeuSecondaire || userItem.voeuxInstruments?.[1] || '—'}
                         </span>
                       </div>
                       <div className="bg-white/80 dark:bg-black/20 p-1 rounded border border-cordel-master-dark/10">
-                        <span className="block text-[7px] uppercase opacity-60 font-bold">Vœu 3</span>
+                        <span className="block text-[7px] uppercase opacity-60 font-bold">{t('userProfile.voeu3')}</span>
                         <span className="font-bold text-cordel-master-dark truncate block">
                           {userItem.voeuTertiaire || userItem.voeuxInstruments?.[2] || '—'}
                         </span>
@@ -500,7 +466,7 @@ export default function SystemUserList({
                     {/* Instruments joués déclarés */}
                     {Array.isArray(userItem.instrumentsJoues) && userItem.instrumentsJoues.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-dashed border-cordel-master-dark/10">
-                        <span className="text-[8px] font-bold uppercase opacity-60">Pratique déclarée :</span>
+                        <span className="text-[8px] font-bold uppercase opacity-60">{t('adminMembersUi.declaredPracticeLabel')}</span>
                         {userItem.instrumentsJoues.map((inst) => {
                           const niv = userItem.niveauxParInstrument?.[inst];
                           return (
@@ -537,14 +503,14 @@ export default function SystemUserList({
               {fieldsConfig && !isArchived && (
                 <div className="flex flex-col gap-2 border-t border-dashed border-cordel-master-dark/10 pt-3">
                   <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    Informations rapides de profil
+                    {t('adminMembersUi.quickProfileInfoHeading')}
                   </label>
                   
                   <div className="grid grid-cols-2 gap-2 text-left">
                     {/* Telephone */}
                     {fieldsConfig.telephone?.enabled && (
                       <div className="flex flex-col gap-0.5">
-                        <span className="text-[8px] font-bold text-cordel-wood">Téléphone</span>
+                        <span className="text-[8px] font-bold text-cordel-wood">{t('userProfile.phone')}</span>
                         <input
                           type="text"
                           value={userDraft.telephone !== undefined ? userDraft.telephone : (userItem.telephone || '')}
@@ -558,7 +524,7 @@ export default function SystemUserList({
                     {/* Surnom */}
                     {fieldsConfig.surnom?.enabled && (
                       <div className="flex flex-col gap-0.5">
-                        <span className="text-[8px] font-bold text-cordel-wood">Surnom</span>
+                        <span className="text-[8px] font-bold text-cordel-wood">{t('onboarding.surnom')}</span>
                         <input
                           type="text"
                           value={userDraft.surnom !== undefined ? userDraft.surnom : (userItem.surnom || '')}
@@ -572,11 +538,11 @@ export default function SystemUserList({
                     {/* Adresse */}
                     {fieldsConfig.adresse?.enabled && (
                       <div className="flex flex-col gap-1 col-span-2">
-                        <span className="text-[8px] font-bold text-cordel-wood">Adresse physique (Rue / Code Postal / Ville)</span>
+                        <span className="text-[8px] font-bold text-cordel-wood">{t('adminMembersUi.physicalAddressCompositeLabel')}</span>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                           <input
                             type="text"
-                            placeholder="Rue / Voie"
+                            placeholder={t('adminMembersUi.streetLabel')}
                             value={userDraft.adresseRue !== undefined ? userDraft.adresseRue : (userItem.adresseRue || userItem.adresse || '')}
                             onChange={(e) => handleFieldChange(userItem.id, 'adresseRue', e.target.value)}
                             disabled={savingId === userItem.id}
@@ -584,7 +550,7 @@ export default function SystemUserList({
                           />
                           <input
                             type="text"
-                            placeholder="Code Postal"
+                            placeholder={t('onboarding.adresseCP')}
                             value={userDraft.adresseCP !== undefined ? userDraft.adresseCP : (userItem.adresseCP || '')}
                             onChange={(e) => handleFieldChange(userItem.id, 'adresseCP', e.target.value)}
                             disabled={savingId === userItem.id}
@@ -592,7 +558,7 @@ export default function SystemUserList({
                           />
                           <input
                             type="text"
-                            placeholder="Ville"
+                            placeholder={t('onboarding.adresseVille')}
                             value={userDraft.adresseVille !== undefined ? userDraft.adresseVille : (userItem.adresseVille || '')}
                             onChange={(e) => handleFieldChange(userItem.id, 'adresseVille', e.target.value)}
                             disabled={savingId === userItem.id}
@@ -605,7 +571,7 @@ export default function SystemUserList({
                     {/* Taille Tshirt */}
                     {fieldsConfig.tailleTshirt?.enabled && (
                       <div className="flex flex-col gap-0.5">
-                        <span className="text-[8px] font-bold text-cordel-wood">Taille T-Shirt</span>
+                        <span className="text-[8px] font-bold text-cordel-wood">{t('onboarding.tshirtSize')}</span>
                         <select
                           value={userDraft.tailleTshirt !== undefined ? userDraft.tailleTshirt : (userItem.tailleTshirt || 'M')}
                           onChange={(e) => handleFieldChange(userItem.id, 'tailleTshirt', e.target.value)}
@@ -624,15 +590,15 @@ export default function SystemUserList({
                     {/* Latéralité */}
                     {fieldsConfig.lateralite?.enabled && (
                       <div className="flex flex-col gap-0.5">
-                        <span className="text-[8px] font-bold text-cordel-wood">Latéralité</span>
+                        <span className="text-[8px] font-bold text-cordel-wood">{t('userProfile.lateralite')}</span>
                         <select
                           value={userDraft.lateralite !== undefined ? userDraft.lateralite : (userItem.lateralite || 'droitier')}
                           onChange={(e) => handleFieldChange(userItem.id, 'lateralite', e.target.value)}
                           disabled={savingId === userItem.id}
                           className="theme-input text-[10px] font-bold py-1 px-1.5 bg-cordel-bg-light"
                         >
-                          <option value="droitier">Droitier</option>
-                          <option value="gaucher">Gaucher</option>
+                          <option value="droitier">{t('onboarding.handRight')}</option>
+                          <option value="gaucher">{t('onboarding.handLeft')}</option>
                         </select>
                       </div>
                     )}
@@ -640,7 +606,7 @@ export default function SystemUserList({
                     {/* Date de naissance */}
                     {fieldsConfig.dateNaissance?.enabled && (
                       <div className="flex flex-col gap-0.5">
-                        <span className="text-[8px] font-bold text-cordel-wood">Naissance</span>
+                        <span className="text-[8px] font-bold text-cordel-wood">{t('systemAdmin.birthdateShort')}</span>
                         <input
                           type="date"
                           value={userDraft.dateNaissance !== undefined ? userDraft.dateNaissance : (userItem.dateNaissance || '')}
@@ -663,7 +629,7 @@ export default function SystemUserList({
                           disabled={savingId === userItem.id}
                           className="w-3 h-3 cursor-pointer"
                         />
-                        <span>Droit image</span>
+                        <span>{t('systemAdmin.imageRightsBadge')}</span>
                       </label>
                     )}
 
@@ -676,7 +642,7 @@ export default function SystemUserList({
                           disabled={savingId === userItem.id}
                           className="w-3 h-3 cursor-pointer"
                         />
-                        <span>Aptitude méd.</span>
+                        <span>{t('systemAdmin.medicalAptShort')}</span>
                       </label>
                     )}
                   </div>
@@ -687,7 +653,7 @@ export default function SystemUserList({
               {availableTags.length > 0 && (
                 <div className="flex flex-col gap-1.5 border-t border-dashed border-cordel-master-dark/10 pt-3 text-left">
                   <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    Étiquettes attribuées
+                    {t('systemAdmin.assignedTags')}
                   </label>
                   <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-0.5">
                     {availableTags.map((tag) => {
@@ -717,7 +683,7 @@ export default function SystemUserList({
               {(userItem.droitImage === true || userItem.aptitudeMedicale === true) && (
                 <div className="flex flex-wrap gap-2 border-t border-dashed border-cordel-master-dark/10 pt-3 mt-1.5 text-left">
                   <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark w-full">
-                    Documents Signés (PDF)
+                    {t('adminMembersUi.signedDocsPdfHeading')}
                   </label>
                   {userItem.droitImage === true && (
                     <button
@@ -725,7 +691,7 @@ export default function SystemUserList({
                       onClick={() => generateImageCharterPDF(userItem, associationName)}
                       className="text-[9px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-2.5 py-1 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer flex items-center gap-1"
                     >
-                      📄 Télécharger Charte Image PDF
+                      📄 {t('adminMembersUi.downloadImageCharterPdfBtn')}
                     </button>
                   )}
                   {userItem.aptitudeMedicale === true && (
@@ -734,7 +700,7 @@ export default function SystemUserList({
                       onClick={() => generateMedicalAttestationPDF(userItem, associationName)}
                       className="text-[9px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-2.5 py-1 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer flex items-center gap-1"
                     >
-                      📄 Télécharger Attestation Santé PDF
+                      📄 {t('adminMembersUi.downloadMedicalAttestationPdfBtn')}
                     </button>
                   )}
                 </div>

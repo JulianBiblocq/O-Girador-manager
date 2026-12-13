@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
 
 /**
  * EventDisciplineBadges displays visual indicators for events including Percussion and/or Dance.
@@ -11,9 +12,11 @@ import { useTranslation } from '../LanguageContext';
  */
 export default function EventDisciplineBadges({ event, compact = false, className = '' }) {
   const { t } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
   if (!event) return null;
 
-  const { includesPercussion, includesDance } = event;
+  const includesPercussion = Boolean(event.includesPercussion);
+  const includesDance = Boolean(hasDanceSection && event.includesDance);
 
   if (!includesPercussion && !includesDance) return null;
 

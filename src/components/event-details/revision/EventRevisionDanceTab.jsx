@@ -3,6 +3,7 @@ import CordelButton from '../../CordelButton';
 import { launchDancador } from '../../../utils/dancadorLauncher';
 import { launchCrossApp } from '../../../utils/crossAppAuth';
 import { useTranslation } from '../../LanguageContext';
+import { useTerminologyContext } from '../../TerminologyContext';
 
 /**
  * Onglet Danse de EventRevisionProgram avec passerelles SSO Dançador (chorégraphie et pas isolés).
@@ -14,7 +15,10 @@ export default function EventRevisionDanceTab({
   handleRemoveDancadorChoreo, assocSequenceurUrl, groupId, onOpenDancador = launchDancador
 }) {
   const { t } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
   const [selectedChoreoToAdd, setSelectedChoreoToAdd] = useState('');
+
+  if (!hasDanceSection) return null;
 
   const submitAddChoreo = (e) => {
     e.preventDefault();

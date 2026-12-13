@@ -1,9 +1,9 @@
-import { collection, doc, setDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../firebase';
 import { isDemoMode, getDemoProfileData } from '../demo/demoManager';
 import { getStoredGroupId } from '../hooks/useGroupContext';
 import { canonicalizeGroupId, isValidTenantIdentifier, resolveCanonicalGroupFromFirestore } from '../utils/tenantUtils';
+import { createManualMemberLifecycle } from './memberLifecycleService';
 
 /**
  * Service de gestion et réconciliation des membres créés manuellement par le Bureau.
@@ -24,44 +24,20 @@ export async function createManualMember(memberData, groupId, authorProfile) {
   const cleanEmail = (memberData.email || '').trim().toLowerCase();
   const cleanPhone = (memberData.telephone || '').trim();
   const mainInst = (memberData.instrument || '').trim();
-  const isPaid = Boolean(memberData.cotisationAjour);
-
-  const usersCollection = collection(db, 'users');
-  const newMemberRef = doc(usersCollection);
-
-  const payload = {
-    prenom: memberData.prenom.trim(),
-    nom: memberData.nom.trim(),
-    email: cleanEmail,
-    telephone: cleanPhone,
-    pratiquePercussion: memberData.pratiquePercussion !== undefined ? Boolean(memberData.pratiquePercussion) : true,
-    pratiqueDanse: Boolean(memberData.pratiqueDanse),
-    instrument: mainInst,
-    instrumentPrincipal: mainInst,
-    instrumentsJoues: mainInst ? [mainInst] : [],
-    cotisationAjour: isPaid,
-    paymentStatus: isPaid ? 'paid' : 'unpaid',
-    cotisationStatus: isPaid ? 'payee' : 'non_payee',
-    isCotisationExoneree: false,
-    statutActuel: 'active',
-    status: 'active',
-    isNew: false,
-    onboardingCompleted: true,
-    role: 'membre',
-    tags: ['Inscrit manuellement'],
+  const res = await createManualMemberLifecycle({
     groupId: canonicalGroup,
-    isManualEntry: true,
-    createdAt: new Date().toISOString(),
-    createdBy: authorProfile?.uid || authorProfile?.id || 'bureau',
-    dateCreationManuelle: new Date().toISOString()
-  };
-
-  Object.keys(payload).forEach((key) => {
-    if (payload[key] === undefined) delete payload[key];
+    memberData: {
+      prenom: memberData.prenom.trim(),
+      nom: memberData.nom.trim(),
+      email: cleanEmail,
+      telephone: cleanPhone,
+      pratiquePercussion: memberData.pratiquePercussion !== undefined ? Boolean(memberData.pratiquePercussion) : true,
+      pratiqueDanse: Boolean(memberData.pratiqueDanse),
+      instrument: mainInst,
+      cotisationAjour: Boolean(memberData.cotisationAjour)
+    }
   });
-
-  await setDoc(newMemberRef, payload);
-  return { id: newMemberRef.id, success: true, member: { id: newMemberRef.id, ...payload } };
+  return { id: res.id, success: true, member: res.member || { id: res.id } };
 }
 
 /**

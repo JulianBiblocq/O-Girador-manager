@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { pushNotesToRehearsal } from '../../services/mestriaPedagogyService';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { useTranslation } from '../LanguageContext';
 import {
   fetchUpcomingRehearsals,
   buildNormalizedSetlistItem,
-  appendItemsToRehearsalSetlist,
   resolveEventDateIso,
   resolveSetlistDisciplineType
 } from '../../utils/rehearsalSetlistBridge';
@@ -36,7 +37,12 @@ export default function ProgramRehearsalModal({ isOpen, onClose, groupId, item, 
   }, [item, t]);
 
   useEffect(() => {
-    if (!isOpen || !groupId) return undefined;
+    const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!isOpen || !groupId || !hasAuthUid) {
+      setRehearsals([]);
+      setLoadingEvents(false);
+      return undefined;
+    }
     let active = true;
     setLoadingEvents(true);
     setErrorMsg(null);
@@ -71,7 +77,7 @@ export default function ProgramRehearsalModal({ isOpen, onClose, groupId, item, 
         { ...item, notes: customNotes },
         t('mestre.pedagogy.defaultPieceToWorkLabel')
       );
-      await appendItemsToRehearsalSetlist(db, selectedEventId, [setlistItem]);
+      await pushNotesToRehearsal({ groupId, eventId: selectedEventId, items: [setlistItem], noteIds: [] });
       const targetedEvent = rehearsals.find((r) => r.id === selectedEventId);
       if (onSuccess) onSuccess(setlistItem, targetedEvent);
       onClose();

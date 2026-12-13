@@ -52,9 +52,7 @@ const {
  * Si le client a déjà diffusé l'annonce via `notifications_queue` (`clientNotified: true`), ignore :
  * un seul canal d'émission par action (aucun doublon Push).
  */
-exports.onAnnouncementCreated = onDocumentCreated(
-  "announcements/{announcementId}",
-  async (event) => {
+exports.onAnnouncementCreated = onDocumentCreated("announcements/{announcementId}", async (event) => {
     const snap = event.data;
     if (!snap) return null;
     const data = snap.data();
@@ -352,48 +350,9 @@ exports.manageEventPoll = require("./helpers/eventPollActionHelper").createManag
 exports.manageAgendaEvent = require("./helpers/agendaEventActionHelper").createManageAgendaEvent();
 exports.manageLogisticsLutherie = require("./helpers/logisticsLutherieCallableHelper").createManageLogisticsLutherie();
 exports.manageWardrobeDomain = require("./helpers/wardrobeDomainCallableHelper").createManageWardrobeDomain();
-
-/**
- * Cloud Function neutre pour l'export de newsletter.
- * Reçoit le JSON structuré et le transmet au fournisseur d'emailing configuré (ex: Brevo via API campagne).
- */
-exports.exportNewsletter = onRequest(
-  { secrets: [newsletterApiKeySecret], cors: true },
-  async (req, res) => {
-    if (req.method !== "POST") {
-      return res.status(405).json({ error: "Méthode non autorisée. Utilisez POST." });
-    }
-
-    try {
-      const { titre_campagne, message_accueil: _message_accueil, prochaines_dates, evenements_passes } = req.body;
-
-      if (!titre_campagne) {
-        return res.status(400).json({ error: "Le champ 'titre_campagne' est obligatoire." });
-      }
-
-      const apiKey = process.env.NEWSLETTER_API_KEY || (newsletterApiKeySecret.value ? newsletterApiKeySecret.value() : null);
-      const templateId = process.env.NEWSLETTER_TEMPLATE_ID || null;
-
-      // Logique d'adaptateur pour le fournisseur configuré (ex: Brevo / service neutre)
-      console.log("exportNewsletter Cloud Function - Payload reçu :", {
-        titre_campagne,
-        prochaines_dates_count: (prochaines_dates || []).length,
-        evenements_passes_count: (evenements_passes || []).length
-      });
-
-      return res.status(200).json({
-        success: true,
-        message: "Brouillon de newsletter créé avec succès.",
-        draftId: `draft_${Date.now()}`,
-        provider: apiKey ? "brevo" : "neutral-adapter",
-        templateId: templateId || "default"
-      });
-    } catch (err) {
-      console.error("exportNewsletter Cloud Function Erreur :", err);
-      return res.status(500).json({ error: err.message || "Erreur serveur lors de la création du brouillon." });
-    }
-  }
-);
+exports.manageMemberLifecycle = require("./helpers/memberLifecycleCallableHelper").createManageMemberLifecycle();
+exports.manageMestriaPedagogy = require("./helpers/mestriaPedagogyCallableHelper").createManageMestriaPedagogy();
+exports.exportNewsletter = require("./helpers/exportNewsletterHelper").createExportNewsletter(newsletterApiKeySecret);
 
 /**
  * Récupère les identifiants Brevo pour une association donnée (clé API et ID de liste).

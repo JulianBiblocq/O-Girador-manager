@@ -1,3 +1,5 @@
+import { resolveEffectiveParticipantInstrument } from './memberArtisticProfileUtils.js';
+
 /**
  * Fonctions utilitaires pour la normalisation et le formatage de genre des Étiquettes / Badges.
  */
@@ -378,39 +380,8 @@ export const canonicalizePupitreName = resolvePupitreForInstrument;
  * @param {Object} userInfo - Profil utilisateur résolu dans la collection users
  * @returns {string} Instrument brut résolu ou 'En attente'
  */
-export function resolveParticipantInstrument(participant, userInfo) {
-  const isInvalid = (val) => {
-    if (!val || typeof val !== 'string') return true;
-    const trimmed = val.trim().toLowerCase();
-    return !trimmed || 
-      trimmed === 'en attente' || 
-      trimmed === 'en_attente' || 
-      trimmed === 'autre' || 
-      trimmed === 'non défini' || 
-      trimmed === 'non defini' || 
-      trimmed === 'aucun';
-  };
-
-  // 1. Choix spécifique à la date
-  const dateInst = participant?.instrumentChoisi || participant?.assignedInstrument;
-  if (!isInvalid(dateInst)) {
-    return String(dateInst).trim();
-  }
-
-  // 2. Profil utilisateur dans la collection users
-  const profileInst = userInfo?.instrumentPrincipal || userInfo?.instrument;
-  if (!isInvalid(profileInst)) {
-    return String(profileInst).trim();
-  }
-
-  // 2 bis. Repli sur le premier instrument joué déclaré dans le profil
-  if (Array.isArray(userInfo?.instrumentsJoues) && userInfo.instrumentsJoues.length > 0) {
-    const firstPlayed = userInfo.instrumentsJoues.find(i => !isInvalid(i));
-    if (firstPlayed) return String(firstPlayed).trim();
-  }
-
-  // 3. Repli si aucun instrument valide n'a été trouvé
-  return 'En attente';
+export function resolveParticipantInstrument(participant, userInfo, assocConfig = null) {
+  return resolveEffectiveParticipantInstrument(participant, userInfo, assocConfig);
 }
 
 /**

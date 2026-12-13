@@ -9,6 +9,7 @@ import { resolveRepertoireVocalFlags } from '../../utils/repertoireCantadorUrl';
 import { launchGlobalSequencer, launchCantador } from '../../utils/trainingLauncher';
 import { launchDancador } from '../../utils/dancadorLauncher';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
 
 const BADGE_NEUTRAL =
   'text-[10px] font-black px-1.5 py-0.5 rounded border border-encre-noire/20 bg-cordel-bg text-encre-noire';
@@ -27,6 +28,7 @@ export default function PupitreTrainDrawer({
   onOpenToadaReveal
 }) {
   const { t } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
 
   if (!piece || !resourceSummary?.hasTrain) return null;
 
@@ -117,7 +119,7 @@ export default function PupitreTrainDrawer({
         </PupitreMiniCard>
       )}
 
-      {resourceSummary.hasChoreo && (
+      {resourceSummary.hasChoreo && (hasDanceSection || Boolean(piece?.dancadorChoreoId || resourceSummary.choreoId)) && (
         <PupitreMiniCard
           icon={<XiloSparkles size={15} />}
           title={t('repertoire.btnDancadorShort')}

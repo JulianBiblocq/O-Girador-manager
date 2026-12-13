@@ -3,7 +3,9 @@ import NextRehearsalAisanceBanner from './NextRehearsalAisanceBanner';
 import AisancePieceAccordionRow from './AisancePieceAccordionRow';
 import PieceRevisionRunner from './PieceRevisionRunner';
 import { useCarnetAisanceData } from '../../hooks/useCarnetAisanceData';
+import { isBlockedByOnboardingSas } from '../../utils/mestriaPedagogyAccessUtils';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
 
 // Icône catégorielle conservée pour compatibilité d'export
 export const CultureCategoryIcon = () => <span className="text-[14px]">📚</span>;
@@ -20,6 +22,8 @@ export default function MonCarnetAisance({
   profileData, upcomingEvent = null
 }) {
   const { t } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
+  const isSasBlocked = isBlockedByOnboardingSas(profileData);
   const [expandedPieceId, setExpandedPieceId] = useState(null);
   const [activeRevisionPiece, setActiveRevisionPiece] = useState(null);
   const [activeFilter, setActiveFilter] = useState('all');
@@ -61,6 +65,14 @@ export default function MonCarnetAisance({
     }, 80);
   };
 
+  if (isSasBlocked) {
+    return (
+      <div className="p-6 text-center text-xs font-black uppercase text-cordel-wood">
+        {t('mestre.pedagogy.accessDenied')}
+      </div>
+    );
+  }
+
   if (activeRevisionPiece) {
     return (
       <PieceRevisionRunner
@@ -91,7 +103,7 @@ export default function MonCarnetAisance({
           { id: 'all', label: `${t('pedagogy.progress.tous')}${resolvedPieces.length})` },
           { id: 'rhythm', label: `🥁 ${t('pedagogy.carnet.badgeRhythm')}` },
           { id: 'toada', label: `🗣️ ${t('pedagogy.carnet.badgeToada')}` },
-          { id: 'dance', label: `💃 ${t('pedagogy.carnet.badgeDance')}` },
+          ...(hasDanceSection ? [{ id: 'dance', label: `💃 ${t('pedagogy.carnet.badgeDance')}` }] : []),
           { id: 'toRevise', label: `🙋 ${t('pedagogy.requestRevisionBtn')}` }
         ].map((f) => (
           <button key={f.id} type="button" onClick={() => setActiveFilter(f.id)} className={`px-3 py-1 rounded text-[10px] font-black uppercase border cursor-pointer ${activeFilter === f.id ? 'bg-cordel-wood text-white border-encre-noire' : 'bg-white text-encre-noire border-encre-noire/25 hover:bg-neutral-100'}`}>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { XiloEye, XiloEyeOff } from '../XiloIcons';
+import { useTerminologyContext } from '../TerminologyContext';
 
 /**
  * Calcule le résumé visuel des filtres actifs de l'Agenda pour le bouton tiroir mobile.
@@ -83,16 +84,10 @@ export function AgendaMobileFilterTrigger({
  * Sur Mobile (< 768px), affichée dans un tiroir replié par défaut commandé depuis l'en-tête.
  */
 export default function AgendaFilterBar({
-  disciplineFilter,
-  setDisciplineFilter,
-  selectedTypeFilter,
-  setSelectedTypeFilter,
-  hiddenTypes,
-  setHiddenTypes,
-  eventTypes,
-  isMobileOpen = false,
-  t = (k) => k
+  disciplineFilter, setDisciplineFilter, selectedTypeFilter, setSelectedTypeFilter,
+  hiddenTypes, setHiddenTypes, eventTypes, isMobileOpen = false, t = (k) => k
 }) {
+  const { hasDanceSection } = useTerminologyContext();
   return (
     <div
       className={`${
@@ -101,7 +96,8 @@ export default function AgendaFilterBar({
           : 'hidden md:flex'
       } flex-col gap-2 select-none text-[9px] font-black uppercase mt-1 pl-1`}
     >
-      {/* Étage 1 : Filtrage par Discipline (Percussion / Danse) */}
+      {/* Étage 1 : Filtrage par Discipline (masqué lorsque la section Danse est inactive) */}
+      {hasDanceSection && (
       <div className="flex items-center gap-1.5 flex-wrap">
         <span className="text-[9px] font-extrabold tracking-wider text-cordel-master-dark/60 mr-1 uppercase">
           {t('agendaFilter.disciplineLabel')}
@@ -148,6 +144,7 @@ export default function AgendaFilterBar({
           <span>{t('agendaFilter.dance')}</span>
         </button>
       </div>
+      )}
 
       {/* Étage 2 : Filtrage par Type d'événement */}
       <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-dashed border-cordel-master-dark/15">

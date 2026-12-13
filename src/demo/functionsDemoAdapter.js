@@ -18,6 +18,8 @@ import { simulateDemoEventPoll } from './demoEventPollSimulator.js';
 import { simulateDemoAgendaEvent } from './demoAgendaEventSimulator.js';
 import { simulateDemoLogisticsLutherie } from './demoLogisticsLutherieSimulator.js';
 import { simulateDemoWardrobeDomain } from './demoWardrobeDomainSimulator.js';
+import { simulateDemoMemberLifecycle } from './demoMemberLifecycleSimulator.js';
+import { simulateDemoMestriaPedagogy } from './demoMestriaPedagogySimulator.js';
 
 export * from '@firebase/functions';
 
@@ -116,6 +118,12 @@ export function simulateDemoCallable(functionName, payload = {}) {
 
     case 'manageWardrobeDomain':
       return simulateDemoWardrobeDomain(payload);
+
+    case 'manageMemberLifecycle':
+      return simulateDemoMemberLifecycle(payload);
+
+    case 'manageMestriaPedagogy':
+      return simulateDemoMestriaPedagogy(payload);
 
     case 'sendContractEmail':
     case 'syncNewsletterSubscribersToBrevo':

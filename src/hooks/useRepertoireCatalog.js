@@ -1,7 +1,8 @@
 // Hook partagé du Répertoire (Adhérent & Mestria) centralisant l'écoute Firestore et la résolution vivante.
 import { useState, useEffect, useMemo } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { useSequencerFirestoreData } from './useSequencerFirestoreData';
 import { useDancadorChoreographies } from './useDancadorData';
 import { useRepertoireVaralDocs } from './useRepertoireVaralDocs';
@@ -48,11 +49,12 @@ export function useRepertoireCatalog({
   const { toadaPacks } = useCantadorToadas(groupId);
   const { signals: mestreSignals } = useMestreSignals(groupId);
 
-  const currentKey = groupId ? `${groupId}::${onlySeason ? 'season' : 'all'}` : null;
+  const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+  const currentKey = groupId && hasAuthUid ? `${groupId}::${onlySeason ? 'season' : 'all'}` : null;
 
   // Écoute temps réel des morceaux du répertoire de l'association
   useEffect(() => {
-    if (!groupId || !currentKey) return undefined;
+    if (!groupId || !currentKey || !hasAuthUid) return undefined;
 
     const colRef = collection(db, 'associations', groupId, 'repertoire');
     return onSnapshot(
@@ -77,11 +79,11 @@ export function useRepertoireCatalog({
 
   // Écoute temps réel des entraînements Sequenciador liés au groupe
   useEffect(() => {
-    if (!groupId) return undefined;
+    if (!groupId || !hasAuthUid) return undefined;
     return subscribeGroupTrainings(groupId, (items) => {
       setTrainingsState({ groupId, items });
     });
-  }, [groupId]);
+  }, [groupId, hasAuthUid]);
 
   const rawPieces = useMemo(
     () => (currentKey && snapshotState.groupKey === currentKey ? snapshotState.rawPieces : []),

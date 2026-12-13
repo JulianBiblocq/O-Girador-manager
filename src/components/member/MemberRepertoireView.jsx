@@ -51,7 +51,7 @@ export default function MemberRepertoireView({
     aisanceMap,
     handleToggleRevision,
     handleSetComfortLevel
-  } = useMemberRepertoireProgress(effectiveUserId, groupId);
+  } = useMemberRepertoireProgress(effectiveUserId, groupId, profileData);
 
   const selectedPiece = useMemo(
     () =>

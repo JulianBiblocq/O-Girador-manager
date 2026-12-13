@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Composant OnboardingMissingFieldsAlert
@@ -7,6 +8,7 @@ import React from 'react';
  * Permet un défilement interactif immédiat vers le champ concerné au clic.
  */
 export default function OnboardingMissingFieldsAlert({ missingFieldsList = [], className = '' }) {
+  const { t } = useTranslation();
   if (!missingFieldsList || missingFieldsList.length === 0) return null;
 
   const handleScrollToField = (anchorId) => {
@@ -32,10 +34,12 @@ export default function OnboardingMissingFieldsAlert({ missingFieldsList = [], c
         <span className="text-xl shrink-0">⚠️</span>
         <div>
           <h4 className="font-heading font-black text-xs sm:text-sm uppercase tracking-wider text-[#8b2a1a]">
-            Champs obligatoires manquants pour l'inscription
+            {t('onboardingUi.missingFieldsTitle')}
           </h4>
           <p className="text-[11px] text-[#8b2a1a]/90 font-medium">
-            Veuillez compléter les {missingFieldsList.length} élément{missingFieldsList.length > 1 ? 's' : ''} ci-dessous pour valider votre fiche :
+            {missingFieldsList.length > 1
+              ? t('onboardingUi.missingFieldsDescPlural', { count: missingFieldsList.length })
+              : t('onboardingUi.missingFieldsDescSingular', { count: missingFieldsList.length })}
           </p>
         </div>
       </div>
@@ -48,7 +52,7 @@ export default function OnboardingMissingFieldsAlert({ missingFieldsList = [], c
             type="button"
             onClick={() => handleScrollToField(item.anchorId)}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10.5px] font-black uppercase rounded bg-white hover:bg-red-50 text-[#8b2a1a] border border-[#8b2a1a]/40 shadow-2xs transition-all cursor-pointer select-none active:translate-y-0.5"
-            title={`Cliquer pour aller directement au champ : ${item.label}`}
+            title={t('onboardingUi.missingFieldsJumpTitle', { label: item.label })}
           >
             <span>👉</span>
             <span>{item.label}</span>

@@ -28,6 +28,14 @@ import {
 import { uploadDualCombinedSealsToStorage } from '../utils/shareUtils.js';
 import { canonicalizeGroupId } from '../utils/tenantUtils';
 import { mapLegalSettingsFromDoc, buildLegalSettingsPayload } from '../utils/associationLegalFields.js';
+import {
+  mapDanceSectionSettingsFromDoc,
+  buildDanceSectionSettingsPayload
+} from '../utils/associationSectionsHelper.js';
+import {
+  normalizeAssociationEnabledModules,
+  normalizeAssociationMemberTabsVisibility
+} from '../utils/associationSettingsMapper.js';
 export { DEFAULT_VITRINE_TEXTS, DEFAULT_PUBLIC_THEME };
 export { uploadCombinedSealToStorage, uploadDualCombinedSealsToStorage, generateCombinedSealBlob } from '../utils/shareUtils.js';
 
@@ -123,6 +131,7 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
       : [];
     return {
       universeId: initUniverse,
+      ...mapDanceSectionSettingsFromDoc(initialAssociationData || { universeId: initUniverse }),
       fieldsConfig: DEFAULT_FIELDS_CONFIG,
       customCategories: DEFAULT_CUSTOM_CATEGORIES,
       instrumentsDisponibles: initInstruments,
@@ -271,6 +280,18 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
     }
 
     setFormData(prev => {
+      if (actualKey === 'hasDanceSection' || actualKey === 'sections.danse') {
+        const nextDance = Boolean(actualValue);
+        return {
+          ...prev,
+          hasDanceSection: nextDance,
+          sections: {
+            ...(prev.sections && typeof prev.sections === 'object' ? prev.sections : {}),
+            danse: nextDance
+          }
+        };
+      }
+
       if (actualKey.includes('.')) {
         const parts = actualKey.split('.');
         const updated = { ...prev };
@@ -378,6 +399,7 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
         setFormData(prev => ({
           ...prev,
           ...mapLegalSettingsFromDoc(data),
+          ...mapDanceSectionSettingsFromDoc(data),
           universeId: loadedUniverse,
           demanderDroitImage: data.demanderDroitImage || false,
           demanderAttestationSante: data.demanderAttestationSante || false,
@@ -514,42 +536,8 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
             : ['prestation', 'repetition', 'stage', 'atelier', 'reunion'],
           eventTypeConfigs: data.eventTypeConfigs || {},
           wardrobeMemberMode: data.wardrobeMemberMode || 'personal',
-          enabledModules: (() => {
-            const raw = data.enabledModules || {};
-            return {
-              ...DEFAULT_ENABLED_MODULES,
-              ...raw,
-              // Rétrocompatibilité costumerie <-> vestiaire
-              costumerie: raw.costumerie !== undefined ? raw.costumerie : (raw.vestiaire !== undefined ? raw.vestiaire : true),
-              // Rétrocompatibilité pédagogie <-> mestre / studioSocial
-              pedagogie: raw.pedagogie !== undefined ? raw.pedagogie : !(raw.mestre === false && raw.studioSocial === false),
-              // Rétrocompatibilité lutherie <-> logistique
-              lutherie: raw.lutherie !== undefined ? raw.lutherie : (raw.logistique !== undefined ? raw.logistique : true),
-              // Rétrocompatibilité secrétariat <-> gouvernance
-              secretariat: raw.secretariat !== undefined ? raw.secretariat : (raw.gouvernance !== undefined ? raw.gouvernance : true)
-            };
-          })(),
-          memberTabsVisibility: (() => {
-            const rawVis = data.memberTabsVisibility || {};
-            const rawMod = data.enabledModules || {};
-            const effectiveCostumerie = rawMod.costumerie !== undefined ? rawMod.costumerie : (rawMod.vestiaire !== undefined ? rawMod.vestiaire : true);
-            return {
-              ...DEFAULT_MEMBER_TABS_VISIBILITY,
-              ...rawVis,
-              // Si non défini, hériter de features.repertoireEleves
-              repertoire: rawVis.repertoire !== undefined 
-                ? Boolean(rawVis.repertoire) 
-                : (data.features?.repertoireEleves === true),
-              // Si non défini, hériter de enableIndividualProgression et monParcoursGlobal
-              monParcours: rawVis.monParcours !== undefined 
-                ? Boolean(rawVis.monParcours) 
-                : (data.enableIndividualProgression !== false && rawMod.monParcoursGlobal !== false),
-              // Si non défini, hériter du mode vestiaire adhérent et de costumerie
-              vestiaire: rawVis.vestiaire !== undefined 
-                ? Boolean(rawVis.vestiaire) 
-                : (data.wardrobeMemberMode !== 'disabled' && effectiveCostumerie !== false)
-            };
-          })(),
+          enabledModules: normalizeAssociationEnabledModules(data.enabledModules, DEFAULT_ENABLED_MODULES),
+          memberTabsVisibility: normalizeAssociationMemberTabsVisibility(data, DEFAULT_MEMBER_TABS_VISIBILITY),
           features: { ...(data.features || {}), repertoireEleves: data.features?.repertoireEleves === true },
           ecosystemAccess: data.ecosystemAccess ? { ...DEFAULT_ECOSYSTEM_ACCESS, ...data.ecosystemAccess } : DEFAULT_ECOSYSTEM_ACCESS,
           activerPresenceEnLigne: data.activerPresenceEnLigne !== false,
@@ -730,6 +718,7 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
       await setDoc(assocRef, {
         // Champs légaux, administratifs et bancaires (alias historiques inclus)
         ...buildLegalSettingsPayload(formData, { signaturePresidentUrl: finalSignaturePresidentUrl, signatureTresorierUrl: finalSignatureTresorierUrl }),
+        ...buildDanceSectionSettingsPayload(formData),
         universeId: formData.universeId || 'maracatu',
         fieldsConfig: formData.fieldsConfig,
         customCategories: formData.customCategories || DEFAULT_CUSTOM_CATEGORIES,

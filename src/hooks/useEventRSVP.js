@@ -5,13 +5,9 @@ import { useFamilyMembers } from './useFamilyMembers';
 import useConfirm from './useConfirm';
 import { cleanFirestorePayload } from '../utils/firestoreUtils';
 import { notifyMembersByTag } from '../utils/inAppNotificationService';
-import {
-  inspectDriverCarpoolSituation,
-  buildDriverDepartureWarningMessage,
-  applyCarpoolAbsenceCascade
-} from '../utils/carpoolCascadeUtils';
+import { inspectDriverCarpoolSituation, buildDriverDepartureWarningMessage, applyCarpoolAbsenceCascade } from '../utils/carpoolCascadeUtils';
 import { doesMemberMatchTargetPupitres, normalizeWorkshopPolicy, resolveEventTargetPupitres } from '../utils/workshopSanctuaryUtils';
-import { resolveDefaultRsvpInstrument } from '../utils/memberInstrumentAssignmentUtils';
+import { resolveDefaultRsvpInstrument, pickConcreteRsvpInstrument } from '../utils/memberInstrumentAssignmentUtils';
 import { checkRegistrationDeadlinePassed } from '../utils/rsvpDeadlineUtils';
 import { useTranslation } from '../components/LanguageContext';
 
@@ -60,11 +56,13 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
 
   const rsvpSettings = useMemo(() => ({
     pupitresList: workshopOptions.pupitresList,
-    linkedInstruments: workshopOptions.linkedInstruments
-  }), [workshopOptions.pupitresList, workshopOptions.linkedInstruments]);
+    linkedInstruments: workshopOptions.linkedInstruments,
+    hasDanceSection: workshopOptions.hasDanceSection,
+    universeId: workshopOptions.universeId
+  }), [workshopOptions.pupitresList, workshopOptions.linkedInstruments, workshopOptions.hasDanceSection, workshopOptions.universeId]);
 
   const [instrumentChoisi, setInstrumentChoisi] = useState(
-    () => existingResponse?.instrumentChoisi || resolveDefaultRsvpInstrument(profileData, rsvpSettings)
+    () => pickConcreteRsvpInstrument(existingResponse?.instrumentChoisi, profileData, rsvpSettings)
   );
 
   const isInstrumentLocked = !!existingResponse?.instrumentImposeParMestre;
@@ -104,7 +102,7 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
       const mStatus = resp 
         ? (resp.status === 'pending' || resp.status === 'refused' ? 'present' : resp.status) 
         : (m.isParent ? status : 'absent');
-      const mInst = resp?.instrumentChoisi || resolveDefaultRsvpInstrument(m, rsvpSettings);
+      const mInst = pickConcreteRsvpInstrument(resp?.instrumentChoisi, m, rsvpSettings);
 
       initial[m.id] = {
         selected: isSelected,
@@ -124,8 +122,8 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
     setTransport(normalizeTransport(resp?.transport));
     setDemandeRemboursementKm(resp ? resp.demandeRemboursementKm === true : false);
     setBesoinTransportInstrument(resp ? resp.besoinTransportInstrument === true : false);
-    setInstrumentChoisi(resp?.instrumentChoisi || resolveDefaultRsvpInstrument(profileData, rsvpSettings));
-  }, [event?.id, user?.uid, profileData?.instrumentPrincipal, profileData?.instrument, profileData?.instrumentSecondaire, profileData?.ancienInstrumentRenfort, profileData?.instrumentsJoues, event?.inscriptions, rsvpSettings]);
+    setInstrumentChoisi(pickConcreteRsvpInstrument(resp?.instrumentChoisi, profileData, rsvpSettings));
+  }, [event?.id, user?.uid, profileData?.instrumentPrincipal, profileData?.instrument, profileData?.instrumentSecondaire, profileData?.ancienInstrumentRenfort, profileData?.instrumentsJoues, profileData?.pratiqueDanse, profileData?.pratiquePercussion, profileData?.niveauDanse, event?.inscriptions, rsvpSettings]);
 
   const handleSave = async (e, overrideStatus = null, overrideOptions = {}) => {
     if (e && e.preventDefault) e.preventDefault();
@@ -384,7 +382,7 @@ export function useEventRSVP(event, user, profileData, allUsers, isMusicLevelRes
           transport: m.isParent && mStatus === 'present' ? transport : null,
           places: 0,
           instruments: "",
-          instrumentChoisi: mStatus === 'present' ? (mResp.instrumentChoisi || m.instrument || 'Autre') : null,
+          instrumentChoisi: mStatus === 'present' ? pickConcreteRsvpInstrument(mResp.instrumentChoisi, m, rsvpSettings) : null,
           instrumentImposeParMestre: m.isParent ? isInstrumentLocked : false,
           demandeRemboursementKm: m.isParent && mStatus === 'present' && transport === 'propre' ? demandeRemboursementKm : false,
           besoinTransportInstrument: m.isParent && mStatus === 'present' ? besoinTransportInstrument : false

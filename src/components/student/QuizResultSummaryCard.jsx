@@ -59,16 +59,16 @@ export default function QuizResultSummaryCard({
 }) {
   const { t } = useTranslation();
   const percentage = total > 0 ? score / total : 0;
-  let message = 'Bel effort !';
+  let message = t('pedagogyUi.quizResultNiceEffort');
   let emoji = '💪';
   if (percentage >= 0.8) {
-    message = 'Excellent ! Quel talent !';
+    message = t('pedagogyUi.quizResultExcellent');
     emoji = '🏆';
   } else if (percentage >= 0.5) {
-    message = 'Pas mal du tout !';
+    message = t('pedagogyUi.quizResultGoodJob');
     emoji = '🥁';
   } else {
-    message = "Encore un peu d'entraînement !";
+    message = t('pedagogyUi.quizResultKeepPracticing');
     emoji = '🌱';
   }
 

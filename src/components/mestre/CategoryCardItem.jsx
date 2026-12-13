@@ -16,7 +16,8 @@ export default function CategoryCardItem({
   onRemove,
   disabled,
   cordelPresets,
-  allCategories
+  allCategories,
+  onNotify = null
 }) {
   const { t } = useTranslation();
   const [editName, setEditName] = useState(category.name || '');
@@ -39,7 +40,9 @@ export default function CategoryCardItem({
     );
 
     if (exists) {
-      alert(t('mestre.casting.categoryAlreadyExistsAlert'));
+      if (onNotify) {
+        onNotify(t('mestre.casting.categoryAlreadyExistsAlert'), 'error');
+      }
       return;
     }
 
@@ -112,7 +115,7 @@ export default function CategoryCardItem({
                   onClick={() => setEditColor(preset.color)}
                   className="w-4 h-4 rounded-full border border-encre-noire/40 transition-transform hover:scale-125 cursor-pointer"
                   style={{ backgroundColor: preset.color }}
-                  title={preset.label}
+                  title={preset.labelKey ? t(preset.labelKey) : preset.label}
                 />
               ))}
             </div>

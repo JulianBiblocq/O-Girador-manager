@@ -122,6 +122,10 @@ export async function provisionHubAssociationSetup({ wizardData, logoFile }) {
     publicTheme: { ...DEFAULT_PUBLIC_THEME },
     instrumentsDisponibles,
     enabledModules,
+    hasDanceSection: Boolean(wizardData.poles?.danse),
+    sections: {
+      danse: Boolean(wizardData.poles?.danse)
+    },
     onboardingCompleted: true,
     onboardingCompletedAt: nowIso,
     hubToken: wizardData.token || ''

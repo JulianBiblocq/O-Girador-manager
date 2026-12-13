@@ -300,7 +300,6 @@ export function canAccessMestre(profileData, permissionsMatrice = null, effectiv
       ...(permissionsMatrice['mestre-repertoire'] || []),
       ...(permissionsMatrice['mestre-orientation'] || []),
       ...(permissionsMatrice['mestre-stage-layout'] || []),
-      ...(permissionsMatrice['mestre-events'] || []),
       ...(permissionsMatrice['mestre-mot-mestre'] || [])
     ].map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomF || t.nomM || '').toLowerCase()));
 
@@ -388,7 +387,6 @@ export const TAB_TO_POLE_MAP = {
   'mestre-repertoire': 'mestre',
   'mestre-categories': 'mestre',
   'mestre-orientation': 'mestre',
-  'mestre-events': 'mestre',
   'mestre-stage-layout': 'mestre',
   'mestre-mot-mestre': 'mestre',
 

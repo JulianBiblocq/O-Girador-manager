@@ -1,23 +1,37 @@
 import React, { useState, useMemo } from 'react';
 import PatternVisualizer from '../../pedagogy/PatternVisualizer';
 import { useTranslation } from '../../LanguageContext';
+import { useTerminologyContext } from '../../TerminologyContext';
+import { getUniverseDefaultInstruments } from '../../../constants/universeDefaults';
 import { extractPupitrePattern, generateDistractors } from '../../../utils/reflexGameUtils';
 
-const PREVIEW_PUPITRES = [
+const MARACATU_PREVIEW_PUPITRES = [
   { key: 'caixa', label: 'Caixa' }, { key: 'tarol', label: 'Tarol' },
   { key: 'gongue', label: 'Gonguê' }, { key: 'alfaia', label: 'Alfaia' },
-  { key: 'marcante', label: 'Alfaia Marcante' }, { key: 'agbe', label: 'Agbe / Shekere' },
+  { key: 'marcante', label: 'Alfaia Marcante' }, { key: 'agbe', label: 'Agbê / Shekere' },
   { key: 'mineiro', label: 'Mineiro' }, { key: 'timbal', label: 'Timbal' }
 ];
 
+const buildUniversePreviewPupitres = (universeId) => {
+  if (!universeId || universeId === 'maracatu') return MARACATU_PREVIEW_PUPITRES;
+  return getUniverseDefaultInstruments(universeId)
+    .filter((label) => !/^(chant|danse|passistas)$/i.test(String(label).trim()))
+    .map((label) => ({
+      key: String(label).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_'),
+      label
+    }));
+};
+
 /**
- * Carte d'arbitrage Mestre pour un signal du morceau (< 120 lignes).
+ * Carte d'arbitrage Mestre pour un signal du morceau (< 130 lignes).
  * Permet de basculer entre 🎯 Défi interactif (pause au temps 1 + 4 grilles PatternVisualizer)
  * et 👁️ Simple repère (mode: 'cueOnly'), et de régénérer ou verrouiller les leurres.
  */
 export default function SignalReflexCard({ signal, presetData, override = {}, onChangeOverride }) {
   const { t } = useTranslation();
-  const [previewPupitre, setPreviewPupitre] = useState('caixa');
+  const { universeId } = useTerminologyContext();
+  const previewPupitres = useMemo(() => buildUniversePreviewPupitres(universeId), [universeId]);
+  const [previewPupitre, setPreviewPupitre] = useState(() => previewPupitres[0]?.key || 'caixa');
   const [localDistractors, setLocalDistractors] = useState(null);
 
   const isCueOnly = override.mode === 'cueOnly' || override.mode === 'repere' || override.isInteractive === false;
@@ -80,7 +94,7 @@ export default function SignalReflexCard({ signal, presetData, override = {}, on
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-black uppercase text-cordel-wood">{t('mestre.sequenceur.sectionPreviewColon')}</span>
               <select value={previewPupitre} onChange={(e) => setPreviewPupitre(e.target.value)} className="theme-input text-xs font-bold py-0.5 px-2 bg-white border border-encre-noire/30 rounded">
-                {PREVIEW_PUPITRES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+                {previewPupitres.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
               </select>
             </div>
             <div className="flex items-center gap-1.5">

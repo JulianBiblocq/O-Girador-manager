@@ -28,7 +28,7 @@ export default function MestreRepertoireHeader({
       <div>
         <h2 className="text-sm font-extrabold tracking-widest text-cordel-wood uppercase flex items-center gap-2">
           <span>📜</span>
-          <span>{t('mestre.repertoire.headerArtisticDirection')} {t('repertoire.catalogTitle') || 'Répertoire de la Troupe'}</span>
+          <span>{t('mestre.repertoire.headerArtisticDirection')} {t('repertoire.catalogTitle')}</span>
         </h2>
         <p className="text-[11px] font-bold text-encre-noire/70 mt-0.5">
           {t('mestre.repertoire.headerSubtitleArchitecture')}

@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { saveMotDuMestre } from '../../services/mestriaPedagogyService';
 import { useTranslation } from '../LanguageContext';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { XiloMegaphone } from '../XiloIcons';
@@ -9,6 +13,7 @@ import { stripForbiddenMegaphones } from '../../utils/sanitizeIcons';
 
 export default function MestreMotMestre({ groupId, profileData }) {
   const { t } = useTranslation();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -20,7 +25,11 @@ export default function MestreMotMestre({ groupId, profileData }) {
 
   // Charger from associations/{groupId} in real-time
   useEffect(() => {
-    if (!groupId) return;
+    const hasAuthUid = Boolean(profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuthUid) {
+      setLoading(false);
+      return undefined;
+    }
     setLoading(true);
     const docRef = doc(db, 'associations', groupId);
     const unsubscribe = onSnapshot(docRef, (docSnap) => {
@@ -46,18 +55,18 @@ export default function MestreMotMestre({ groupId, profileData }) {
     if (!groupId) return;
     setSaving(true);
     try {
-      const docRef = doc(db, 'associations', groupId);
-      await updateDoc(docRef, {
+      await saveMotDuMestre({
+        groupId,
         motDuMestre: stripForbiddenMegaphones(text).trim(),
-        motDuMestreAuteur: stripForbiddenMegaphones(auteur).trim() || profileData?.prenom || "L'équipe",
+        motDuMestreAuteur: stripForbiddenMegaphones(auteur).trim() || profileData?.prenom || t('mestriaUi.motMestreDefaultAuthor'),
         motDuMestrePublie: publie,
         motDuMestreActionText: stripForbiddenMegaphones(actionText).trim(),
         motDuMestreActionLink: actionLink.trim()
       });
-      alert(t('mestre.editorial.motMestreUpdateSuccess'));
+      showToast(t('mestre.editorial.motMestreUpdateSuccess'), 'success');
     } catch (error) {
       console.error("MestreMotMestre - Erreur de sauvegarde :", error);
-      alert("Erreur lors de l'enregistrement : " + (error.message || error));
+      showToast(t('mestriaUi.motMestreSaveError', { detail: error?.message || String(error) }), 'error');
     } finally {
       setSaving(false);
     }
@@ -165,9 +174,10 @@ export default function MestreMotMestre({ groupId, profileData }) {
           disabled={saving}
           className="w-full py-3 text-xs font-bold uppercase tracking-widest"
         >
-          {saving ? (t('common.saving') || "Enregistrement...") : t('mestre.btnSaveAndPublish')}
+          {saving ? t('common.saving') : t('mestre.btnSaveAndPublish')}
         </CordelButton>
       </form>
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

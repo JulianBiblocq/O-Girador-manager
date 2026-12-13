@@ -45,7 +45,7 @@ export default function ConductorSignalPickerSheet({
             type="button"
             onClick={onClose}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-white hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer shrink-0 select-none touch-manipulation"
-            aria-label={t('pedagogy.reflex.fermerBouton', 'Fermer')}
+            aria-label={t('pedagogy.reflex.fermerBouton')}
             title={t('pedagogy.reflex.fermerBouton')}
           >
               <span className="w-8 h-8 rounded-full bg-encre-noire text-white font-black text-sm flex items-center justify-center border-2 border-white hover:bg-red-700 transition-colors shadow-2xs pointer-events-none">

@@ -5,7 +5,8 @@
  */
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { useSequencerFirestoreData } from './useSequencerFirestoreData';
 import { useDancadorSteps, useDancadorChoreographies } from './useDancadorData';
 import useMestreSignals from './useMestreSignals';
@@ -44,7 +45,11 @@ export function useMestreDefisConfigData({ groupId, isAuthorized }) {
   );
 
   const fetchData = useCallback(async () => {
-    if (!groupId || !isAuthorized) return;
+    const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !isAuthorized || !hasAuthUid) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const [assocSnap, docsSnap, repSnap] = await Promise.all([

@@ -7,6 +7,7 @@
 
 import { filterPublicPercussionInstruments, computePupitresList } from './tagUtils.js';
 import { getUniverseDefaultInstruments, normalizeUniverseId } from '../constants/universeDefaults.js';
+export { getUniverseDefaultInstruments };
 
 /**
  * Extrait la liste ordonnée des sections / pupitres configurés par l'association.
@@ -35,13 +36,83 @@ export function resolveAssociationSections(associationData = null) {
 }
 
 /**
+ * Détermine si la section Danse est active pour une association donnée.
+ * Ordre de résolution strict :
+ * 1. `hasDanceSection` (interrupteur explicite)
+ * 2. `sections.danse` (configuration structurée des sections)
+ * 3. `poles.danse` (configuration issue de l'assistant de création)
+ * 4. Repli multi-univers : `false` pour `batucada` et `capoeira`,
+ *    `true` pour `maracatu`, `samba`, `sambareggae` ou absence d'`universeId`.
+ *
+ * @param {Object|null} assocConfig Configuration de l'association
+ * @returns {boolean} Vrai si la section Danse est active
+ */
+export function hasAssociationDanceSection(assocConfig = null) {
+  if (assocConfig?.hasDanceSection !== undefined) {
+    return Boolean(assocConfig.hasDanceSection);
+  }
+  if (assocConfig?.sections?.danse !== undefined) {
+    return Boolean(assocConfig.sections.danse);
+  }
+  if (assocConfig?.poles?.danse !== undefined) {
+    return Boolean(assocConfig.poles.danse);
+  }
+  const rawUniverse = assocConfig?.universeId || assocConfig?.universe;
+  if (!rawUniverse) return true;
+  const normalized = normalizeUniverseId(rawUniverse);
+  if (normalized === 'batucada' || normalized === 'capoeira') {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Initialise les champs de configuration de la section Danse depuis Firestore.
+ *
+ * @param {Object|null} data Document Firestore `/associations/{groupId}`
+ * @returns {{ hasDanceSection: boolean, sections: Object }}
+ */
+export function mapDanceSectionSettingsFromDoc(data = null) {
+  const active = hasAssociationDanceSection(data);
+  const existingSections = data?.sections && typeof data.sections === 'object' && !Array.isArray(data.sections)
+    ? data.sections
+    : {};
+  return {
+    hasDanceSection: active,
+    sections: {
+      ...existingSections,
+      danse: active
+    }
+  };
+}
+
+/**
+ * Construit le sous-objet de persistance de la section Danse vers Firestore.
+ *
+ * @param {Object|null} formData État courant du formulaire d'association
+ * @returns {{ hasDanceSection: boolean, sections: Object }}
+ */
+export function buildDanceSectionSettingsPayload(formData = null) {
+  const active = hasAssociationDanceSection(formData);
+  const existingSections = formData?.sections && typeof formData.sections === 'object' && !Array.isArray(formData.sections)
+    ? formData.sections
+    : {};
+  return {
+    hasDanceSection: active,
+    sections: {
+      ...existingSections,
+      danse: active
+    }
+  };
+}
+
+/**
  * Détermine si l'association active utilise un pôle Danse / Corps / Mouvement distinct.
+ * Délègue exclusivement à `hasAssociationDanceSection` (découplé de `enabledModules.vestiaire`).
  */
 export function associationHasSecondaryMovementDiscipline(associationData = null) {
   if (!associationData) return false;
-  if (associationData?.enabledModules?.vestiaire === true) return true;
-  const rawList = Array.isArray(associationData?.instrumentsDisponibles) ? associationData.instrumentsDisponibles : [];
-  return rawList.some((item) => /danse|passista|corps|chor[eé]/i.test(String(item || '')));
+  return hasAssociationDanceSection(associationData);
 }
 
 /**
@@ -81,6 +152,7 @@ export function resolveDynamicPupitresList({
   linkedInstruments = [],
   universeId = 'maracatu',
   includeDance = false,
+  hasDanceSection = undefined,
   maxItems = null
 } = {}) {
   let resolved = [];
@@ -105,8 +177,14 @@ export function resolveDynamicPupitresList({
       : universeDefaults;
   }
 
-  const unique = Array.from(new Set(resolved.map((p) => String(p || '').trim()).filter(Boolean)));
-  if (includeDance && normalizedUniverse !== 'capoeira' && !unique.some((p) => p.toLowerCase() === 'danse')) {
+  const danceAllowed = hasDanceSection !== undefined
+    ? Boolean(hasDanceSection)
+    : hasAssociationDanceSection(associationData || { universeId: normalizedUniverse });
+
+  const unique = Array.from(new Set(resolved.map((p) => String(p || '').trim()).filter(Boolean)))
+    .filter((p) => danceAllowed || p.toLowerCase() !== 'danse');
+
+  if (includeDance && danceAllowed && normalizedUniverse !== 'capoeira' && !unique.some((p) => p.toLowerCase() === 'danse')) {
     unique.push('Danse');
   }
   return typeof maxItems === 'number' && maxItems > 0 ? unique.slice(0, maxItems) : unique;

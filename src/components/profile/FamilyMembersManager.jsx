@@ -5,6 +5,8 @@ import XiloAvatar from '../XiloAvatar';
 import DependentFormModal from './DependentFormModal';
 import { useFamilyMembers } from '../../hooks/useFamilyMembers';
 import useConfirm from '../../hooks/useConfirm';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 
 /**
  * Gestionnaire des comptes enfants / dépendants rattachés au profil parent.
@@ -14,9 +16,10 @@ export default function FamilyMembersManager({
   user,
   profileData,
   instrumentsDisponibles = [],
-  t = (k, fb) => fb || k
+  t = (k) => k
 }) {
   const { confirm } = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const {
     dependents,
     loading,
@@ -52,29 +55,31 @@ export default function FamilyMembersManager({
       }
       setModalOpen(false);
       setEditingDependent(null);
+      showToast(t('common.saveSuccess'), 'success');
     } catch (err) {
       console.error('Erreur enregistrement enfant :', err);
-      alert(err.message || "Erreur lors de l'enregistrement du profil rattaché.");
+      showToast(err.message || t('profileUi.familySaveError'), 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteDependent = async (dep) => {
-    const name = `${dep.prenom} ${dep.nom}`;
+    const name = `${dep.prenom} ${dep.nom}`.trim();
     const isOk = await confirm({
-      title: 'Supprimer le profil rattaché',
-      message: `Voulez-vous vraiment supprimer le profil rattaché de "${name}" ?`,
-      confirmText: 'Oui, supprimer',
-      cancelText: 'Annuler',
+      title: t('profileUi.familyDeleteConfirmTitle'),
+      message: t('profileUi.familyDeleteConfirmMsg', { name }),
+      confirmText: t('profileUi.familyDeleteConfirmBtn'),
+      cancelText: t('common.cancel'),
       variant: 'danger'
     });
     if (!isOk) return;
     try {
       await deleteDependent(dep.id);
+      showToast(t('profileUi.familyDeleteSuccess'), 'success');
     } catch (err) {
       console.error('Erreur suppression enfant :', err);
-      alert('Erreur lors de la suppression.');
+      showToast(t('profileUi.familyDeleteError'), 'error');
     }
   };
 
@@ -82,6 +87,8 @@ export default function FamilyMembersManager({
 
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="p-3 flex flex-col gap-3 text-left">
+      <AgendaToastBanner toast={toast} onClose={clearToast} />
+
       {/* Barre compacte en 1 ligne (repliée par défaut si 0 enfant) */}
       <div className="flex items-center justify-between gap-2">
         <button
@@ -90,7 +97,7 @@ export default function FamilyMembersManager({
           className="flex-1 min-w-0 flex items-center gap-1.5 text-left cursor-pointer select-none"
         >
           <span className="font-black text-[11px] sm:text-xs uppercase tracking-wider text-cordel-wood truncate">
-            👨‍👩‍👧 {t('userProfile.familySectionTitle', t('userProfile.familyHeading', 'Ma Famille / Dépendants'))} ({dependents.length})
+            👨‍👩‍👧 {t('userProfile.familyHeading')} ({dependents.length})
           </span>
           <span className="text-xs font-black text-cordel-wood shrink-0">{isOpen ? '▴' : '▾'}</span>
         </button>
@@ -113,11 +120,11 @@ export default function FamilyMembersManager({
 
           {loading ? (
             <div className="py-3 text-center text-xs text-cordel-master-dark/60 animate-pulse">
-              {t('common.loading', 'Chargement...')}
+              {t('common.loading')}
             </div>
           ) : error ? (
             <div className="text-xs text-red-600 font-bold py-2">
-              {t('userProfile.errorMsg', 'Erreur de chargement des dépendants.')}
+              {t('userProfile.errorMsg')}
             </div>
           ) : dependents.length === 0 ? (
             <div className="py-3 text-center text-xs italic text-cordel-master-dark/60 border border-dashed border-cordel-master-dark/20 rounded p-3 bg-cordel-bg-light/40">
@@ -130,7 +137,7 @@ export default function FamilyMembersManager({
                 const insts =
                   dep.instrumentsJoues && dep.instrumentsJoues.length > 0
                     ? dep.instrumentsJoues.join(', ')
-                    : dep.instrument || 'Aucun';
+                    : dep.instrument || t('profileUi.noneLabel');
 
                 return (
                   <div
@@ -143,7 +150,7 @@ export default function FamilyMembersManager({
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-extrabold text-xs text-encre-noire truncate">{childName}</span>
                           <span className="bg-amber-200 text-amber-900 border border-amber-400 text-[9px] font-black px-1.5 py-0.2 rounded uppercase">
-                            👶 Enfant
+                            👶 {t('profileUi.childBadge')}
                           </span>
                         </div>
                         {dep.dateNaissance && (
@@ -158,7 +165,7 @@ export default function FamilyMembersManager({
                         type="button"
                         onClick={() => handleOpenEditModal(dep)}
                         className="p-1 text-xs text-cordel-wood hover:bg-black/5 rounded transition-all"
-                        title="Modifier ce profil rattaché"
+                        title={t('profileUi.editDependentTitle')}
                       >
                         ✏️
                       </button>
@@ -166,7 +173,7 @@ export default function FamilyMembersManager({
                         type="button"
                         onClick={() => handleDeleteDependent(dep)}
                         className="p-1 text-xs text-red-600 hover:bg-red-50 rounded transition-all"
-                        title="Supprimer ce profil rattaché"
+                        title={t('profileUi.deleteDependentTitle')}
                       >
                         🗑️
                       </button>

@@ -4,8 +4,7 @@
  * le nombre de questions, les 4 axes qcmGlobalConfig et le test réel en modale aperçu.
  */
 import React, { useState } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { saveQuizSettings } from '../../services/mestriaPedagogyService';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { useTranslation } from '../LanguageContext';
@@ -45,7 +44,7 @@ export default function MestreQuizConfigManager({
     onUpdateEnabledModules?.(nextModules);
     if (!groupId) return;
     try {
-      await updateDoc(doc(db, 'associations', groupId), { enabledModules: nextModules });
+      await saveQuizSettings({ groupId, enabledModules: nextModules });
     } catch (err) {
       console.error('[MestreQuizConfigManager] Erreur bascule carte :', err);
     }
@@ -55,7 +54,8 @@ export default function MestreQuizConfigManager({
     if (!groupId) return;
     setSaving(true);
     try {
-      await updateDoc(doc(db, 'associations', groupId), {
+      await saveQuizSettings({
+        groupId,
         quizConfig: { difficulty: quizConfig.difficulty || 'medium', questionCount: Number(quizConfig.questionCount) || 10 },
         qcmGlobalConfig
       });

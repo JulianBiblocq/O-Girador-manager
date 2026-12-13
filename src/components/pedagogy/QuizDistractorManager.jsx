@@ -1,13 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { saveQuizSettings } from '../../services/mestriaPedagogyService';
 import { distractorPool } from '../../data/distractorPool';
 import useConfirm from '../../hooks/useConfirm';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 import { useTranslation } from '../LanguageContext';
 
 export default function QuizDistractorManager({ profileData }) {
   const { t } = useTranslation();
   const { confirm } = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [distractors, setDistractors] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -28,8 +33,12 @@ export default function QuizDistractorManager({ profileData }) {
   ];
 
   useEffect(() => {
+    const hasAuthUid = Boolean(profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
     const loadDistractors = async () => {
-      if (!profileData?.groupId) return;
+      if (!profileData?.groupId || !hasAuthUid) {
+        setLoading(false);
+        return;
+      }
       try {
         const d = await getDoc(doc(db, 'associations', profileData.groupId));
         if (d.exists()) {
@@ -60,13 +69,14 @@ export default function QuizDistractorManager({ profileData }) {
     if (!profileData?.groupId || !distractors) return;
     setSaving(true);
     try {
-      await updateDoc(doc(db, 'associations', profileData.groupId), {
+      await saveQuizSettings({
+        groupId: profileData.groupId,
         quizDistractors: distractors
       });
-      alert(t('pedagogy.progress.banqueDeLeurresSauvegardeeAvec'));
+      showToast(t('pedagogy.progress.banqueDeLeurresSauvegardeeAvec'), 'success');
     } catch (err) {
       console.error('Erreur lors de la sauvegarde:', err);
-      alert(t('pedagogy.progress.erreurLorsDeLaSauvegarde'));
+      showToast(t('pedagogy.progress.erreurLorsDeLaSauvegarde'), 'error');
     } finally {
       setSaving(false);
     }
@@ -195,6 +205,7 @@ export default function QuizDistractorManager({ profileData }) {
           );
         })}
       </div>
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

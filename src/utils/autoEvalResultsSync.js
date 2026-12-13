@@ -4,7 +4,32 @@
  */
 
 import { doc, getDoc, setDoc, arrayUnion } from 'firebase/firestore';
+import { auth } from '../firebase.js';
+import { isDemoMode } from '../demo/demoManager.js';
 import { calculateNextReview } from './spacedRepetitionEngine.js';
+import { isBlockedByOnboardingSas } from './mestriaPedagogyAccessUtils.js';
+
+/** Charge la configuration quiz d'une association avec garde `uid || isDemoMode()`. */
+export async function loadAutoEvalAssociationConfig(db, profileData, defaultThemes) {
+  const hasAuthUid = Boolean(profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+  if (!db || !profileData?.groupId || !hasAuthUid) return null;
+  const snap = await getDoc(doc(db, 'associations', profileData.groupId));
+  if (!snap.exists()) return null;
+  const data = snap.data() || {};
+  const cfg = data.quizConfig || null;
+  return {
+    globalConfig: cfg
+      ? {
+          themes: { ...defaultThemes, ...(cfg.themes || {}) },
+          difficulty: cfg.difficulty || 'medium',
+          questionCount: cfg.questionCount || 10
+        }
+      : null,
+    difficulty: cfg?.difficulty || null,
+    quizDistractors: data.quizDistractors || null,
+    qcmGlobalConfig: data.qcmGlobalConfig || null
+  };
+}
 
 const LEVEL_VALUES = { decouverte: 1, pratique: 2, alaise: 3, referent: 4 };
 
@@ -24,7 +49,7 @@ export async function persistAutoEvalQuizResults({
   allResults = [],
   isPreviewMode = false
 }) {
-  if (isPreviewMode || !db || !profileData?.uid) return;
+  if (isPreviewMode || !db || !profileData?.uid || isBlockedByOnboardingSas(profileData)) return;
 
   const docRef = doc(db, 'users', profileData.uid);
   const nowIso = new Date().toISOString();

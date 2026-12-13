@@ -5,13 +5,33 @@
  */
 
 import { formatDirectoryCsvCell } from './adminDirectoryExportFormatter.js';
+import { hasAssociationDanceSection } from './associationSectionsHelper.js';
 
 export const HEALTH_SENSITIVE_FIELD_KEYS = ['dietaryRestrictions', 'allergies'];
+
+/** Initialise la carte des champs sélectionnés par défaut pour l'export CSV. */
+export function buildDefaultCheckedFields(t) {
+  const initial = {};
+  Object.values(buildDirectoryColumnsConfig(t)).forEach((cat) => {
+    cat.fields.forEach((field) => {
+      initial[field.key] = field.defaultSelected;
+    });
+  });
+  return initial;
+}
 
 /**
  * Construit la configuration des catégories et champs exportables de l'annuaire.
  */
-export function buildDirectoryColumnsConfig(t) {
+export function buildDirectoryColumnsConfig(t, associationSettings = null) {
+  const showDance = hasAssociationDanceSection(associationSettings);
+  const artisticFields = [
+    { key: 'instrumentsJoues', label: t('export.instrumentsJoues', 'Sections / Pratiques'), defaultSelected: true },
+    { key: 'niveau', label: t('lot2.secretariatUi.exportPrimaryLevel', 'Niveau pratique principale'), defaultSelected: false }
+  ];
+  if (showDance) {
+    artisticFields.push({ key: 'niveauDanse', label: t('lot2.secretariatUi.exportSecondaryLevel', 'Niveau pratique secondaire'), defaultSelected: false });
+  }
   return {
     identity: {
       label: t('export.catIdentity', 'Identité & Contact'),
@@ -26,11 +46,7 @@ export function buildDirectoryColumnsConfig(t) {
     },
     artistic: {
       label: t('export.catArtistic', 'Profil & Pratiques'),
-      fields: [
-        { key: 'instrumentsJoues', label: t('export.instrumentsJoues', 'Sections / Pratiques'), defaultSelected: true },
-        { key: 'niveau', label: t('lot2.secretariatUi.exportPrimaryLevel', 'Niveau pratique principale'), defaultSelected: false },
-        { key: 'niveauDanse', label: t('lot2.secretariatUi.exportSecondaryLevel', 'Niveau pratique secondaire'), defaultSelected: false }
-      ]
+      fields: artisticFields
     },
     roles: {
       label: t('export.catRoles', 'Rôles & Statuts Administratifs'),
@@ -79,8 +95,11 @@ export function buildDirectoryCsvMatrix({
   const activeHeaders = [];
   const fieldMapping = [];
 
+  const showDance = hasAssociationDanceSection(associationSettings);
+
   Object.entries(columnsConfig).forEach(([catKey, category]) => {
     category.fields.forEach((field) => {
+      if (field.key === 'niveauDanse' && !showDance) return;
       const isHealthField = Boolean(field.sensitiveHealth || HEALTH_SENSITIVE_FIELD_KEYS.includes(field.key));
       if (isHealthField && includeHealthData !== true) return;
       if (checkedFields[field.key]) {

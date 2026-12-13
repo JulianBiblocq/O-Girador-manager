@@ -1,5 +1,6 @@
 import React from 'react';
 import CordelButton from '../CordelButton';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Modale de configuration et d'export CSV pour l'Annuaire des membres.
@@ -17,6 +18,7 @@ export default function AdminExportModal({
   onExport,
   membersCount = 0
 }) {
+  const { t } = useTranslation();
   if (!isOpen) return null;
 
   const totalSelectedColumns = Object.values(columnsConfig).reduce((sum, category) => {
@@ -39,17 +41,17 @@ export default function AdminExportModal({
         <div className="flex-shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/25 flex justify-between items-center bg-cordel-bg">
           <div>
             <h3 className="font-heading font-black text-base text-encre-noire tracking-wider uppercase">
-              📥 Exporter les données de l'annuaire
+              📥 {t('adminMembersUi.exportModalTitle')}
             </h3>
             <p className="text-[10px] text-cordel-master-dark/70 font-semibold mt-0.5">
-              Sélectionnez les colonnes à inclure dans l'export CSV Excel.
+              {t('adminMembersUi.exportModalSubtitle')}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="text-base font-extrabold text-cordel-wood hover:text-red-600 cursor-pointer p-1"
-            title="Fermer"
+            title={t('common.close')}
           >
             ✕
           </button>
@@ -81,7 +83,7 @@ export default function AdminExportModal({
                         onClick={() => handleToggleCategory(catKey, allChecked)}
                         className="text-[9px] font-black uppercase tracking-wider text-cordel-wood hover:opacity-80 transition-opacity cursor-pointer border border-dashed border-cordel-wood/30 px-1.5 py-0.5 rounded bg-white"
                       >
-                        {allChecked ? "Aucun" : "Tous"}
+                        {allChecked ? t('profileUi.noneLabel') : t('adminMembersUi.allLabel')}
                       </button>
                     )}
                   </div>
@@ -94,7 +96,7 @@ export default function AdminExportModal({
                         onChange={(e) => onToggleHealthData(e.target.checked)}
                         className="mt-0.5 w-3.5 h-3.5 cursor-pointer"
                       />
-                      <span>🔒 Inclure les informations médicales/alimentaires — strictement confidentiel</span>
+                      <span>🔒 {t('adminMembersUi.exportIncludeHealthWarning')}</span>
                     </label>
                   )}
 
@@ -125,14 +127,14 @@ export default function AdminExportModal({
             })}
           </div>
 
-          {/* Note technique de compatibilité Excel France */}
+          {/* Note technique de compatibilité Excel */}
           <div className="p-3 bg-cordel-bg-light border border-dashed border-cordel-master-dark/20 rounded text-[10px] text-cordel-master-dark/80 flex flex-col gap-1">
-            <span className="font-bold text-encre-noire">ℹ️ Format du fichier généré :</span>
+            <span className="font-bold text-encre-noire">ℹ️ {t('adminMembersUi.exportFileFormatTitle')}</span>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
-              <span>• Séparateur : <strong>point-virgule (;)</strong></span>
-              <span>• Encodage : <strong>UTF-8 avec BOM</strong> (accents préservés)</span>
-              <span>• Colonnes sélectionnées : <strong>{totalSelectedColumns}</strong></span>
-              <span>• Adhérents inclus : <strong>{membersCount}</strong></span>
+              <span>• {t('adminMembersUi.exportSeparatorLabel')} <strong>{t('adminMembersUi.exportSemicolonValue')}</strong></span>
+              <span>• {t('adminMembersUi.exportEncodingLabel')} <strong>{t('adminMembersUi.exportUtf8BomValue')}</strong> ({t('adminMembersUi.exportAccentsPreserved')})</span>
+              <span>• {t('adminMembersUi.exportSelectedColumnsLabel')} <strong>{totalSelectedColumns}</strong></span>
+              <span>• {t('adminMembersUi.exportIncludedMembersLabel')} <strong>{membersCount}</strong></span>
             </div>
           </div>
         </div>
@@ -140,7 +142,7 @@ export default function AdminExportModal({
         {/* Pied de page : Actions */}
         <div className="flex-shrink-0 p-4 border-t-2 border-dashed border-cordel-master-dark/25 flex justify-end gap-3 bg-cordel-bg">
           <CordelButton variant="default" onClick={onClose} className="px-4 py-2 text-xs">
-            Annuler
+            {t('common.cancel')}
           </CordelButton>
           <CordelButton
             variant="vert"
@@ -151,7 +153,7 @@ export default function AdminExportModal({
             disabled={totalSelectedColumns === 0}
             className="px-5 py-2 text-xs font-black uppercase tracking-wider"
           >
-            📥 Télécharger le CSV ({membersCount})
+            📥 {t('adminMembersUi.exportDownloadCsvBtn', { count: membersCount })}
           </CordelButton>
         </div>
       </div>

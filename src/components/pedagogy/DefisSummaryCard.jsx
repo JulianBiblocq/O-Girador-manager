@@ -85,7 +85,7 @@ export default function DefisSummaryCard({
               <div className="flex flex-col">
                 <span className="text-xs font-black text-encre-noire">{t('pedagogy.rhythmAccuracy')}</span>
                 <span className="text-[10px] text-encre-noire/60 font-bold">
-                  {metrics.reflex.count > 0 ? `${metrics.reflex.count} tests validés` : t('pedagogy.blindTestSub')}
+                  {metrics.reflex.count > 0 ? t('pedagogyUi.validatedTestsCount', { count: metrics.reflex.count }) : t('pedagogy.blindTestSub')}
                 </span>
               </div>
             </div>
@@ -112,7 +112,7 @@ export default function DefisSummaryCard({
               <div className="flex flex-col">
                 <span className="text-xs font-black text-encre-noire">{t('pedagogy.signalsRecognition')}</span>
                 <span className="text-[10px] text-encre-noire/60 font-bold">
-                  {metrics.signals.count > 0 ? `${metrics.signals.count} évaluations` : t('pedagogy.signalRecognitionSub')}
+                  {metrics.signals.count > 0 ? t('pedagogyUi.evaluationsCountLabel', { count: metrics.signals.count }) : t('pedagogy.signalRecognitionSub')}
                 </span>
               </div>
             </div>

@@ -5,10 +5,12 @@ import {
   normalizeUniverseId,
   UNIVERSE_TERMINOLOGY 
 } from '../constants/universeDefaults';
+import { hasAssociationDanceSection } from '../utils/associationSectionsHelper';
 
 // Valeurs par défaut sécurisées pour usage hors Provider
 const defaultTerminology = {
   universeId: 'maracatu',
+  hasDanceSection: true,
   majoriteFeminine: false,
   terminology: UNIVERSE_TERMINOLOGY.maracatu,
   leaderLabel: "Mestre",
@@ -81,9 +83,13 @@ export const rolesDictionary = {
   }
 };
 
-export function TerminologyProvider({ majoriteFeminine = false, universeId = 'maracatu', children }) {
+export function TerminologyProvider({ majoriteFeminine = false, universeId = 'maracatu', associationConfig = null, children }) {
   const { locale } = useTranslation();
   const effectiveUniverse = useMemo(() => normalizeUniverseId(universeId), [universeId]);
+  const hasDanceSection = useMemo(
+    () => hasAssociationDanceSection(associationConfig || { universeId: effectiveUniverse }),
+    [associationConfig, effectiveUniverse]
+  );
   const term = useMemo(() => getUniverseTerminology(effectiveUniverse), [effectiveUniverse]);
 
   const tPlural = (keyOrMasc, fem) => {
@@ -153,6 +159,7 @@ export function TerminologyProvider({ majoriteFeminine = false, universeId = 'ma
 
   const contextValue = useMemo(() => ({
     universeId: effectiveUniverse,
+    hasDanceSection,
     majoriteFeminine,
     terminology: term,
     leaderLabel: majoriteFeminine ? (term.leaderFem || term.leader) : term.leader,
@@ -165,7 +172,7 @@ export function TerminologyProvider({ majoriteFeminine = false, universeId = 'ma
     playerLabel: majoriteFeminine ? term.playerFem : term.playerMasc,
     tPlural,
     tRole
-  }), [effectiveUniverse, majoriteFeminine, term, locale]);
+  }), [effectiveUniverse, hasDanceSection, majoriteFeminine, term, locale]);
 
   return (
     <TerminologyContext.Provider value={contextValue}>

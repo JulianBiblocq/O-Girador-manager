@@ -1,19 +1,21 @@
 import React from 'react';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Composant de barre de progression visuelle pour l'assistant d'onboarding.
  * Affiche l'avancement pas-à-pas (1 sur 4), les étapes avec icônes et le pourcentage.
  */
 export default function WizardProgressBar({ currentStep, totalSteps = 4, stepTitles = [] }) {
+  const { t } = useTranslation();
   const progressPercent = totalSteps > 0 ? Math.round((currentStep / totalSteps) * 100) : 0;
 
   return (
     <div className="w-full flex flex-col gap-2 select-none">
       {/* Entête avec étape actuelle et pourcentage */}
       <div className="flex justify-between items-center text-xs font-black uppercase tracking-wider text-cordel-wood">
-        <span>Étape {currentStep} sur {totalSteps}</span>
+        <span>{t('onboardingUi.wizStepOf', { current: currentStep, total: totalSteps })}</span>
         <span className="font-mono bg-amber-100 text-stone-900 px-2 py-0.5 rounded border border-amber-300">
-          {progressPercent}% complété
+          {t('onboardingUi.wizPercentCompleted', { percent: progressPercent })}
         </span>
       </div>
 

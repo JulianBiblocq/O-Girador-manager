@@ -19,7 +19,7 @@ export default function TablatureModal({ isOpen, onClose, piece }) {
   if (!isOpen || !piece) return null;
 
   const tablatureText = piece.tablature || '';
-  const pieceTitle = piece.titre || 'Morceau';
+  const pieceTitle = piece.titre || t('common.piece');
 
   // Copie de la tablature dans le presse-papier avec confirmation visuelle
   const handleCopy = async () => {

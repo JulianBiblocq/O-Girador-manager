@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 
 /**
  * Hook usePendingMembersNotification
@@ -21,7 +22,8 @@ export function usePendingMembersNotification(profileData) {
                          profileData?.role === 'admin' ||
                          profileData?.role === 'bureau';
 
-    if (!profileData || !isAuthorized) {
+    const hasAuthUid = Boolean(profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!profileData || !isAuthorized || !hasAuthUid) {
       setPendingCount(0);
       return;
     }

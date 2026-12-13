@@ -21,7 +21,13 @@ export default function RepertoireVideosPicker({
   instrumentsList = DEFAULT_INSTRUMENTS
 }) {
   const { t } = useTranslation();
-  const SUGGESTIONS = ['Tuto', 'Captation', 'Répétition', 'Chorégraphie', 'Ralenti'];
+  const SUGGESTIONS = [
+    t('repertoireUi.videoSugTuto'),
+    t('repertoireUi.videoSugCapture'),
+    t('repertoireUi.videoSugRehearsal'),
+    t('repertoireUi.videoSugChoreography'),
+    t('repertoireUi.videoSugSlowMo')
+  ];
 
   // État des accordéons individuels des vidéos (par défaut, la 1re est dépliée si plusieurs)
   const [expandedIds, setExpandedIds] = useState(() => {
@@ -48,15 +54,8 @@ export default function RepertoireVideosPicker({
 
   const handleAddVideo = () => {
     const newId = `vid_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
-    const newVideo = {
-      id: newId,
-      titre: '',
-      url: '',
-      instruments: [],
-      isLiveOrGlobal: false
-    };
     setExpandedIds((prev) => new Set([...prev, newId]));
-    onChange([...videos, newVideo]);
+    onChange([...videos, { id: newId, titre: '', url: '', instruments: [], isLiveOrGlobal: false }]);
   };
 
   const handleUpdate = (id, field, value) => {
@@ -86,33 +85,16 @@ export default function RepertoireVideosPicker({
 
         <div className="flex items-center gap-1.5 flex-wrap">
           {videos.length > 1 && (
-            <button
-              type="button"
-              onClick={toggleAll}
-              className="text-[9px] font-black uppercase text-cordel-wood hover:underline cursor-pointer px-1 py-0.5"
-            >
+            <button type="button" onClick={toggleAll} className="text-[9px] font-black uppercase text-cordel-wood hover:underline cursor-pointer px-1 py-0.5">
               {expandedIds.size === videos.length ? t('pedagogy.admin.toutReplier') : t('pedagogy.admin.toutDeplier')}
             </button>
           )}
           {onOpenPicker && (
-            <CordelButton
-              type="button"
-              variant="default"
-              useExtremeBorder={false}
-              onClick={() => onOpenPicker(null)}
-              className="py-1 px-2 text-[9px] uppercase font-black tracking-wider flex items-center gap-1"
-              title={t('mestre.repertoire.chooseFromAssoVideosTitle')}
-            >
+            <CordelButton type="button" variant="default" useExtremeBorder={false} onClick={() => onOpenPicker(null)} className="py-1 px-2 text-[9px] uppercase font-black tracking-wider flex items-center gap-1" title={t('mestre.repertoire.chooseFromAssoVideosTitle')}>
               <span>{t('mestre.repertoire.btnAssoVideos')}</span>
             </CordelButton>
           )}
-          <CordelButton
-            type="button"
-            variant="ocre"
-            useExtremeBorder={false}
-            onClick={handleAddVideo}
-            className="py-1 px-2 text-[9px] uppercase font-black tracking-wider"
-          >
+          <CordelButton type="button" variant="ocre" useExtremeBorder={false} onClick={handleAddVideo} className="py-1 px-2 text-[9px] uppercase font-black tracking-wider">
             {t('repertoire.btnAddVideo')}
           </CordelButton>
         </div>
@@ -228,8 +210,8 @@ export default function RepertoireVideosPicker({
                             className="py-1 px-2 text-[10px] uppercase font-black shrink-0 flex items-center gap-1 shadow-2xs"
                             title={
                               vidInstruments[0]
-                                ? `Choisir dans la playlist ${vidInstruments[0]}`
-                                : "Choisir parmi les vidéos de l'asso"
+                                ? t('repertoireUi.chooseInPlaylistTitle', { instrument: vidInstruments[0] })
+                                : t('mestre.repertoire.chooseFromAssoVideosTitle')
                             }
                           >
                             <span>🎬</span>

@@ -152,7 +152,7 @@ export default function RepertoireCulturePicker({
         <div className="flex flex-wrap items-center gap-1.5 p-2 bg-amber-50/60 border border-amber-300/80 rounded-[4px_6px_3px_5px] shadow-2xs">
           {selectedCultureIds.map((cId) => {
             const docItem = cultureDocsList.find((c) => c.id === cId);
-            const docTitle = docItem?.titre || docItem?.name || `Fiche Culture (${cId.slice(0, 6)}...)`;
+            const docTitle = docItem?.titre || docItem?.name || t('repertoireUi.cultureSheetFallbackId', { id: cId.slice(0, 6) });
             const docCat = docItem?.categorieFiche || docItem?.themeCulture;
 
             return (
@@ -198,7 +198,7 @@ export default function RepertoireCulturePicker({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             disabled={disabled}
-            placeholder={t('repertoire.addCultureDocPlaceholder', 'Rechercher une fiche (titre, mot-clé, orixá, histoire...)...')}
+            placeholder={t('repertoire.addCultureDocPlaceholder')}
             style={{ paddingLeft: '2.5rem', paddingRight: '2rem' }}
             className="theme-input w-full text-xs font-semibold py-2 bg-white border border-encre-noire/30 rounded focus:border-amber-600 focus:outline-hidden"
           />
@@ -233,7 +233,7 @@ export default function RepertoireCulturePicker({
                     : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
                 }`}
               >
-                {cat}
+                {cat === 'Toutes' ? t('pedagogy.progress.toutes') : cat}
               </button>
             );
           })}
@@ -251,7 +251,7 @@ export default function RepertoireCulturePicker({
         ) : (
           filteredDocs.map((docItem) => {
             const isSelected = selectedCultureIds.includes(docItem.id);
-            const docTitle = docItem.titre || docItem.name || 'Fiche sans titre';
+            const docTitle = docItem.titre || docItem.name || t('pedagogy.progress.ficheSansTitre');
             const docSousTitre = docItem.sousTitre || (docItem.chapitres && docItem.chapitres[0]?.sousTitre);
             const docCategory = docItem.categorieFiche || docItem.themeCulture;
 

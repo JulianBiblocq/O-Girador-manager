@@ -14,12 +14,14 @@ export default function TrombinoscopeSectionsGrid({
   renfortsList,
   hasRenforts,
   filterInstrument,
+  pupitreSections = FIVE_PUPITRES,
   user,
   canSeePushStatus,
   getColorForInstrument,
   onSelectMember,
   onEditPhoto,
-  t
+  t,
+  locale = 'fr'
 }) {
   const mestreMembers = regularByPupitre.mestre || [];
   const orientationMembers = regularByPupitre['en-orientation'] || [];
@@ -32,7 +34,7 @@ export default function TrombinoscopeSectionsGrid({
           <div className="border-b border-dashed border-cordel-master-dark/20 pb-2 text-left mt-2 flex items-center justify-between">
             <h3 className="text-xs font-black uppercase tracking-wider text-[var(--color-cordel-marron,#8b2a1a)] flex items-center gap-1.5 select-none">
               <span>👑</span>
-              <span>Mestre</span>
+              <span>{t('trombiUi.mestreSectionTitle')}</span>
               <span className="text-[11px] font-bold text-stone-500 font-sans tracking-normal ml-0.5">
                 ({mestreMembers.length})
               </span>
@@ -51,14 +53,15 @@ export default function TrombinoscopeSectionsGrid({
                 onClick={onSelectMember}
                 onEditPhoto={onEditPhoto}
                 t={t}
+                locale={locale}
               />
             ))}
           </div>
         </div>
       )}
 
-      {/* 2. Les 5 Pupitres SaaS ordonnés */}
-      {FIVE_PUPITRES.map((sec) => {
+      {/* 2. Sections de pupitres configurés pour l'univers actif */}
+      {(pupitreSections || FIVE_PUPITRES).map((sec) => {
         const sectionMembers = regularByPupitre[sec.id] || [];
         if (sectionMembers.length === 0) return null;
 
@@ -92,6 +95,7 @@ export default function TrombinoscopeSectionsGrid({
                   onClick={onSelectMember}
                   onEditPhoto={onEditPhoto}
                   t={t}
+                  locale={locale}
                 />
               ))}
             </div>
@@ -104,7 +108,7 @@ export default function TrombinoscopeSectionsGrid({
         <div className="flex flex-col gap-4 mt-2 pt-6 border-t-2 border-dashed border-cordel-master-dark/30">
           <div className="border-b border-dashed border-cordel-master-dark/20 pb-2 text-left flex items-center justify-between">
             <h3 className="text-xs font-black uppercase tracking-wider text-[var(--color-cordel-marron,#8b2a1a)] flex items-center gap-1.5 select-none">
-              <span>🎪 Renforts &amp; Musiciens extérieurs</span>
+              <span>🎪 {t('trombiUi.renfortsSectionTitle')}</span>
               <span className="text-[11px] font-bold text-stone-500 font-sans tracking-normal ml-0.5">
                 ({renfortsList.length})
               </span>
@@ -123,6 +127,7 @@ export default function TrombinoscopeSectionsGrid({
                 onClick={onSelectMember}
                 onEditPhoto={onEditPhoto}
                 t={t}
+                locale={locale}
               />
             ))}
           </div>
@@ -134,7 +139,7 @@ export default function TrombinoscopeSectionsGrid({
         <div className="flex flex-col gap-4 mt-2 pt-6 border-t-2 border-dashed border-cordel-master-dark/30">
           <div className="border-b border-dashed border-cordel-master-dark/20 pb-2 text-left flex items-center justify-between">
             <h3 className="text-xs font-black uppercase tracking-wider text-[var(--color-cordel-marron,#8b2a1a)] flex items-center gap-1.5 select-none">
-              <span>🌱 En cours d&apos;orientation</span>
+              <span>🌱 {t('trombiUi.inOrientation')}</span>
               <span className="text-[11px] font-bold text-stone-500 font-sans tracking-normal ml-0.5">
                 ({orientationMembers.length})
               </span>
@@ -153,6 +158,7 @@ export default function TrombinoscopeSectionsGrid({
                 onClick={onSelectMember}
                 onEditPhoto={onEditPhoto}
                 t={t}
+                locale={locale}
               />
             ))}
           </div>

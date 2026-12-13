@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import { useTranslation } from './LanguageContext';
@@ -12,7 +13,7 @@ import AdminDirectoryMemberRow from './admin/AdminDirectoryMemberRow';
 import MemberAccessRescueModal from './admin/MemberAccessRescueModal';
 import ManualMemberModal from './directory/ManualMemberModal';
 import { getPratiquesList } from '../utils/instrumentUtils';
-import { buildDirectoryColumnsConfig, exportDirectoryMembersToCsv } from '../utils/adminDirectoryExportUtils';
+import { buildDirectoryColumnsConfig, buildDefaultCheckedFields, exportDirectoryMembersToCsv } from '../utils/adminDirectoryExportUtils';
 import { filterDirectoryMembers } from '../utils/adminDirectoryFilterUtils';
 import { canUserRescueMemberTarget } from '../services/memberAccessService';
 import { resolveEffectiveUserTags } from '../utils/tagUtils';
@@ -55,34 +56,28 @@ export default function AdminExport({ user: _user, profileData, groupId: propGro
     [profileData, associationSettings?.permissionsMatrice, effectiveCallerTags]
   );
 
-  const [checkedFields, setCheckedFields] = useState(() => {
-    const initial = {};
-    Object.values(buildDirectoryColumnsConfig(t)).forEach((cat) => {
-      cat.fields.forEach((field) => { initial[field.key] = field.defaultSelected; });
-    });
-    return initial;
-  });
+  const [checkedFields, setCheckedFields] = useState(() => buildDefaultCheckedFields(t));
 
   useEffect(() => {
-    if (!currentGroupId) {
+    const hasAuthUid = Boolean(_user?.uid || profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!currentGroupId || !hasAuthUid) {
       setAssociationSettings(null);
       return;
     }
     let cancelled = false;
-    getDoc(doc(db, 'associations', currentGroupId)).then((snap) => {
-      if (cancelled) return;
-      if (snap.exists()) {
-        setAssociationSettings(snap.data());
-      } else if (currentGroupId.toLowerCase() !== currentGroupId) {
-        getDoc(doc(db, 'associations', currentGroupId.toLowerCase())).then((fallbackSnap) => {
-          if (!cancelled && fallbackSnap.exists()) setAssociationSettings(fallbackSnap.data());
-        }).catch(() => {});
+    (async () => {
+      try {
+        let snap = await getDoc(doc(db, 'associations', currentGroupId));
+        if (!snap.exists() && currentGroupId.toLowerCase() !== currentGroupId) {
+          snap = await getDoc(doc(db, 'associations', currentGroupId.toLowerCase()));
+        }
+        if (!cancelled && snap.exists()) setAssociationSettings(snap.data());
+      } catch (err) {
+        if (!cancelled) console.error('AdminExport - Erreur chargement configuration association :', err);
       }
-    }).catch((err) => {
-      if (!cancelled) console.error('AdminExport - Erreur chargement configuration association :', err);
-    });
+    })();
     return () => { cancelled = true; };
-  }, [currentGroupId]);
+  }, [currentGroupId, _user?.uid, profileData?.uid]);
 
   const activeCount = useMemo(() => members.filter((m) => !isMemberArchived(m)).length, [members]);
   const archivedCount = useMemo(() => members.filter((m) => isMemberArchived(m)).length, [members]);

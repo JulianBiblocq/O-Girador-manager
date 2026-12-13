@@ -91,15 +91,15 @@ function checkCanSelfAssignUserGroup(d, {
   return false;
 }
 
-console.log('1️⃣ Test cas akimaib@hotmail.com (sambabulles, estAncienMembre: true sans pré-validation)...');
+console.log('1️⃣ Test cas akimaib@hotmail.com (sambabulles, pupitre déclaré sans pré-validation)...');
 const existingAssociations = new Map([['sambabulles', { nom: 'Samba Bulles', ownerUid: 'mestre-owner-uid' }]]);
 const akimaForm = {
   firstName: 'Akima',
   lastName: 'Test',
   pratiquePercussion: true,
   pratiqueDanse: false,
-  estAncienMembre: true,
-  instrumentPrincipal: 'Alfaia',
+  hasDeclaredPupitre: true,
+  instrumentDeclare: 'Alfaia',
   voeuxInstruments: [],
   genre: 'femme',
   afficherTelephone: true,
@@ -116,11 +116,11 @@ const akimaPayload = buildOnboardingUserPayload({
   isNewAssociation: false
 });
 
-assert.strictEqual(akimaPayload.isNew, true, 'estAncienMembre sans pré-validation doit avoir isNew: true');
-assert.strictEqual(akimaPayload.status, 'pending', 'estAncienMembre sans pré-validation doit avoir status: pending');
-assert.strictEqual(akimaPayload.statutActuel, 'pending', 'estAncienMembre sans pré-validation doit avoir statutActuel: pending');
-assert.strictEqual(akimaPayload.estAncienMembre, true, 'estAncienMembre doit rester true');
-assert.strictEqual(akimaPayload.instrumentPrincipal, 'Alfaia', 'instrumentPrincipal doit être conservé');
+assert.strictEqual(akimaPayload.isNew, true, 'Inscrit avec pupitre déclaré sans pré-validation doit avoir isNew: true');
+assert.strictEqual(akimaPayload.status, 'pending', 'Inscrit avec pupitre déclaré sans pré-validation doit avoir status: pending');
+assert.strictEqual(akimaPayload.statutActuel, 'pending', 'Inscrit avec pupitre déclaré sans pré-validation doit avoir statutActuel: pending');
+assert.strictEqual(akimaPayload.instrumentDeclare, 'Alfaia', 'instrumentDeclare doit être conservé');
+assert.strictEqual(akimaPayload.instrumentPrincipal, 'En attente', 'instrumentPrincipal doit rester En attente avant validation');
 assert.strictEqual(checkCleanSelfCreatedUserPayload(akimaPayload), true, 'Doit satisfaire isCleanSelfCreatedUserPayload');
 assert.strictEqual(
   checkCanSelfAssignUserGroup(akimaPayload, { uid: 'akima-uid', tokenEmail: 'akimaib@hotmail.com', existingAssociations }),

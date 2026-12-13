@@ -1,11 +1,20 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { collection, query, where, onSnapshot, doc, updateDoc, addDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { collection, query, where, onSnapshot, doc, addDoc } from 'firebase/firestore';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { getUniverseDefaultInstruments } from '../../constants/universeDefaults';
+import { approvePendingMember, assignMemberCasting } from '../../services/memberLifecycleService';
+import PendingMemberOneClickApproval from '../admin/PendingMemberOneClickApproval';
 import { useTranslation } from '../LanguageContext';
+import { useTerminologyContext } from '../TerminologyContext';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import XiloAvatar from '../XiloAvatar';
 import { useConfirm } from '../../context/ConfirmContext';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
+import { buildCastingExportCsv, triggerCastingCsvDownload } from './mestreCastingCsvUtils';
+import { sanitizeMemberDanseWishes } from './mestreCastingSanitizer';
 import { filterPublicPercussionInstruments, computePupitresList, resolvePupitreForInstrument as resolvePupitreCanonical } from '../../utils/tagUtils';
 import {
   getCustomCategories,
@@ -18,6 +27,7 @@ import {
   buildMemberPupitreRolesPatch
 } from '../../utils/pupitreSpecialtiesUtils';
 import { buildMemberInstrumentValidationPatch } from '../../utils/memberInstrumentAssignmentUtils';
+import { resolveMemberArtisticProfile, isValidPercussionInstrument } from '../../utils/memberArtisticProfileUtils';
 import CastingAssignmentModal from './CastingAssignmentModal';
 import CastingPupitreRolesInline from './CastingPupitreRolesInline';
 import {
@@ -27,85 +37,6 @@ import {
 import MestreVocalSynthesisPanel from './MestreVocalSynthesisPanel';
 import { isActiveMember } from '../../utils/memberUtils';
 
-const DEFAULT_INSTRUMENTS = [
-  "Alfaia",
-  "Caixa",
-  "Tarol",
-  "Gonguê",
-  "Agbê",
-  "Mineiro",
-  "Timbal",
-  "Chant"
-];
-
-/**
- * Assainit les vœux d'orientation d'un membre pour extraire "Danse" des vœux de percussions.
- * Si "Danse" figurait dans voeuPrincipal, voeuSecondaire, voeuTertiaire ou voeuxInstruments :
- * 1. Bascule pratiqueDanse à true.
- * 2. Purge "Danse" du tableau des vœux de percussions.
- * 3. Persiste l'assainissement dans Firestore si nécessaire.
- */
-const sanitizeMemberDanseWishes = (memberData, memberId) => {
-  if (!memberData) return memberData;
-
-  const copy = { ...memberData };
-  let needsUpdate = false;
-
-  const rawWishes = [
-    copy.voeuPrincipal,
-    copy.voeuSecondaire,
-    copy.voeuTertiaire,
-    ...(Array.isArray(copy.voeuxInstruments) ? copy.voeuxInstruments : [])
-  ].filter(Boolean);
-
-  const containsDanseWish = rawWishes.some(w => typeof w === 'string' && w.toLowerCase().trim() === 'danse');
-  const containsDanseInstrument = (copy.instrument || '').toLowerCase().trim() === 'danse' || (copy.instrumentPrincipal || '').toLowerCase().trim() === 'danse';
-
-  if (containsDanseWish || containsDanseInstrument) {
-    if (!copy.pratiqueDanse) {
-      copy.pratiqueDanse = true;
-      needsUpdate = true;
-    }
-
-    const cleanPercussionWishes = rawWishes.filter(w => typeof w === 'string' && w.toLowerCase().trim() !== 'danse');
-    const uniqueCleanWishes = Array.from(new Set(cleanPercussionWishes));
-
-    if (JSON.stringify(copy.voeuxInstruments || []) !== JSON.stringify(uniqueCleanWishes)) {
-      copy.voeuxInstruments = uniqueCleanWishes;
-      copy.voeuPrincipal = uniqueCleanWishes[0] || '';
-      copy.voeuSecondaire = uniqueCleanWishes[1] || '';
-      copy.voeuTertiaire = uniqueCleanWishes[2] || '';
-      needsUpdate = true;
-    }
-
-    if (needsUpdate && memberId) {
-      try {
-        const userRef = doc(db, 'users', memberId);
-        const updatePayload = {
-          pratiqueDanse: true,
-          voeuxInstruments: copy.voeuxInstruments || [],
-          voeuPrincipal: copy.voeuPrincipal || '',
-          voeuSecondaire: copy.voeuSecondaire || '',
-          voeuTertiaire: copy.voeuTertiaire || ''
-        };
-
-        // Sécurité supplémentaire : filtrer tout champ resté undefined
-        Object.keys(updatePayload).forEach(key => {
-          if (updatePayload[key] === undefined) {
-            delete updatePayload[key];
-          }
-        });
-
-        updateDoc(userRef, updatePayload).catch(err => console.error("MestreOrientationCasting - Erreur de sauvegarde assainissement :", err));
-      } catch (e) {
-        console.error("MestreOrientationCasting - Erreur d'assainissement :", e);
-      }
-    }
-  }
-
-  return copy;
-};
-
 /**
  * Composant MestreOrientationCasting
  * Tableau de bord "Orientation & Casting" pour le Mestre.
@@ -113,10 +44,13 @@ const sanitizeMemberDanseWishes = (memberData, memberId) => {
  */
 export default function MestreOrientationCasting({ user, profileData, _onNavigateToMember }) {
   const { t } = useTranslation();
-  const { alert, prompt } = useConfirm();
+  const { hasDanceSection, universeId } = useTerminologyContext();
+  const defaultUniverseInstruments = useMemo(() => getUniverseDefaultInstruments(universeId), [universeId]);
+  const { prompt } = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [instrumentsDisponibles, setInstrumentsDisponibles] = useState(DEFAULT_INSTRUMENTS);
+  const [instrumentsDisponibles, setInstrumentsDisponibles] = useState(defaultUniverseInstruments);
   const [linkedInstruments, setLinkedInstruments] = useState([]);
   const [customCategories, setCustomCategories] = useState(OFFICIAL_CASTING_CATEGORIES);
   const [searchTerm, setSearchTerm] = useState('');
@@ -131,7 +65,9 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
 
   // Synchronisation en temps réel de la liste des membres avec assainissement des anciens vœux "Danse"
   useEffect(() => {
-    if (!groupId) {
+    const hasAuthUid = Boolean(user?.uid || profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuthUid) {
+      setMembers([]);
       setLoading(false);
       return;
     }
@@ -162,7 +98,8 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
 
   // Synchronisation en temps réel des instruments configurés et liés de l'association
   useEffect(() => {
-    if (!groupId) return;
+    const hasAuthUid = Boolean(user?.uid || profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuthUid) return;
 
     const assocRef = doc(db, 'associations', groupId);
     const unsubscribeAssoc = onSnapshot(assocRef, (docSnap) => {
@@ -192,57 +129,21 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     return () => unsubscribeAssoc();
   }, [groupId]);
 
-  // Détection exhaustive et sémantique d'un membre pratiquant la Danse
-  const isDanseMember = (m) => {
-    if (!m) return false;
-    if (m.pratiqueDanse === true) return true;
-    if (m.niveauDanse && m.niveauDanse !== 'aucun') return true;
-    const inst = (m.instrument || m.instrumentPrincipal || '').toLowerCase().trim();
-    const secInst = (m.instrumentSecondaire || '').toLowerCase().trim();
-    if (inst.includes('danse') || secInst.includes('danse')) return true;
-    if (Array.isArray(m.instrumentsJoues) && m.instrumentsJoues.some(i => typeof i === 'string' && i.toLowerCase().includes('danse'))) return true;
-    if (Array.isArray(m.voeuxInstruments) && m.voeuxInstruments.some(w => typeof w === 'string' && w.toLowerCase().includes('danse'))) return true;
-    return false;
-  };
+  // Détection sémantique unifiée via le résolveur artistique SSOT
+  const isDanseMember = (m) => resolveMemberArtisticProfile(m, { hasDanceSection }).practicesDance;
 
-  // Indique si un membre a une affectation Danse active et confirmée (niveau débutant, confirmé, etc.)
   const hasActiveDanseAssignment = (m) => {
-    if (!m) return false;
-    // Si désinscrit explicitement de la danse
+    if (!m || !hasDanceSection) return false;
     if (m.niveauDanse === 'aucun') return false;
-    // Niveau renseigné (débutant, confirmé, etc.)
-    if (m.niveauDanse && m.niveauDanse !== 'aucun') return true;
-    // Inscrit à la pratique de la danse ou détecté danseur
-    if (m.pratiqueDanse === true || isDanseMember(m)) return true;
-    return false;
+    return resolveMemberArtisticProfile(m, { hasDanceSection }).practicesDance;
   };
 
-  // Détermine si un membre pratique ou souhaite pratiquer la percussion (exclut les danseurs 100% Danse sans percussion)
+  // Détermine si un membre pratique ou souhaite pratiquer la percussion (exclut les danseurs purs)
   const isPercussionistMember = (m) => {
-    if (!m) return false;
-    if (m.pratiquePercussion === false) return false;
-
-    const inst = (m.instrument || m.instrumentPrincipal || '').toLowerCase().trim();
-    const wishesList = Array.isArray(m.voeuxInstruments) && m.voeuxInstruments.length > 0
-      ? m.voeuxInstruments.filter(Boolean)
-      : [m.voeuPrincipal, m.voeuSecondaire, m.voeuTertiaire].filter(Boolean);
-
-    const hasAssignedPercussion = inst && inst !== 'danse' && inst !== 'chant' && inst !== 'en attente';
-    const hasPercussionWishes = wishesList.some(w => {
-      const wishLower = w.toLowerCase().trim();
-      return wishLower !== 'danse' && wishLower !== 'chant';
-    });
-
-    // Règle Mestria Danse : Si le membre est affecté à la Danse (niveau débutant ou confirmé)
-    // et qu'il n'a ni percussion attribuée ni vœu de percussion, il s'agit d'un membre Danse pur
-    // (on n'attend pas d'instrument de percussion pour ce profil).
-    if (hasActiveDanseAssignment(m) && !hasAssignedPercussion && !hasPercussionWishes) {
-      return false;
-    }
-
-    if (m.pratiquePercussion === true) return true;
-
-    return hasAssignedPercussion || hasPercussionWishes;
+    if (!m || m.pratiquePercussion === false) return false;
+    const artistic = resolveMemberArtisticProfile(m, { hasDanceSection });
+    if (artistic.isPureDancer) return false;
+    return m.pratiquePercussion === true || artistic.hasValidatedPercussion || artistic.hasActivePercussionWishes;
   };
 
   // Filtrer les membres actifs (exclure les membres archivés et inactifs)
@@ -264,9 +165,9 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
   const basePercussions = useMemo(() => {
     const raw = (Array.isArray(instrumentsDisponibles) && instrumentsDisponibles.length > 0)
       ? instrumentsDisponibles
-      : DEFAULT_INSTRUMENTS;
+      : defaultUniverseInstruments;
     return filterPublicPercussionInstruments(raw);
-  }, [instrumentsDisponibles]);
+  }, [instrumentsDisponibles, defaultUniverseInstruments]);
 
   // Liste consolidée des pupitres de l'association (lie Agbê & Mineiro, Caixa & Tarol...)
   const pupitresList = useMemo(() => {
@@ -348,13 +249,14 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     result.push({
       id: 'single-Danse',
       name: 'Danse',
-      subTitle: 'Section Danse',
+      displayName: t('pedagogy.tabDanse'),
+      subTitle: t('mestre.casting.filterDanceSection'),
       isGroup: false,
       instruments: ['Danse']
     });
 
     return result;
-  }, [linkedInstruments, basePercussions]);
+  }, [linkedInstruments, basePercussions, t]);
 
   // Calcul en temps réel des quotas d'effectifs par pupitre
   const quotasByPupitre = useMemo(() => {
@@ -443,20 +345,17 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
       return false;
     }
 
+    const artistic = resolveMemberArtisticProfile(m, { hasDanceSection });
+    if (artistic.isPureDancer) return false;
     if (!isPercussionistMember(m)) return false;
 
-    const isUnassigned = !m.instrument || m.instrument.trim() === '' || m.instrument === 'En attente';
-    const hasFormulatedWishes = Boolean((Array.isArray(m.voeuxInstruments) && m.voeuxInstruments.length > 0) || m.voeuPrincipal);
+    const isUnassigned = !artistic.hasValidatedPercussion;
+    const hasFormulatedWishes = artistic.hasActivePercussionWishes;
     const wantsChange = Boolean(m.souhaiteChangerInstrument);
     const isLegacyDirectChoice = isUnassigned && !hasFormulatedWishes && m.estAncienMembre !== false;
 
-    // Si pas encore d'instrument attribué et des vœux formulés -> en attente
     if (isUnassigned && hasFormulatedWishes) return true;
-    
-    // Ancien profil qui doit être assigné directement
     if (isLegacyDirectChoice) return true;
-
-    // Si instrument déjà attribué, en attente uniquement si demande de réorientation explicite
     if (!isUnassigned && wantsChange && hasFormulatedWishes) return true;
 
     return false;
@@ -464,11 +363,10 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
 
   // Détermine si un percussionniste n'a pas encore d'instrument attribué
   const isUnassignedForMestre = (m) => {
-    // Si le membre est déjà affecté à la Danse (niveau débutant, confirmé...), il n'est pas "non affecté"
-    if (hasActiveDanseAssignment(m)) return false;
-
+    const artistic = resolveMemberArtisticProfile(m, { hasDanceSection });
+    if (artistic.isPureDancer || hasActiveDanseAssignment(m)) return false;
     if (!isPercussionistMember(m)) return false;
-    return !m.instrument || m.instrument.trim() === '' || m.instrument === 'En attente';
+    return !artistic.hasValidatedPercussion;
   };
 
   // Tri des membres du tableau
@@ -571,27 +469,20 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     });
   }, [sortedMembers, searchTerm, showPendingOnly, selectedPupitreFilter, displayPupitres, resolvePupitreForInstrument]);
 
-  // Fonctions de sauvegarde inline
+  // Fonctions de sauvegarde inline (via callable manageMemberLifecycle)
   const handleUpdateMainInstrument = async (memberId, newInstrument) => {
     setSaving(true);
     try {
-      const userRef = doc(db, 'users', memberId);
       const member = members.find((m) => m.id === memberId) || {};
       const updatePayload = {
-        ...buildMemberInstrumentValidationPatch({
-          memberDoc: member,
-          nextPrimary: newInstrument,
-          specialtiesMap,
-          clearWishes: false
-        }),
+        ...buildMemberInstrumentValidationPatch({ memberDoc: member, nextPrimary: newInstrument, specialtiesMap, clearWishes: false }),
         souhaiteChangerInstrument: false
       };
-
-      await updateDoc(userRef, updatePayload);
+      await assignMemberCasting({ groupId, targetUserId: memberId, updates: updatePayload });
       setMembers((prev) => prev.map((m) => (m.id === memberId ? { ...m, ...updatePayload } : m)));
     } catch (err) {
       console.error(err);
-      alert(t('mestre.casting.errSave'));
+      showToast(t('mestre.casting.errSave'), 'error');
     } finally {
       setSaving(false);
     }
@@ -600,12 +491,11 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
   const handleUpdateMainLevel = async (memberId, newLevel) => {
     setSaving(true);
     try {
-      const userRef = doc(db, 'users', memberId);
-      await updateDoc(userRef, { niveauMusique: newLevel, niveau: newLevel });
+      await assignMemberCasting({ groupId, targetUserId: memberId, updates: { niveauMusique: newLevel, niveau: newLevel } });
       setMembers(prev => prev.map(m => m.id === memberId ? { ...m, niveauMusique: newLevel, niveau: newLevel } : m));
     } catch (err) {
       console.error(err);
-      alert(t('mestre.casting.errSave'));
+      showToast(t('mestre.casting.errSave'), 'error');
     } finally {
       setSaving(false);
     }
@@ -617,29 +507,23 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
       const member = members.find(m => m.id === memberId);
       const mainInst = member?.instrumentPrincipal || member?.instrument || '';
       const saisonInst = member?.instrumentSaison || '';
-      
-      const userRef = doc(db, 'users', memberId);
       const updatePayload = {
         instrumentSecondaire: newInstrument,
         instrumentsJoues: Array.from(new Set([mainInst, newInstrument, saisonInst].filter(Boolean)))
       };
-
-      // Si c'est un instrument historique, on force le niveau à La référence (ou 2ème customCategory)
       if (newInstrument) {
-         const officialCats = sanitizeCastingCategories(customCategories);
-         const confirmeCategory = officialCats.length > 1 ? officialCats[1] : (officialCats[0] || 'La référence');
-         updatePayload[`niveauxParInstrument.${newInstrument}`] = confirmeCategory;
+        const officialCats = sanitizeCastingCategories(customCategories);
+        const confirmeCategory = officialCats.length > 1 ? officialCats[1] : (officialCats[0] || 'La référence');
+        updatePayload[`niveauxParInstrument.${newInstrument}`] = confirmeCategory;
       }
-
-      await updateDoc(userRef, updatePayload);
-      setMembers(prev => prev.map(m => m.id === memberId ? { 
-        ...m, 
-        ...updatePayload,
+      await assignMemberCasting({ groupId, targetUserId: memberId, updates: updatePayload });
+      setMembers(prev => prev.map(m => m.id === memberId ? {
+        ...m, ...updatePayload,
         niveauxParInstrument: { ...(m.niveauxParInstrument || {}), ...(newInstrument ? { [newInstrument]: updatePayload[`niveauxParInstrument.${newInstrument}`] } : {}) }
       } : m));
     } catch (err) {
       console.error(err);
-      alert(t('mestre.casting.errSave'));
+      showToast(t('mestre.casting.errSave'), 'error');
     } finally {
       setSaving(false);
     }
@@ -649,17 +533,11 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     if (!instName) return;
     setSaving(true);
     try {
-      const userRef = doc(db, 'users', memberId);
-      await updateDoc(userRef, {
-        [`niveauxParInstrument.${instName}`]: newLevel
-      });
-      setMembers(prev => prev.map(m => m.id === memberId ? {
-        ...m,
-        niveauxParInstrument: { ...(m.niveauxParInstrument || {}), [instName]: newLevel }
-      } : m));
+      await assignMemberCasting({ groupId, targetUserId: memberId, updates: { [`niveauxParInstrument.${instName}`]: newLevel } });
+      setMembers(prev => prev.map(m => m.id === memberId ? { ...m, niveauxParInstrument: { ...(m.niveauxParInstrument || {}), [instName]: newLevel } } : m));
     } catch (err) {
       console.error(err);
-      alert(t('mestre.casting.errSave'));
+      showToast(t('mestre.casting.errSave'), 'error');
     } finally {
       setSaving(false);
     }
@@ -671,18 +549,15 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
       const member = members.find(m => m.id === memberId);
       const mainInst = member?.instrumentPrincipal || member?.instrument || '';
       const secInst = member?.instrumentSecondaire || '';
-      
-      const userRef = doc(db, 'users', memberId);
       const updatePayload = {
         instrumentSaison: newInstrument,
         instrumentsJoues: Array.from(new Set([mainInst, secInst, newInstrument].filter(Boolean)))
       };
-
-      await updateDoc(userRef, updatePayload);
+      await assignMemberCasting({ groupId, targetUserId: memberId, updates: updatePayload });
       setMembers(prev => prev.map(m => m.id === memberId ? { ...m, ...updatePayload } : m));
     } catch (err) {
       console.error(err);
-      alert(t('mestre.casting.errSave'));
+      showToast(t('mestre.casting.errSave'), 'error');
     } finally {
       setSaving(false);
     }
@@ -692,17 +567,11 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     if (!instName) return;
     setSaving(true);
     try {
-      const userRef = doc(db, 'users', memberId);
-      await updateDoc(userRef, {
-        [`niveauxParInstrument.${instName}`]: newLevel
-      });
-      setMembers(prev => prev.map(m => m.id === memberId ? {
-        ...m,
-        niveauxParInstrument: { ...(m.niveauxParInstrument || {}), [instName]: newLevel }
-      } : m));
+      await assignMemberCasting({ groupId, targetUserId: memberId, updates: { [`niveauxParInstrument.${instName}`]: newLevel } });
+      setMembers(prev => prev.map(m => m.id === memberId ? { ...m, niveauxParInstrument: { ...(m.niveauxParInstrument || {}), [instName]: newLevel } } : m));
     } catch (err) {
       console.error(err);
-      alert(t('mestre.casting.errSave'));
+      showToast(t('mestre.casting.errSave'), 'error');
     } finally {
       setSaving(false);
     }
@@ -712,26 +581,18 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     if (!instrumentName) return;
     setSaving(true);
     try {
-      const currentList = member.dispoSecoursInstruments || [];
+      const currentList = [...(member.dispoSecoursInstruments || [])];
       const mainInst = member.instrumentPrincipal || member.instrument;
-      
-      // Migration douce depuis le vieux flag
       if (member.disponibleSecours && mainInst && !currentList.includes(mainInst)) {
         currentList.push(mainInst);
       }
-
       const newList = currentList.includes(instrumentName)
         ? currentList.filter(inst => inst !== instrumentName)
         : [...currentList, instrumentName];
-        
-      const userRef = doc(db, 'users', member.id);
-      await updateDoc(userRef, { 
-        dispoSecoursInstruments: newList,
-        disponibleSecours: false // désactive le flag legacy
-      });
+      await assignMemberCasting({ groupId, targetUserId: member.id, updates: { dispoSecoursInstruments: newList, disponibleSecours: false } });
     } catch (err) {
       console.error(err);
-      alert(t('mestre.casting.errSave'));
+      showToast(t('mestre.casting.errSave'), 'error');
     } finally {
       setSaving(false);
     }
@@ -742,40 +603,27 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     setSaving(true);
     try {
       const payload = buildMemberPupitreRolesPatch(member, pupitreName, nextRoles, specialtiesMap);
-      await updateDoc(doc(db, 'users', member.id), payload);
+      await assignMemberCasting({ groupId, targetUserId: member.id, updates: payload });
       setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, ...payload } : m)));
     } catch (err) {
       console.error(err);
-      alert(t('mestre.casting.errSave'));
+      showToast(t('mestre.casting.errSave'), 'error');
     } finally {
       setSaving(false);
     }
   };
 
-  const _handleTogglePoursuite = async (member, currentValue) => {
+  const handleApprovePendingMember = async (memberId, assignedPupitre) => {
+    if (!memberId) return;
     setSaving(true);
     try {
-      const userRef = doc(db, 'users', member.id);
-      const newValue = !currentValue;
-      
-      const payload = { poursuiteInstrumentPrincipal: newValue };
-      
-      if (newValue) {
-        const mainInst = member.instrumentPrincipal || member.instrument;
-        if (mainInst) {
-           payload.instrumentSaison = mainInst;
-           payload.instrumentsJoues = Array.from(new Set([...(member.instrumentsJoues || []), mainInst]));
-           const mainLevel = member.niveauMusique || member.niveau || 'aucun';
-           payload[`niveauxParInstrument.${mainInst}`] = member.niveauxParInstrument?.[mainInst] || mainLevel;
-        }
-      } else {
-        payload.instrumentSaison = '';
+      const res = await approvePendingMember({ groupId, targetUserId: memberId, assignedPupitre });
+      if (res?.patch) {
+        setMembers((prev) => prev.map((m) => (m.id === memberId ? { ...m, ...res.patch } : m)));
       }
-
-      await updateDoc(userRef, payload);
     } catch (err) {
-      console.error(err);
-      alert(t('mestre.casting.errSave'));
+      console.error("MestreOrientationCasting - Erreur validation 1 clic :", err);
+      showToast(t('mestre.casting.errValidatingOrientation'), 'error');
     } finally {
       setSaving(false);
     }
@@ -784,19 +632,14 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
   const handleUpdateDanseStatusAndLevel = async (memberId, value) => {
     setSaving(true);
     try {
-      const userRef = doc(db, 'users', memberId);
-      let payload = {};
-      if (value === 'aucun' || !value) {
-        payload = { pratiqueDanse: false, niveauDanse: 'aucun' };
-      } else {
-        payload = { pratiqueDanse: true, niveauDanse: value };
-      }
-      await updateDoc(userRef, payload);
-      // Mise à jour immédiate du state local pour synchronisation instantanée sans rechargement
+      const payload = (value === 'aucun' || !value)
+        ? { pratiqueDanse: false, niveauDanse: 'aucun' }
+        : { pratiqueDanse: true, niveauDanse: value };
+      await assignMemberCasting({ groupId, targetUserId: memberId, updates: payload });
       setMembers(prev => prev.map(m => m.id === memberId ? { ...m, ...payload } : m));
     } catch (err) {
       console.error(err);
-      alert(t('mestre.casting.errSave'));
+      showToast(t('mestre.casting.errSave'), 'error');
     } finally {
       setSaving(false);
     }
@@ -804,14 +647,14 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
 
   const handleSendPM = async (member) => {
     const msg = await prompt({
-      title: 'Message privé',
-      message: `Envoyer un message privé à ${member.prenom} :`,
-      placeholder: `Bonjour ${member.prenom}, ...`,
-      confirmLabel: 'Envoyer',
-      cancelLabel: 'Annuler',
+      title: t('mestriaUi.pmTitle'),
+      message: t('mestriaUi.pmMessage', { name: member.prenom }),
+      placeholder: t('mestriaUi.pmPlaceholder', { name: member.prenom }),
+      confirmLabel: t('common.send'),
+      cancelLabel: t('common.cancel'),
       multiline: true,
       variant: 'vert',
-      badge: `💬 Destinataire : ${member.prenom}`
+      badge: t('mestriaUi.pmBadge', { name: member.prenom })
     });
     if (msg && msg.trim() && user?.uid) {
       try {
@@ -823,10 +666,10 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
           read: false,
           groupId: groupId || member.groupId || ''
         });
-        alert(t('mestre.casting.msgSentSuccess'));
+        showToast(t('mestre.casting.msgSentSuccess'), 'success');
       } catch (err) {
         console.error(err);
-        alert(t('mestre.casting.errSendingMsg'));
+        showToast(t('mestre.casting.errSendingMsg'), 'error');
       }
     }
   };
@@ -836,20 +679,16 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
     if (!wishInstrument) return;
     setSaving(true);
     try {
-      const userRef = doc(db, 'users', member.id);
       const targetPupitre = resolvePupitreForInstrument(wishInstrument) || wishInstrument;
-      const updatePayload = buildMemberInstrumentValidationPatch({
-        memberDoc: member,
-        nextPrimary: targetPupitre,
-        specialtiesMap,
-        clearWishes: true
-      });
-
-      await updateDoc(userRef, updatePayload);
+      const updatePayload = {
+        ...buildMemberInstrumentValidationPatch({ memberDoc: member, nextPrimary: targetPupitre, specialtiesMap, clearWishes: true }),
+        instrumentDeclare: ''
+      };
+      await assignMemberCasting({ groupId, targetUserId: member.id, updates: updatePayload });
       setMembers((prev) => prev.map((m) => (m.id === member.id ? { ...m, ...updatePayload } : m)));
     } catch (err) {
       console.error("MestreOrientationCasting - Erreur de validation rapide du vœu :", err);
-      alert(t('mestre.casting.errValidatingOrientation'));
+      showToast(t('mestre.casting.errValidatingOrientation'), 'error');
     } finally {
       setSaving(false);
     }
@@ -859,18 +698,20 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
   const handleSaveModalAssignment = async (memberId, assignmentData) => {
     setSaving(true);
     try {
-      const userRef = doc(db, 'users', memberId);
       const targetPupitre = resolvePupitreForInstrument(assignmentData.instrumentPrincipal) || assignmentData.instrumentPrincipal;
       const member = members.find((m) => m.id === memberId) || {};
-      const updatePayload = buildMemberInstrumentValidationPatch({
-        memberDoc: member,
-        nextPrimary: targetPupitre,
-        nextSecondary: assignmentData.instrumentSecondaire,
-        explicitPrimaryRoles: assignmentData.primaryRoles,
-        explicitSecondaryRoles: assignmentData.secondaryRoles,
-        specialtiesMap,
-        clearWishes: true
-      });
+      const updatePayload = {
+        ...buildMemberInstrumentValidationPatch({
+          memberDoc: member,
+          nextPrimary: targetPupitre,
+          nextSecondary: assignmentData.instrumentSecondaire,
+          explicitPrimaryRoles: assignmentData.primaryRoles,
+          explicitSecondaryRoles: assignmentData.secondaryRoles,
+          specialtiesMap,
+          clearWishes: true
+        }),
+        ...(targetPupitre ? { instrumentDeclare: '' } : {})
+      };
 
       if (assignmentData.niveauMusique && assignmentData.niveauMusique !== 'aucun') {
         updatePayload.niveauMusique = assignmentData.niveauMusique;
@@ -905,12 +746,12 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
       updatePayload.dispoSecoursInstruments = updatedSecours;
       updatePayload.disponibleSecours = false;
 
-      await updateDoc(userRef, updatePayload);
+      await assignMemberCasting({ groupId, targetUserId: memberId, updates: updatePayload });
       setMembers((prev) => prev.map((m) => (m.id === memberId ? { ...m, ...updatePayload } : m)));
       setSelectedMemberForAssignment(null);
     } catch (err) {
       console.error("MestreOrientationCasting - Erreur de sauvegarde affectation :", err);
-      alert(t('mestre.casting.errSave'));
+      showToast(t('mestre.casting.errSave'), 'error');
     } finally {
       setSaving(false);
     }
@@ -920,85 +761,18 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
   const handleExportCSV = () => {
     const listToExport = filteredMembers.length > 0 ? filteredMembers : activeMembers;
     if (listToExport.length === 0) {
-      alert(t('mestre.casting.noMembersToExport'));
+      showToast(t('mestre.casting.noMembersToExport'), 'info');
       return;
     }
-
-    const headers = [
-      "Prénom",
-      "Nom",
-      "Surnom",
-      "Disciplines",
-      "Niveau Danse",
-      "Ancienneté",
-      "Instrument Actuel / Validé",
-      "Statut Affectation",
-      "Souhait Réorientation",
-      "Vœu 1",
-      "Vœu 2",
-      "Vœu 3",
-      "Renfort Ancien Instrument"
-    ];
-
-    const rows = listToExport.map(m => {
-      const prenom = (m.prenom || '').replace(/"/g, '""');
-      const nom = (m.nom || '').replace(/"/g, '""');
-      const surnom = (m.surnom || '').replace(/"/g, '""');
-
-      const isPerc = isPercussionistMember(m);
-      const isDanse = isDanseMember(m);
-      const disciplinesList = [];
-      if (isPerc) disciplinesList.push("Percussion");
-      if (isDanse) disciplinesList.push("Danse");
-      const disciplinesStr = disciplinesList.join(' + ');
-
-      const niveauDanseStr = (m.niveauDanse && m.niveauDanse !== 'aucun') ? m.niveauDanse : (isDanse ? 'Non spécifié' : 'Aucun');
-
-      const ancienneteStr = m.estAncienMembre ? 'Ancien' : 'Nouveau';
-
-      const currentInst = (resolvePupitreForInstrument(m.instrumentPrincipal || m.instrument) || 'En attente').replace(/"/g, '""');
-      const isAssigned = m.instrument && m.instrument.trim() !== '' && m.instrument !== 'En attente';
-      const statutAffectation = isAssigned ? 'Validé' : 'En attente';
-
-      const souhaiteChangerStr = m.souhaiteChangerInstrument ? 'Oui' : 'Non';
-
-      const cleanVoeux = Array.isArray(m.voeuxInstruments) && m.voeuxInstruments.length > 0
-        ? m.voeuxInstruments
-        : [m.voeuPrincipal, m.voeuSecondaire, m.voeuTertiaire].filter(Boolean);
-
-      const voeu1 = (cleanVoeux[0] || '').replace(/"/g, '""');
-      const voeu2 = (cleanVoeux[1] || '').replace(/"/g, '""');
-      const voeu3 = (cleanVoeux[2] || '').replace(/"/g, '""');
-
-      const renfortStr = (m.volontaireAncienInstrument || m.accordRenfortAncienInstrument) ? 'Oui' : 'Non';
-
-      return [
-        `"${prenom}"`,
-        `"${nom}"`,
-        `"${surnom}"`,
-        `"${disciplinesStr}"`,
-        `"${niveauDanseStr}"`,
-        `"${ancienneteStr}"`,
-        `"${currentInst}"`,
-        `"${statutAffectation}"`,
-        `"${souhaiteChangerStr}"`,
-        `"${voeu1}"`,
-        `"${voeu2}"`,
-        `"${voeu3}"`,
-        `"${renfortStr}"`
-      ].join(';');
+    const csvContent = buildCastingExportCsv({
+      members: listToExport,
+      hasDanceSection,
+      isPercussionistMember,
+      isDanseMember,
+      resolvePupitreForInstrument,
+      t
     });
-
-    const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    const dateStr = new Date().toISOString().slice(0, 10);
-    link.setAttribute('download', `affectations_maracatu_${dateStr}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    triggerCastingCsvDownload(csvContent, universeId);
   };
 
   if (loading) {
@@ -1086,9 +860,7 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
           <CordelCard data-tour="mestre-orientation-gauges" variant="default" useExtremeBorder={false} className="flex flex-col gap-3">
         <h3 className="font-bold text-xs uppercase tracking-wider text-cordel-wood border-b border-dashed border-cordel-master-dark/15 pb-1 flex items-center justify-between">
           <span>{t('mestre.casting.quotasEffectifsHeading')}</span>
-          <span className="text-[9px] text-cordel-master-dark/70 font-semibold normal-case">
-            {selectedPupitreFilter ? 'Filtre actif • Cliquez à nouveau pour réinitialiser' : 'Calculé en temps réel sur les membres actifs'}
-          </span>
+          <span className="text-[9px] text-cordel-master-dark/70 font-semibold normal-case">{selectedPupitreFilter ? t('mestriaUi.quotaFilterActiveHint') : t('mestriaUi.quotaRealtimeHint')}</span>
         </h3>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
@@ -1113,19 +885,17 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                       ? 'bg-amber-50 dark:bg-amber-950/30 border-dashed border-amber-400/80 text-amber-950 dark:text-amber-200'
                       : 'bg-white/50 dark:bg-black/20 border-dashed border-cordel-master-dark/20 text-cordel-master-dark'
                 }`}
-                title={`Cliquer pour filtrer la liste sur ${pupitre.name}`}
+                title={t('mestriaUi.clickToFilterPupitre', { name: pupitre.displayName || pupitre.name })}
               >
                 <div>
                   <div className="flex items-center justify-between gap-1 mb-1">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <img
                         src={getInstrumentIconPath(iconInst)}
-                        alt={pupitre.name}
+                        alt={pupitre.displayName || pupitre.name}
                         className="w-4 h-4 object-contain shrink-0 dark:invert"
                       />
-                      <span className="text-[10px] font-extrabold truncate" title={pupitre.name}>
-                        {pupitre.name}
-                      </span>
+                      <span className="text-[10px] font-extrabold truncate" title={pupitre.displayName || pupitre.name}>{pupitre.displayName || pupitre.name}</span>
                     </div>
                     {pupitre.isGroup && (
                       <span className="theme-stamp-badge theme-stamp-badge-wood text-[7.5px] px-1 py-0.2 shrink-0">
@@ -1148,14 +918,10 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                 <div className="flex items-baseline justify-between mt-1">
                   <div className="flex items-baseline gap-1">
                     <span className="font-black text-lg text-cordel-wood">{quota.primary}</span>
-                    <span className="text-[8px] font-extrabold uppercase opacity-70">
-                      {isDanse ? 'danseurs' : 'princ.'}
-                    </span>
+                    <span className="text-[8px] font-extrabold uppercase opacity-70">{isDanse ? t('mestriaUi.quotaDancersUnit') : t('mestriaUi.quotaPrimaryShort')}</span>
                   </div>
                   {quota.secondary > 0 && (
-                    <span className="text-[9px] font-bold text-cordel-master-dark/80 bg-white/60 dark:bg-black/30 px-1 py-0.5 rounded border border-cordel-master-dark/15">
-                      +{quota.secondary} {isDanse ? 'polyv.' : 'sec.'}
-                    </span>
+                    <span className="text-[9px] font-bold text-cordel-master-dark/80 bg-white/60 dark:bg-black/30 px-1 py-0.5 rounded border border-cordel-master-dark/15">+{quota.secondary} {isDanse ? t('mestriaUi.quotaVersatileShort') : t('mestriaUi.quotaSecondaryShort')}</span>
                   )}
                 </div>
 
@@ -1204,6 +970,7 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                   </span>
                 )}
               </button>
+              {hasDanceSection && (
               <button
                 type="button"
                 onClick={() => {
@@ -1217,6 +984,7 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                   {dancersCount}
                 </span>
               </button>
+              )}
             </div>
           </div>
 
@@ -1252,13 +1020,15 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                 <th className="py-2 px-2">{t('mestre.casting.thMember')}</th>
                 <th className="py-2 px-2">{t('mestre.casting.thMasteredInst')}</th>
                 <th data-tour="mestre-orientation-assignment" className="py-2 px-2">{t('mestre.casting.thSeasonOrientation')}</th>
-                <th className="py-2 px-2 text-right">{t('mestre.casting.thDanceAndLevel')}</th>
+                {hasDanceSection && (
+                  <th className="py-2 px-2 text-right">{t('mestre.casting.thDanceAndLevel')}</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-dashed divide-cordel-master-dark/15">
               {filteredMembers.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-6 text-center text-xs font-bold text-cordel-master-dark/60 italic">
+                  <td colSpan={hasDanceSection ? 4 : 3} className="py-6 text-center text-xs font-bold text-cordel-master-dark/60 italic">
                     {t('mestre.casting.noMembersFoundSearch')}
                   </td>
                 </tr>
@@ -1295,18 +1065,13 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                             <span className="font-extrabold text-xs text-cordel-master-dark flex items-center gap-1 flex-wrap">
                               {name}
                               {m.isNew && (
-                                <span
-                                  className="text-[8px] font-black uppercase px-1.5 py-0.2 rounded bg-amber-500 text-white border border-encre-noire animate-pulse shadow-xs"
-                                  title="Nouveau membre post-essai en attente de validation"
-                                >
-                                  🆕 Post-essai
-                                </span>
+                                <span className="text-[8px] font-black uppercase px-1.5 py-0.2 rounded bg-amber-500 text-white border border-encre-noire animate-pulse shadow-xs" title={t('mestriaUi.postTrialPendingTitle')}>{t('mestriaUi.postTrialBadge')}</span>
                               )}
                               <button
                                 type="button"
                                 onClick={() => handleSendPM(m)}
                                 className="text-[10px] font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 px-1 py-0.5 rounded flex items-center gap-0.5 transition-colors cursor-pointer ml-1"
-                                title={`Envoyer un message privé à ${m.prenom}`}
+                                title={t('mestriaUi.sendPrivateMsgTo', { name: m.prenom })}
                               >
                                 {t('mestre.casting.privateMsgBtn')}
                               </button>
@@ -1327,7 +1092,17 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                             <span className="text-[9px] font-black uppercase text-cordel-master-dark opacity-60">{t('mestre.casting.primaryInstrumentLabel')}</span>
                             <div className="flex items-center gap-1">
                               {(() => {
-                                const resolvedMain = resolvePupitreForInstrument(m.instrumentPrincipal || m.instrument);
+                                const artistic = resolveMemberArtisticProfile(m, { hasDanceSection });
+                                if (artistic.isPureDancer) {
+                                  return (
+                                    <span className="text-xs font-bold text-cordel-master-dark/50 px-2 py-1" title={t('mestre.casting.filterDanceSection')}>
+                                      —
+                                    </span>
+                                  );
+                                }
+                                const resolvedMain = isValidPercussionInstrument(m.instrumentPrincipal || m.instrument)
+                                  ? resolvePupitreForInstrument(m.instrumentPrincipal || m.instrument)
+                                  : '';
                                 return (
                                   <select
                                     value={resolvedMain}
@@ -1446,9 +1221,27 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                         </div>
                       </td>
 
-                      {/* 3. Vœux & Deuxième Instrument */}
+                      {/* 3. Vœux, Pupitre déclaré & Validation 1 clic */}
                       <td className="py-2.5 px-2">
                         <div className="flex flex-col gap-2 items-start">
+                          {(m.isNew === true || m.status === 'pending' || m.statutActuel === 'pending') ? (
+                            <PendingMemberOneClickApproval
+                              member={m}
+                              pupitresList={allAssociationPupitres}
+                              associationSettings={associationSettings}
+                              saving={saving}
+                              onApprove={handleApprovePendingMember}
+                              compact={true}
+                            />
+                          ) : Boolean(m.instrumentDeclare) ? (
+                            <button
+                              type="button"
+                              onClick={() => handleQuickValidate(m, m.instrumentDeclare)}
+                              disabled={saving}
+                              className="text-[9.5px] font-black text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-400 px-2 py-0.5 rounded flex items-center gap-1 cursor-pointer"
+                              title={t('mestriaUi.confirmDeclaredPupitreTitle', { pupitre: m.instrumentDeclare })}
+                            >{t('mestriaUi.declaredPupitreChip', { pupitre: m.instrumentDeclare })}</button>
+                          ) : null}
                           {/* Suggestions de Vœux ou Badge neutre "Sans vœux" & Bouton Reconduire */}
                           <div className="flex items-center gap-1.5 flex-wrap">
                             {hasWishes ? (
@@ -1463,7 +1256,7 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                                     onClick={() => handleQuickValidate(m, wish)}
                                     disabled={saving}
                                     className="text-[10px] font-bold bg-white/80 dark:bg-black/20 border border-cordel-wood/40 hover:bg-cordel-wood hover:text-white transition-all px-2 py-0.5 rounded cursor-pointer flex items-center gap-1 shadow-xs"
-                                    title={`Valider et affecter à ${wish}`}
+                                    title={t('mestriaUi.validateAndAssignTo', { wish })}
                                   >
                                     <span className="text-[8.5px] font-black opacity-75">{idx + 1}.</span>
                                     <span>{wish}</span>
@@ -1471,12 +1264,7 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                                 ))}
                               </div>
                             ) : (
-                              <span
-                                className="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700 select-none"
-                                title="Sans vœux — En attente de vœux (cours d'essai)"
-                              >
-                                Sans vœux
-                              </span>
+                              <span className="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-300 dark:border-stone-700 select-none" title={t('mestriaUi.noWishesPendingTitle')}>{t('mestriaUi.noWishesBadge')}</span>
                             )}
 
 
@@ -1490,10 +1278,10 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                                     onClick={() => handleQuickValidate(m, prevInst)}
                                     disabled={saving}
                                     className="text-[9.5px] font-black text-emerald-800 dark:text-emerald-200 bg-emerald-100 dark:bg-emerald-950/50 hover:bg-emerald-200 border border-emerald-500/40 px-2 py-0.5 rounded flex items-center gap-1 shadow-2xs cursor-pointer transition-all"
-                                    title={`Reconduire en 1 clic l'instrument de la saison précédente (${prevInst})`}
+                                    title={t('mestriaUi.renewPreviousSeasonTitle', { instrument: prevInst })}
                                   >
                                     <span>🔄</span>
-                                    <span>Reconduire ({prevInst})</span>
+                                    <span>{t('mestriaUi.renewShortBtn', { instrument: prevInst })}</span>
                                   </button>
                                 );
                               }
@@ -1510,13 +1298,11 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                               }}
                               disabled={saving}
                               className="theme-input text-[10px] py-1 px-1.5 bg-white dark:bg-black/30 font-bold border-cordel-master-dark/30 hover:border-encre-noire transition-all cursor-pointer flex-1 min-w-[130px]"
-                              title="Affecter directement n'importe quel pupitre de l'association"
+                              title={t('mestriaUi.directAssignPupitreTitle')}
                             >
-                              <option value="">🎯 Affecter un pupitre...</option>
+                              <option value="">{t('mestriaUi.directAssignPupitreOption')}</option>
                               {allAssociationPupitres.map(pup => (
-                                <option key={`quick-${m.id}-${pup}`} value={pup}>
-                                  {pup}
-                                </option>
+                                <option key={`quick-${m.id}-${pup}`} value={pup}>{pup}</option>
                               ))}
                             </select>
 
@@ -1525,10 +1311,10 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                               onClick={() => setSelectedMemberForAssignment(m)}
                               disabled={saving}
                               className="text-[10px] font-black uppercase text-encre-noire dark:text-cordel-bg bg-cordel-bg-light hover:bg-amber-100 dark:hover:bg-neutral-800 border border-encre-noire/40 px-2 py-1 rounded shadow-2xs cursor-pointer flex items-center gap-1 transition-all shrink-0"
-                              title="Ouvrir la modale complète d'affectation"
+                              title={t('mestriaUi.openAssignmentModalTitle')}
                             >
                               <span>⚙️</span>
-                              <span>Gérer</span>
+                              <span>{t('mestriaUi.manageBtn')}</span>
                             </button>
                           </div>
 
@@ -1599,6 +1385,7 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                       </td>
 
                       {/* 4. Danse & Niveau */}
+                      {hasDanceSection && (
                       <td className="py-2.5 px-2 text-right">
                         <CastingDanceLevelSelect
                           member={m}
@@ -1608,6 +1395,7 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
                           notEnrolledLabel={t('mestre.casting.danceNotEnrolled')}
                         />
                       </td>
+                      )}
                     </tr>
                   );
                 })
@@ -1632,6 +1420,7 @@ export default function MestreOrientationCasting({ user, profileData, _onNavigat
         specialtiesMap={specialtiesMap}
         associationSettings={associationSettings}
       />
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

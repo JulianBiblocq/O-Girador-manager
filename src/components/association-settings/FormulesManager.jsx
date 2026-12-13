@@ -4,46 +4,10 @@ import { storage } from '../../firebase';
 import CordelButton from '../CordelButton';
 import RichTextEditor from '../RichTextEditor';
 import { useTranslation } from '../../hooks/useTranslation';
+import { useTerminologyContext } from '../TerminologyContext';
+import { buildDefaultAdminFormules } from '../../utils/recruitmentFormulesDefaults';
 
-// Formules d'adhésion par défaut si la liste est initialement vide
-export const getDefaultFormules = (t) => [
-  {
-    id: 'percussion',
-    titre: t('vitrine.admin.recruitment.formulesManager.formulePercussion'),
-    icone: '🥁',
-    description: t('vitrine.admin.recruitment.formulesManager.ateliersHebdomadairesDePercussionMaracatu'),
-    tarif: t('vitrine.admin.recruitment.formulesManager.adhesionAnnuelle'),
-    avantages: [
-      t('vitrine.admin.recruitment.formulesManager.pretDesInstrumentsInclus'),
-      t('vitrine.admin.recruitment.formulesManager.accesAuxRepetitionsPrestations'),
-      t('vitrine.admin.recruitment.formulesManager.apprentissageDesRythmesEtDe')
-    ]
-  },
-  {
-    id: 'danse',
-    titre: t('vitrine.admin.recruitment.formulesManager.formuleDanseChant'),
-    icone: '💃',
-    description: t('vitrine.admin.recruitment.formulesManager.ateliersDeDanseTraditionnelleBresilienne'),
-    tarif: t('vitrine.admin.recruitment.formulesManager.adhesionAnnuelle'),
-    avantages: [
-      t('vitrine.admin.recruitment.formulesManager.developpementCorporelChoregraphies'),
-      t('vitrine.admin.recruitment.formulesManager.accesAuxCostumesEtSorties'),
-      t('vitrine.admin.recruitment.formulesManager.ouvertATousNiveaux')
-    ]
-  },
-  {
-    id: 'complete',
-    titre: t('vitrine.admin.recruitment.formulesManager.formuleComplete'),
-    icone: '✨',
-    description: t('vitrine.admin.recruitment.formulesManager.accesIllimiteALEnsemble'),
-    tarif: t('vitrine.admin.recruitment.formulesManager.tarifPreferentiel'),
-    avantages: [
-      t('vitrine.admin.recruitment.formulesManager.accesATousLesAteliers'),
-      t('vitrine.admin.recruitment.formulesManager.participationPrioritaireAuxStages'),
-      t('vitrine.admin.recruitment.formulesManager.immersionTotaleDansLaCulture')
-    ]
-  }
-];
+export const getDefaultFormules = (t, hasDanceSection = true) => buildDefaultAdminFormules(t, hasDanceSection);
 
 /**
  * Sous-composant d'administration permettant de gérer les cartes de formules d'adhésion 
@@ -57,10 +21,10 @@ export const getDefaultFormules = (t) => [
  */
 export default function FormulesManager({ formules = [], onChangeFormules, saving, groupId, t: propT }) {
   const { t: i18nT } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
   const t = propT || i18nT;
 
-  // Si aucune formule n'est encore enregistrée, initialiser avec les formules par défaut
-  const activeFormules = Array.isArray(formules) && formules.length > 0 ? formules : getDefaultFormules(t);
+  const activeFormules = Array.isArray(formules) && formules.length > 0 ? formules : getDefaultFormules(t, hasDanceSection);
 
   const [editingIndex, setEditingIndex] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);

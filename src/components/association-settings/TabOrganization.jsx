@@ -1,4 +1,5 @@
 import React from 'react';
+import DanceSectionToggleCard from './organization/DanceSectionToggleCard';
 import RegistrationFieldsTable from './organization/RegistrationFieldsTable';
 import CustomFieldsAccordion from './organization/CustomFieldsAccordion';
 import AnnualCyclesAccordion from './organization/AnnualCyclesAccordion';
@@ -11,6 +12,14 @@ import PupitresNomenclatureAccordion from './organization/PupitresNomenclatureAc
 export default function TabOrganization({ formData, associationData, handleChange, saving, t }) {
   return (
     <div className="flex flex-col gap-2 text-left select-none">
+      {/* 0. Interrupteur global d'activation / masquage de la section Danse */}
+      <DanceSectionToggleCard
+        formData={formData}
+        handleChange={handleChange}
+        saving={saving}
+        t={t}
+      />
+
       {/* 1. Tableau récapitulatif des champs d'inscription standards (Actif / Obligatoire) */}
       <div data-tour="config-profile-form-accordion">
         <RegistrationFieldsTable

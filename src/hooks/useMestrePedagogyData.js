@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { subscribeGroupTrainings, computeTrainingStages } from '../services/aisanceService';
 import { normalizeString, buildResolutionDictionaries, resolvePieceLiveTechnicalData } from '../utils/repertoireMatcher';
 import { computeTroupeChallengeMetrics } from '../utils/troupeChallengeMetrics';
@@ -32,7 +33,11 @@ export function useMestrePedagogyData({ groupId, isAuthorized }) {
   const [rawRepertoire, setRawRepertoire] = useState([]);
 
   useEffect(() => {
-    if (!groupId || !isAuthorized) return;
+    const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !isAuthorized || !hasAuthUid) {
+      setLoadingData(false);
+      return;
+    }
     const fetchData = async () => {
       setLoadingData(true);
       try {
@@ -125,7 +130,8 @@ export function useMestrePedagogyData({ groupId, isAuthorized }) {
   }, [groupId, isAuthorized, refreshTrigger]);
 
   useEffect(() => {
-    if (!groupId || !isAuthorized) return undefined;
+    const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !isAuthorized || !hasAuthUid) return undefined;
     return subscribeGroupTrainings(groupId, setGroupTrainings);
   }, [groupId, isAuthorized]);
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import CordelCard from '../CordelCard';
 import { normalizeString } from '../../utils/repertoireMatcher';
 import { findNextRehearsalWithSetlist } from '../../utils/aisanceAutoSync';
@@ -13,11 +14,15 @@ import { useTranslation } from '../LanguageContext';
 export default function NextRehearsalAisanceBanner({
   groupId, repertoire = [], upcomingEvent = null, onFocusPiece = null, onRevisePiece = null
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [fetchedEvents, setFetchedEvents] = useState([]);
 
   useEffect(() => {
-    if (upcomingEvent || !groupId) return;
+    const hasAuthUid = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (upcomingEvent || !groupId || !hasAuthUid) {
+      setFetchedEvents([]);
+      return;
+    }
     let isMounted = true;
     getDocs(query(collection(db, 'events'), where('groupId', '==', groupId)))
       .then((snap) => {
@@ -41,7 +46,8 @@ export default function NextRehearsalAisanceBanner({
   }
 
   const rawDate = activeEvent.dateDebut || activeEvent.date || '';
-  const formattedDate = rawDate ? new Date(rawDate).toLocaleDateString('fr-FR') : '';
+  const dateLocale = locale === 'pt' ? 'pt-BR' : 'fr-FR';
+  const formattedDate = rawDate ? new Date(rawDate).toLocaleDateString(dateLocale) : '';
   const globalNote = activeEvent.noteIntention || activeEvent.notes || '';
 
   const resolveSetlistPiece = (item) => {
@@ -49,7 +55,7 @@ export default function NextRehearsalAisanceBanner({
     const normTitle = normalizeString(item.titre || item.title || item.name);
     return (
       repertoire.find((p) => p.id === targetId || (normTitle && normalizeString(p.titre) === normTitle)) ||
-      { id: targetId || item.id, titre: item.titre || item.title || 'Morceau', notes: item.notes }
+      { id: targetId || item.id, titre: item.titre || item.title || t('common.piece'), notes: item.notes }
     );
   };
 

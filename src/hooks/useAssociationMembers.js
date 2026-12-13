@@ -5,7 +5,8 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { collection, query, where, onSnapshot, getDocs } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { canonicalizeGroupId, isValidTenantIdentifier, buildGroupVariants } from '../utils/tenantUtils';
 import { useTenantContext } from '../context/TenantContext';
 import useGroupContext from './useGroupContext';
@@ -49,7 +50,9 @@ export function matchesAssociationTenant(userDoc, targetGroupId, docId = '') {
 /**
  * Récupération ponctuelle (`getDocs`) des membres de l'association.
  */
-export async function fetchAssociationMembersOnce(targetGroupId, transformMember = null) {
+export async function fetchAssociationMembersOnce(targetGroupId, transformMember = null, user = null) {
+  const hasAuthUid = Boolean(user?.uid || auth?.currentUser?.uid) || isDemoMode();
+  if (!hasAuthUid) return [];
   const variants = getAssociationGroupVariants(targetGroupId);
   if (variants.length === 0) return [];
   const snap = await getDocs(query(collection(db, 'users'), where('groupId', 'in', variants)));
@@ -81,8 +84,9 @@ export function useAssociationMembers({ groupId: propGroupId, profileData, enabl
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const hasAuthUid = Boolean(profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
     const variants = getAssociationGroupVariants(currentGroupId);
-    if (!currentGroupId || !enabled || variants.length === 0) {
+    if (!currentGroupId || !enabled || !hasAuthUid || variants.length === 0) {
       setMembers([]);
       setLoading(false);
       return;
@@ -90,7 +94,7 @@ export function useAssociationMembers({ groupId: propGroupId, profileData, enabl
     let isMounted = true;
     setLoading(true);
 
-    fetchAssociationMembersOnce(currentGroupId, transformRef.current).then((initialList) => {
+    fetchAssociationMembersOnce(currentGroupId, transformRef.current, profileData).then((initialList) => {
       if (isMounted) {
         if (initialList.length > 0) setMembers((prev) => (initialList.length >= prev.length ? initialList : prev));
         setLoading(false);
@@ -115,7 +119,7 @@ export function useAssociationMembers({ groupId: propGroupId, profileData, enabl
     });
 
     return () => { isMounted = false; unsubscribe(); };
-  }, [currentGroupId, enabled]);
+  }, [currentGroupId, enabled, profileData?.uid]);
 
   return { currentGroupId, members, setMembers, loading };
 }

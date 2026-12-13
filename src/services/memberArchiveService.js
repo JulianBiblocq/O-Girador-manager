@@ -1,17 +1,17 @@
-import { 
-  collection, 
-  doc, 
-  getDocs, 
-  getDoc, 
-  updateDoc, 
-  query, 
-  where, 
-  serverTimestamp 
+import {
+  collection,
+  doc,
+  getDocs,
+  getDoc,
+  updateDoc,
+  query,
+  where
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { canonicalizeGroupId } from '../utils/tenantUtils';
 import { isPastEvent } from '../utils/dateUtils';
 import { computeEventArchiveCleanupPayload } from './memberArchiveCascadeHelper';
+import { setMemberStatus } from './memberLifecycleService';
 
 /**
  * Service de gestion de l'archivage, de la réactivation et du nettoyage en cascade des membres.
@@ -31,16 +31,6 @@ function buildGroupVariants(groupId) {
     canonicalGroup?.toLowerCase(),
     String(groupId).toLowerCase()
   ].filter(Boolean)));
-}
-
-function buildScopedDependentsQuery(targetUserId, groupId) {
-  const variants = buildGroupVariants(groupId);
-  if (variants.length === 0) return null;
-  const usersRef = collection(db, 'users');
-  const groupFilter = variants.length === 1
-    ? where('groupId', '==', variants[0])
-    : where('groupId', 'in', variants);
-  return query(usersRef, where('managedBy', '==', targetUserId), groupFilter);
 }
 
 /**
@@ -99,33 +89,16 @@ export async function archiveMember(targetUserId, groupId) {
   const userData = userSnap.exists() ? userSnap.data() : {};
   const effectiveGroupId = groupId || userData.groupId;
 
-  // Récupérer les éventuels profils rattachés dans le même groupId (conformité isDocSameGroup)
-  const dependentIds = [];
-  const dependentsQuery = buildScopedDependentsQuery(targetUserId, effectiveGroupId);
-  if (dependentsQuery) {
-    const dependentsSnap = await getDocs(dependentsQuery);
-    dependentsSnap.forEach(d => dependentIds.push(d.id));
-  }
-
-  const allTargetIds = [targetUserId, ...dependentIds];
-
-  // 1. Passage du membre au statut archivé
-  await updateDoc(userRef, {
-    statutActuel: 'archived',
-    isArchived: true,
-    archivedAt: serverTimestamp()
+  const res = await setMemberStatus({
+    groupId: effectiveGroupId,
+    targetUserId,
+    mode: 'archive'
   });
+  const allTargetIds = Array.isArray(res?.affectedIds) && res.affectedIds.length > 0
+    ? res.affectedIds
+    : [targetUserId];
 
-  // 2. Archivage en cascade des dépendants rattachés s'ils existent
-  for (const depId of dependentIds) {
-    await updateDoc(doc(db, 'users', depId), {
-      statutActuel: 'archived',
-      isArchived: true,
-      archivedAt: serverTimestamp()
-    });
-  }
-
-  // 3. Purge automatique sur tous les événements à venir du groupe
+  // Purge automatique sur tous les événements à venir du groupe
   const { modifiedEventsCount } = await cleanMemberCascadeFromFutureEvents(effectiveGroupId, allTargetIds);
 
   return { success: true, modifiedEventsCount };
@@ -137,32 +110,18 @@ export async function archiveMember(targetUserId, groupId) {
 export async function unarchiveMember(targetUserId, reactivateDependents = true, groupId = null) {
   if (!targetUserId) throw new Error("ID du membre requis pour le désarchivage.");
 
-  const userRef = doc(db, 'users', targetUserId);
   let effectiveGroupId = groupId;
-  if (reactivateDependents && !effectiveGroupId) {
-    const userSnap = await getDoc(userRef);
+  if (!effectiveGroupId) {
+    const userSnap = await getDoc(doc(db, 'users', targetUserId));
     effectiveGroupId = userSnap.exists() ? userSnap.data()?.groupId : null;
   }
 
-  await updateDoc(userRef, {
-    statutActuel: 'active',
-    isArchived: false,
-    unarchivedAt: serverTimestamp()
+  await setMemberStatus({
+    groupId: effectiveGroupId,
+    targetUserId,
+    mode: 'unarchive',
+    reactivateDependents
   });
-
-  if (reactivateDependents) {
-    const dependentsQuery = buildScopedDependentsQuery(targetUserId, effectiveGroupId);
-    if (dependentsQuery) {
-      const dependentsSnap = await getDocs(dependentsQuery);
-      for (const d of dependentsSnap.docs) {
-        await updateDoc(doc(db, 'users', d.id), {
-          statutActuel: 'active',
-          isArchived: false,
-          unarchivedAt: serverTimestamp()
-        });
-      }
-    }
-  }
 
   return { success: true };
 }
