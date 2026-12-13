@@ -43,7 +43,7 @@ export default function CreateChannelModal({
               required
               value={newChannelName}
               onChange={(e) => setNewChannelName(stripForbiddenMegaphones(e.target.value))}
-              placeholder={translate('forum.channelNamePlaceholder', 'ex: Toadas, Percussions, Commission Fêtes...')}
+              placeholder={translate('forum.channelNamePlaceholder', t('commsUi.channelNamePlaceholder'))}
               className="w-full p-2.5 text-xs font-bold bg-white border-2 border-encre-noire rounded focus:outline-none focus:ring-2 focus:ring-cordel-wood"
               autoFocus
             />

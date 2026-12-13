@@ -9,6 +9,7 @@ import { useInAppNotifications } from '../../hooks/useInAppNotifications';
 import { useNotificationPanelPosition } from '../../hooks/useNotificationPanelPosition';
 import useConfirm from '../../hooks/useConfirm';
 import NotificationItem from './NotificationItem';
+import NotificationCenterHeader from './NotificationCenterHeader';
 import { useTranslation } from '../LanguageContext';
 
 export default function NotificationCenter({
@@ -76,10 +77,10 @@ export default function NotificationCenter({
   const handleClearAll = useCallback(async () => {
     if (notifications.length === 0) return;
     const confirmed = await confirm({
-      title: t('notifications.clearConfirmTitle', 'Effacer les notifications ?'),
-      message: t('notifications.clearConfirmMessage', "Voulez-vous vraiment effacer tout l'historique de vos notifications internes ?"),
-      confirmLabel: t('notifications.clearAll', 'Tout effacer'),
-      cancelLabel: t('common.cancel', 'Annuler'),
+      title: t('notifications.clearConfirmTitle'),
+      message: t('notifications.clearConfirmMessage'),
+      confirmLabel: t('notifications.clearAll'),
+      cancelLabel: t('common.cancel'),
       variant: 'danger'
     });
     if (confirmed && clearAllNotifications) {
@@ -100,8 +101,8 @@ export default function NotificationCenter({
               ? 'bg-white hover:bg-amber-50 text-encre-noire'
               : 'bg-cordel-bg hover:bg-white text-encre-noire/80'
         }`}
-        title={unreadCount > 0 ? t('notifications.unreadTooltip', { count: unreadCount }) : t('notifications.title', 'Notifications')}
-        aria-label={t('notifications.centerAria', 'Centre de notifications')}
+        title={unreadCount > 0 ? t('notifications.unreadTooltip', { count: unreadCount }) : t('notifications.title')}
+        aria-label={t('notifications.centerAria')}
         aria-expanded={isOpen}
       >
         <span className={`text-base leading-none select-none ${unreadCount > 0 ? 'animate-bounce' : ''}`}>🔔</span>
@@ -132,74 +133,33 @@ export default function NotificationCenter({
                 : 'inset-y-0 right-0 w-full max-w-sm sm:max-w-md border-l-4 border-cordel-master-dark h-[100dvh] max-h-[100dvh] shadow-2xl animate-slide-in-right'
             }`}
             role="dialog"
-            aria-label={t('notifications.centerAria', 'Centre de notifications')}
+            aria-label={t('notifications.centerAria')}
           >
-            <div className="p-3.5 bg-cordel-bg border-b-2 border-encre-noire flex items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-2">
-                <span className="text-base">🔔</span>
-                <h3 className="text-xs font-black uppercase tracking-wider text-encre-noire">
-                  {t('notifications.title', 'Notifications')}
-                </h3>
-                {unreadCount > 0 && (
-                  <span className="px-1.5 py-0.5 text-[9px] font-black rounded bg-[var(--color-cordel-rouge,#8b2a1a)] text-white">
-                    {unreadCount > 1
-                      ? t('notifications.unreadBadgePlural', { count: unreadCount })
-                      : t('notifications.unreadBadgeSingular', { count: unreadCount })}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                {unreadCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={markAllAsRead}
-                    className="px-2 py-1 text-[9.5px] font-extrabold uppercase tracking-wide bg-white hover:bg-neutral-100 text-encre-noire border border-encre-noire rounded shadow-xs cursor-pointer active:translate-y-0.5 transition-all"
-                    title={t('notifications.markAllReadTooltip', 'Marquer toutes les alertes comme lues')}
-                  >
-                    {t('notifications.markAllRead', 'Tout lire')}
-                  </button>
-                )}
-
-                {notifications.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearAll}
-                    className="px-2 py-1 text-[9.5px] font-extrabold uppercase tracking-wide bg-white hover:bg-red-50 text-[var(--color-cordel-rouge,#8b2a1a)] border border-[var(--color-cordel-rouge,#8b2a1a)]/40 hover:border-[var(--color-cordel-rouge,#8b2a1a)] rounded shadow-xs cursor-pointer active:translate-y-0.5 transition-all"
-                    title={t('notifications.clearAllTooltip', "Supprimer toutes les notifications de l'historique")}
-                  >
-                    {t('notifications.clearAll', 'Tout effacer')}
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setIsOpen(false)}
-                  className="p-1.5 text-encre-noire/70 hover:text-encre-noire hover:bg-encre-noire/10 rounded cursor-pointer transition-colors"
-                  title={t('notifications.closePanelTooltip', 'Fermer le panneau')}
-                  aria-label={t('common.close', 'Fermer')}
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
+            <NotificationCenterHeader
+              unreadCount={unreadCount}
+              totalCount={notifications.length}
+              onMarkAllAsRead={markAllAsRead}
+              onClearAll={handleClearAll}
+              onClose={() => setIsOpen(false)}
+              t={t}
+            />
 
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-2.5 bg-cordel-bg-light/50">
               {loading ? (
                 <div className="py-12 flex flex-col items-center justify-center text-center">
                   <div className="w-5 h-5 border-2 border-[var(--color-cordel-ocre,#c05621)] border-t-transparent rounded-full animate-spin mb-2" />
                   <span className="text-xs font-bold text-encre-noire/60">
-                    {t('notifications.loadingAlerts', 'Chargement des alertes...')}
+                    {t('notifications.loadingAlerts')}
                   </span>
                 </div>
               ) : notifications.length === 0 ? (
                 <div className="py-12 px-4 text-center flex flex-col items-center justify-center">
                   <span className="text-3xl mb-2 opacity-50">📭</span>
                   <p className="text-xs font-bold text-encre-noire/75">
-                    {t('notifications.emptyTitle', 'Aucune notification pour le moment.')}
+                    {t('notifications.emptyTitle')}
                   </p>
                   <p className="text-[10px] text-encre-noire/50 mt-1">
-                    {t('notifications.emptySubtitle', 'Les convocations, mentions et statuts financiers apparaîtront ici.')}
+                    {t('notifications.emptySubtitle')}
                   </p>
                 </div>
               ) : (

@@ -187,7 +187,7 @@ export default function DocumentFormFabricationFields({ groupId,
         <div className="p-3 bg-[var(--color-cordel-vert)]/10 border-2 border-dashed border-[var(--color-cordel-vert)]/40 rounded flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <label className="text-[10px] uppercase font-black tracking-wider text-[var(--color-cordel-vert)] flex items-center gap-1.5">
-              <span>📐</span> Patron / Gabarit téléchargeable (PDF ou Image haute résolution)
+              <span>📐</span> {t('studioVaralUi.fabPatronDownloadableLabel')}
             </label>
             <div className="flex gap-1 p-0.5 bg-encre-noire/5 rounded">
               <button
@@ -197,7 +197,7 @@ export default function DocumentFormFabricationFields({ groupId,
                   patronUploadType === 'url' ? 'bg-[var(--color-cordel-vert)] text-white shadow-sm' : 'text-encre-noire hover:bg-encre-noire/10'
                 }`}
               >
-                Lien
+                {t('studioVaralUi.linkShortBtn')}
               </button>
               <button
                 type="button"
@@ -206,7 +206,7 @@ export default function DocumentFormFabricationFields({ groupId,
                   patronUploadType === 'file' ? 'bg-[var(--color-cordel-vert)] text-white shadow-sm' : 'text-encre-noire hover:bg-encre-noire/10'
                 }`}
               >
-                Fichier
+                {t('studioVaralUi.fileShortBtn')}
               </button>
             </div>
           </div>
@@ -217,7 +217,7 @@ export default function DocumentFormFabricationFields({ groupId,
               value={patronUrl}
               onChange={(e) => setPatronUrl && setPatronUrl(e.target.value)}
               disabled={isSubmitting}
-              placeholder="https://... (ex: lien Google Drive, PDF ou patron vectoriel)"
+              placeholder={t('studioVaralUi.fabPatronUrlPlaceholder')}
               className="theme-input w-full text-xs"
             />
           ) : (
@@ -230,7 +230,7 @@ export default function DocumentFormFabricationFields({ groupId,
                 className="theme-input w-full text-xs py-1 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[9px] file:font-semibold file:bg-cordel-master-light file:text-encre-noire file:cursor-pointer"
               />
               {(patronUrl && !patronFile) && (
-                <span className="text-[9px] text-[var(--color-cordel-vert)] font-bold flex-shrink-0">✓ Patron existant conservé</span>
+                <span className="text-[9px] text-[var(--color-cordel-vert)] font-bold flex-shrink-0">✓ {t('studioVaralUi.fabExistingPatronKept')}</span>
               )}
             </div>
           )}
@@ -282,7 +282,7 @@ export default function DocumentFormFabricationFields({ groupId,
               className="theme-input w-full text-xs py-1 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[9px] file:font-semibold file:bg-cordel-master-light file:text-encre-noire file:cursor-pointer"
             />
             {(visuelAnimeUrl && !visuelAnimeFile) && (
-              <span className="text-[9px] text-cordel-vert font-bold flex-shrink-0">✓ Fichier actuel conservé</span>
+              <span className="text-[9px] text-cordel-vert font-bold flex-shrink-0">✓ {t('studioVaralUi.fabCurrentFileKept')}</span>
             )}
           </div>
         )}
@@ -333,7 +333,7 @@ export default function DocumentFormFabricationFields({ groupId,
               onChange={(e) => setNewMaterielInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAddMateriel(e)}
               disabled={isSubmitting}
-              placeholder="Ex: Fût, Peau..."
+              placeholder={t('studioVaralUi.fabMaterialPlaceholder')}
               className="theme-input flex-1 disabled:opacity-50 text-xs"
             />
             <button type="button" onClick={handleAddMateriel} disabled={!newMaterielInput.trim() || isSubmitting} className="bg-cordel-wood text-[#fdfaf2] px-3 py-1 rounded text-xs font-bold disabled:opacity-50 cursor-pointer">+</button>
@@ -360,7 +360,7 @@ export default function DocumentFormFabricationFields({ groupId,
               onChange={(e) => setNewOutilInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAddOutil(e)}
               disabled={isSubmitting}
-              placeholder="Ex: Scie, Tournevis..."
+              placeholder={t('studioVaralUi.fabToolPlaceholder')}
               className="theme-input flex-1 disabled:opacity-50 text-xs"
             />
             <button type="button" onClick={handleAddOutil} disabled={!newOutilInput.trim() || isSubmitting} className="bg-cordel-wood text-[#fdfaf2] px-3 py-1 rounded text-xs font-bold disabled:opacity-50 cursor-pointer">+</button>
@@ -398,7 +398,7 @@ export default function DocumentFormFabricationFields({ groupId,
                     onClick={() => moveEtapeUp(index)}
                     disabled={index === 0}
                     className="text-xs text-cordel-master-dark hover:text-cordel-wood disabled:opacity-30 p-1 cursor-pointer"
-                    title="Monter"
+                    title={t('studioVaralUi.moveUp')}
                   >
                     ▲
                   </button>
@@ -407,7 +407,7 @@ export default function DocumentFormFabricationFields({ groupId,
                     onClick={() => moveEtapeDown(index)}
                     disabled={index === etapesFabrication.length - 1}
                     className="text-xs text-cordel-master-dark hover:text-cordel-wood disabled:opacity-30 p-1 cursor-pointer"
-                    title="Descendre"
+                    title={t('studioVaralUi.moveDown')}
                   >
                     ▼
                   </button>
@@ -415,7 +415,7 @@ export default function DocumentFormFabricationFields({ groupId,
                     type="button"
                     onClick={() => removeEtape(index)}
                     className="text-xs text-cordel-rouge hover:opacity-80 p-1 cursor-pointer"
-                    title="Supprimer"
+                    title={t('common.delete')}
                   >
                     ❌
                   </button>
@@ -430,7 +430,7 @@ export default function DocumentFormFabricationFields({ groupId,
                       type="text"
                       value={etape.sousTitre || ''}
                       onChange={(e) => updateEtape(index, 'sousTitre', e.target.value)}
-                      placeholder="Ex: Découpe du cuir ou ponçage du fût"
+                      placeholder={t('studioVaralUi.fabStepTitlePlaceholder')}
                       className="theme-input w-full text-xs font-bold"
                     />
                   </div>
@@ -442,7 +442,7 @@ export default function DocumentFormFabricationFields({ groupId,
                     <textarea
                       value={etape.description || ''}
                       onChange={(e) => updateEtape(index, 'description', e.target.value)}
-                      placeholder="Détaillez le geste, les précautions ou les astuces..."
+                      placeholder={t('studioVaralUi.fabStepDescPlaceholder')}
                       className="theme-input w-full text-xs min-h-[60px]"
                     />
                   </div>
@@ -559,7 +559,7 @@ export default function DocumentFormFabricationFields({ groupId,
             value={contenuFabrication}
             onChange={(html) => setContenuFabrication(html)}
             disabled={isSubmitting}
-            placeholder="Introduction, précautions, contexte de fabrication..."
+            placeholder={t('studioVaralUi.fabRichDescPlaceholder')}
             minHeight="120px"
             showImage={true} groupId={groupId}
             showLists={true}

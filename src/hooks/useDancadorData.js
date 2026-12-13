@@ -1,71 +1,70 @@
 import { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { db } from '../firebase'; // Importation de l'instance Firebase
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import { isBlockedByOnboardingSas } from '../utils/lot6PoleAccessUtils';
+
+/** Vérifie si une écoute Dançador privée peut être ouverte (connecté ou Démo, hors sas d'onboarding). */
+function canOpenDancadorListener(groupId, profileData) {
+  if (!groupId) return false;
+  const hasAuth = Boolean(profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+  if (!hasAuth) return false;
+  if (profileData && isBlockedByOnboardingSas(profileData)) return false;
+  return true;
+}
 
 /**
- * Hook pour récupérer le catalogue des pas de danse (steps) du groupe courant en temps réel.
- * 
- * @param {string} groupId - L'ID du groupe courant
- * @returns {Object} - { steps, loading, error }
+ * Hook pour récupérer le catalogue des pas de danse (`steps`) du groupe courant en temps réel.
  */
-export function useDancadorSteps(groupId) {
+export function useDancadorSteps(groupId, profileData = null) {
   const [steps, setSteps] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const canListen = canOpenDancadorListener(groupId, profileData);
 
   useEffect(() => {
-    if (!groupId) {
+    if (!canListen) {
+      setSteps([]);
       setLoading(false);
-      return;
+      return undefined;
     }
 
     setLoading(true);
-    const q = query(
-      collection(db, 'steps'),
-      where('tenantId', '==', groupId)
-    );
-
+    const q = query(collection(db, 'steps'), where('tenantId', '==', groupId));
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
-        // Extraction des données demandées : id, nom, vignetteUrl, videoUrl, famille
-        const fetchedData = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data()
-        }));
-        setSteps(fetchedData);
+        setSteps(snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
         setLoading(false);
       },
       (err) => {
-        console.warn("useDancadorSteps - Lecture non disponible pour ce groupe :", err?.message || err);
+        console.warn('useDancadorSteps - Lecture non disponible pour ce groupe :', err?.message || err);
         setError(err);
         setSteps([]);
         setLoading(false);
       }
     );
 
-    // Nettoyage de l'écouteur
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   return { steps, loading, error };
 }
 
 /**
  * Hook pour récupérer le catalogue des chorégraphies publiées du groupe courant en temps réel.
- * 
- * @param {string} groupId - L'ID du groupe courant
- * @returns {Object} - { choreographies, loading, error }
  */
-export function useDancadorChoreographies(groupId) {
+export function useDancadorChoreographies(groupId, profileData = null) {
   const [choreographies, setChoreographies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const canListen = canOpenDancadorListener(groupId, profileData);
 
   useEffect(() => {
-    if (!groupId) {
+    if (!canListen) {
+      setChoreographies([]);
       setLoading(false);
-      return;
+      return undefined;
     }
 
     setLoading(true);
@@ -74,19 +73,14 @@ export function useDancadorChoreographies(groupId) {
       where('tenantId', '==', groupId),
       where('isPublished', '==', true)
     );
-
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
-        const fetchedData = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data()
-        }));
-        setChoreographies(fetchedData);
+        setChoreographies(snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
         setLoading(false);
       },
       (err) => {
-        console.warn("useDancadorChoreographies - Lecture non disponible pour ce groupe :", err?.message || err);
+        console.warn('useDancadorChoreographies - Lecture non disponible pour ce groupe :', err?.message || err);
         setError(err);
         setChoreographies([]);
         setLoading(false);
@@ -94,53 +88,45 @@ export function useDancadorChoreographies(groupId) {
     );
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   return { choreographies, loading, error };
 }
 
 /**
- * Hook pour récupérer le catalogue des dessins de scène (formations) du groupe courant en temps réel.
- * 
- * @param {string} groupId - L'ID du groupe courant
- * @returns {Object} - { formations, loading, error }
+ * Hook pour récupérer le catalogue des dessins de scène (`formations_catalogue`) du groupe courant.
  */
-export function useDancadorFormations(groupId) {
+export function useDancadorFormations(groupId, profileData = null) {
   const [formations, setFormations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const canListen = canOpenDancadorListener(groupId, profileData);
 
   useEffect(() => {
-    if (!groupId) {
+    if (!canListen) {
+      setFormations([]);
       setLoading(false);
-      return;
+      return undefined;
     }
 
     setLoading(true);
-    const q = query(
-      collection(db, 'formations_catalogue'),
-      where('groupId', '==', groupId)
-    );
-
+    const q = query(collection(db, 'formations_catalogue'), where('groupId', '==', groupId));
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
-        const fetchedData = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data()
-        }));
-        setFormations(fetchedData);
+        setFormations(snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
         setLoading(false);
       },
       (err) => {
-        console.error("useDancadorFormations - Erreur de lecture :", err);
+        console.error('useDancadorFormations - Erreur de lecture :', err);
         setError(err);
+        setFormations([]);
         setLoading(false);
       }
     );
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   return { formations, loading, error };
 }

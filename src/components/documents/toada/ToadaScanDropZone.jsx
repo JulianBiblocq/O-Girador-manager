@@ -52,7 +52,7 @@ export default function ToadaScanDropZone({
           <p className="text-xs font-bold text-stone-700">
             {t('toada.scanDropzonePlaceholder') || "Glissez une photo ici, collez (Ctrl+V) ou cliquez"}
           </p>
-          <p className="text-[10px] text-stone-400 mt-0.5">Formats JPEG, PNG, WebP acceptés</p>
+          <p className="text-[10px] text-stone-400 mt-0.5">{t('studioVaralUi.acceptedImageFormats')}</p>
           
           <button
             type="button"

@@ -2,8 +2,10 @@ import { useState, useCallback } from 'react';
 import { doc, updateDoc, deleteDoc, writeBatch, collection, addDoc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { stripForbiddenMegaphones } from '../utils/sanitizeIcons';
+import { useTranslation } from '../components/LanguageContext';
 
 export function useForumModeration(groupId) {
+  const { t } = useTranslation();
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -36,8 +38,8 @@ export function useForumModeration(groupId) {
       }
       await updateDoc(threadRef, updates);
       return true;
-    }, "Error moving thread:", "Erreur lors du déplacement de la discussion.");
-  }, [runAction]);
+    }, 'Error moving thread:', t('commsUi.errModerationMove'));
+  }, [runAction, t]);
 
   /** Épingle ou désépingle un sujet */
   const togglePinThread = useCallback(async (threadId, currentPinnedStatus) => {
@@ -50,8 +52,8 @@ export function useForumModeration(groupId) {
         pinnedAt: nextStatus ? new Date().toISOString() : null
       });
       return true;
-    }, "Error toggling pin status:", "Erreur lors de la modification du statut d'épinglage.");
-  }, [runAction]);
+    }, 'Error toggling pin status:', t('commsUi.errModerationPin'));
+  }, [runAction, t]);
 
   /** Supprime un sujet complet */
   const deleteThread = useCallback(async (threadId) => {
@@ -59,8 +61,8 @@ export function useForumModeration(groupId) {
     return runAction(async () => {
       await deleteDoc(doc(db, 'forum', threadId));
       return true;
-    }, "Error deleting thread:", "Erreur lors de la suppression de la discussion.");
-  }, [runAction]);
+    }, 'Error deleting thread:', t('commsUi.errModerationDelete'));
+  }, [runAction, t]);
 
   /** Édite le titre ou la catégorie d'un sujet */
   const editThreadDetails = useCallback(async (threadId, newTitle, newCategory) => {
@@ -73,8 +75,8 @@ export function useForumModeration(groupId) {
         derniereModification: new Date().toISOString()
       });
       return true;
-    }, "Error updating thread details:", "Erreur lors de la mise à jour de la discussion.");
-  }, [runAction]);
+    }, 'Error updating thread details:', t('commsUi.errModerationUpdate'));
+  }, [runAction, t]);
 
   /** Supprime une réponse spécifique dans un sujet par son index */
   const deleteReply = useCallback(async (threadId, replyIndex) => {
@@ -82,7 +84,7 @@ export function useForumModeration(groupId) {
     return runAction(async () => {
       const threadRef = doc(db, 'forum', threadId);
       const docSnap = await getDoc(threadRef);
-      if (!docSnap.exists()) throw new Error("Discussion introuvable");
+      if (!docSnap.exists()) throw new Error(t('commsUi.errThreadNotFound'));
 
       const currentReplies = docSnap.data().reponses || [];
       if (replyIndex < 0 || replyIndex >= currentReplies.length) return false;
@@ -90,8 +92,8 @@ export function useForumModeration(groupId) {
       const updatedReplies = currentReplies.filter((_, idx) => idx !== replyIndex);
       await updateDoc(threadRef, { reponses: updatedReplies });
       return true;
-    }, "Error deleting reply:", "Erreur lors de la suppression du message.");
-  }, [runAction]);
+    }, 'Error deleting reply:', t('commsUi.errModerationDeleteReply'));
+  }, [runAction, t]);
 
   /** Édite le contenu texte d'une réponse par son index */
   const editReply = useCallback(async (threadId, replyIndex, newMessageText) => {
@@ -99,7 +101,7 @@ export function useForumModeration(groupId) {
     return runAction(async () => {
       const threadRef = doc(db, 'forum', threadId);
       const docSnap = await getDoc(threadRef);
-      if (!docSnap.exists()) throw new Error("Discussion introuvable");
+      if (!docSnap.exists()) throw new Error(t('commsUi.errThreadNotFound'));
 
       const currentReplies = docSnap.data().reponses || [];
       if (replyIndex < 0 || replyIndex >= currentReplies.length) return false;
@@ -117,8 +119,8 @@ export function useForumModeration(groupId) {
         derniereModification: new Date().toISOString()
       });
       return true;
-    }, "Error editing reply:", "Erreur lors de la modification du message.");
-  }, [runAction]);
+    }, 'Error editing reply:', t('commsUi.errModerationEditReply'));
+  }, [runAction, t]);
 
   /** Déplace une réponse de `sourceThreadId` vers `targetThreadId` */
   const moveReplyToThread = useCallback(async (sourceThreadId, replyIndex, targetThreadId) => {
@@ -131,7 +133,7 @@ export function useForumModeration(groupId) {
       const targetSnap = await getDoc(targetRef);
 
       if (!sourceSnap.exists() || !targetSnap.exists()) {
-        throw new Error("Sujet source ou sujet cible introuvable.");
+        throw new Error(t('commsUi.errSourceTargetNotFound'));
       }
 
       const sourceReplies = sourceSnap.data().reponses || [];
@@ -150,8 +152,8 @@ export function useForumModeration(groupId) {
 
       await batch.commit();
       return true;
-    }, "Error moving reply to thread:", "Erreur lors du déplacement du message.");
-  }, [runAction]);
+    }, 'Error moving reply to thread:', t('commsUi.errModerationMoveReply'));
+  }, [runAction, t]);
 
   /** Extrait une réponse pour en faire un nouveau sujet */
   const extractReplyToNewThread = useCallback(async (sourceThreadId, replyIndex, newThreadTitle, newChannelId, newCategory, userProfile) => {
@@ -159,7 +161,7 @@ export function useForumModeration(groupId) {
     return runAction(async () => {
       const sourceRef = doc(db, 'forum', sourceThreadId);
       const sourceSnap = await getDoc(sourceRef);
-      if (!sourceSnap.exists()) throw new Error("Sujet source introuvable.");
+      if (!sourceSnap.exists()) throw new Error(t('commsUi.errSourceNotFound'));
 
       const sourceData = sourceSnap.data();
       const sourceReplies = sourceData.reponses || [];
@@ -192,8 +194,8 @@ export function useForumModeration(groupId) {
 
       await updateDoc(sourceRef, { reponses: newSourceReplies });
       return newThreadRef.id;
-    }, "Error extracting reply to new thread:", "Erreur lors de la création de la discussion à partir du message.");
-  }, [groupId, runAction]);
+    }, 'Error extracting reply to new thread:', t('commsUi.errModerationExtractReply'));
+  }, [groupId, runAction, t]);
 
   /** Met à jour la position / l'ordre des salons/catégories */
   const updateChannelOrder = useCallback(async (channelId, newPosition) => {
@@ -205,8 +207,8 @@ export function useForumModeration(groupId) {
         updatedAt: new Date().toISOString()
       });
       return true;
-    }, "Error updating channel order:", "Erreur lors du réordonnancement du salon.");
-  }, [runAction]);
+    }, 'Error updating channel order:', t('commsUi.errModerationReorder'));
+  }, [runAction, t]);
 
   return {
     actionLoading,

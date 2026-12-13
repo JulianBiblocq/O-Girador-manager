@@ -95,7 +95,7 @@ export default function FormulesManager({ formules = [], onChangeFormules, savin
 
     const cleanGroupId = String(groupId || '').trim();
     if (!cleanGroupId) {
-      setUploadError("Identifiant d'association manquant : téléversement bloqué par sécurité.");
+      setUploadError(t('vitrine.admin.recruitment.formulesManager.groupIdMissingUploadBlocked'));
       e.target.value = '';
       return;
     }
@@ -328,7 +328,7 @@ export default function FormulesManager({ formules = [], onChangeFormules, savin
               value={formState.description || ''}
               onChange={(val) => setFormState(prev => ({ ...prev, description: val }))}
               disabled={saving}
-              placeholder={t('vitrine.admin.recruitment.formulesManager.ateliersHebdomadairesDePercussionMaracatu')}
+              placeholder={t('vitrine.public.defaultFormulePercussionDesc')}
               minHeight="100px"
               showLists={true}
               showImage={false}

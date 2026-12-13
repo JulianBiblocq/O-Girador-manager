@@ -6,6 +6,7 @@
 import { doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { isForbiddenMegaphone, stripForbiddenMegaphones } from './sanitizeIcons';
+import { translateStandalone } from './standaloneI18n';
 
 function isMessageAuthor(msg, uid) {
   if (!msg || !uid) return false;
@@ -55,7 +56,7 @@ export async function editConversationMessage({
   if (!messageId || !uid || !trimmed) return;
   const targetMsg = messages.find((m) => m.id === messageId);
   if (!isMessageAuthor(targetMsg, uid)) {
-    throw new Error('Action non autorisée : vous ne pouvez modifier que vos propres messages.');
+    throw new Error(translateStandalone('commsUi.errEditOwnMessageOnly'));
   }
 
   await updateDoc(doc(db, 'conversation_messages', messageId), {
@@ -83,7 +84,7 @@ export async function deleteConversationMessage({
   if (!messageId || !uid) return;
   const targetMsg = messages.find((m) => m.id === messageId);
   if (!isMessageAuthor(targetMsg, uid)) {
-    throw new Error('Action non autorisée : vous ne pouvez supprimer que vos propres messages.');
+    throw new Error(translateStandalone('commsUi.errDeleteOwnMessageOnly'));
   }
 
   await deleteDoc(doc(db, 'conversation_messages', messageId));

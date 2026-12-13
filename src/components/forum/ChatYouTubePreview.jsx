@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Extrait le premier identifiant vidéo YouTube (11 caractères) trouvé dans un texte libre.
@@ -18,6 +19,7 @@ export function extractFirstYouTubeIdFromText(text) {
  * Permet de visionner la vidéo partagée sans quitter Organizador.
  */
 export default function ChatYouTubePreview({ text }) {
+  const { t } = useTranslation();
   const [isPlaying, setIsPlaying] = useState(false);
   const videoId = useMemo(() => extractFirstYouTubeIdFromText(text), [text]);
 
@@ -32,7 +34,7 @@ export default function ChatYouTubePreview({ text }) {
         <div className="relative w-full aspect-video">
           <iframe
             src={embedUrl}
-            title="Lecteur vidéo YouTube"
+            title={t('commsUi.youtubePlayerTitle')}
             className="w-full h-full border-0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
@@ -43,11 +45,11 @@ export default function ChatYouTubePreview({ text }) {
           type="button"
           onClick={() => setIsPlaying(true)}
           className="relative w-full aspect-video block group/yt cursor-pointer overflow-hidden bg-black text-left"
-          title="Lire la vidéo YouTube directement dans la discussion"
+          title={t('commsUi.youtubePlayTooltip')}
         >
           <img
             src={thumbnailUrl}
-            alt="Aperçu vidéo YouTube"
+            alt={t('commsUi.youtubeThumbAlt')}
             loading="lazy"
             decoding="async"
             className="w-full h-full object-cover group-hover/yt:scale-105 transition-transform duration-200 opacity-90"
@@ -57,7 +59,7 @@ export default function ChatYouTubePreview({ text }) {
               ▶
             </span>
             <span className="px-2 py-0.5 rounded bg-black/75 text-white text-[9px] font-black uppercase tracking-wider border border-white/30">
-              🎥 Lire sur place
+              {t('commsUi.youtubeWatchHere')}
             </span>
           </div>
         </button>

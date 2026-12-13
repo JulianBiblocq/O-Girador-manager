@@ -78,7 +78,7 @@ export default function ToadaLegendModal({ isOpen, onClose }) {
         </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-cordel-master-dark/15 text-[10px] text-stone-500 italic">
-          <span>O Girador • Écosystème Musical & Pédagogique</span>
+          <span>{t('studioVaralUi.ecosystemFooterTagline')}</span>
           <button
             type="button"
             onClick={onClose}

@@ -105,7 +105,7 @@ export default function DocumentFormQuizBuilder({
                       type="button"
                       onClick={() => removeNotesLexiqueItem(index)}
                       className="text-xs text-cordel-rouge hover:opacity-80 p-1 cursor-pointer"
-                      title="Supprimer ce mot"
+                      title={t('studioVaralUi.quizDeleteWordTitle')}
                     >
                       ❌
                     </button>
@@ -114,25 +114,25 @@ export default function DocumentFormQuizBuilder({
                   <div className="flex flex-col gap-3 pr-8">
                     <div className="flex flex-col gap-1">
                       <label className="text-[9px] uppercase font-bold text-cordel-master-dark">
-                        Mot
+                        {t('studioVaralUi.quizWordLabel')}
                       </label>
                       <input
                         type="text"
                         value={item.mot || ''}
                         onChange={(e) => updateNotesLexiqueItem(index, 'mot', e.target.value)}
-                        placeholder="Ex: Dendê"
+                        placeholder={t('studioVaralUi.quizWordPlaceholder')}
                         className="theme-input w-full text-xs font-bold bg-white"
                       />
                     </div>
                     
                     <div className="flex flex-col gap-1">
                       <label className="text-[9px] uppercase font-bold text-cordel-master-dark">
-                        Définition / Explication
+                        {t('studioVaralUi.quizDefinitionLabel')}
                       </label>
                       <textarea
                         value={item.explication || ''}
                         onChange={(e) => updateNotesLexiqueItem(index, 'explication', e.target.value)}
-                        placeholder="Huile de palme utilisée dans la cuisine bahianaise et les rituels..."
+                        placeholder={t('studioVaralUi.quizDefinitionPlaceholder')}
                         className="theme-input w-full text-xs min-h-[60px] bg-white"
                       />
                     </div>
@@ -172,7 +172,7 @@ export default function DocumentFormQuizBuilder({
                   type="button"
                   onClick={() => removeQuestion(qIndex)}
                   className="absolute top-2 right-2 text-cordel-rouge hover:opacity-80 p-1 cursor-pointer"
-                  title="Supprimer la question"
+                  title={t('studioVaralUi.quizDeleteQuestionTitle')}
                 >
                   ❌
                 </button>
@@ -180,13 +180,13 @@ export default function DocumentFormQuizBuilder({
                 <div className="flex flex-col gap-3">
                   <div className="flex flex-col gap-1 pr-6">
                     <label className="text-[9px] uppercase font-bold text-cordel-master-dark">
-                      Question {qIndex + 1}
+                      {t('studioVaralUi.quizQuestionIndexLabel', { index: qIndex + 1 })}
                     </label>
                     <input
                       type="text"
                       value={q.question}
                       onChange={(e) => updateQuestion(qIndex, 'question', e.target.value)}
-                      placeholder="Posez votre question..."
+                      placeholder={t('studioVaralUi.quizQuestionPlaceholder')}
                       className="theme-input w-full text-xs"
                       required
                     />
@@ -194,7 +194,7 @@ export default function DocumentFormQuizBuilder({
                   
                   <div className="flex flex-col gap-2 pl-2 border-l-2 border-cordel-wood/20">
                     <label className="text-[9px] uppercase font-bold text-cordel-master-dark">
-                      Options de réponse (Cochez la bonne réponse)
+                      {t('studioVaralUi.quizOptionsHeading')}
                     </label>
                     {q.options.map((opt, optIndex) => (
                       <div key={optIndex} className="flex items-center gap-2">
@@ -209,7 +209,7 @@ export default function DocumentFormQuizBuilder({
                           type="text"
                           value={opt}
                           onChange={(e) => updateOption(qIndex, optIndex, e.target.value)}
-                          placeholder={`Option ${optIndex + 1}`}
+                          placeholder={t('studioVaralUi.quizOptionIndexPlaceholder', { index: optIndex + 1 })}
                           className="theme-input flex-1 text-xs py-1"
                           required
                         />
@@ -229,18 +229,18 @@ export default function DocumentFormQuizBuilder({
                       onClick={() => addOption(qIndex)}
                       className="text-[10px] text-cordel-vert self-start hover:underline mt-1 font-bold cursor-pointer"
                     >
-                      + Ajouter une option
+                      + {t('studioVaralUi.quizAddOptionBtn')}
                     </button>
                   </div>
                   
                   <div className="flex flex-col gap-1 mt-2">
                     <label className="text-[9px] uppercase font-bold text-cordel-master-dark">
-                      Extrait du texte (Explication affichée lors de la correction)
+                      {t('studioVaralUi.quizExcerptLabel')}
                     </label>
                     <textarea
                       value={q.extraitTexte}
                       onChange={(e) => updateQuestion(qIndex, 'extraitTexte', e.target.value)}
-                      placeholder="Copiez-collez ici le bout du texte qui justifie la réponse..."
+                      placeholder={t('studioVaralUi.quizExcerptPlaceholder')}
                       className="theme-input w-full text-xs min-h-[60px] resize-y"
                     />
                   </div>

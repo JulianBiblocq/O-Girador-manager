@@ -8,14 +8,14 @@ import { getInstrumentStamp } from '../../InstrumentStampSVG';
 export default function VaralBookletWatermarkSVG({ docItem, category, docType, isDarkBg }) {
   if (!docItem) return null;
 
-  const theme = ((docItem.themeCulture || '') + ' ' + (docItem.stampKey || '') + ' ' + (docItem.categorieFiche || '') + ' ' + (docItem.sousCategorieFiche || '')).toLowerCase();
-  const isOrixa = theme.includes('orixa') || theme.includes('spiritualit');
-  const isCortejo = theme.includes('cortejo') || theme.includes('cortège');
-  const isCuisine = theme.includes('cuisine') || theme.includes('gastronomi');
-  const isHistoire = theme.includes('histoire');
-  const isMusique = theme.includes('musique');
-  const isTerritoire = theme.includes('territoire') || theme.includes('geograph');
-  const isFolklore = theme.includes('folklore');
+  const theme = ((docItem.themeCulture || '') + ' ' + (docItem.stampKey || '') + ' ' + (docItem.categorieFiche || '') + ' ' + (docItem.sousCategorieFiche || '')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const isNationsMestres = theme.includes('nations_mestres') || theme.includes('nations') || theme.includes('nacoes') || theme.includes('nacao') || theme.includes('mestre');
+  const isOrixa = theme.includes('orixa') || theme.includes('spirit') || theme.includes('espiritual');
+  const isCortejo = theme.includes('cortejo') || theme.includes('cortege') || theme.includes('cour royale') || theme.includes('corte real');
+  const isCuisine = theme.includes('cuisine') || theme.includes('cozinh') || theme.includes('gastronomi');
+  const isHistoire = theme.includes('histoire') || theme.includes('historia') || theme.includes('folklore');
+  const isMusique = theme.includes('musique') || theme.includes('musica') || theme.includes('danse') || theme.includes('danca');
+  const isTerritoire = theme.includes('territoire') || theme.includes('territor') || theme.includes('geograph') || theme.includes('geograf');
 
   const isAdminOrCR = category?.id === 'Administratif' || category?.nom === 'Administratif' || category?.id === 'ComptesRendus' || category?.nom === 'Comptes-rendus' || category?.id === 'DocumentsFixes';
   const isTutoFab = category?.id === 'TutosFabrication' || category?.nom === 'TutosFabrication' || category?.nom === 'Tutos Fabrication';
@@ -123,11 +123,11 @@ export default function VaralBookletWatermarkSVG({ docItem, category, docType, i
     );
   }
 
-  if (isFolklore) {
+  if (isNationsMestres) {
     return renderIcon(
-      'folklore',
-      'M 30 15 C 20 15 15 25 15 40 C 15 35 25 35 35 45 C 35 60 45 90 50 90 C 55 90 65 60 65 45 C 75 35 85 35 85 40 C 85 25 80 15 70 15 C 60 15 55 30 50 30 C 45 30 40 15 30 15 Z',
-      <><circle cx="42" cy="55" r="4" fill="black" stroke="none" /><circle cx="58" cy="55" r="4" fill="black" stroke="none" /><path d="M 50 35 L 52 40 L 57 40 L 53 43 L 55 48 L 50 45 L 45 48 L 47 43 L 43 40 L 48 40 Z" fill="black" stroke="none" /><path d="M 45 75 Q 50 85 55 75" fill="none" strokeWidth="2" strokeDasharray="2 2" /></>
+      'nations-mestres',
+      'M 18 46 L 26 22 L 40 36 L 50 14 L 60 36 L 74 22 L 82 46 Z M 24 52 L 76 52 L 72 86 C 60 92 40 92 28 86 Z',
+      <><line x1="25" y1="68" x2="75" y2="68" strokeWidth="2.5" /><line x1="34" y1="54" x2="40" y2="84" strokeWidth="2" strokeDasharray="3 2" /><line x1="50" y1="52" x2="50" y2="86" strokeWidth="2" strokeDasharray="3 2" /><line x1="66" y1="54" x2="60" y2="84" strokeWidth="2" strokeDasharray="3 2" /><circle cx="50" cy="36" r="3" fill="black" stroke="none" /></>
     );
   }
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import { updateAgendaEvent } from '../../services/agendaEventService';
 import CordelCard from '../CordelCard';
 import EventsDataGrid from './EventsDataGrid';
@@ -27,30 +28,26 @@ export default function StudioEventsManager({ groupId, onBack }) {
 
   useEffect(() => () => clearTimeout(notifTimerRef.current), []);
 
-  // Real-time listener for events in the group
+  // Real-time listener for events in the group (gardé par uid ou Mode Démo)
   useEffect(() => {
-    if (!groupId) return;
+    const hasAuth = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuth) {
+      setEvents([]);
+      setLoading(false);
+      return;
+    }
 
     setLoading(true);
-    const eventsRef = collection(db, 'events');
-    const q = query(eventsRef, where('groupId', '==', groupId));
+    const q = query(collection(db, 'events'), where('groupId', '==', groupId));
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const fetched = [];
-        snapshot.forEach((docSnap) => {
-          fetched.push({ id: docSnap.id, ...docSnap.data() });
-        });
-
-        setEvents(fetched);
-        setLoading(false);
-      },
-      (error) => {
-        console.error("StudioEventsManager - Erreur snapshot Firestore :", error);
-        setLoading(false);
-      }
-    );
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const fetched = snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
+      setEvents(fetched);
+      setLoading(false);
+    }, (error) => {
+      console.error("StudioEventsManager - Erreur snapshot Firestore :", error);
+      setLoading(false);
+    });
 
     // Chargement des lieux importants de l'association
     const assocRef = doc(db, 'associations', groupId);

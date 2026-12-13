@@ -5,35 +5,31 @@ import { useTerminologie } from '../../hooks/useTerminologie';
 import useModalEscape from '../../hooks/useModalEscape';
 import { isMemberArchived } from '../../utils/memberUtils';
 import GroupQuickSelectPills from './GroupQuickSelectPills';
+import { useTranslation } from '../LanguageContext';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 
 /**
- * Composant : NewGroupModal
- * 
  * Modale modulaire dédiée à la création d'une boucle de discussion de groupe multi-membres.
- * Respecte la règle Anti-Monolithe en supprimant les onglets internes superflus.
- * Seuls les adhérents actifs de l'association (statutActuel !== 'inactive' et non archivés) peuvent être invités.
- * 
- * @param {boolean} isOpen - Indique si la modale est visible
- * @param {Function} onClose - Callback de fermeture de la modale
- * @param {Function} onCreateGroupChat - Callback asynchrone recevant { name, participantIds, initialMessage }
- * @param {Array} members - Liste de tous les membres de l'association
- * @param {string} currentUserId - UID de l'utilisateur connecté
+ * Seuls les adhérents actifs de l'association peuvent être invités.
  */
 export default function NewGroupModal({
   isOpen,
   onClose,
   onCreateGroupChat,
   members = [],
-  currentUserId
+  currentUserId,
+  onNotify = null
 }) {
+  const { t } = useTranslation();
   const { tRole } = useTerminologie();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [groupName, setGroupName] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState([]);
   const [initialMessage, setInitialMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Réinitialiser les champs à la fermeture ou après soumission
   const resetForm = () => {
     setGroupName('');
     setSelectedMemberIds([]);
@@ -47,34 +43,24 @@ export default function NewGroupModal({
     onClose();
   };
 
-  // Fermeture accessible avec touche Échap
   useModalEscape(isOpen, handleClose, isSubmitting);
 
   // Filtrer les adhérents actifs de l'association (exclure inactifs, archivés et l'utilisateur lui-même)
   const activeMembers = useMemo(() => {
-    if (!members || !Array.isArray(members)) return [];
-
-    return members.filter((m) => {
-      if (!m || m.id === currentUserId) return false;
-      // Restriction stricte : statutActuel actif et non archivé
-      if (isMemberArchived(m)) return false;
-      return true;
-    });
+    if (!Array.isArray(members)) return [];
+    return members.filter((m) => Boolean(m && m.id !== currentUserId && !isMemberArchived(m)));
   }, [members, currentUserId]);
 
   // Basculer la sélection en 1 clic d'un pupitre principal ou d'une étiquette complète
   const handleToggleQuickGroup = (groupMemberIds, groupLabel) => {
     if (!Array.isArray(groupMemberIds) || groupMemberIds.length === 0) return;
-
     const areAllAlreadySelected = groupMemberIds.every((id) => selectedMemberIds.includes(id));
 
     if (areAllAlreadySelected) {
       setSelectedMemberIds((prev) => prev.filter((id) => !groupMemberIds.includes(id)));
     } else {
       setSelectedMemberIds((prev) => Array.from(new Set([...prev, ...groupMemberIds])));
-      if (!groupName.trim() && groupLabel) {
-        setGroupName(groupLabel);
-      }
+      if (!groupName.trim() && groupLabel) setGroupName(groupLabel);
     }
   };
 
@@ -88,25 +74,12 @@ export default function NewGroupModal({
       const surnom = (m.surnom || '').toLowerCase();
       const instrument = (m.instrument || m.instrumentPrincipal || '').toLowerCase();
       const email = (m.email || '').toLowerCase();
-
-      return (
-        fullName.includes(term) ||
-        surnom.includes(term) ||
-        instrument.includes(term) ||
-        email.includes(term)
-      );
+      return fullName.includes(term) || surnom.includes(term) || instrument.includes(term) || email.includes(term);
     });
   }, [activeMembers, searchTerm]);
 
-  // Basculer la sélection d'un membre
   const toggleMemberSelection = (memberId) => {
-    setSelectedMemberIds((prev) => {
-      if (prev.includes(memberId)) {
-        return prev.filter((id) => id !== memberId);
-      } else {
-        return [...prev, memberId];
-      }
-    });
+    setSelectedMemberIds((prev) => (prev.includes(memberId) ? prev.filter((id) => id !== memberId) : [...prev, memberId]));
   };
 
   // Soumission de la création du groupe
@@ -125,13 +98,19 @@ export default function NewGroupModal({
       onClose();
     } catch (err) {
       console.error('Erreur lors de la création du groupe :', err);
-      alert("Une erreur est survenue lors de la création du groupe.");
+      const errMsg = t('commsUi.errCreateGroup');
+      if (typeof onNotify === 'function') onNotify(errMsg, 'error');
+      else showToast(errMsg, 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   if (!isOpen) return null;
+
+  const selectedLabel = selectedMemberIds.length > 1
+    ? t('commsUi.selectedMembersPlural', { count: selectedMemberIds.length })
+    : t('commsUi.selectedMembersSingular', { count: selectedMemberIds.length });
 
   return (
     <div
@@ -141,24 +120,23 @@ export default function NewGroupModal({
       aria-modal="true"
     >
       <div className="relative w-full max-w-lg max-h-[90dvh] flex flex-col rounded-[8px_6px_10px_7px] bg-[var(--theme-bg)] border-2 border-encre-noire shadow-[3px_3px_0px_0px_#181716] overflow-hidden">
-        
         {/* En-tête de la modale */}
         <div className="shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/25 bg-cordel-bg-light">
           <div className="flex justify-between items-start">
             <div>
               <span className="text-[9px] font-black uppercase text-cordel-wood tracking-widest block">
-                👥 Groupes Privés
+                {t('commsUi.privateGroupsKicker')}
               </span>
               <h3 className="font-heading font-black text-base text-encre-noire tracking-wider uppercase mt-0.5">
-                Nouveau groupe de discussion
+                {t('commsUi.newGroupTitle')}
               </h3>
             </div>
             <button
               type="button"
               onClick={handleClose}
               className="text-lg font-extrabold text-cordel-wood hover:text-red-700 cursor-pointer p-1 transition-colors shrink-0"
-              title="Fermer (Échap)"
-              aria-label="Fermer"
+              title={t('commsUi.closeEscTooltip')}
+              aria-label={t('common.close')}
             >
               ✕
             </button>
@@ -168,16 +146,17 @@ export default function NewGroupModal({
         {/* Formulaire de création */}
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
           <div className="p-3 border-b border-dashed border-cordel-master-dark/20 bg-cordel-bg space-y-2">
+            <AgendaToastBanner toast={toast} onClose={clearToast} />
             <div>
               <label className="block text-[10px] font-black uppercase tracking-wider text-cordel-master-dark mb-1">
-                Nom du groupe de discussion *
+                {t('commsUi.groupNameLabel')}
               </label>
               <input
                 type="text"
                 required
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
-                placeholder="ex: Covoiturage Nantes, Répétition cordes, Comité fête..."
+                placeholder={t('commsUi.groupNamePlaceholder')}
                 className="w-full px-3 py-2 text-xs font-bold bg-white border-2 border-encre-noire rounded focus:outline-hidden focus:ring-2 focus:ring-cordel-wood"
                 autoFocus
               />
@@ -185,13 +164,13 @@ export default function NewGroupModal({
 
             <div>
               <label className="block text-[10px] font-black uppercase tracking-wider text-cordel-master-dark mb-1">
-                Premier message (optionnel)
+                {t('commsUi.initialMessageLabel')}
               </label>
               <input
                 type="text"
                 value={initialMessage}
                 onChange={(e) => setInitialMessage(e.target.value)}
-                placeholder="ex: Bonjour à tous, j'ai créé ce groupe pour coordonner..."
+                placeholder={t('commsUi.initialMessagePlaceholder')}
                 className="w-full px-3 py-1.5 text-xs font-semibold bg-white border border-cordel-master-dark/30 rounded focus:outline-hidden focus:border-cordel-wood"
               />
             </div>
@@ -211,7 +190,7 @@ export default function NewGroupModal({
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Filtrer les membres à inviter..."
+                  placeholder={t('commsUi.filterMembersPlaceholder')}
                   className="w-full pl-8 pr-8 py-1.5 text-xs font-semibold bg-white/80 border border-cordel-master-dark/30 rounded focus:outline-hidden"
                 />
                 {searchTerm && (
@@ -219,7 +198,7 @@ export default function NewGroupModal({
                     type="button"
                     onClick={() => setSearchTerm('')}
                     className="absolute right-2.5 text-xs text-cordel-master-dark/60 hover:text-cordel-wood font-bold cursor-pointer"
-                    title="Effacer la recherche"
+                    title={t('commsUi.clearSearchTooltip')}
                   >
                     ✕
                   </button>
@@ -229,16 +208,14 @@ export default function NewGroupModal({
 
             {/* Résumé des sélectionnés */}
             <div className="flex items-center justify-between text-[9px] font-bold text-cordel-master-dark/70 pt-0.5">
-              <span>
-                {selectedMemberIds.length} membre{selectedMemberIds.length > 1 ? 's' : ''} sélectionné{selectedMemberIds.length > 1 ? 's' : ''}
-              </span>
+              <span>{selectedLabel}</span>
               {selectedMemberIds.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setSelectedMemberIds([])}
                   className="text-cordel-wood hover:underline cursor-pointer"
                 >
-                  Tout désélectionner
+                  {t('commsUi.deselectAllBtn')}
                 </button>
               )}
             </div>
@@ -250,12 +227,12 @@ export default function NewGroupModal({
               <div className="p-6 text-center bg-cordel-bg-light/60 rounded border border-dashed border-cordel-master-dark/20">
                 <span className="text-xl block mb-1">👤</span>
                 <p className="text-xs font-bold text-cordel-master-dark">
-                  Aucun membre actif ne correspond à cette recherche.
+                  {t('commsUi.noActiveMembersMatch')}
                 </p>
               </div>
             ) : (
               filteredMembers.map((member) => {
-                const fullName = `${member.prenom || ''} ${member.nom || ''}`.trim() || member.email || 'Membre';
+                const fullName = `${member.prenom || ''} ${member.nom || ''}`.trim() || member.email || t('commsUi.roleMember');
                 const isSelected = selectedMemberIds.includes(member.id);
 
                 return (
@@ -272,14 +249,12 @@ export default function NewGroupModal({
                       <input
                         type="checkbox"
                         checked={isSelected}
-                        onChange={() => {}} // L'état est contrôlé au clic de la ligne parente
+                        onChange={() => {}}
                         className="w-4 h-4 accent-cordel-wood cursor-pointer rounded shrink-0"
                       />
                       <XiloAvatar src={member.photoURL} name={fullName} size={30} />
                       <div className="min-w-0 flex-1">
-                        <span className="text-xs text-encre-noire truncate block">
-                          {fullName}
-                        </span>
+                        <span className="text-xs text-encre-noire truncate block">{fullName}</span>
                         <span className="text-[9px] text-cordel-master-dark/60 block truncate">
                           {tRole(member.role || 'membre', member.genre)} {member.instrument ? `• ${member.instrument}` : ''}
                         </span>
@@ -294,16 +269,11 @@ export default function NewGroupModal({
           {/* Pied de page avec bouton vert validation */}
           <div className="shrink-0 p-3 sm:p-4 border-t-2 border-dashed border-cordel-master-dark/20 bg-[var(--theme-bg)] flex items-center justify-between pb-[max(env(safe-area-inset-bottom),1rem)]">
             <span className="text-[10px] font-semibold text-cordel-master-dark/70 hidden sm:inline">
-              Vous serez l'administrateur de ce groupe
+              {t('commsUi.groupAdminHint')}
             </span>
             <div className="flex gap-2 w-full sm:w-auto justify-end">
-              <CordelButton
-                type="button"
-                variant="default"
-                onClick={handleClose}
-                className="px-3 py-1.5 text-xs font-bold shrink-0"
-              >
-                Annuler
+              <CordelButton type="button" variant="default" onClick={handleClose} className="px-3 py-1.5 text-xs font-bold shrink-0">
+                {t('common.cancel')}
               </CordelButton>
               <CordelButton
                 type="submit"
@@ -312,7 +282,7 @@ export default function NewGroupModal({
                 className="px-4 py-1.5 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 shrink-0"
               >
                 <span>✓</span>
-                <span>{isSubmitting ? 'Création...' : 'Créer le groupe'}</span>
+                <span>{isSubmitting ? t('forum.creatingMsg') : t('commsUi.createGroupBtn')}</span>
               </CordelButton>
             </div>
           </div>

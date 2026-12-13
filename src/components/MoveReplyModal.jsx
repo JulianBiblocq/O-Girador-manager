@@ -14,7 +14,8 @@ export default function MoveReplyModal({
   onClose,
   isSubmitting
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const bcp47 = locale === 'pt' ? 'pt-BR' : 'fr-FR';
   const [mode, setMode] = useState('existing'); // 'existing' | 'new'
 
   // Fermeture accessible avec touche Échap
@@ -30,10 +31,10 @@ export default function MoveReplyModal({
   const [newCategory, setNewCategory] = useState('Général');
 
   const categories = [
-    { value: 'Général', label: t('forum.Général') || 'Général' },
-    { value: 'Costumes', label: t('forum.Costumes') || 'Costumes' },
-    { value: 'Covoiturage', label: t('forum.Covoiturage') || 'Covoiturage' },
-    { value: 'Autre', label: t('forum.Autre') || 'Autre' }
+    { value: 'Général', label: t('forum.Général') },
+    { value: 'Costumes', label: t('forum.Costumes') },
+    { value: 'Covoiturage', label: t('forum.Covoiturage') },
+    { value: 'Autre', label: t('forum.Autre') }
   ];
 
   const handleSubmit = (e) => {
@@ -57,18 +58,18 @@ export default function MoveReplyModal({
         <div className="shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/25 flex items-start justify-between gap-3 bg-[var(--theme-bg)]">
           <div className="flex-1 min-w-0 pr-2">
             <span className="text-[8px] font-black uppercase text-cordel-wood tracking-widest block">
-              ➡️ Modération Porte-voix
+              {t('commsUi.moderationKickerReply')}
             </span>
             <h3 className="font-heading font-black text-base text-encre-noire tracking-wider uppercase mt-0.5 break-words">
-              Déplacer le message
+              {t('commsUi.moveReplyModalTitle')}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-cordel-wood hover:text-red-600 hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer shrink-0 select-none touch-manipulation"
-            title="Fermer"
-            aria-label="Fermer"
+            title={t('common.close')}
+            aria-label={t('common.close')}
           >
             <span className="text-xl font-black leading-none pointer-events-none">✕</span>
           </button>
@@ -81,8 +82,8 @@ export default function MoveReplyModal({
             {/* Snippet of the message to move */}
             <div className="text-xs bg-cordel-bg-light p-2.5 rounded border border-cordel-master-dark/15 font-bold">
               <div className="flex justify-between items-center text-[9px] uppercase font-black opacity-60 mb-1">
-                <span>Auteur : {reply?.auteurNom || 'Inconnu'}</span>
-                <span>Date : {reply?.dateCreation ? new Date(reply.dateCreation).toLocaleDateString() : ''}</span>
+                <span>{t('commsUi.authorLabel', { name: reply?.auteurNom || t('commsUi.unknownAuthor') })}</span>
+                <span>{t('commsUi.dateLabel', { date: reply?.dateCreation ? new Date(reply.dateCreation).toLocaleDateString(bcp47) : '' })}</span>
               </div>
               <p className="text-encre-noire text-[11px] line-clamp-3 italic opacity-90">
                 "{reply?.message?.replace(/<[^>]*>?/gm, '')}"
@@ -100,7 +101,7 @@ export default function MoveReplyModal({
                     : 'text-cordel-master-dark hover:bg-white/50'
                 }`}
               >
-                📋 Sujet existant
+                {t('commsUi.existingThreadTab')}
               </button>
               <button
                 type="button"
@@ -111,18 +112,18 @@ export default function MoveReplyModal({
                     : 'text-cordel-master-dark hover:bg-white/50'
                 }`}
               >
-                ✨ Nouveau sujet
+                {t('commsUi.newThreadTab')}
               </button>
             </div>
 
             {mode === 'existing' ? (
               <div className="flex flex-col gap-1 text-left">
                 <label className="text-[10px] font-black uppercase text-cordel-master-dark">
-                  Discussion destination *
+                  {t('commsUi.destThreadLabel')}
                 </label>
                 {otherThreads.length === 0 ? (
                   <p className="text-xs italic text-red-600 font-bold p-2 bg-red-50 border rounded">
-                    Aucune autre discussion disponible dans cette catégorie pour déplacer le message.
+                    {t('commsUi.noOtherThreads')}
                   </p>
                 ) : (
                   <select
@@ -133,7 +134,7 @@ export default function MoveReplyModal({
                   >
                     {otherThreads.map((th) => (
                       <option key={th.id} value={th.id}>
-                        {th.titre} ({th.reponses ? th.reponses.length : 0} rép.)
+                        {th.titre} ({t('commsUi.repliesShortCount', { count: th.reponses ? th.reponses.length : 0 })})
                       </option>
                     ))}
                   </select>
@@ -143,13 +144,13 @@ export default function MoveReplyModal({
               <>
                 <div className="flex flex-col gap-1 text-left">
                   <label className="text-[10px] font-black uppercase text-cordel-master-dark">
-                    Titre du nouveau sujet *
+                    {t('commsUi.newThreadTitleLabel')}
                   </label>
                   <input
                     type="text"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
-                    placeholder="Titre du sujet extrait..."
+                    placeholder={t('commsUi.extractedThreadPlaceholder')}
                     required
                     className="theme-input text-xs font-bold w-full"
                   />
@@ -158,7 +159,7 @@ export default function MoveReplyModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1 text-left">
                     <label className="text-[10px] font-black uppercase text-cordel-master-dark">
-                      Salon / Canal *
+                      {t('commsUi.channelSlashCanalLabel')}
                     </label>
                     <select
                       value={newChannelId}
@@ -176,7 +177,7 @@ export default function MoveReplyModal({
 
                   <div className="flex flex-col gap-1 text-left">
                     <label className="text-[10px] font-black uppercase text-cordel-master-dark">
-                      Catégorie
+                      {t('commsUi.categoryLabel')}
                     </label>
                     <select
                       value={newCategory}
@@ -204,7 +205,7 @@ export default function MoveReplyModal({
               disabled={isSubmitting}
               className="py-2 px-4 text-xs font-bold uppercase shrink-0"
             >
-              Annuler
+              {t('common.cancel')}
             </CordelButton>
             <CordelButton
               type="submit"
@@ -213,7 +214,11 @@ export default function MoveReplyModal({
               disabled={isSubmitting || (mode === 'existing' ? !targetThreadId : !newTitle.trim())}
               className="py-2 px-4 text-xs font-black uppercase tracking-wider shrink-0"
             >
-              {isSubmitting ? "Traitement..." : mode === 'existing' ? "Déplacer vers ce sujet" : "Créer le nouveau sujet"}
+              {isSubmitting
+                ? t('commsUi.processingBtn')
+                : mode === 'existing'
+                  ? t('commsUi.moveToThreadSubmit')
+                  : t('commsUi.createNewThreadSubmit')}
             </CordelButton>
           </div>
         </form>

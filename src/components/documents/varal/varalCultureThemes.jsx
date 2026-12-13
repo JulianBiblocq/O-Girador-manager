@@ -1,14 +1,21 @@
 import React from 'react';
+export {
+  normalizeCultureToken,
+  isNationsMestresCategory,
+  resolveCultureThemeKey,
+  filterCultureDocsByTheme
+} from '../../../utils/varalCultureThemeUtils';
 
 /**
  * Thèmes culturels avec icônes vectorielles personnalisées pour le filtre du Varal Culture,
  * ainsi que la fonction pure de filtrage thématique.
  */
 export const CULTURE_THEMES = [
-  { id: 'all', label: 'Toute la Culture', icon: <span className="text-[12px] md:text-sm pt-0.5">✨</span> },
+  { id: 'all', label: 'Toute la Culture', labelKey: 'studioVaralUi.cultureThemeAll', icon: <span className="text-[12px] md:text-sm pt-0.5">✨</span> },
   {
     id: 'orixás',
     label: 'Orixás',
+    labelKey: 'studioVaralUi.cultureThemeOrixas',
     icon: (
       <svg viewBox="0 0 100 100" className="w-5 h-5">
         <defs>
@@ -31,6 +38,7 @@ export const CULTURE_THEMES = [
   {
     id: 'cuisine',
     label: 'Cuisine',
+    labelKey: 'studioVaralUi.cultureThemeCuisine',
     icon: (
       <svg viewBox="0 0 100 100" className="w-5 h-5">
         <defs>
@@ -50,6 +58,7 @@ export const CULTURE_THEMES = [
   {
     id: 'histoire',
     label: 'Histoire',
+    labelKey: 'studioVaralUi.cultureThemeHistoire',
     icon: (
       <svg viewBox="0 0 100 100" className="w-5 h-5">
         <defs>
@@ -69,6 +78,7 @@ export const CULTURE_THEMES = [
   {
     id: 'musique',
     label: 'Musique',
+    labelKey: 'studioVaralUi.cultureThemeMusique',
     icon: (
       <svg viewBox="0 0 100 100" className="w-5 h-5">
         <defs><mask id="icon-mask-musique"><rect width="100" height="100" fill="white" /><g stroke="black" strokeWidth="2" strokeDasharray="5 5"><line x1="10" y1="50" x2="90" y2="50" /><line x1="10" y1="40" x2="90" y2="40" /><line x1="10" y1="60" x2="90" y2="60" /></g></mask></defs>
@@ -79,6 +89,7 @@ export const CULTURE_THEMES = [
   {
     id: 'cortège',
     label: 'Cortège',
+    labelKey: 'studioVaralUi.cultureThemeCortege',
     icon: (
       <svg viewBox="0 0 100 100" className="w-5 h-5">
         <defs><mask id="icon-mask-cortejo"><rect width="100" height="100" fill="white" /><g stroke="black" strokeWidth="2.5" strokeLinecap="round"><path d="M 25 85 Q 50 75 75 85" fill="none" strokeWidth="3" strokeDasharray="5 3" /><path d="M 32 75 Q 50 65 68 75" fill="none" strokeWidth="2" strokeDasharray="4 2" /><line x1="45" y1="50" x2="40" y2="80" strokeDasharray="2 2" /><line x1="55" y1="50" x2="60" y2="80" strokeDasharray="2 2" /></g></mask></defs>
@@ -89,6 +100,7 @@ export const CULTURE_THEMES = [
   {
     id: 'territoire',
     label: 'Territoire',
+    labelKey: 'studioVaralUi.cultureThemeTerritoire',
     icon: (
       <svg viewBox="0 0 100 100" className="w-5 h-5">
         <defs><mask id="icon-mask-territoire"><rect width="100" height="100" fill="white" /><g stroke="black" strokeWidth="2.5"><line x1="35" y1="15" x2="35" y2="75" /><line x1="65" y1="25" x2="65" y2="85" /><path d="M 25 45 Q 50 30 75 65" fill="none" strokeWidth="2" strokeDasharray="3 3" /><circle cx="75" cy="65" r="4" fill="black" stroke="none" /><circle cx="25" cy="45" r="4" fill="black" stroke="none" /></g></mask></defs>
@@ -97,35 +109,26 @@ export const CULTURE_THEMES = [
     )
   },
   {
-    id: 'folklore',
-    label: 'Folklore',
+    id: 'nations_mestres',
+    label: 'Nations et Mestres',
+    labelKey: 'studioVaralUi.cultureThemeNationsMestres',
     icon: (
       <svg viewBox="0 0 100 100" className="w-5 h-5">
-        <defs><mask id="icon-mask-folklore"><rect width="100" height="100" fill="white" /><g stroke="black" strokeWidth="2"><circle cx="42" cy="55" r="4" fill="black" stroke="none" /><circle cx="58" cy="55" r="4" fill="black" stroke="none" /><path d="M 50 35 L 52 40 L 57 40 L 53 43 L 55 48 L 50 45 L 45 48 L 47 43 L 43 40 L 48 40 Z" fill="black" stroke="none" /><path d="M 45 75 Q 50 85 55 75" fill="none" strokeDasharray="2 2" /></g></mask></defs>
-        <path fill="currentColor" mask="url(#icon-mask-folklore)" d="M 30 15 C 20 15 15 25 15 40 C 15 35 25 35 35 45 C 35 60 45 90 50 90 C 55 90 65 60 65 45 C 75 35 85 35 85 40 C 85 25 80 15 70 15 C 60 15 55 30 50 30 C 45 30 40 15 30 15 Z" />
+        <defs>
+          <mask id="icon-mask-nations-mestres">
+            <rect width="100" height="100" fill="white" />
+            <g stroke="black" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="25" y1="68" x2="75" y2="68" />
+              <line x1="34" y1="54" x2="40" y2="84" strokeDasharray="3 2" />
+              <line x1="50" y1="52" x2="50" y2="86" strokeDasharray="3 2" />
+              <line x1="66" y1="54" x2="60" y2="84" strokeDasharray="3 2" />
+              <circle cx="50" cy="36" r="3" fill="black" stroke="none" />
+            </g>
+          </mask>
+        </defs>
+        <path fill="currentColor" mask="url(#icon-mask-nations-mestres)" d="M 18 46 L 26 22 L 40 36 L 50 14 L 60 36 L 74 22 L 82 46 Z M 24 52 L 76 52 L 72 86 C 60 92 40 92 28 86 Z" />
       </svg>
     )
   }
 ];
-
-/**
- * Filtre les fiches de la corde Culture selon le thème sélectionné.
- */
-export function filterCultureDocsByTheme(docList = [], cultureFilter = 'all') {
-  if (!cultureFilter || cultureFilter === 'all') return docList;
-  const filterCat = cultureFilter.toLowerCase();
-  return docList.filter((d) => {
-    if (d.type !== 'culture_fiche') return false;
-    const dCat = (d.categorieFiche || '').toLowerCase();
-    const dTheme = (d.themeCulture || '').toLowerCase();
-    if (filterCat === 'cuisine') return dCat.includes('cuisine') || dTheme.includes('cuisine') || dCat.includes('recette') || dTheme.includes('gastronomi');
-    if (filterCat === 'cortège') return dCat.includes('cour') || dCat.includes('personnage') || dCat.includes('cortège') || dTheme.includes('cortejo') || dTheme.includes('cortège');
-    if (filterCat === 'orixás') return dCat.includes('orix') || dCat.includes('spirit') || dTheme.includes('orixa');
-    if (filterCat === 'histoire') return dCat.includes('histoire') || dCat.includes('origine') || dTheme.includes('histoire');
-    if (filterCat === 'musique') return dCat.includes('musique') || dTheme.includes('musique');
-    if (filterCat === 'territoire') return dCat.includes('territoire') || dTheme.includes('territoire') || dCat.includes('géographie') || dCat.includes('lieu');
-    if (filterCat === 'folklore') return dCat.includes('folklore') || dTheme.includes('folklore');
-    return dCat === filterCat || dTheme === filterCat;
-  });
-}
 

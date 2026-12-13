@@ -34,28 +34,28 @@ export default function PublicVolunteerStatusScreen({
 
         <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--public-primary)] [font-family:var(--public-font-heading,sans-serif)]">
           {mode === 'confirmed'
-            ? (t('agenda.volunteerPublicThankYouTitle') || 'Merci infiniment pour ton coup de main !')
-            : (t('agenda.volunteerPublicClosedTitle') || 'Appel à bénévoles clôturé')}
+            ? t('agenda.volunteerPublicThankYouTitle')
+            : t('agenda.volunteerPublicClosedTitle')}
         </h1>
 
         {eventTitle && <p className="text-xs font-bold uppercase tracking-wider text-stone-500">{eventTitle}</p>}
 
         <p className="text-sm text-stone-700 leading-relaxed">
           {mode === 'confirmed'
-            ? (t('agenda.volunteerPublicThankYouDesc') || "Ta proposition a bien été transmise à l'équipe de coordination. Un référent de l'association te recontactera et t'enverra ton mémo récapitulatif dès validation.")
-            : (t('agenda.volunteerPublicClosedDesc') || "L'équipe bénévole de cet événement est désormais au complet ou l'appel n'est plus ouvert. Merci chaleureusement pour votre intérêt !")}
+            ? t('agenda.volunteerPublicThankYouDesc')
+            : t('agenda.volunteerPublicClosedDesc')}
         </p>
 
         {mode === 'confirmed' && summary && (
           <div className="w-full text-left bg-stone-50 border border-stone-200 rounded-xl p-4 flex flex-col gap-2 text-xs text-stone-800">
             <span className="font-extrabold uppercase tracking-wider text-[10px] text-stone-500">
-              {t('agenda.volunteerPublicSummaryTitle') || 'Récapitulatif de ta proposition'}
+              {t('agenda.volunteerPublicSummaryTitle')}
             </span>
             <p className="font-bold">👤 {summary.prenom} {summary.nom}</p>
 
             {summary.isFlexible ? (
               <p className="font-semibold text-[var(--public-primary)]">
-                🔀 {t('agenda.volunteerFlexibleBadge') || 'Poste flexible'}{summary.disponibilitesNote ? ` — ${summary.disponibilitesNote}` : ''}
+                🔀 {t('agenda.volunteerFlexibleBadge')}{summary.disponibilitesNote ? ` — ${summary.disponibilitesNote}` : ''}
               </p>
             ) : selectedShifts.length > 0 ? (
               <div className="flex flex-col gap-1.5">
@@ -68,7 +68,7 @@ export default function PublicVolunteerStatusScreen({
                         onClick={() => openVolunteerShiftGoogleCalendar(sh, { event, associationName: assoName })}
                         className="px-2 py-0.5 rounded border border-stone-300 bg-stone-50 hover:bg-stone-100 text-[10px] font-bold cursor-pointer"
                       >
-                        🔵 {t('agenda.volunteerCalendarGoogle') || 'Google Agenda'}
+                        🔵 {t('agenda.volunteerCalendarGoogle')}
                       </button>
                     )}
                   </div>
@@ -80,8 +80,8 @@ export default function PublicVolunteerStatusScreen({
                     className="mt-1 px-3 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 text-[11px] font-bold text-center cursor-pointer"
                   >
                     🍏 {selectedShifts.length >= 2
-                      ? (t('agenda.volunteerAddAllShiftsIcsBtn') || 'Ajouter tous mes créneaux (.ics)')
-                      : (t('agenda.volunteerCalendarIcs') || 'Apple & Outlook (.ics)')}
+                      ? t('agenda.volunteerAddAllShiftsIcsBtn')
+                      : t('agenda.volunteerCalendarIcs')}
                   </button>
                 )}
               </div>
@@ -98,7 +98,7 @@ export default function PublicVolunteerStatusScreen({
           onClick={onBackToVitrine}
           className="mt-2 px-6 py-3 rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-md hover:brightness-110 transition-all cursor-pointer bg-[var(--public-btn-bg,var(--public-primary))] text-[var(--public-btn-text)]"
         >
-          ← {t('agenda.volunteerPublicBackToVitrine') || "Retourner sur le site de l'association"}
+          ← {t('agenda.volunteerPublicBackToVitrine')}
         </button>
       </div>
     </div>

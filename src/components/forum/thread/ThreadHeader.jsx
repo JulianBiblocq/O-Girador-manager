@@ -1,12 +1,15 @@
 import React from 'react';
 import CordelCard from '../../CordelCard';
 import { stripForbiddenMegaphones } from '../../../utils/sanitizeIcons';
+import { useTranslation } from '../../LanguageContext';
 
 /** Carte de présentation du sujet de discussion avec badges et actions de modération. */
 export default function ThreadHeader({
   thread, isModeratorOrAdmin = false, isAuthor = false, actionLoading = false,
-  onTogglePin, onOpenMove, onDeleteThread, getCategoryLabel, t
+  onTogglePin, onOpenMove, onDeleteThread, getCategoryLabel, t: propT
 }) {
+  const i18n = useTranslation();
+  const t = propT || i18n.t;
   if (!thread) return null;
 
   const categoryBadges = {
@@ -17,14 +20,14 @@ export default function ThreadHeader({
   };
 
   const badgeVariant = categoryBadges[thread.categorie] || 'default';
-  const authorLabel = (t && t('forum.launchedBy')) || "Lancé par {author}";
+  const authorLabel = t('forum.launchedBy', { author: thread.auteurNom || t('commsUi.unknownAuthor') });
 
   return (
     <CordelCard variant={badgeVariant} useExtremeBorder={true} className="py-4 relative select-none">
       <div className="flex items-center gap-2 mb-1 flex-wrap">
         {thread.isPinned && (
           <span className="theme-stamp-badge theme-stamp-badge-wood text-[8px] flex items-center gap-1">
-            📌 Épinglé
+            📌 {t('commsUi.pinnedBadge')}
           </span>
         )}
         <span className="text-[7px] font-black uppercase tracking-widest opacity-60">
@@ -36,7 +39,7 @@ export default function ThreadHeader({
         {stripForbiddenMegaphones(thread.titre).trim() || thread.titre}
       </h3>
       <p className="text-[10px] font-bold tracking-wide opacity-75">
-        {authorLabel.replace('{author}', thread.auteurNom || 'Inconnu')}
+        {authorLabel}
       </p>
 
       {/* Barre d'outils de modération superposée */}
@@ -52,9 +55,9 @@ export default function ThreadHeader({
                   ? 'bg-cordel-wood text-white border-encre-noire'
                   : 'bg-white hover:bg-cordel-bg text-encre-noire border-cordel-master-dark/30'
               }`}
-              title={thread.isPinned ? "Désépingler le sujet" : "Épingler le sujet"}
+              title={thread.isPinned ? t('commsUi.unpinTitle') : t('commsUi.pinTitle')}
             >
-              📌 {thread.isPinned ? "Désépingler" : "Épingler"}
+              📌 {thread.isPinned ? t('commsUi.unpinBtn') : t('commsUi.pinBtn')}
             </button>
           )}
 
@@ -64,9 +67,9 @@ export default function ThreadHeader({
               onClick={onOpenMove}
               disabled={actionLoading}
               className="bg-white hover:bg-cordel-bg text-encre-noire border border-cordel-master-dark/30 text-[9px] font-black cursor-pointer rounded px-1.5 py-0.5 shadow-xs"
-              title="Déplacer vers un autre salon"
+              title={t('commsUi.moveThreadTooltip')}
             >
-              🚚 Déplacer
+              {t('commsUi.moveShortBtn')}
             </button>
           )}
 
@@ -75,7 +78,7 @@ export default function ThreadHeader({
             onClick={onDeleteThread}
             disabled={actionLoading}
             className="text-[var(--theme-primary)] hover:text-white text-[9px] font-black cursor-pointer border border-[var(--theme-primary)]/30 bg-[var(--theme-primary)]/10 hover:bg-[var(--theme-primary)] rounded px-1.5 py-0.5 shadow-xs transition-colors"
-            title={(t && t('common.delete')) || "Supprimer"}
+            title={t('common.delete')}
           >
             🗑️
           </button>

@@ -352,6 +352,7 @@ exports.manageLogisticsLutherie = require("./helpers/logisticsLutherieCallableHe
 exports.manageWardrobeDomain = require("./helpers/wardrobeDomainCallableHelper").createManageWardrobeDomain();
 exports.manageMemberLifecycle = require("./helpers/memberLifecycleCallableHelper").createManageMemberLifecycle();
 exports.manageMestriaPedagogy = require("./helpers/mestriaPedagogyCallableHelper").createManageMestriaPedagogy();
+exports.manageCommsStudioVitrine = require("./helpers/commsStudioVitrineCallableHelper").createManageCommsStudioVitrine();
 exports.exportNewsletter = require("./helpers/exportNewsletterHelper").createExportNewsletter(newsletterApiKeySecret);
 
 /**
@@ -1691,7 +1692,6 @@ exports.createStripeCheckoutSession = onCall(
 
 const {
   escapeHtmlMeta,
-  stripHtmlTags,
   resolveIncomingHost,
   normalizeDomainHost,
   isInternalPlatformHost,
@@ -1700,6 +1700,13 @@ const {
   extractInternalGroupId,
   injectSeoIntoHtml
 } = require("./seoDynamicHelper");
+const {
+  resolveDynamicSeoLocale,
+  buildDynamicSeoMetadata,
+  applyLocaleToHtml,
+  buildInviteBotHtml,
+  buildFallbackSeoHtml
+} = require("./helpers/serveDynamicAppSeoHelper");
 const { buildDynamicManifestPayload } = require("./manifestDynamicHelper");
 
 /**
@@ -1762,12 +1769,6 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
       ? ["o-girador-mostrador.web.app", "o-girador-7828c.web.app", "o-girador-organizador.web.app"]
       : ["o-girador-organizador.web.app", "o-girador-7828c.web.app"];
   const primaryHostingDomain = hostingCandidates[0];
-
-  // Valeurs neutres par défaut (SaaS)
-  let seoTitle = "O Girador | Plateforme de Gestion Associative";
-  let seoDesc = "Espace adhérents : agenda, répétitions, vestiaire et vie du groupe.";
-  let seoImage = `https://${primaryHostingDomain}/og-girador-frame.png`;
-  let siteName = "O Girador";
   const effectiveHost = cleanHost || rawHost || "organizador.o-girador.com";
   const queryString = req.url && req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";
   const seoUrl = `https://${rawHost || effectiveHost}${urlPath}${queryString}`;
@@ -1811,45 +1812,21 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
       query.app === "mostrador"
     ));
 
-    // 3. Construction des métadonnées SEO depuis le document Firestore de l'association
-    if (assocDoc && assocDoc.exists) {
-      const data = assocDoc.data() || {};
-      const assoName = data.nom || data.name || data.branding?.name || groupId;
-      const combinedUrl = data.branding?.combinedLogoUrl || data.combinedLogoUrl;
-
-      if (isInviteOrSignup) {
-        seoTitle = `Rejoindre ${assoName} sur O Girador`;
-        seoDesc = "Espace adhérents : agenda, répétitions, vestiaire et vie du groupe.";
-        seoImage = combinedUrl || data.branding?.logoUrl || data.logoUrl || data.coverUrl || seoImage;
-      } else if (isVitrineRequest) {
-        const customSeoTitle = String(data.seoTitle || data.publicTheme?.seoTitle || "").trim();
-        seoTitle = customSeoTitle || `${assoName} | Site Officiel`;
-
-        const customSeoDesc = stripHtmlTags(
-          data.seoDescription ||
-          data.publicTheme?.seoDescription ||
-          data.publicTheme?.publicCatchphrase ||
-          data.publicTheme?.publicDescription ||
-          data.description ||
-          ""
-        );
-        seoDesc = customSeoDesc || `Découvrez ${assoName} : actualités, prochaines dates, prestations et vie associative.`;
-
-        seoImage = data.publicTheme?.publicHeroImage ||
-                   data.coverUrl ||
-                   data.branding?.logoUrl ||
-                   data.logoUrl ||
-                   combinedUrl ||
-                   seoImage;
-        siteName = assoName || "O Girador";
-      } else {
-        seoTitle = `${assoName} | O Girador`;
-        seoDesc = data.description
-          ? stripHtmlTags(data.description).substring(0, 180)
-          : `Rejoignez ${assoName} : inscriptions, agenda, répétitions, vestiaire et vie de l'association.`;
-        seoImage = combinedUrl || data.branding?.logoUrl || data.logoUrl || data.coverUrl || seoImage;
-      }
-    }
+    // 3. Résolution linguistique (`FR` / `PT-BR`) et métadonnées SEO depuis le document Firestore de l'association
+    const assocData = (assocDoc && assocDoc.exists) ? (assocDoc.data() || {}) : null;
+    const localeInfo = resolveDynamicSeoLocale({
+      query,
+      assocData,
+      acceptLanguage: req.headers["accept-language"] || ""
+    });
+    const { seoTitle, seoDesc, seoImage, siteName } = buildDynamicSeoMetadata({
+      assocData,
+      groupId,
+      isInviteOrSignup,
+      isVitrineRequest,
+      primaryHostingDomain,
+      localeInfo
+    });
 
     // URL canonique propre (sans www. sur les domaines personnalisés, normalisée à / sur routes internes)
     const isRootOrInternalOnCustom = !urlPath || ["/", "/app", "/dashboard", "/login", "/setup", "/vitrine", "/mostrador"].includes(urlPath);
@@ -1862,47 +1839,18 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
 
     // 4. Cas spécifique des liens d'invitation (/rejoindre, /invite, ?mode=signup) partagés sur messageries
     if (isInviteOrSignup && isBot) {
-      const safeTitle = escapeHtmlMeta(seoTitle);
-      const safeDesc = escapeHtmlMeta(seoDesc);
-      const safeImage = escapeHtmlMeta(seoImage);
-      const safeUrl = escapeHtmlMeta(seoUrl);
-
-      const botHtml = `<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${safeTitle}</title>
-  <meta name="description" content="${safeDesc}" />
-  <link rel="canonical" href="${escapeHtmlMeta(canonicalUrl)}" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="O Girador" />
-  <meta property="og:url" content="${safeUrl}" />
-  <meta property="og:title" content="${safeTitle}" />
-  <meta property="og:description" content="${safeDesc}" />
-  <meta property="og:image" content="${safeImage}" />
-  <meta property="og:image:secure_url" content="${safeImage}" />
-  <meta property="og:image:type" content="image/png" />
-  <meta property="og:image:width" content="512" />
-  <meta property="og:image:height" content="512" />
-  <meta property="og:image:alt" content="${safeTitle}" />
-  <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="${safeTitle}" />
-  <meta name="twitter:description" content="${safeDesc}" />
-  <meta name="twitter:image" content="${safeImage}" />
-</head>
-<body style="font-family:sans-serif;text-align:center;padding:2rem;background:#f4ecd8;color:#181716;">
-  <h2>${safeTitle}</h2>
-  <p>${safeDesc}</p>
-  <p><a href="${escapeHtmlMeta(targetRedirectUrl)}">Accéder à l'application</a></p>
-  <script>
-    window.location.replace(${JSON.stringify(targetRedirectUrl)});
-  </script>
-</body>
-</html>`;
+      const botHtml = buildInviteBotHtml({
+        seoTitle,
+        seoDesc,
+        seoImage,
+        seoUrl,
+        canonicalUrl,
+        targetRedirectUrl,
+        localeInfo
+      });
 
       res.set("Content-Type", "text/html; charset=utf-8");
-      res.set("Vary", "Host, X-Forwarded-Host, x-fh-requested-host");
+      res.set("Vary", "Host, X-Forwarded-Host, x-fh-requested-host, Accept-Language");
       res.set("Cache-Control", "public, max-age=120, s-maxage=300");
       return res.status(200).send(botHtml);
     }
@@ -1913,8 +1861,8 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
     }
 
     // 6. Rendu unifié (Googlebot, crawlers & navigateurs) : injection SEO + Manifest PWA dans le <head> de app.html
-    const resolvedCombinedUrl = (assocDoc && assocDoc.exists)
-      ? (assocDoc.data()?.branding?.combinedLogoUrl || assocDoc.data()?.combinedLogoUrl || "")
+    const resolvedCombinedUrl = assocData
+      ? (assocData.branding?.combinedLogoUrl || assocData.combinedLogoUrl || "")
       : "";
     const manifestHref = groupId
       ? `/manifest.webmanifest?groupe=${encodeURIComponent(groupId)}`
@@ -1928,7 +1876,7 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
 
     try {
       const rawHtml = await fetchHostingAppHtml(hostingCandidates);
-      const htmlContent = injectSeoIntoHtml(rawHtml, {
+      const seoHtml = injectSeoIntoHtml(rawHtml, {
         seoTitle,
         seoDesc,
         seoImage,
@@ -1938,35 +1886,23 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
         appleWebAppTitle,
         appleTouchIcon
       });
+      const htmlContent = applyLocaleToHtml(seoHtml, localeInfo);
 
       res.set("Content-Type", "text/html; charset=utf-8");
-      res.set("Vary", "Host, X-Forwarded-Host, x-fh-requested-host");
+      res.set("Vary", "Host, X-Forwarded-Host, x-fh-requested-host, Accept-Language");
       res.set("Cache-Control", "public, max-age=60, s-maxage=120");
       return res.status(200).send(htmlContent);
     } catch (fetchErr) {
       console.warn("serveDynamicApp - Erreur chargement app.html, HTML SEO de secours :", fetchErr);
-      const safeTitle = escapeHtmlMeta(seoTitle);
-      const safeDesc = escapeHtmlMeta(seoDesc);
-      const safeCanonical = escapeHtmlMeta(canonicalUrl);
-      const safeImage = escapeHtmlMeta(seoImage);
-      const fallbackHtml = `<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${safeTitle}</title>
-  <meta name="description" content="${safeDesc}" />
-  <link rel="canonical" href="${safeCanonical}" />
-  <link id="app-manifest" rel="manifest" href="${escapeHtmlMeta(manifestHref)}" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="${escapeHtmlMeta(siteName)}" />
-  <meta property="og:url" content="${safeCanonical}" />
-  <meta property="og:title" content="${safeTitle}" />
-  <meta property="og:description" content="${safeDesc}" />
-  <meta property="og:image" content="${safeImage}" />
-</head>
-<body><h1>${safeTitle}</h1><p>${safeDesc}</p></body>
-</html>`;
+      const fallbackHtml = buildFallbackSeoHtml({
+        seoTitle,
+        seoDesc,
+        seoImage,
+        canonicalUrl,
+        siteName,
+        manifestHref,
+        localeInfo
+      });
       res.set("Content-Type", "text/html; charset=utf-8");
       res.set("Cache-Control", "no-store");
       return res.status(200).send(fallbackHtml);
@@ -3891,11 +3827,7 @@ exports.getFramaspaceAlbumMedia = onCall(
     const { albumUrl, eventId, groupId } = data;
 
     if (!albumUrl || typeof albumUrl !== "string") {
-      return {
-        success: false,
-        items: [],
-        error: "L'URL de l'album est requise."
-      };
+      return { success: false, items: [], error: "L'URL de l'album est requise." };
     }
 
     // Extraction de l'instance de base et du token de partage public

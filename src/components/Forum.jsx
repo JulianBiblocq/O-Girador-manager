@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { collection, query, where, onSnapshot, doc, getDoc, setDoc, addDoc, updateDoc, limit } from 'firebase/firestore';
-import { db } from '../firebase';
+import { collection, query, where, onSnapshot, doc, getDoc, updateDoc, limit } from 'firebase/firestore';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import { saveForumChannel } from '../services/commsStudioVitrineService';
+import { buildDefaultForumChannels, seedDefaultForumChannels } from '../utils/forumChannelSeedingHelper';
+import { isBlockedByOnboardingSas } from '../utils/lot6PoleAccessUtils';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import ThreadView from './ThreadView';
@@ -94,23 +98,27 @@ export default function Forum({
   useHardwareBack(isNewDirectModalOpen, () => setIsNewDirectModalOpen(false));
   useHardwareBack(isNewGroupModalOpen, () => setIsNewGroupModalOpen(false));
 
+  const isSasBlocked = isBlockedByOnboardingSas(profileData);
+  const hasAuthUid = Boolean(user?.uid || auth?.currentUser?.uid) || isDemoMode();
+
   const handleCreateChannelSubmit = async (e) => {
     e.preventDefault();
     const cleanChanName = stripForbiddenMegaphones(newChannelName).trim();
-    if (!cleanChanName || !profileData?.groupId) return;
+    if (isSasBlocked || !cleanChanName || !profileData?.groupId) return;
 
     setSavingChannel(true);
     try {
-      const channelData = {
+      const res = await saveForumChannel({
         groupId: profileData.groupId,
-        name: cleanChanName,
-        parentId: newChannelParentId || null,
-        readRoles: ['all'],
-        writeRoles: ['all'],
-        createdAt: new Date().toISOString()
-      };
-      const docRef = await addDoc(collection(db, 'forum_channels'), channelData);
-      setActiveChannelId(docRef.id);
+        channelData: {
+          groupId: profileData.groupId,
+          name: cleanChanName,
+          parentId: newChannelParentId || null,
+          readRoles: ['all'],
+          writeRoles: ['all']
+        }
+      });
+      if (res?.id) setActiveChannelId(res.id);
       setIsCreatingChannel(false);
       setNewChannelName('');
       setNewChannelParentId('');
@@ -155,7 +163,7 @@ export default function Forum({
 
   // Synchronisation des membres de l'association pour la recherche de nom/avatar
   useEffect(() => {
-    if (!profileData?.groupId) return;
+    if (!profileData?.groupId || !hasAuthUid) return;
     const usersRef = collection(db, 'users');
     const q = query(usersRef, where('groupId', '==', profileData.groupId));
     const unsub = onSnapshot(q, (snap) => {
@@ -239,7 +247,7 @@ export default function Forum({
   const [assocLinkedInstruments, setAssocLinkedInstruments] = useState([]);
 
   useEffect(() => {
-    if (!profileData?.groupId) return;
+    if (!profileData?.groupId || !hasAuthUid) return;
     const assocRef = doc(db, 'associations', profileData.groupId);
     const unsubscribe = onSnapshot(assocRef, (docSnap) => {
       if (docSnap.exists()) {
@@ -264,8 +272,9 @@ export default function Forum({
 
   // Real-time synchronization of channels (salons)
   useEffect(() => {
-    if (!profileData?.groupId) {
+    if (!profileData?.groupId || !hasAuthUid) {
       setChannels([]);
+      setLoading(false);
       return;
     }
 
@@ -282,34 +291,12 @@ export default function Forum({
       });
 
       if (fetched.length === 0) {
-        const defaults = [
-          { id: `${profileData.groupId}_general`, name: "Général", readRoles: ["all"], writeRoles: ["all"], isTransparent: true },
-          { id: `${profileData.groupId}_ca`, name: "CA", readRoles: ["ca"], writeRoles: ["ca"], isTransparent: false },
-          { id: `${profileData.groupId}_bureau`, name: "Bureau", readRoles: ["bureau"], writeRoles: ["bureau"], isTransparent: false }
-        ];
-
-        // Rendre immédiatement les salons par défaut disponibles localement pour ne pas bloquer l'adhérent
+        const defaults = buildDefaultForumChannels(profileData.groupId);
         const allowedDefaults = defaults.filter(ch => canUserReadForumChannel(ch, profileData, tagsDisponibles, effectiveUserTags, breakGlassActive));
         setChannels(allowedDefaults);
-        if (allowedDefaults.length > 0) {
-          setActiveChannelId(allowedDefaults[0].id);
-        }
-
-        // Tenter d'enregistrer les salons par défaut dans Firestore si l'utilisateur est admin/mestre
-        if (isUserModeratorOrAdmin(profileData)) {
-          for (const ch of defaults) {
-            try {
-              await setDoc(doc(db, 'forum_channels', ch.id), {
-                groupId: profileData.groupId,
-                name: ch.name,
-                readRoles: ch.readRoles,
-                writeRoles: ch.writeRoles,
-                isTransparent: ch.isTransparent
-              }, { merge: true });
-            } catch (e) {
-              console.error(`Channel seeding failed for: ${ch.name}`, e);
-            }
-          }
+        if (allowedDefaults.length > 0) setActiveChannelId(allowedDefaults[0].id);
+        if (isUserModeratorOrAdmin(profileData) && !isSasBlocked) {
+          await seedDefaultForumChannels({ groupId: profileData.groupId, defaults });
         }
       } else {
         // Filtrer client-side : Le mode intervention (breakGlassActive) donne accès à tout.
@@ -357,7 +344,7 @@ export default function Forum({
 
   // Synchronisation des discussions récentes pour l'association (bornée à threadLimit pour préserver les quotas)
   useEffect(() => {
-    if (!profileData?.groupId) {
+    if (!profileData?.groupId || !hasAuthUid) {
       setThreads([]);
       setLoading(false);
       return;
@@ -1022,10 +1009,14 @@ export default function Forum({
                   </h2>
 
                   <div className="flex items-center gap-2">
-                    <CordelButton variant="default" onClick={() => setIsCreatingChannel(true)} className="text-xs px-2.5 py-1.5 font-bold uppercase tracking-wider" title={t('forumExtra.newChannelTooltip', 'Créer une nouvelle catégorie ou un salon')}>
-                      + {t('forumExtra.newChannelBtn', 'Nouveau Salon / Dossier')}
-                    </CordelButton>
-                    {!hasWriteAccess(activeChannel) ? (
+                    {!isSasBlocked && (
+                      <CordelButton variant="default" onClick={() => setIsCreatingChannel(true)} className="text-xs px-2.5 py-1.5 font-bold uppercase tracking-wider" title={t('forumExtra.newChannelTooltip', 'Créer une nouvelle catégorie ou un salon')}>
+                        + {t('forumExtra.newChannelBtn', 'Nouveau Salon / Dossier')}
+                      </CordelButton>
+                    )}
+                    {isSasBlocked ? (
+                      <span className="text-[10px] font-black text-cordel-wood border-2 border-dashed border-cordel-wood/30 p-2 rounded bg-cordel-bg-light select-none">🔒 {t('onboarding.sasWriteBlocked') || 'Finalisez votre inscription'}</span>
+                    ) : !hasWriteAccess(activeChannel) ? (
                       <span className="text-[10px] font-black text-cordel-wood border-2 border-dashed border-cordel-wood/30 p-2 rounded bg-cordel-bg-light select-none">🔒 {translate('forum.readOnly', 'Lecture seule')}</span>
                     ) : (
                       <CordelButton variant="ocre" useExtremeBorder={true} onClick={() => setIsAdding(true)} className="text-xs px-3 py-1.5 font-bold uppercase tracking-widest">+ {t('forum.newSubject')}</CordelButton>

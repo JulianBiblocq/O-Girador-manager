@@ -8,9 +8,16 @@ const translations = { fr, pt };
 export function LanguageProvider({ children }) {
   const [locale, setLocale] = useState(() => {
     try {
+      // Paramètre d'URL `?lang=pt` ou `?lang=fr` prioritaire (aligné sur serveDynamicApp)
+      if (typeof window !== 'undefined' && window.location?.search) {
+        const urlLang = (new URLSearchParams(window.location.search).get('lang') || '').trim().toLowerCase();
+        if (urlLang.startsWith('pt')) return 'pt';
+        if (urlLang.startsWith('fr')) return 'fr';
+      }
+
       const saved = localStorage.getItem('preferredLanguage');
       if (saved === 'fr' || saved === 'pt') return saved;
-      
+
       // Détection automatique de la langue du navigateur
       const browserLang = typeof navigator !== 'undefined' ? (navigator.language || '') : '';
       if (browserLang.toLowerCase().startsWith('pt')) {
@@ -25,7 +32,7 @@ export function LanguageProvider({ children }) {
       localStorage.setItem('preferredLanguage', locale);
     } catch {}
     if (typeof document !== 'undefined') {
-      document.documentElement.lang = locale;
+      document.documentElement.lang = locale === 'pt' ? 'pt-BR' : 'fr';
     }
   }, [locale]);
 

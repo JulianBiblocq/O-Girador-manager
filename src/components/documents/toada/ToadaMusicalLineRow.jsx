@@ -79,26 +79,26 @@ export default function ToadaMusicalLineRow({
       className={`group relative flex items-start gap-2 py-1.5 px-2 rounded transition-colors text-left w-full ${isPauseBaque ? 'bg-stone-100/80 dark:bg-stone-800/60 border border-dashed border-stone-300 dark:border-stone-700 my-0.5' : isSimultaneous ? 'bg-purple-50/35 dark:bg-purple-950/20 border-l-2 border-purple-400 hover:bg-purple-50/60' : 'hover:bg-amber-50/40'}`}>
       <div className="flex flex-col items-start gap-0.5 shrink-0 pt-1 select-none w-36 md:w-44">
         <div className="flex items-center gap-1 w-full">
-          <span className="cursor-grab text-[10px] text-stone-400 hover:text-stone-700" title="Glisser pour déplacer">⠿</span>
+          <span className="cursor-grab text-[10px] text-stone-400 hover:text-stone-700" title={t('studioVaralUi.dragToMoveTitle')}>⠿</span>
           <span className={`text-[9px] font-mono font-bold ${isSimultaneous ? 'text-purple-800 dark:text-purple-300 bg-purple-100 dark:bg-purple-900/50 px-1 rounded border border-purple-300' : 'text-stone-400'}`}>{displayCardLabel || `#${index + 1}`}</span>
-          {index > 0 && !isPauseBaque && <button type="button" disabled={disabled} onClick={handleToggleSim} title={language === 'pt' ? 'Simultâneo com o compasso anterior (Puxador + Coro juntos)' : 'Simultané avec la mesure précédente (Puxador + Coro ensemble)'} className={`px-1 py-0 text-[9px] font-bold rounded border cursor-pointer transition-colors ${isSimultaneous ? 'bg-purple-700 text-white border-purple-800 shadow-2xs' : 'text-stone-400 border-transparent hover:text-purple-700 hover:bg-purple-50 hover:border-purple-200'}`}>👥</button>}
+          {index > 0 && !isPauseBaque && <button type="button" disabled={disabled} onClick={handleToggleSim} title={t('studioVaralUi.toadaSimPrevMeasureTitle')} className={`px-1 py-0 text-[9px] font-bold rounded border cursor-pointer transition-colors ${isSimultaneous ? 'bg-purple-700 text-white border-purple-800 shadow-2xs' : 'text-stone-400 border-transparent hover:text-purple-700 hover:bg-purple-50 hover:border-purple-200'}`}>👥</button>}
           {onMoveLine && (
             <div className="flex items-center gap-0.5 ml-auto">
-              <button type="button" disabled={disabled || index === 0} onClick={() => onMoveLine(index, index - 1)} className="px-1 py-0 text-[9px] font-bold rounded text-stone-500 hover:text-cordel-wood hover:bg-stone-200/70 disabled:opacity-25 cursor-pointer" title="Monter cette carte">▲</button>
-              <button type="button" disabled={disabled || index >= totalLines - 1} onClick={() => onMoveLine(index, index + 1)} className="px-1 py-0 text-[9px] font-bold rounded text-stone-500 hover:text-cordel-wood hover:bg-stone-200/70 disabled:opacity-25 cursor-pointer" title="Descendre cette carte">▼</button>
+              <button type="button" disabled={disabled || index === 0} onClick={() => onMoveLine(index, index - 1)} className="px-1 py-0 text-[9px] font-bold rounded text-stone-500 hover:text-cordel-wood hover:bg-stone-200/70 disabled:opacity-25 cursor-pointer" title={t('studioVaralUi.toadaMoveCardUpTitle')}>▲</button>
+              <button type="button" disabled={disabled || index >= totalLines - 1} onClick={() => onMoveLine(index, index + 1)} className="px-1 py-0 text-[9px] font-bold rounded text-stone-500 hover:text-cordel-wood hover:bg-stone-200/70 disabled:opacity-25 cursor-pointer" title={t('studioVaralUi.toadaMoveCardDownTitle')}>▼</button>
             </div>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1 max-w-full">
-          <span onClick={handleCycleRole} title={!isPauseBaque ? 'Cliquer pour basculer : Coro → Puxador (*) → Ensemble Pux+Coro (***)' : undefined} className={`text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded border shadow-2xs truncate max-w-full ${!isPauseBaque && !disabled ? 'cursor-pointer hover:brightness-95' : ''} ${isPauseBaque ? 'bg-stone-200 text-stone-800 border-stone-400' : isTutti ? 'bg-purple-100 text-purple-950 border-purple-300' : isPuxador ? 'bg-amber-100 text-amber-950 border-amber-300' : 'bg-stone-100 text-stone-700 border-stone-300'}`}>{badgeText}</span>
-          {isSimultaneous && <span onClick={handleToggleSim} title="Cliquer pour désactiver la superposition simultanée" className="text-[8.5px] font-mono font-black px-1.5 py-0.5 rounded bg-purple-100 text-purple-900 border border-purple-300 shadow-2xs cursor-pointer hover:bg-purple-200">👥 {language === 'pt' ? 'Simultâneo' : 'Simultané'}{simultaneousMeasureLabel ? ` ${simultaneousMeasureLabel}` : ''}</span>}
+          <span onClick={handleCycleRole} title={!isPauseBaque ? t('studioVaralUi.toadaCycleRoleTitle') : undefined} className={`text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded border shadow-2xs truncate max-w-full ${!isPauseBaque && !disabled ? 'cursor-pointer hover:brightness-95' : ''} ${isPauseBaque ? 'bg-stone-200 text-stone-800 border-stone-400' : isTutti ? 'bg-purple-100 text-purple-950 border-purple-300' : isPuxador ? 'bg-amber-100 text-amber-950 border-amber-300' : 'bg-stone-100 text-stone-700 border-stone-300'}`}>{badgeText}</span>
+          {isSimultaneous && <span onClick={handleToggleSim} title={t('studioVaralUi.toadaDisableSimTitle')} className="text-[8.5px] font-mono font-black px-1.5 py-0.5 rounded bg-purple-100 text-purple-900 border border-purple-300 shadow-2xs cursor-pointer hover:bg-purple-200">👥 {t('studioVaralUi.toadaSimultaneousBadge')}{simultaneousMeasureLabel ? ` ${simultaneousMeasureLabel}` : ''}</span>}
         </div>
       </div>
 
       <div className="flex-1 min-w-0 pt-0.5">
         {mode === 'text' ? (
           <input type="text" value={lineText.replace(/<\/?u\b[^>]*>/gi, '')} onChange={(e) => onChangeLine(preserveUnderlinesInTextEdit(lineText, e.target.value))} onKeyDown={handleTextKeyDown} onPaste={handleTextPaste} disabled={disabled}
-            placeholder="[1] 0 [2]Vovó falou [3]e'o... (*Puxador*) ou [PAUSE 2M] (Collez plusieurs lignes d'un coup)"
+            placeholder={t('studioVaralUi.toadaLineInputPlaceholder')}
             className="w-full text-xs font-mono py-1 px-1.5 bg-transparent border-0 border-b border-stone-200 focus:border-cordel-wood focus:bg-white/80 outline-hidden transition-colors" />
         ) : isPauseBaque ? (
           <div className="flex flex-wrap items-center gap-2 py-1">
@@ -117,7 +117,7 @@ export default function ToadaMusicalLineRow({
                 onMouseEnter={() => setHoverIdx(-1)} onMouseLeave={() => setHoverIdx(null)} onClick={() => handleCharClick(-1)} onDeleteAnchor={() => handleDeleteAnchorAt(-1)} onKeyDown={(e) => handleKeyDownChar(e, -1)} />
             )}
             {rawCleanChars.length === 0 && !hasLeadingRest ? (
-              <div className="flex items-center gap-1.5 py-1 text-xs italic text-stone-400"><span>(Ligne vide — tapez en mode ✏️ Texte)</span></div>
+              <div className="flex items-center gap-1.5 py-1 text-xs italic text-stone-400"><span>{t('studioVaralUi.toadaEmptyLineHint')}</span></div>
             ) : (
               rawCleanChars.split('').map((char, cIdx) => (
                 <ToadaCharAnchorCell key={cIdx} char={char} cIdx={cIdx} anchor={charAnchors[cIdx]} measureNum={charMeasureNums?.[cIdx]} sigChange={charSignatures?.[cIdx]}
@@ -130,10 +130,10 @@ export default function ToadaMusicalLineRow({
       </div>
 
       <div className="opacity-75 group-hover:opacity-100 flex items-center gap-1 shrink-0 pt-2 transition-opacity">
-        {index > 0 && !isPauseBaque && <button type="button" onClick={() => onMergeWithPrevious?.(index)} disabled={disabled} className="p-1 rounded text-stone-400 hover:text-cordel-wood hover:bg-stone-100 cursor-pointer" title="Fusionner avec la ligne précédente (Backspace)">⬆️</button>}
-        {onAddPauseAfter && <button type="button" onClick={onAddPauseAfter} disabled={disabled} className="px-1 py-0.5 rounded text-[10px] font-bold text-stone-600 hover:text-cordel-wood hover:bg-stone-200/80 cursor-pointer" title="Insérer une Pause Batuque juste en dessous">+🔇</button>}
-        <button type="button" onClick={onAddLineAfter} disabled={disabled} className="p-1 rounded text-stone-400 hover:text-cordel-wood hover:bg-stone-100 cursor-pointer" title="Insérer une ligne juste en dessous">➕</button>
-        <button type="button" onClick={onDeleteLine} disabled={disabled} className="p-1 rounded text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer" title="Supprimer cette ligne">🗑️</button>
+        {index > 0 && !isPauseBaque && <button type="button" onClick={() => onMergeWithPrevious?.(index)} disabled={disabled} className="p-1 rounded text-stone-400 hover:text-cordel-wood hover:bg-stone-100 cursor-pointer" title={t('studioVaralUi.toadaMergePrevTitle')}>⬆️</button>}
+        {onAddPauseAfter && <button type="button" onClick={onAddPauseAfter} disabled={disabled} className="px-1 py-0.5 rounded text-[10px] font-bold text-stone-600 hover:text-cordel-wood hover:bg-stone-200/80 cursor-pointer" title={t('studioVaralUi.toadaInsertPauseBelowTitle')}>+🔇</button>}
+        <button type="button" onClick={onAddLineAfter} disabled={disabled} className="p-1 rounded text-stone-400 hover:text-cordel-wood hover:bg-stone-100 cursor-pointer" title={t('studioVaralUi.toadaInsertLineBelowTitle')}>➕</button>
+        <button type="button" onClick={onDeleteLine} disabled={disabled} className="p-1 rounded text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer" title={t('studioVaralUi.toadaDeleteLineTitle')}>🗑️</button>
       </div>
     </div>
   );

@@ -47,7 +47,7 @@ export default function ExpenseRefusalModal({
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 select-none animate-fadeIn">
       <div className="relative w-full max-w-md max-h-[90dvh] flex flex-col rounded-lg bg-[var(--theme-bg)] border-2 border-[var(--theme-border)] shadow-2xl overflow-hidden text-left">
         <div className="shrink-0 p-4 border-b border-dashed border-cordel-master-dark/20 flex justify-between items-center bg-cordel-bg-light">
-          <h3 className="text-xs font-black uppercase tracking-wider text-[var(--color-cordel-rouge)] flex items-center gap-1.5">
+          <h3 className="text-xs font-black uppercase tracking-wider text-[var(--finance-negative-text)] flex items-center gap-1.5">
             🛑 {t('treasury.expenseRefusalTitle')}
           </h3>
           <button
@@ -63,7 +63,7 @@ export default function ExpenseRefusalModal({
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 flex flex-col gap-3.5 text-xs">
-            <div className="bg-[var(--color-cordel-rouge)]/10 border border-dashed border-[var(--color-cordel-rouge)]/30 p-2.5 rounded text-xs flex flex-col gap-1">
+            <div className="bg-[var(--finance-negative-bg)] border border-dashed border-[var(--finance-negative-border)] p-2.5 rounded text-xs flex flex-col gap-1">
               <span className="font-bold text-encre-noire dark:text-cordel-bg-light">
                 {t('treasury.expenseRefusalFrom')} <span className="text-cordel-wood">{claim.userName || t('common.member')}</span>
               </span>
@@ -73,7 +73,7 @@ export default function ExpenseRefusalModal({
             </div>
 
             {error && (
-              <div className="bg-[var(--color-cordel-rouge)]/15 border-l-4 border-[var(--color-cordel-rouge)] text-[var(--color-cordel-rouge)] p-2 rounded text-xs font-bold">
+              <div className="bg-[var(--finance-negative-bg)] border-l-4 border-[var(--finance-negative-border)] text-[var(--finance-negative-text)] p-2 rounded text-xs font-bold">
                 ⚠️ {error}
               </div>
             )}
@@ -113,7 +113,7 @@ export default function ExpenseRefusalModal({
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 py-2 text-[10px] font-black uppercase tracking-wider bg-[var(--color-cordel-rouge)] text-white rounded border border-[var(--theme-border)] shadow-[2px_2px_0px_0px_var(--theme-border)] hover:brightness-110 active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer select-none shrink-0"
+              className="flex-1 py-2 text-[10px] font-black uppercase tracking-wider bg-[var(--finance-negative-badge-bg)] text-[var(--finance-negative-text)] rounded border border-[var(--finance-negative-border)] shadow-[2px_2px_0px_0px_var(--theme-border)] hover:brightness-95 active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer select-none shrink-0"
             >
               {submitting ? t('treasury.expenseRefusalSending') : t('treasury.expenseRefusalConfirmBtn')}
             </button>

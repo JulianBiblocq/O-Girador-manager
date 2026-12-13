@@ -1,6 +1,7 @@
 import React from 'react';
 import CordelButton from '../../CordelButton';
 import { SIX_TOADA_PRESETS } from '../../../utils/toadaSixPresetsSync';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Section d'importation par lot pour documents (Toadas, Culture, TutosFabrication) via fichier JSON (< 90 lignes).
@@ -14,6 +15,7 @@ export default function DocumentFormBatchSection({
   onDownloadTemplate,
   onSyncSixToadas = null
 }) {
+  const { t } = useTranslation();
   const handleDownloadSixPresetsJson = () => {
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(SIX_TOADA_PRESETS, null, 2));
     const dlAnchor = document.createElement('a');
@@ -25,7 +27,7 @@ export default function DocumentFormBatchSection({
   return (
     <div className="flex flex-col gap-4 border-2 border-dashed border-cordel-master-dark/20 p-4 rounded bg-cordel-bg">
       <p className="text-xs text-cordel-master-dark">
-        L'import JSON permet d'ajouter ou d'enrichir sans doublon (Upsert par titre) un lot entier de fiches ({category}).
+        {t('studioVaralUi.batchImportDescription', { category })}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <CordelButton
@@ -34,7 +36,7 @@ export default function DocumentFormBatchSection({
           onClick={() => onDownloadTemplate(category)}
           className="text-xs px-4 py-2 self-start cursor-pointer"
         >
-          ⬇️ Télécharger un modèle vierge (.json)
+          ⬇️ {t('studioVaralUi.batchDownloadTemplateBtn')}
         </CordelButton>
         {category === 'Toadas' && (
           <CordelButton
@@ -44,14 +46,14 @@ export default function DocumentFormBatchSection({
             disabled={isSubmitting}
             className="text-xs px-4 py-2 self-start cursor-pointer font-bold"
           >
-            🎼 Pré-intégrer les 6 structures Toadas
+            🎼 {t('studioVaralUi.batchPreloadSixToadasBtn')}
           </CordelButton>
         )}
       </div>
 
       <div className="flex flex-col gap-1 mt-2">
         <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-          Fichier JSON à importer
+          {t('studioVaralUi.batchJsonFileLabel')}
         </label>
         <input
           type="file"
@@ -62,7 +64,7 @@ export default function DocumentFormBatchSection({
         />
         {batchFile && (
           <span className="text-[10px] text-cordel-vert font-bold mt-1">
-            ✓ Fichier sélectionné : {batchFile.name}
+            ✓ {t('studioVaralUi.batchSelectedFileLabel', { name: batchFile.name })}
           </span>
         )}
       </div>

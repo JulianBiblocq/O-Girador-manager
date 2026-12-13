@@ -1,76 +1,90 @@
 import React from 'react';
 import PublicRichText from './PublicRichText';
+import PublicFormuleDetailModal from './PublicFormuleDetailModal';
 import { XiloMegaphone } from '../XiloIcons';
+import { useTranslation } from '../LanguageContext';
 import { useTerminologyContext } from '../TerminologyContext';
 import { hasAssociationDanceSection } from '../../utils/associationSectionsHelper';
 import { getDefaultPublicFormules } from '../../utils/recruitmentFormulesDefaults';
+import { DEFAULT_VITRINE_TEXTS } from '../../constants/associationPublicThemeDefaults';
+import { resolveVitrineText, resolvePublicFormuleTarifLabel } from '../../utils/vitrineUniverseDefaults';
 
 /**
- * Composant de la Section Publique de Recrutement & Formules d'Adhésion.
- * Affiche un encart attrayant avec les cartes de formules (Danse, Percussion, etc.) 
- * et un appel à l'action principal d'inscription / d'essai.
- *
- * @param {Object} props
- * @param {Object} props.publicTheme - Objet de configuration dynamique du thème vitrine.
+ * Composant de la Section Publique de Recrutement & Formules d'Adhésion (`Mostrador`).
+ * Fonctionne 100 % en mode anonyme (`auth.currentUser === null`) en lisant directement
+ * la devise et l'univers depuis le document public `publicTheme`.
  */
 export default function PublicRecruitmentSection({ publicTheme }) {
+  const { t, locale } = useTranslation();
   const { hasDanceSection } = useTerminologyContext();
   const showDance = publicTheme?.hasDanceSection !== undefined || publicTheme?.universeId !== undefined
     ? hasAssociationDanceSection(publicTheme)
     : hasDanceSection;
   const [selectedFormuleModal, setSelectedFormuleModal] = React.useState(null);
 
-  // Masquage si la section a été désactivée par l'administrateur
   if (publicTheme?.afficherRecrutement === false) {
     return null;
   }
 
+  const assocCurrency = publicTheme?.currency || publicTheme?.devise || 'EUR';
   const vitrineTexts = publicTheme?.vitrineTexts || {};
-  const badgeRecrutement = vitrineTexts.badgeRecrutement || "Nous Rejoindre";
-  const title = vitrineTexts.titreRecrutement || publicTheme?.titreRecrutement || "Rejoignez la troupe !";
-  const text = vitrineTexts.accrocheRecrutement || publicTheme?.texteRecrutement || "Rejoignez nos ateliers hebdomadaires et participez à une aventure musicale humaine unique.";
-  const configuredLink = publicTheme?.lienRecrutement?.trim() || "";
-  const contactEmail = publicTheme?.publicContactEmail?.trim() || publicTheme?.officialEmail?.trim() || "";
+  const badgeRecrutement = resolveVitrineText(
+    vitrineTexts.badgeRecrutement,
+    DEFAULT_VITRINE_TEXTS.badgeRecrutement,
+    t('vitrine.public.defaultBadgeRecrutement')
+  );
+  const title = resolveVitrineText(
+    vitrineTexts.titreRecrutement || publicTheme?.titreRecrutement,
+    DEFAULT_VITRINE_TEXTS.titreRecrutement,
+    t('vitrine.public.defaultTitreRecrutement')
+  );
+  const text = resolveVitrineText(
+    vitrineTexts.accrocheRecrutement || publicTheme?.texteRecrutement,
+    DEFAULT_VITRINE_TEXTS.accrocheRecrutement,
+    t('vitrine.public.defaultAccrocheRecrutement')
+  );
+  const configuredLink = publicTheme?.lienRecrutement?.trim() || '';
+  const contactEmail = publicTheme?.publicContactEmail?.trim() || publicTheme?.officialEmail?.trim() || '';
   const showRecrutementCtaIcon = publicTheme?.showRecrutementCtaIcon !== false;
   const activerHelloAssoRecrutement = publicTheme?.activerHelloAssoRecrutement !== false;
+  const mailSubject = encodeURIComponent(t('vitrine.public.recruitmentMailSubject'));
 
-  // Calcul du lien dynamique général
-  let effectiveLink = configuredLink 
-    ? configuredLink 
-    : (contactEmail ? `mailto:${contactEmail}?subject=Demande%20d'Adhesion` : "#recrutement");
+  let effectiveLink = configuredLink
+    ? configuredLink
+    : (contactEmail ? `mailto:${contactEmail}?subject=${mailSubject}` : '#recrutement');
 
-  // Masquage strict si HelloAsso est désactivé et que le lien était un lien HelloAsso
   const isHelloAssoLink = effectiveLink.toLowerCase().includes('helloasso');
   if (!activerHelloAssoRecrutement && isHelloAssoLink) {
-    effectiveLink = contactEmail ? `mailto:${contactEmail}?subject=Demande%20d'Adhesion` : "";
+    effectiveLink = contactEmail ? `mailto:${contactEmail}?subject=${mailSubject}` : '';
   }
 
-  const rawButtonText = publicTheme?.texteBoutonRecrutement?.trim() || "";
-  let buttonText = rawButtonText;
-  if (!buttonText || (!activerHelloAssoRecrutement && buttonText.toLowerCase().includes('helloasso'))) {
-    buttonText = contactEmail ? "Nous contacter pour s'inscrire" : "Rejoindre l'association";
+  const rawButtonText = publicTheme?.texteBoutonRecrutement?.trim() || '';
+  let buttonText = resolveVitrineText(rawButtonText, "S'inscrire sur HelloAsso", t('vitrine.public.recruitmentHelloAssoCta'));
+  if (!rawButtonText || (!activerHelloAssoRecrutement && rawButtonText.toLowerCase().includes('helloasso'))) {
+    buttonText = contactEmail
+      ? t('vitrine.public.recruitmentContactSignupCta')
+      : t('vitrine.public.recruitmentJoinAssocCta');
   }
 
-  const hasConfiguredFormules = Array.isArray(publicTheme.formulesRecrutement) && publicTheme.formulesRecrutement.length > 0;
-  const formules = hasConfiguredFormules ? publicTheme.formulesRecrutement : getDefaultPublicFormules(showDance);
+  const hasConfiguredFormules = Array.isArray(publicTheme?.formulesRecrutement) && publicTheme.formulesRecrutement.length > 0;
+  const formules = hasConfiguredFormules ? publicTheme.formulesRecrutement : getDefaultPublicFormules(showDance, t);
 
   return (
-    <section 
-      id="recrutement" 
+    <section
+      id="recrutement"
       className="py-16 sm:py-20 border-b border-stone-200/60 relative overflow-hidden transition-all duration-300"
       style={{
         backgroundColor: 'color-mix(in srgb, var(--public-primary, #8B2A1A) 5%, var(--public-bg, #F4ECD8) 95%)'
       }}
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 flex flex-col gap-12 text-left">
-        
-        {/* En-tête de la section Recrutement */}
+        {/* En-tête de section */}
         <div className="flex flex-col items-center text-center gap-4">
-          <span 
+          <span
             className="text-xs font-bold uppercase tracking-widest px-4 py-1.5 rounded-full text-white shadow-xs flex items-center gap-2"
-            style={{ 
+            style={{
               backgroundColor: 'var(--public-primary, #8B2A1A)',
-              fontFamily: 'var(--public-font-heading, sans-serif)' 
+              fontFamily: 'var(--public-font-heading, sans-serif)'
             }}
           >
             <span className="bg-[#faf6ee] text-cordel-wood p-0.5 rounded-full flex items-center justify-center shrink-0">
@@ -79,9 +93,9 @@ export default function PublicRecruitmentSection({ publicTheme }) {
             <span>{badgeRecrutement}</span>
           </span>
 
-          <h2 
+          <h2
             className="text-3xl sm:text-5xl font-extrabold tracking-tight max-w-3xl leading-tight uppercase"
-            style={{ 
+            style={{
               fontFamily: 'var(--public-font-heading, sans-serif)',
               color: 'var(--public-primary, #8B2A1A)'
             }}
@@ -89,14 +103,13 @@ export default function PublicRecruitmentSection({ publicTheme }) {
             {title}
           </h2>
 
-          <div 
+          <div
             className="w-20 h-1 rounded-full opacity-80"
             style={{ backgroundColor: 'var(--public-secondary, #15803D)' }}
-          ></div>
+          />
 
-          {/* Message d'invitation au recrutement (PublicRichText) */}
           {text && (
-            <PublicRichText 
+            <PublicRichText
               content={text}
               className="text-base sm:text-lg text-stone-700 max-w-3xl leading-relaxed font-medium mt-2"
               style={{ fontFamily: 'var(--public-font-body, sans-serif)' }}
@@ -104,44 +117,34 @@ export default function PublicRecruitmentSection({ publicTheme }) {
           )}
         </div>
 
-        {/* Grille des Cartes des Formules d'Adhésion */}
+        {/* Grille des formules */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
           {formules.map((formule, idx) => {
             const bgImg = formule.backgroundImageUrl || formule.imageUrl;
             const hasBgImage = Boolean(bgImg);
-            const cardButtonText = formule.boutonText || "En savoir plus";
+            const cardButtonText = formule.boutonText || t('vitrine.public.learnMore');
+            const formattedTarif = resolvePublicFormuleTarifLabel(formule.tarif, { currency: assocCurrency, locale });
 
             return (
-              <div 
+              <div
                 key={formule.id || idx}
                 className={`rounded-2xl border-2 p-6 sm:p-7 shadow-md hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between gap-6 relative overflow-hidden ${
-                  hasBgImage
-                    ? 'border-stone-400/30 bg-stone-900 text-white'
-                    : 'bg-white/95 border-stone-200 text-stone-900'
+                  hasBgImage ? 'border-stone-400/30 bg-stone-900 text-white' : 'bg-white/95 border-stone-200 text-stone-900'
                 }`}
               >
-                {/* Image d'arrière-plan */}
                 {hasBgImage && (
-                  <div 
+                  <div
                     className="absolute inset-0 bg-cover bg-center transition-transform duration-700 hover:scale-105"
-                    style={{
-                      backgroundImage: `url(${bgImg})`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center'
-                    }}
+                    style={{ backgroundImage: `url(${bgImg})` }}
                   />
                 )}
-
-                {/* Couche d'assombrissement */}
                 {hasBgImage && (
                   <div className="absolute inset-0 bg-black/60 backdrop-blur-[1px] pointer-events-none z-0" />
                 )}
 
-                {/* Contenu de la Carte */}
                 <div className="flex flex-col gap-4 relative z-10">
-                  {/* Icône & Titre de la formule */}
                   <div className="flex items-center gap-3">
-                    <div 
+                    <div
                       className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl shadow-xs shrink-0 ${
                         hasBgImage ? 'bg-white/20 backdrop-blur-md text-white border border-white/30' : 'bg-stone-100 text-stone-800'
                       }`}
@@ -149,47 +152,39 @@ export default function PublicRecruitmentSection({ publicTheme }) {
                       {formule.icone || '🥁'}
                     </div>
                     <div className="flex flex-col text-left">
-                      <h3 
+                      <h3
                         className={`text-lg font-bold leading-snug ${hasBgImage ? 'text-white drop-shadow-sm' : ''}`}
-                        style={{ 
+                        style={{
                           fontFamily: 'var(--public-font-heading, sans-serif)',
-                          color: hasBgImage ? '#FFFFFF' : 'var(--public-primary, #8B2A1A)' 
+                          color: hasBgImage ? '#FFFFFF' : 'var(--public-primary, #8B2A1A)'
                         }}
                       >
                         {formule.titre}
                       </h3>
-                      {formule.tarif && (
-                        <span className={`text-xs font-bold uppercase tracking-wider ${
-                          hasBgImage ? 'text-amber-300' : 'text-stone-500'
-                        }`}>
-                          {formule.tarif}
+                      {formattedTarif && (
+                        <span className={`text-xs font-bold uppercase tracking-wider ${hasBgImage ? 'text-amber-300' : 'text-stone-500'}`}>
+                          {formattedTarif}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Description courte avec rendu riche sécurisé */}
                   {formule.description && (
                     <div className={`text-xs sm:text-sm leading-relaxed font-medium text-left border-t border-dashed pt-3 ${
                       hasBgImage ? 'text-stone-200 border-white/20' : 'text-stone-600 border-stone-200'
                     }`}>
-                      <PublicRichText 
-                        content={formule.description} 
+                      <PublicRichText
+                        content={formule.description}
                         className={hasBgImage ? '[&_strong]:text-white [&_b]:text-white [&_a]:text-amber-300 [&_li::marker]:text-emerald-400' : ''}
                       />
                     </div>
                   )}
 
-                  {/* Liste des Avantages */}
                   {Array.isArray(formule.avantages) && formule.avantages.length > 0 && (
                     <ul className="flex flex-col gap-2 text-left pt-2">
                       {formule.avantages.map((avantage, aIdx) => (
-                        <li key={aIdx} className={`text-xs font-medium flex items-start gap-2 ${
-                          hasBgImage ? 'text-stone-100' : 'text-stone-700'
-                        }`}>
-                          <span className={`font-bold text-sm shrink-0 ${
-                            hasBgImage ? 'text-emerald-400' : 'text-emerald-700'
-                          }`}>✓</span>
+                        <li key={aIdx} className={`text-xs font-medium flex items-start gap-2 ${hasBgImage ? 'text-stone-100' : 'text-stone-700'}`}>
+                          <span className={`font-bold text-sm shrink-0 ${hasBgImage ? 'text-emerald-400' : 'text-emerald-700'}`}>✓</span>
                           <span>{avantage}</span>
                         </li>
                       ))}
@@ -197,7 +192,6 @@ export default function PublicRecruitmentSection({ publicTheme }) {
                   )}
                 </div>
 
-                {/* Bouton d'action "En savoir plus" ouvrant la modale */}
                 <div className={`pt-4 border-t relative z-10 ${hasBgImage ? 'border-white/20' : 'border-stone-100'}`}>
                   <button
                     type="button"
@@ -217,13 +211,13 @@ export default function PublicRecruitmentSection({ publicTheme }) {
           })}
         </div>
 
-        {/* Gros Bouton d'Action (Call to Action Principal) sous les cartes */}
+        {/* Bouton d'action principal */}
         {effectiveLink && (
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
             <a
               href={effectiveLink}
-              target={effectiveLink.startsWith('http') ? "_blank" : "_self"}
-              rel={effectiveLink.startsWith('http') ? "noopener noreferrer" : undefined}
+              target={effectiveLink.startsWith('http') ? '_blank' : '_self'}
+              rel={effectiveLink.startsWith('http') ? 'noopener noreferrer' : undefined}
               className="inline-flex items-center justify-center gap-3 px-8 py-4 text-base font-bold uppercase tracking-wider text-white rounded-xl shadow-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer border border-white/20"
               style={{
                 backgroundColor: 'var(--public-btn-bg, var(--public-primary, #8B2A1A))',
@@ -236,149 +230,16 @@ export default function PublicRecruitmentSection({ publicTheme }) {
             </a>
           </div>
         )}
-
       </div>
 
-      {/* ========================================== */}
-      {/* MODALE DÉTAILLÉE "EN SAVOIR PLUS"          */}
-      {/* ========================================== */}
-      {selectedFormuleModal && (
-        <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-fade-in select-none">
-          <div 
-            className="w-full max-w-2xl bg-[#FAF6EE] text-stone-900 border-2 border-stone-800 rounded-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden relative"
-            style={{ fontFamily: 'var(--public-font-body, sans-serif)' }}
-          >
-            {/* En-tête de la modale */}
-            <div className="p-5 sm:p-6 bg-white border-b-2 border-stone-800 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="text-3xl">{selectedFormuleModal.icone || '🥁'}</span>
-                <div className="flex flex-col text-left">
-                  <h3 
-                    className="text-xl sm:text-2xl font-black uppercase tracking-tight text-stone-900"
-                    style={{ fontFamily: 'var(--public-font-heading, sans-serif)' }}
-                  >
-                    {selectedFormuleModal.titre}
-                  </h3>
-                  {selectedFormuleModal.tarif && (
-                    <span className="text-xs font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded border border-amber-300 shrink-0 w-fit">
-                      {selectedFormuleModal.tarif}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedFormuleModal(null)}
-                className="w-9 h-9 rounded-full bg-stone-200 hover:bg-stone-300 text-stone-800 font-black text-base flex items-center justify-center transition-all cursor-pointer shrink-0"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Corps de la modale (Défilant) */}
-            <div className="p-5 sm:p-7 flex flex-col gap-6 overflow-y-auto text-left">
-              
-              {/* Photo HD d'illustration ou photo de couverture */}
-              {(selectedFormuleModal.modalImageUrl || selectedFormuleModal.backgroundImageUrl || selectedFormuleModal.imageUrl) && (
-                <div className="relative w-full max-h-72 rounded-xl overflow-hidden border-2 border-stone-300 shadow-md bg-stone-900">
-                  <img
-                    src={selectedFormuleModal.modalImageUrl || selectedFormuleModal.backgroundImageUrl || selectedFormuleModal.imageUrl}
-                    alt={selectedFormuleModal.titre}
-                    className="w-full h-full object-cover max-h-72"
-                  />
-                </div>
-              )}
-
-              {/* Description courte */}
-              {selectedFormuleModal.description && (
-                <div className="flex flex-col gap-1.5">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500">Présentation générale</h4>
-                  <PublicRichText 
-                    content={selectedFormuleModal.description}
-                    className="text-sm sm:text-base font-semibold leading-relaxed text-stone-800"
-                  />
-                </div>
-              )}
-
-              {/* Description détaillée longue */}
-              {selectedFormuleModal.descriptionDetaillee && (
-                <div className="flex flex-col gap-1.5 p-4 bg-white border border-stone-300 rounded-xl shadow-xs">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-amber-900 border-b border-dashed border-stone-200 pb-1 flex items-center gap-1.5">
-                    <span>📑 Informations Détaillées & Déroulement</span>
-                  </h4>
-                  <PublicRichText 
-                    content={selectedFormuleModal.descriptionDetaillee}
-                    className="text-xs sm:text-sm text-stone-700 leading-relaxed pt-1"
-                  />
-                </div>
-              )}
-
-              {/* Avantages & Inclus */}
-              {Array.isArray(selectedFormuleModal.avantages) && selectedFormuleModal.avantages.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500">Ce qui est inclus dans cette formule :</h4>
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {selectedFormuleModal.avantages.map((av, aIdx) => (
-                      <li key={aIdx} className="text-xs sm:text-sm font-medium text-stone-800 flex items-start gap-2 bg-white p-2.5 rounded-lg border border-stone-200 shadow-2xs">
-                        <span className="text-emerald-700 font-black text-sm">✓</span>
-                        <span>{av}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-
-            {/* Pied de modale / Bouton d'action final */}
-            <div className="p-4 sm:p-5 bg-white border-t-2 border-stone-800 flex items-center justify-between gap-4">
-              <button
-                type="button"
-                onClick={() => setSelectedFormuleModal(null)}
-                className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-stone-700 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 rounded-lg transition-all cursor-pointer"
-              >
-                Fermer
-              </button>
-
-              {/* Action d'inscription conditionnée par activerHelloAssoRecrutement */}
-              {(() => {
-                const formulaLink = selectedFormuleModal.lienHelloAsso?.trim() || selectedFormuleModal.lien?.trim() || configuredLink;
-                const formulaIsHelloAsso = formulaLink.toLowerCase().includes('helloasso');
-                const canShowLink = formulaLink && (!formulaIsHelloAsso || activerHelloAssoRecrutement);
-
-                if (canShowLink) {
-                  const modalBtnLabel = formulaIsHelloAsso ? "S'inscrire sur HelloAsso" : "S'inscrire en ligne";
-                  return (
-                    <a
-                      href={formulaLink}
-                      target={formulaLink.startsWith('http') ? "_blank" : "_self"}
-                      rel={formulaLink.startsWith('http') ? "noopener noreferrer" : undefined}
-                      className="px-6 py-3 text-xs sm:text-sm font-bold uppercase tracking-wider text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
-                    >
-                      <span>{modalBtnLabel}</span>
-                      <span>↗</span>
-                    </a>
-                  );
-                }
-
-                // Fallback de contact direct si HelloAsso est désactivé ou lien non configuré
-                return (
-                  <a
-                    href={contactEmail ? `mailto:${contactEmail}?subject=Inscription%20-${encodeURIComponent(selectedFormuleModal.titre)}` : "#recrutement"}
-                    onClick={() => {
-                      if (!contactEmail) setSelectedFormuleModal(null);
-                    }}
-                    className="px-6 py-3 text-xs sm:text-sm font-bold uppercase tracking-wider text-white bg-amber-800 hover:bg-amber-900 rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
-                  >
-                    <span>{contactEmail ? "Nous contacter pour faire un essai" : "Fermer & Nous contacter"}</span>
-                  </a>
-                );
-              })()}
-            </div>
-          </div>
-        </div>
-      )}
+      <PublicFormuleDetailModal
+        formule={selectedFormuleModal}
+        configuredLink={configuredLink}
+        contactEmail={contactEmail}
+        activerHelloAssoRecrutement={activerHelloAssoRecrutement}
+        currency={assocCurrency}
+        onClose={() => setSelectedFormuleModal(null)}
+      />
     </section>
   );
 }
-

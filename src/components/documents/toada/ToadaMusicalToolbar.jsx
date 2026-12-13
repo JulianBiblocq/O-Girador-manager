@@ -55,7 +55,7 @@ export default function ToadaMusicalToolbar({
           {onAddPauseBaque && (
             <button type="button" disabled={disabled} onClick={onAddPauseBaque}
               className="px-2 py-1 rounded text-[10px] font-black uppercase bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 shadow-2xs cursor-pointer flex items-center gap-1 transition-all"
-              title="Insérer une carte [PAUSE 1M] (Le Batuque joue seul)">
+              title={t('studioVaralUi.toadaInsertPauseCardTitle')}>
               <SvgIcon d="M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6" /><span>{language === 'pt' ? 'Pausa do Batuque' : (t('toada.pauseBaqueBtn') || 'Pause Batuque')}</span>
             </button>
           )}
@@ -79,11 +79,11 @@ export default function ToadaMusicalToolbar({
               <div className="absolute right-0 mt-1 w-60 bg-white dark:bg-stone-800 rounded-md shadow-lg border border-stone-300 dark:border-stone-700 py-1 z-50 text-left">
                 <button type="button" onClick={() => { setOpenMenu(null); onOpenPrintStylo(); }}
                   className="w-full px-3 py-1.5 text-xs text-stone-800 dark:text-stone-100 hover:bg-amber-50 dark:hover:bg-stone-700 flex items-center gap-2 cursor-pointer">
-                  <SvgIcon d="M6 9V2h12v7M6 14h12v8H6z" /><span>Imprimer feuilles A4 (100 % N&B)</span>
+                  <SvgIcon d="M6 9V2h12v7M6 14h12v8H6z" /><span>{t('studioVaralUi.toadaPrintA4MenuBtn')}</span>
                 </button>
                 <button type="button" onClick={() => { setOpenMenu(null); onOpenScanModal(); }}
                   className="w-full px-3 py-1.5 text-xs text-stone-800 dark:text-stone-100 hover:bg-amber-50 dark:hover:bg-stone-700 flex items-center gap-2 cursor-pointer">
-                  <SvgIcon d="M14.5 4h-5L7 7H4v12h16V7h-3z" /><span>Lecture optique du manuscrit</span>
+                  <SvgIcon d="M14.5 4h-5L7 7H4v12h16V7h-3z" /><span>{t('studioVaralUi.toadaOpticalReadMenuBtn')}</span>
                 </button>
               </div>
             )}

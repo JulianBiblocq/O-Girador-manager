@@ -1,125 +1,116 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from './useTranslation';
+import {
+  SILENCE_TIMEOUT_MS,
+  normalizeSpeechLang,
+  isSpeechRecognitionSupported,
+  createContinuousSpeechController
+} from '../utils/speechSilenceWatchdog.js';
 
 /**
- * Hook de dictée vocale (Speech-to-Text) basé sur la Web Speech API native du navigateur.
- * Fonctionnalité 100% native, sans clé API ni coût d'infrastructure.
- * Compatible avec Chrome (Desktop & Android), Edge, Safari (iOS 14.5+ et macOS).
- * S'adapte automatiquement à la langue active de l'application (français 'fr-FR' ou portugais 'pt-BR').
+ * Hook de dictée vocale continue (Web Speech API) avec coupe-circuit de silence à 15 secondes,
+ * auto-relance transparente avant expiration et coupure sur changement d'onglet ou de contexte.
  */
-export function useSpeechToText({ onTranscript, lang: propLang } = {}) {
-  const { locale } = useTranslation() || {};
+export function useSpeechToText({
+  onTranscript,
+  lang: propLang,
+  resetKey = null,
+  silenceTimeoutMs = SILENCE_TIMEOUT_MS
+} = {}) {
+  const { locale, t } = useTranslation() || {};
   const [isListening, setIsListening] = useState(false);
-  const [isSupported, setIsSupported] = useState(false);
+  const [isSupported, setIsSupported] = useState(() => isSpeechRecognitionSupported());
   const [errorMessage, setErrorMessage] = useState(null);
-  const recognitionRef = useRef(null);
 
-  // Détermination de la locale de reconnaissance (français ou portugais brésilien)
-  const effectiveLang = propLang || (locale === 'pt' ? 'pt-BR' : 'fr-FR');
+  const onTranscriptRef = useRef(onTranscript);
+  const controllerRef = useRef(null);
+  const effectiveLang = normalizeSpeechLang(propLang, locale);
 
   useEffect(() => {
-    const SpeechRecognition = typeof window !== 'undefined'
-      ? (window.SpeechRecognition || window.webkitSpeechRecognition)
-      : null;
-    setIsSupported(Boolean(SpeechRecognition));
+    onTranscriptRef.current = onTranscript;
+  }, [onTranscript]);
+
+  useEffect(() => {
+    setIsSupported(isSpeechRecognitionSupported());
   }, []);
 
-  // Arrêt manuel de l'écoute
-  const stopListening = useCallback(() => {
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // Ignorer si la reconnaissance est déjà arrêtée
+  const translateSpeechError = useCallback(
+    (code) => {
+      if (code === 'unsupported') {
+        return t?.('voiceDictation.unsupported') || "La reconnaissance vocale n'est pas disponible sur ce navigateur.";
       }
-      recognitionRef.current = null;
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        return t?.('voiceDictation.micDenied') || "Accès microphone refusé. Veuillez l'autoriser dans votre navigateur.";
+      }
+      if (code === 'audio-capture') {
+        return t?.('voiceDictation.micUnavailable') || "Aucun microphone détecté sur cet appareil.";
+      }
+      if (code === 'start-failed') {
+        return t?.('voiceDictation.startFailed') || "Impossible d'activer le microphone.";
+      }
+      return t?.('voiceDictation.genericError', { code }) || `Erreur de dictée vocale (${code})`;
+    },
+    [t]
+  );
+
+  const ensureController = useCallback(() => {
+    if (!controllerRef.current) {
+      controllerRef.current = createContinuousSpeechController({
+        lang: effectiveLang,
+        silenceTimeoutMs,
+        onTranscript: (text) => onTranscriptRef.current?.(text),
+        onListeningChange: (active) => setIsListening(active),
+        onError: (code) => {
+          console.warn('SpeechToText - Erreur :', code);
+          setErrorMessage(translateSpeechError(code));
+        }
+      });
+    } else {
+      controllerRef.current.setLang(effectiveLang);
     }
+    return controllerRef.current;
+  }, [effectiveLang, silenceTimeoutMs, translateSpeechError]);
+
+  const stopListening = useCallback(() => {
+    controllerRef.current?.stop();
     setIsListening(false);
   }, []);
 
-  // Démarrage de l'écoute vocale
   const startListening = useCallback(() => {
     setErrorMessage(null);
-
-    const SpeechRecognition = typeof window !== 'undefined'
-      ? (window.SpeechRecognition || window.webkitSpeechRecognition)
-      : null;
-
-    if (!SpeechRecognition) {
-      setErrorMessage("La reconnaissance vocale n'est pas disponible sur ce navigateur.");
+    const controller = ensureController();
+    if (controller.wantsListening()) {
+      controller.stop();
       return;
     }
-
-    // Bascule marche/arrêt si déjà actif
-    if (isListening && recognitionRef.current) {
-      stopListening();
-      return;
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.lang = effectiveLang;
-      recognition.continuous = false; // Capture une phrase ou réplique naturelle
-      recognition.interimResults = false; // Uniquement le texte final validé
-      recognition.maxAlternatives = 1;
-
-      recognition.onstart = () => {
-        setIsListening(true);
-        setErrorMessage(null);
-      };
-
-      recognition.onresult = (event) => {
-        const lastResultIndex = event.results.length - 1;
-        const transcriptText = event.results[lastResultIndex][0]?.transcript;
-        if (transcriptText && onTranscript) {
-          onTranscript(transcriptText);
-        }
-      };
-
-      recognition.onerror = (event) => {
-        console.warn("SpeechToText - Erreur :", event.error);
-        if (event.error === 'not-allowed') {
-          setErrorMessage("Accès microphone refusé. Veuillez l'autoriser dans votre navigateur.");
-        } else if (event.error === 'no-speech') {
-          // Aucun son détecté, arrêt transparent
-        } else {
-          setErrorMessage(`Erreur de dictée vocale (${event.error})`);
-        }
-        setIsListening(false);
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-        recognitionRef.current = null;
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (err) {
-      console.error("SpeechToText - Exception au lancement :", err);
-      setIsListening(false);
-      setErrorMessage("Impossible d'activer le microphone.");
-    }
-  }, [effectiveLang, isListening, onTranscript, stopListening]);
+    controller.start(effectiveLang);
+  }, [effectiveLang, ensureController]);
 
   const toggleListening = useCallback(() => {
-    if (isListening) {
-      stopListening();
+    const controller = ensureController();
+    if (controller.wantsListening() || isListening) {
+      controller.stop();
     } else {
-      startListening();
+      setErrorMessage(null);
+      controller.start(effectiveLang);
     }
-  }, [isListening, startListening, stopListening]);
+  }, [effectiveLang, ensureController, isListening]);
 
-  // Nettoyage au démontage du composant hôte
+  // Coupe-circuit immédiat lors d'un changement de conversation, destinataire ou salon
+  const prevResetKeyRef = useRef(resetKey);
+  useEffect(() => {
+    if (prevResetKeyRef.current !== resetKey) {
+      prevResetKeyRef.current = resetKey;
+      controllerRef.current?.stop();
+      setIsListening(false);
+    }
+  }, [resetKey]);
+
+  // Nettoyage complet au démontage réel du composant hôte
   useEffect(() => {
     return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {
-          // Ignorer
-        }
-      }
+      controllerRef.current?.abort();
+      controllerRef.current = null;
     };
   }, []);
 

@@ -4,6 +4,7 @@
 
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import imageCompression from 'browser-image-compression';
+import { isNationsMestresCategory, resolveCultureThemeKey } from './varalCultureThemeUtils.js';
 
 export async function processEtapesImages(etapesList, storage, groupId) {
   const processed = [];
@@ -26,7 +27,10 @@ export async function processEtapesImages(etapesList, storage, groupId) {
 
 export function applyCultureDocumentFields(targetObj, cultureData = {}, isEditMode = false) {
   targetObj.categorieFiche = cultureData.categorieFiche || '';
-  targetObj.themeCulture = cultureData.themeCulture || '';
+  const rawTheme = String(cultureData.themeCulture || '').toLowerCase();
+  targetObj.themeCulture = rawTheme && rawTheme !== 'folklore'
+    ? cultureData.themeCulture
+    : resolveCultureThemeKey(cultureData.categorieFiche || '');
   targetObj.legendeImage = cultureData.legendeImage || '';
   targetObj.chapitres = cultureData.chapitresCulture || [];
   targetObj.anecdote = cultureData.anecdote || '';
@@ -74,6 +78,11 @@ export function applyCultureDocumentFields(targetObj, cultureData = {}, isEditMo
     targetObj.postureDanse = cultureData.postureDanse || '';
   } else if (cat === 'Cuisine') {
     targetObj.ingredientPrincipal = cultureData.ingredientPrincipal || '';
+  } else if (isNationsMestresCategory(cat, cultureData.themeCulture)) {
+    targetObj.personnageOrisha = cultureData.personnageOrisha || '';
+    targetObj.villeRegion = cultureData.villeRegion || '';
+    targetObj.epoque = cultureData.epoque || '';
+    targetObj.iconeStamp = cultureData.iconeStamp || 'axe-nations-mestres';
   }
 }
 

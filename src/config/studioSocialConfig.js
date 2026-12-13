@@ -1,3 +1,5 @@
+import { STUDIO_UNIVERSE_PRESETS } from './studioUniversePresets.js';
+
 /**
  * Configuration, catégories d'émoticônes, lexique par défaut et équivalences culturelles
  * pour le Studio Social et la rédaction de publications.
@@ -151,6 +153,34 @@ export const CULTURAL_EQUIVALENCES = [
 ];
 
 export const DEFAULT_STUDIO_EQUIVALENCES = CULTURAL_EQUIVALENCES;
+
+/**
+ * Retourne les presets lexicaux, mentions, hashtags et équivalences adaptés à l'univers du groupe.
+ * Préserve à 100 % les valeurs historiques Maracatu lorsque `universeId === 'maracatu'`.
+ *
+ * @param {string} [universeId='maracatu'] Identifiant canonique d'univers
+ * @returns {{ lexique: string[], mentions: string[], mentionsObjects: Object[], hashtags: string[], equivalences: Object[] }}
+ */
+export function getStudioLexiqueDefaultsForUniverse(universeId = 'maracatu') {
+  const key = String(universeId || 'maracatu').trim().toLowerCase().replace(/[\s_-]+/g, '');
+  if (key === 'maracatu' || !key) {
+    return {
+      lexique: DEFAULT_STUDIO_LEXIQUE,
+      mentions: DEFAULT_STUDIO_MENTIONS,
+      mentionsObjects: DEFAULT_STUDIO_MENTIONS_OBJECTS,
+      hashtags: DEFAULT_STUDIO_HASHTAGS,
+      equivalences: CULTURAL_EQUIVALENCES
+    };
+  }
+  const preset = STUDIO_UNIVERSE_PRESETS[key] || STUDIO_UNIVERSE_PRESETS.neutral;
+  return {
+    lexique: preset.lexique,
+    mentions: preset.mentions,
+    mentionsObjects: preset.mentionsObjects,
+    hashtags: preset.hashtags,
+    equivalences: preset.equivalences
+  };
+}
 
 /**
  * Normalise un nom de compte pour s'assurer qu'il commence par '@' sans doublon.

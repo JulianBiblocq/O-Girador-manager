@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Galerie interactive multi-photos pour le Forum (Porte-Voix) :
  * Carrousel de visionnage pour le Bureau, miniatures et agrandissement Lightbox.
  */
 export default function ThreadMediaGallery({ mediaUrls = [], initialIndex = 0 }) {
+  const { t } = useTranslation();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
 
@@ -32,7 +34,7 @@ export default function ThreadMediaGallery({ mediaUrls = [], initialIndex = 0 })
       >
         <img
           src={currentUrl}
-          alt={`Photo ${currentIndex + 1}`}
+          alt={t('commsUi.photoAlt', { index: currentIndex + 1 })}
           className="w-full h-full object-contain bg-stone-900/5 transition-transform md:group-hover:scale-[1.01]"
           loading="eager"
           decoding="sync"
@@ -45,7 +47,7 @@ export default function ThreadMediaGallery({ mediaUrls = [], initialIndex = 0 })
               type="button"
               onClick={handlePrev}
               className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center font-black text-sm hover:bg-black/80 transition-colors shadow-md cursor-pointer"
-              title="Photo précédente"
+              title={t('commsUi.prevPhotoTooltip')}
             >
               ‹
             </button>
@@ -53,7 +55,7 @@ export default function ThreadMediaGallery({ mediaUrls = [], initialIndex = 0 })
               type="button"
               onClick={handleNext}
               className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center font-black text-sm hover:bg-black/80 transition-colors shadow-md cursor-pointer"
-              title="Photo suivante"
+              title={t('commsUi.nextPhotoTooltip')}
             >
               ›
             </button>
@@ -66,7 +68,7 @@ export default function ThreadMediaGallery({ mediaUrls = [], initialIndex = 0 })
         )}
 
         <div className="absolute bottom-2 left-2 bg-black/60 text-white text-[9px] font-bold px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity">
-          🔍 Cliquer pour agrandir
+          {t('commsUi.clickToZoom')}
         </div>
       </div>
 
@@ -84,7 +86,7 @@ export default function ThreadMediaGallery({ mediaUrls = [], initialIndex = 0 })
                   : 'border-stone-300 opacity-70 hover:opacity-100'
               }`}
             >
-              <img src={url} alt={`Miniature ${idx + 1}`} className="w-full h-full object-cover" loading="lazy" />
+              <img src={url} alt={t('commsUi.thumbAlt', { index: idx + 1 })} className="w-full h-full object-cover" loading="lazy" />
             </button>
           ))}
         </div>
@@ -99,11 +101,11 @@ export default function ThreadMediaGallery({ mediaUrls = [], initialIndex = 0 })
           <div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center" onClick={e => e.stopPropagation()}>
             <img
               src={currentUrl}
-              alt={`Agrandissement ${currentIndex + 1}`}
+              alt={t('commsUi.zoomAlt', { index: currentIndex + 1 })}
               className="max-w-full max-h-[80vh] object-contain rounded-lg border-2 border-white/20 shadow-2xl"
             />
             <div className="mt-3 flex items-center justify-between w-full text-white text-xs font-bold px-2">
-              <span>Photo {currentIndex + 1} sur {total}</span>
+              <span>{t('commsUi.photoCounter', { current: currentIndex + 1, total })}</span>
               <div className="flex gap-2">
                 <a
                   href={currentUrl}
@@ -111,14 +113,14 @@ export default function ThreadMediaGallery({ mediaUrls = [], initialIndex = 0 })
                   rel="noopener noreferrer"
                   className="px-3 py-1 bg-white/20 hover:bg-white/30 rounded text-[11px]"
                 >
-                  Ouvrir l'original ↗
+                  {t('commsUi.openOriginal')}
                 </a>
                 <button
                   type="button"
                   onClick={() => setIsLightboxOpen(false)}
                   className="px-3 py-1 bg-red-800/80 hover:bg-red-800 rounded text-[11px] font-black cursor-pointer"
                 >
-                  Fermer ✕
+                  {t('commsUi.closeLightbox')}
                 </button>
               </div>
             </div>

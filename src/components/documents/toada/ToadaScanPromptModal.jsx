@@ -73,7 +73,7 @@ export default function ToadaScanPromptModal({
         </div>
 
         <div className="flex items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-800 rounded border border-stone-200">
-          <span className="text-[10px] font-bold text-stone-600 px-1">Langue :</span>
+          <span className="text-[10px] font-bold text-stone-600 px-1">{t('studioVaralUi.languageColonLabel')}</span>
           {[{ id: 'pt', label: t('toada.langPt') || '🇧🇷 Portugais' }, { id: 'fr', label: t('toada.langFr') || '🇫🇷 Français' }, { id: 'other', label: t('toada.langOther') || '🌍 Autre' }].map((l) => (
             <button key={l.id} type="button" onClick={() => setSelectedLang(l.id)} disabled={isScanning}
               className={`px-2 py-0.5 rounded text-[10px] font-black uppercase cursor-pointer transition-all ${selectedLang === l.id ? 'bg-cordel-wood text-white shadow-2xs' : 'text-stone-600 hover:bg-stone-200'}`}>
@@ -93,8 +93,8 @@ export default function ToadaScanPromptModal({
 
         {needsApiKey && (
           <div className="flex items-center gap-2 p-2 bg-amber-50 rounded border border-amber-200">
-            <input type="password" value={customKey} onChange={(e) => setCustomKey(e.target.value)} placeholder="Clé d'accès..." className="text-xs px-2 py-1 bg-white border border-stone-300 rounded flex-1" />
-            <button type="button" onClick={() => { saveScanApiKey(customKey); setNeedsApiKey(false); }} className="px-2.5 py-1 text-[10px] font-bold bg-cordel-wood text-white rounded cursor-pointer">Enregistrer</button>
+            <input type="password" value={customKey} onChange={(e) => setCustomKey(e.target.value)} placeholder={t('studioVaralUi.accessKeyPlaceholder')} className="text-xs px-2 py-1 bg-white border border-stone-300 rounded flex-1" />
+            <button type="button" onClick={() => { saveScanApiKey(customKey); setNeedsApiKey(false); }} className="px-2.5 py-1 text-[10px] font-bold bg-cordel-wood text-white rounded cursor-pointer">{t('common.save')}</button>
           </div>
         )}
 

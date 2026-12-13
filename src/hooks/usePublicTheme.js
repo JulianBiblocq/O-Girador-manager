@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
-import { DEFAULT_PUBLIC_THEME, DEFAULT_VITRINE_TEXTS } from './useAssociationSettings';
+import { DEFAULT_PUBLIC_THEME } from './useAssociationSettings';
 import { canonicalizeGroupId } from '../utils/tenantUtils';
 
 /**
@@ -15,6 +15,12 @@ const buildThemeData = (data) => {
     ...DEFAULT_PUBLIC_THEME,
     ...data.publicTheme,
     associationName: data.nom || data.associationName || DEFAULT_PUBLIC_THEME.associationName || '',
+    universeId: data.universeId || data.universe || '',
+    hasDanceSection: data.hasDanceSection,
+    sections: data.sections || null,
+    poles: data.poles || null,
+    currency: data.currency || data.devise || 'EUR',
+    defaultLanguage: data.defaultLanguage || data.language || data.locale || '',
     logoUrl: data.branding?.logoUrl || data.logoUrl || '',
     bureauMembres: Array.isArray(data.bureauMembres) ? data.bureauMembres : [],
     directionArtistique: Array.isArray(data.directionArtistique) ? data.directionArtistique : [],
@@ -24,7 +30,6 @@ const buildThemeData = (data) => {
     publicContactEmail: data.publicTheme?.publicContactEmail?.trim() || officialEmail,
     publicContactPhone: data.publicTheme?.publicContactPhone?.trim() || officialPhone,
     vitrineTexts: {
-      ...DEFAULT_VITRINE_TEXTS,
       ...(data.publicTheme?.vitrineTexts || {})
     },
     socialLinks: {
@@ -57,13 +62,13 @@ const buildThemeData = (data) => {
     seoTitle: data.seoTitle || data.publicTheme?.seoTitle || '',
     seoDescription: data.seoDescription || data.publicTheme?.seoDescription || '',
     seoKeywords: data.publicTheme?.seoKeywords || '',
-    titreRecrutement: data.publicTheme?.titreRecrutement || "Rejoignez la troupe !",
+    titreRecrutement: data.publicTheme?.titreRecrutement || '',
     texteRecrutement: data.publicTheme?.texteRecrutement || '',
     lienRecrutement: data.publicTheme?.lienRecrutement || '',
-    texteBoutonRecrutement: data.publicTheme?.texteBoutonRecrutement || "S'inscrire sur HelloAsso",
+    texteBoutonRecrutement: data.publicTheme?.texteBoutonRecrutement || '',
     showRecrutementCtaIcon: data.publicTheme?.showRecrutementCtaIcon !== false,
     activerHelloAssoRecrutement: data.publicTheme?.activerHelloAssoRecrutement !== false,
-    heroCtaText: data.publicTheme?.heroCtaText || "Prochaines dates",
+    heroCtaText: data.publicTheme?.heroCtaText || '',
     heroCtaLink: data.publicTheme?.heroCtaLink || "#agenda",
     showHeroCtaIcon: data.publicTheme?.showHeroCtaIcon !== false,
     heroCtaIcon: data.publicTheme?.heroCtaIcon !== undefined ? data.publicTheme.heroCtaIcon : "📅",

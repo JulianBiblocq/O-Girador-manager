@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { doc, setDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { saveVitrineSettings } from '../../services/commsStudioVitrineService';
 import CordelCard from '../CordelCard';
 import LegalInfoBlock from './blocks/LegalInfoBlock';
 import { useTenantContext } from '../../context/TenantContext';
@@ -43,13 +42,7 @@ export default function TabPublicGeneral({ formData, handleChange, groupId, savi
     if (groupId) {
       try {
         setPublishing(true);
-        const assocRef = doc(db, 'associations', groupId);
-        await setDoc(assocRef, {
-          publicTheme: {
-            ...publicTheme,
-            isPublished: nextStatus
-          }
-        }, { merge: true });
+        await saveVitrineSettings({ groupId, assocPatch: { publicTheme: { ...publicTheme, isPublished: nextStatus } } });
       } catch (err) {
         console.error("Erreur lors de la mise à jour du statut de publication :", err);
       } finally {
@@ -209,7 +202,7 @@ export default function TabPublicGeneral({ formData, handleChange, groupId, savi
               value={publicTheme.publicContactEmail || ''}
               onChange={(e) => handleThemeChange('publicContactEmail', e.target.value)}
               disabled={saving}
-              placeholder="contact@nom-association.fr"
+              placeholder={t('vitrine.public.emailPlaceholder')}
               className="text-xs font-medium px-3 py-2 border border-encre-noire/30 rounded bg-white"
             />
           </div>
@@ -224,7 +217,7 @@ export default function TabPublicGeneral({ formData, handleChange, groupId, savi
               value={publicTheme.publicContactPhone || ''}
               onChange={(e) => handleThemeChange('publicContactPhone', e.target.value)}
               disabled={saving}
-              placeholder="06 12 34 56 78"
+              placeholder={t('publicBooking.phonePlaceholder')}
               className="text-xs font-medium px-3 py-2 border border-encre-noire/30 rounded bg-white"
             />
           </div>
@@ -259,7 +252,7 @@ export default function TabPublicGeneral({ formData, handleChange, groupId, savi
             value={publicTheme.seoTitle || ''}
             onChange={(e) => handleThemeChange('seoTitle', e.target.value)}
             disabled={saving}
-            placeholder={t('vitrine.admin.general.tabPublicGeneral.exGroupeMaracatuPercussionsBresiliennes')}
+            placeholder={t('vitrine.admin.general.tabPublicGeneral.seoTitlePlaceholderNeutral')}
             className="text-xs font-bold px-3 py-2 border border-encre-noire/30 rounded bg-white"
           />
         </div>
@@ -287,7 +280,7 @@ export default function TabPublicGeneral({ formData, handleChange, groupId, savi
           <label className="text-xs font-bold uppercase tracking-wider text-encre-noire/80 flex items-center justify-between">
             <span>{t('vitrine.admin.general.tabPublicGeneral.motsClesSeoSeparesPar')}</span>
             <span className="text-[10px] text-stone-400 font-normal">
-              {t('vitrine.admin.general.tabPublicGeneral.exMaracatuBatucadaMusiqueBresilienne')}
+              {t('vitrine.admin.general.tabPublicGeneral.seoKeywordsHintNeutral')}
             </span>
           </label>
           <input
@@ -295,7 +288,7 @@ export default function TabPublicGeneral({ formData, handleChange, groupId, savi
             value={publicTheme.seoKeywords || ''}
             onChange={(e) => handleThemeChange('seoKeywords', e.target.value)}
             disabled={saving}
-            placeholder={t('vitrine.admin.general.tabPublicGeneral.maracatuPercussionsDanseBresilienneBatucada')}
+            placeholder={t('vitrine.admin.general.tabPublicGeneral.seoKeywordsPlaceholderNeutral')}
             className="text-xs font-mono px-3 py-2 border border-encre-noire/30 rounded bg-white"
           />
         </div>

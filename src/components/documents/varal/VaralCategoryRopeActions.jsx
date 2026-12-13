@@ -84,7 +84,7 @@ export default function VaralCategoryRopeActions({
                   ? 'bg-cordel-wood text-[#fdfaf2] shadow-[1px_1px_0px_0px_#181716] scale-110 z-10'
                   : 'text-cordel-master-dark hover:bg-neutral-200 opacity-80 hover:opacity-100'
               }`}
-              title={theme.label}
+              title={theme.labelKey ? t(theme.labelKey) : theme.label}
             >
               {theme.icon}
             </button>

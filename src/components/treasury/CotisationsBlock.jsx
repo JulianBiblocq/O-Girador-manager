@@ -170,7 +170,7 @@ export default function CotisationsBlock({
                   handleChange('optionsCotisation', filtered);
                   handleChange('cotisationOptions', filtered);
                 }}
-                className="text-[var(--color-cordel-rouge)] hover:opacity-80 font-bold px-2 text-xs cursor-pointer select-none"
+                className="text-[var(--finance-negative-text)] hover:opacity-80 font-bold px-2 text-xs cursor-pointer select-none"
                 title={t('common.delete')}
               >
                 ✕
@@ -360,7 +360,7 @@ export default function CotisationsBlock({
               </div>
 
               {simStatus && (
-                <div className={`p-2 text-[9px] rounded font-bold ${simStatus.includes('✅') ? 'bg-[var(--color-cordel-vert)]/20 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]/30' : 'bg-[var(--color-cordel-ocre)]/20 text-[var(--color-cordel-ocre)] border border-[var(--color-cordel-ocre)]/30'}`}>
+                <div className={`p-2 text-[9px] rounded font-bold ${simStatus.includes('✅') ? 'bg-[var(--finance-positive-bg)] text-[var(--finance-positive-text)] border border-[var(--finance-positive-border)]' : 'bg-[var(--color-cordel-ocre)]/20 text-[var(--color-cordel-ocre)] border border-[var(--color-cordel-ocre)]/30'}`}>
                   {simStatus}
                 </div>
               )}

@@ -3,16 +3,12 @@ import { useTranslation } from '../LanguageContext';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { isDemoMode } from '../../demo/demoManager';
+import { DEFAULT_VITRINE_TEXTS } from '../../constants/associationPublicThemeDefaults';
+import { resolveVitrineText } from '../../utils/vitrineUniverseDefaults';
 
 /**
- * Composant de formulaire public d'abonnement à la Newsletter.
- * Collecte les adresses e-mails des fans et visiteurs sur le site vitrine,
- * puis les enregistre dans la collection Firestore `newsletter_subscribers`.
- * 
- * @param {Object} props
- * @param {string} [props.groupId] - ID de l'association actuelle.
- * @param {string} [props.variant] - Variant d'affichage ('card' ou autonome).
- * @param {Object} [props.publicTheme] - Thème et textes dynamiques de la vitrine.
+ * Formulaire public d'abonnement à la Newsletter sur la vitrine `Mostrador`.
+ * Enregistre les abonnés anonymes dans la collection Firestore `newsletter_subscribers`.
  */
 export default function PublicNewsletterForm({ groupId, variant = 'card', publicTheme = {} }) {
   const { t } = useTranslation();
@@ -21,15 +17,26 @@ export default function PublicNewsletterForm({ groupId, variant = 'card', public
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Masquage complet du bloc si la section Newsletter a été désactivée par l'administrateur (placé après les hooks)
   if (publicTheme?.afficherNewsletter === false) {
     return null;
   }
 
   const vitrineTexts = publicTheme?.vitrineTexts || {};
-  const badgeNewsletter = vitrineTexts.badgeNewsletter || (variant === 'card' ? t('studio.newsletter.infolettreActualites') : t('studio.newsletter.infolettrePrestations'));
-  const titreNewsletter = vitrineTexts.titreNewsletter || (variant === 'card' ? t('studio.newsletter.infolettreActualites') : t('studio.newsletter.abonnezVousANotreNewsletter'));
-  const accrocheNewsletter = vitrineTexts.accrocheNewsletter || t('studio.newsletter.recevezNosProchainesDatesDe');
+  const badgeNewsletter = resolveVitrineText(
+    vitrineTexts.badgeNewsletter,
+    DEFAULT_VITRINE_TEXTS.badgeNewsletter,
+    variant === 'card' ? t('studio.newsletter.infolettreActualites') : t('studio.newsletter.infolettrePrestations')
+  );
+  const titreNewsletter = resolveVitrineText(
+    vitrineTexts.titreNewsletter,
+    DEFAULT_VITRINE_TEXTS.titreNewsletter,
+    variant === 'card' ? t('studio.newsletter.infolettreActualites') : t('studio.newsletter.abonnezVousANotreNewsletter')
+  );
+  const accrocheNewsletter = resolveVitrineText(
+    vitrineTexts.accrocheNewsletter,
+    DEFAULT_VITRINE_TEXTS.accrocheNewsletter,
+    t('studio.newsletter.recevezNosProchainesDatesDe')
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -44,7 +51,6 @@ export default function PublicNewsletterForm({ groupId, variant = 'card', public
     setErrorMessage('');
 
     try {
-      // Enregistrement de l'abonné dans Firestore (collection newsletter_subscribers)
       await addDoc(collection(db, 'newsletter_subscribers'), {
         email: cleanEmail,
         dateInscription: new Date().toISOString(),
@@ -64,24 +70,21 @@ export default function PublicNewsletterForm({ groupId, variant = 'card', public
     }
   };
 
-  // Rendu sous forme de carte blanche pour la grille 3 colonnes ("Nous Programmer")
   if (variant === 'card') {
     return (
       <div className="bg-white rounded-xl border border-stone-200 p-6 sm:p-8 shadow-sm flex flex-col justify-between gap-5">
         <div className="flex flex-col gap-4">
-          <h3 
+          <h3
             className="text-xl font-bold border-b border-stone-100 pb-3 flex items-center gap-2"
-            style={{ 
+            style={{
               fontFamily: 'var(--public-font-heading, sans-serif)',
-              color: 'var(--public-primary, #8B2A1A)' 
+              color: 'var(--public-primary, #8B2A1A)'
             }}
           >
             <span>📬 {titreNewsletter}</span>
           </h3>
 
-          <p className="text-xs sm:text-sm text-stone-700 leading-relaxed">
-            {accrocheNewsletter}
-          </p>
+          <p className="text-xs sm:text-sm text-stone-700 leading-relaxed">{accrocheNewsletter}</p>
 
           {submittedSuccess ? (
             <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold flex flex-col items-center gap-2 text-center animate-fade-in">
@@ -103,7 +106,7 @@ export default function PublicNewsletterForm({ groupId, variant = 'card', public
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={submitting}
-                placeholder="votre.email@exemple.com"
+                placeholder={t('vitrine.public.emailPlaceholder')}
                 className="w-full px-3.5 py-2.5 rounded-lg border border-stone-300 text-stone-800 text-xs sm:text-sm placeholder-stone-400 focus:outline-none focus:border-stone-500 font-medium bg-stone-50/50"
               />
 
@@ -138,33 +141,27 @@ export default function PublicNewsletterForm({ groupId, variant = 'card', public
     );
   }
 
-  // Rendu autonome par défaut
   return (
     <section className="py-12 bg-stone-900 text-white border-t border-stone-800 relative overflow-hidden select-none">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 flex flex-col items-center text-center gap-6">
-        
-        {/* En-tête du bloc Newsletter */}
         <div className="flex flex-col items-center gap-2">
-          <span 
+          <span
             className="text-xs font-bold uppercase tracking-widest px-3 py-1 rounded text-white shadow-xs"
             style={{ backgroundColor: 'var(--public-secondary, #15803D)' }}
           >
             {badgeNewsletter}
           </span>
 
-          <h3 
+          <h3
             className="text-2xl sm:text-3xl font-extrabold tracking-tight uppercase"
             style={{ fontFamily: 'var(--public-font-heading, sans-serif)' }}
           >
             📬 {titreNewsletter}
           </h3>
 
-          <p className="text-xs sm:text-sm text-stone-300 max-w-lg leading-relaxed">
-            {accrocheNewsletter}
-          </p>
+          <p className="text-xs sm:text-sm text-stone-300 max-w-lg leading-relaxed">{accrocheNewsletter}</p>
         </div>
 
-        {/* Message de succès convivial */}
         {submittedSuccess ? (
           <div className="p-4 rounded-xl bg-emerald-900/80 border border-emerald-500 text-emerald-100 text-sm font-semibold max-w-md w-full flex flex-col items-center gap-2 animate-fade-in shadow-lg">
             <span className="text-xl">🎉</span>
@@ -178,7 +175,6 @@ export default function PublicNewsletterForm({ groupId, variant = 'card', public
             </button>
           </div>
         ) : (
-          /* Formulaire de saisie d'e-mail */
           <form onSubmit={handleSubmit} className="w-full max-w-md flex flex-col sm:flex-row gap-3">
             <input
               type="email"
@@ -186,7 +182,7 @@ export default function PublicNewsletterForm({ groupId, variant = 'card', public
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={submitting}
-              placeholder="votre.email@exemple.com"
+              placeholder={t('vitrine.public.emailPlaceholder')}
               className="flex-1 px-4 py-3 rounded-lg bg-stone-800 border border-stone-700 text-white text-sm placeholder-stone-400 focus:outline-none focus:border-stone-400 transition-all font-medium"
             />
 
@@ -204,7 +200,6 @@ export default function PublicNewsletterForm({ groupId, variant = 'card', public
           </form>
         )}
 
-        {/* Message d'erreur le cas échéant */}
         {errorMessage && (
           <p className="text-xs font-semibold text-red-400 bg-red-950/60 px-3 py-1.5 rounded border border-red-800">
             ⚠️ {errorMessage}

@@ -248,17 +248,17 @@ export default function ReportsExports({
 
       {/* Badges KPI de la période */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="border border-encre-noire/20 p-3 bg-[var(--color-cordel-vert)]/10 rounded-[5px_3px_6px_4px] text-center shadow-xs">
-          <div className="text-[9px] uppercase font-black text-[var(--color-cordel-vert)] opacity-85 tracking-wider">{t('treasury.totalIncomePlus')}</div>
-          <div className="text-xl font-black text-[var(--color-cordel-vert)] mt-0.5">{fmtMoney(totalCredit)}</div>
+        <div className="border border-[var(--finance-positive-border)] p-3 bg-[var(--finance-positive-bg)] rounded-[5px_3px_6px_4px] text-center shadow-xs">
+          <div className="text-[9px] uppercase font-black text-[var(--finance-positive-text)] opacity-85 tracking-wider">{t('treasury.totalIncomePlus')}</div>
+          <div className="text-xl font-black text-[var(--finance-positive-text)] mt-0.5">{fmtMoney(totalCredit)}</div>
         </div>
-        <div className="border border-encre-noire/20 p-3 bg-[var(--color-cordel-rouge)]/10 rounded-[4px_6px_3px_5px] text-center shadow-xs">
-          <div className="text-[9px] uppercase font-black text-[var(--color-cordel-rouge)] opacity-85 tracking-wider">{t('treasury.totalExpensesMinus')}</div>
-          <div className="text-xl font-black text-[var(--color-cordel-rouge)] mt-0.5">{fmtMoney(totalDebit)}</div>
+        <div className="border border-[var(--finance-negative-border)] p-3 bg-[var(--finance-negative-bg)] rounded-[4px_6px_3px_5px] text-center shadow-xs">
+          <div className="text-[9px] uppercase font-black text-[var(--finance-negative-text)] opacity-85 tracking-wider">{t('treasury.totalExpensesMinus')}</div>
+          <div className="text-xl font-black text-[var(--finance-negative-text)] mt-0.5">{fmtMoney(totalDebit)}</div>
         </div>
-        <div className={`border-2 border-[var(--theme-border)] p-3 rounded-[6px_4px_5px_3px] text-center shadow-[2px_2px_0px_0px_var(--theme-border)] ${soldePeriode >= 0 ? 'bg-[var(--color-cordel-vert)]/20' : 'bg-[var(--color-cordel-rouge)]/20'}`}>
+        <div className={`border-2 p-3 rounded-[6px_4px_5px_3px] text-center shadow-[2px_2px_0px_0px_var(--theme-border)] ${soldePeriode >= 0 ? 'bg-[var(--finance-positive-bg)] border-[var(--finance-positive-border)]' : 'bg-[var(--finance-negative-bg)] border-[var(--finance-negative-border)]'}`}>
           <div className="text-[9px] uppercase font-black text-[var(--theme-text)] tracking-wider">{t('treasury.periodBalance')}</div>
-          <div className={`text-xl font-black mt-0.5 ${soldePeriode >= 0 ? 'text-[var(--color-cordel-vert)]' : 'text-[var(--color-cordel-rouge)]'}`}>
+          <div className={`text-xl font-black mt-0.5 ${soldePeriode >= 0 ? 'text-[var(--finance-positive-text)]' : 'text-[var(--finance-negative-text)]'}`}>
             {fmtMoney(soldePeriode, true)}
           </div>
         </div>
@@ -332,17 +332,17 @@ export default function ReportsExports({
                       <td className="p-2">
                         <span className={`text-[8.5px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded border ${
                           isCredit
-                            ? 'bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border-[var(--color-cordel-vert)]/40'
-                            : 'bg-[var(--color-cordel-rouge)]/15 text-[var(--color-cordel-rouge)] border-[var(--color-cordel-rouge)]/40'
+                            ? 'bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border-[var(--finance-positive-border)]'
+                            : 'bg-[var(--finance-negative-badge-bg)] text-[var(--finance-negative-text)] border-[var(--finance-negative-border)]'
                         }`}>
                           {displayCat}
                         </span>
                       </td>
                       <td className="p-2 font-bold text-encre-noire dark:text-cordel-bg-light">{displayLabel}</td>
-                      <td className="p-2 text-right font-mono font-black text-[var(--color-cordel-rouge)]">
+                      <td className="p-2 text-right font-mono font-black text-[var(--finance-negative-text)]">
                         {isDebit ? fmtMoney(entry.debit) : '-'}
                       </td>
-                      <td className="p-2 text-right font-mono font-black text-[var(--color-cordel-vert)]">
+                      <td className="p-2 text-right font-mono font-black text-[var(--finance-positive-text)]">
                         {isCredit ? fmtMoney(entry.credit) : '-'}
                       </td>
                     </tr>
@@ -352,8 +352,8 @@ export default function ReportsExports({
               <tfoot className="bg-cordel-bg-light border-t-2 border-[var(--theme-border)] text-[11px] font-black sticky bottom-0 z-10">
                 <tr>
                   <td colSpan={3} className="p-2 uppercase text-cordel-wood">{t('treasury.totalPeriod')}</td>
-                  <td className="p-2 text-right font-mono text-[var(--color-cordel-rouge)]">{fmtMoney(totalDebit)}</td>
-                  <td className="p-2 text-right font-mono text-[var(--color-cordel-vert)]">{fmtMoney(totalCredit)}</td>
+                  <td className="p-2 text-right font-mono text-[var(--finance-negative-text)]">{fmtMoney(totalDebit)}</td>
+                  <td className="p-2 text-right font-mono text-[var(--finance-positive-text)]">{fmtMoney(totalCredit)}</td>
                 </tr>
               </tfoot>
             </table>

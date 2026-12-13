@@ -14,10 +14,14 @@ import { extractMentionedUserIds } from '../components/forum/MentionAutocomplete
 import {
   syncThreadReadStatus,
   isPushCooldownActive,
-  sanitizeFirestoreObject,
   dispatchThreadReplyNotifications
 } from '../utils/forumThreadSyncUtils';
-import { stripForbiddenMegaphones } from '../utils/sanitizeIcons';
+import {
+  hasValidReplyContent,
+  toggleReactionInMap,
+  buildSanitizedThreadReply
+} from '../utils/threadReplyPayloadHelper';
+import { translateStandalone } from '../utils/standaloneI18n';
 
 /** Hook personnalisé encapsulant l'état, les écoutes et les mutations Firestore d'un sujet du Porte-Voix. */
 export function useThreadData({
@@ -29,8 +33,15 @@ export function useThreadData({
   breakGlassActive = false,
   tagsDisponibles = [],
   effectiveUserTags = [],
-  onClose, t, skipInitialScroll = false
+  onClose,
+  t,
+  skipInitialScroll = false,
+  onNotify = null
 }) {
+  const tr = useCallback((key, params) => (typeof t === 'function' ? t(key, params) : translateStandalone(key, params)), [t]);
+  const notify = useCallback((msg, tone = 'error') => {
+    if (msg && typeof onNotify === 'function') onNotify(msg, tone);
+  }, [onNotify]);
   const { confirm } = useConfirm();
   const {
     actionLoading,
@@ -305,21 +316,13 @@ export function useThreadData({
     }
   }, []);
 
-  // Vérification de la présence effective de contenu textuel ou multimédia
-  const hasValidContent = (text, vid = null) => {
-    if (vid?.url) return true;
-    if (!text) return false;
-    const stripped = text.replace(/<[^>]*>/g, '').trim();
-    return stripped.length > 0 || text.includes('<img') || text.includes('<a ');
-  };
-
   // Envoi d'une nouvelle réponse
   const handleSend = async (e) => {
     if (e) e.preventDefault();
-    if (!hasValidContent(replyText, videoAttachment) || sending) return;
+    if (!hasValidReplyContent(replyText, videoAttachment) || sending) return;
 
     if (isReadOnly) {
-      alert("Ce salon est en lecture seule pour votre rôle.");
+      notify(tr('commsUi.readOnlyChannelBanner'), 'warning');
       return;
     }
 
@@ -328,30 +331,18 @@ export function useThreadData({
       const threadRef = doc(db, 'forum', threadId);
       const now = new Date().toISOString();
       const detectedMentionIds = extractMentionedUserIds(replyText, allUsers);
-
-      const quoteHeader = replyingTo ? `<blockquote><strong>@${replyingTo.authorName}</strong> a écrit :<br /><em>"${stripForbiddenMegaphones(replyingTo.snippet)}"</em></blockquote><p></p>` : '';
-      const cleanBody = stripForbiddenMegaphones(replyText || '').trim();
-      const finalMessage = cleanBody ? `${quoteHeader}${cleanBody}` : quoteHeader;
-
-      const rawReply = {
-        message: finalMessage,
-        auteurId: user?.uid || 'anonyme',
-        authorId: user?.uid || 'anonyme',
-        auteurNom: `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || user?.email || 'Membre',
-        authorName: `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || user?.email || 'Membre',
-        authorAvatar: profileData?.photoURL || profileData?.avatarUrl || user?.photoURL || null,
-        dateCreation: now,
-        targetTag: selectedTarget || null,
-        replyTo: replyingTo
-          ? { authorName: replyingTo.authorName || 'Membre', snippet: replyingTo.snippet || '', replyId: replyingTo.replyId || null }
-          : null,
-        reactions: {},
-        mentionedUserIds: Array.isArray(detectedMentionIds) ? detectedMentionIds.filter(Boolean) : [],
-        ...(videoAttachment?.url ? { videoAttachment } : {})
-      };
-
-      // Assainissement récursif strict : zéro propriété undefined dans arrayUnion
-      const newReply = sanitizeFirestoreObject(rawReply);
+      const newReply = buildSanitizedThreadReply({
+        replyText,
+        replyingTo,
+        user,
+        profileData,
+        selectedTarget,
+        detectedMentionIds,
+        videoAttachment,
+        nowIso: now,
+        quoteWroteLabel: tr('commsUi.quoteWroteHtml'),
+        memberFallback: tr('commsUi.roleMember')
+      });
 
       // Cooldown Push de 5 minutes calculé à partir de la dernière réponse du fil
       const allowChannelPush = !isPushCooldownActive(thread);
@@ -382,7 +373,7 @@ export function useThreadData({
       scrollToBottom();
     } catch (err) {
       console.error("useThreadData - Erreur envoi réponse forum :", err?.code || 'unknown', err?.message || err, err);
-      alert((t && t('forum.errorSending')) || "Erreur lors de l'envoi de la réponse");
+      notify(tr('forum.errorSending'), 'error');
     } finally {
       setSending(false);
     }
@@ -391,9 +382,9 @@ export function useThreadData({
   // Suppression d'une réponse
   const handleDeleteReply = async (replyIndex) => {
     const isOk = await confirm({
-      title: (t && t('common.delete')) || "Supprimer",
-      message: (t && t('forum.deleteReplyConfirm')) || "Êtes-vous sûr de vouloir supprimer cette réponse ?",
-      confirmVariant: "danger"
+      title: tr('common.delete'),
+      message: tr('forum.deleteReplyConfirm'),
+      confirmVariant: 'danger'
     });
     if (!isOk) return;
 
@@ -408,7 +399,7 @@ export function useThreadData({
       });
     } catch (err) {
       console.error("useThreadData - Erreur suppression réponse forum :", err);
-      alert((t && t('forum.errorDeletingReply')) || "Erreur lors de la suppression de la réponse");
+      notify(tr('forum.errorDeletingReply'), 'error');
     }
   };
 
@@ -421,38 +412,19 @@ export function useThreadData({
       await runTransaction(db, async (transaction) => {
         const threadDoc = await transaction.get(threadRef);
         if (!threadDoc.exists()) return;
-
         const threadData = threadDoc.data();
 
         if (replyIndex === -1) {
-          const reactions = threadData.reactions || {};
-          const userList = reactions[emoji] || [];
-          const newUserList = userList.includes(currentUserId)
-            ? userList.filter((id) => id !== currentUserId)
-            : [...userList, currentUserId];
-
-          const newReactions = { ...reactions, [emoji]: newUserList };
-          if (newUserList.length === 0) {
-            delete newReactions[emoji];
-          }
-
-          transaction.update(threadRef, { reactions: newReactions });
+          transaction.update(threadRef, {
+            reactions: toggleReactionInMap(threadData.reactions, emoji, currentUserId)
+          });
         } else {
           const replies = [...(threadData.reponses || [])];
           if (replyIndex >= 0 && replyIndex < replies.length) {
-            const reply = replies[replyIndex];
-            const reactions = reply.reactions || {};
-            const userList = reactions[emoji] || [];
-            const newUserList = userList.includes(currentUserId)
-              ? userList.filter((id) => id !== currentUserId)
-              : [...userList, currentUserId];
-
-            const newReactions = { ...reactions, [emoji]: newUserList };
-            if (newUserList.length === 0) {
-              delete newReactions[emoji];
-            }
-
-            replies[replyIndex] = { ...reply, reactions: newReactions };
+            replies[replyIndex] = {
+              ...replies[replyIndex],
+              reactions: toggleReactionInMap(replies[replyIndex].reactions, emoji, currentUserId)
+            };
             transaction.update(threadRef, { reponses: replies });
           }
         }
@@ -465,9 +437,9 @@ export function useThreadData({
   // Suppression du sujet complet
   const handleDeleteThread = async () => {
     const isOk = await confirm({
-      title: (t && t('common.delete')) || "Supprimer",
-      message: (t && t('forum.deleteThreadConfirm')) || "Êtes-vous sûr de vouloir supprimer définitivement ce sujet ?",
-      confirmVariant: "danger"
+      title: tr('common.delete'),
+      message: tr('forum.deleteThreadConfirm'),
+      confirmVariant: 'danger'
     });
     if (!isOk) return;
 
@@ -480,7 +452,7 @@ export function useThreadData({
   // Citation d'un message dans la réponse
   const handleReplyToMessage = useCallback((reply) => {
     if (!reply) return;
-    const authorName = reply.auteurNom || 'Membre';
+    const authorName = reply.auteurNom || tr('commsUi.roleMember');
     const cleanText = (reply.message || '').replace(/<[^>]*>?/gm, '').trim();
     const snippet = cleanText.length > 90 ? `${cleanText.slice(0, 90)}...` : cleanText;
     setReplyingTo({
@@ -488,7 +460,7 @@ export function useThreadData({
       snippet,
       replyId: reply.id || null
     });
-  }, []);
+  }, [tr]);
 
   const cancelReply = useCallback(() => {
     setReplyingTo(null);
@@ -500,7 +472,7 @@ export function useThreadData({
     if (!currentThreadId || !question?.trim()) return false;
     const validOpts = (options || []).filter((o) => o.trim() !== '');
     if (validOpts.length < 2) {
-      alert("Veuillez saisir au moins 2 choix de réponse.");
+      notify(tr('commsUi.pollMinOptionsErr'), 'warning');
       return false;
     }
 
@@ -523,16 +495,16 @@ export function useThreadData({
       });
 
       setIsAddPollOpen(false);
-      alert("Sondage ajouté avec succès !");
+      notify(tr('commsUi.pollCreatedSuccess'), 'success');
       return true;
     } catch (err) {
       console.error("useThreadData - Erreur ajout sondage:", err);
-      alert("Erreur lors de la création du sondage.");
+      notify(tr('commsUi.pollCreateErr'), 'error');
       return false;
     } finally {
       setSavingNewPoll(false);
     }
-  }, [currentThreadId]);
+  }, [currentThreadId, notify, tr]);
 
   const getCategoryLabel = useCallback((cat) => {
     return (t && t(`forum.${cat}`)) || cat || '';

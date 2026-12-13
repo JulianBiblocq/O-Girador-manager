@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import CordelCard from '../CordelCard';
 import { useTranslation } from '../LanguageContext';
 import {
+  CULTURE_TABLE_THEME_FILTERS,
   matchesCultureTheme,
   getThemeBadgeLabel,
   extractCustomCultureThemes
@@ -46,65 +47,20 @@ export default function CultureFichesTable({
           {t('pedagogy.progress.tous')}{fiches.length})
         </button>
 
-        <button
-          type="button"
-          onClick={() => setSelectedTheme('orixas')}
-          className={`px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] border transition-all cursor-pointer ${
-            selectedTheme === 'orixas'
-              ? 'bg-[var(--color-cordel-ocre,#c05621)] text-white border-amber-950 shadow-2xs font-extrabold'
-              : 'bg-cordel-bg text-encre-noire/75 border-encre-noire/30 hover:border-encre-noire'
-          }`}
-        >{t('documents.catOrixasSpiritualite')}</button>
-
-        <button
-          type="button"
-          onClick={() => setSelectedTheme('musique')}
-          className={`px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] border transition-all cursor-pointer ${
-            selectedTheme === 'musique'
-              ? 'bg-[var(--color-cordel-vert,#2d6a4f)] text-white border-emerald-950 shadow-2xs font-extrabold'
-              : 'bg-cordel-bg text-encre-noire/75 border-encre-noire/30 hover:border-encre-noire'
-          }`}
-        >{t('documents.catMusiqueNacoes')}</button>
-
-        <button
-          type="button"
-          onClick={() => setSelectedTheme('histoire')}
-          className={`px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] border transition-all cursor-pointer ${
-            selectedTheme === 'histoire'
-              ? 'bg-amber-400 text-encre-noire border-amber-900 shadow-2xs font-extrabold'
-              : 'bg-cordel-bg text-encre-noire/75 border-encre-noire/30 hover:border-encre-noire'
-          }`}
-        >{t('documents.catHistoireCortege')}</button>
-
-        <button
-          type="button"
-          onClick={() => setSelectedTheme('cuisine')}
-          className={`px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] border transition-all cursor-pointer ${
-            selectedTheme === 'cuisine'
-              ? 'bg-[#8b2a1a] text-white border-[#591b10] shadow-2xs font-extrabold'
-              : 'bg-cordel-bg text-encre-noire/75 border-encre-noire/30 hover:border-encre-noire'
-          }`}
-        >{t('documents.catCuisineRecettes')}</button>
-
-        <button
-          type="button"
-          onClick={() => setSelectedTheme('territoire')}
-          className={`px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] border transition-all cursor-pointer ${
-            selectedTheme === 'territoire'
-              ? 'bg-stone-700 text-white border-stone-900 shadow-2xs font-extrabold'
-              : 'bg-cordel-bg text-encre-noire/75 border-encre-noire/30 hover:border-encre-noire'
-          }`}
-        >{t('documents.catTerritoire')}</button>
-
-        <button
-          type="button"
-          onClick={() => setSelectedTheme('cour_royale')}
-          className={`px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] border transition-all cursor-pointer ${
-            selectedTheme === 'cour_royale'
-              ? 'bg-amber-800 text-white border-amber-950 shadow-2xs font-extrabold'
-              : 'bg-cordel-bg text-encre-noire/75 border-encre-noire/30 hover:border-encre-noire'
-          }`}
-        >{t('documents.catCourRoyale')}</button>
+        {CULTURE_TABLE_THEME_FILTERS.map((filterItem) => (
+          <button
+            key={filterItem.id}
+            type="button"
+            onClick={() => setSelectedTheme(filterItem.id)}
+            className={`px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] border transition-all cursor-pointer ${
+              selectedTheme === filterItem.id
+                ? `${filterItem.activeClass} shadow-2xs font-extrabold`
+                : 'bg-cordel-bg text-encre-noire/75 border-encre-noire/30 hover:border-encre-noire'
+            }`}
+          >
+            {t(filterItem.labelKey)}
+          </button>
+        ))}
 
         {/* Thèmes dynamiques découverts dans les fiches */}
         {customThemes.map((th) => (

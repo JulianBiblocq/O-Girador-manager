@@ -139,7 +139,7 @@ export default function ExpenseClaimModal({
             </div>
 
             {formError && (
-              <div className="bg-[var(--color-cordel-rouge)]/15 border-l-4 border-[var(--color-cordel-rouge)] text-[var(--color-cordel-rouge)] p-3 rounded text-xs font-bold animate-fadeIn break-words max-w-full overflow-hidden">
+              <div className="bg-[var(--finance-negative-bg)] border-l-4 border-[var(--finance-negative-border)] text-[var(--finance-negative-text)] p-3 rounded text-xs font-bold animate-fadeIn break-words max-w-full overflow-hidden">
                 ⚠️ {formError}
               </div>
             )}
@@ -208,7 +208,7 @@ export default function ExpenseClaimModal({
                 className="text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded file:border file:border-cordel-master-dark/30 file:text-[10px] file:font-black file:uppercase file:bg-cordel-wood file:text-cordel-bg-light hover:file:opacity-90 cursor-pointer"
               />
               {receiptFile && (
-                <span className="text-[10px] text-[var(--color-cordel-vert)] font-bold mt-0.5">
+                <span className="text-[10px] text-[var(--finance-positive-text)] font-bold mt-0.5">
                   📎 {receiptFile.name} ({(receiptFile.size / 1024).toFixed(0)} Ko)
                 </span>
               )}

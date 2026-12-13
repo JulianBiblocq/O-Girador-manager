@@ -71,11 +71,11 @@ export default function VocabSection({
   // Supprime une équivalence culturelle
   const handleDelete = async (id, term) => {
     const ok = await confirm({
-      title: "Supprimer l'équivalence ?",
-      message: `Voulez-vous supprimer l'équivalence pour "${term}" ?`,
-      confirmLabel: "Supprimer",
-      cancelLabel: "Annuler",
-      variant: "danger"
+      title: t('studioVaralUi.deleteEquivalenceTitle'),
+      message: t('studioVaralUi.deleteEquivalenceMessage', { term }),
+      confirmLabel: t('common.delete'),
+      cancelLabel: t('common.cancel'),
+      variant: 'danger'
     });
     if (ok) {
       const updated = equivalences.filter((eq) => eq.id !== id);

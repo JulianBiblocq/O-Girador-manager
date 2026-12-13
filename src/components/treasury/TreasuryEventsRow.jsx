@@ -69,7 +69,7 @@ export default function TreasuryEventsRow({
 
         <div className="col-span-3 text-left">
           <div className="font-bold text-stone-900 dark:text-stone-100 truncate" title={evt.titre}>{evt.titre}</div>
-          <span className="text-[9px] font-bold uppercase text-[var(--color-cordel-vert)] dark:text-emerald-400">{evt.type}</span>
+          <span className="text-[9px] font-bold uppercase text-[var(--finance-positive-text)]">{evt.type}</span>
         </div>
 
         <div className="col-span-2 text-left truncate text-stone-600 dark:text-stone-400" title={evt.lieu}>
@@ -85,10 +85,10 @@ export default function TreasuryEventsRow({
               value={editRecette}
               onChange={(e) => setEditRecette(e.target.value)}
               disabled={isSaving}
-              className="w-16 text-right text-xs p-1 border border-[var(--color-cordel-vert)] rounded outline-none"
+              className="w-16 text-right text-xs p-1 border border-[var(--finance-positive-border)] rounded outline-none"
             />
           ) : (
-            <div className="font-bold text-[var(--color-cordel-vert)] dark:text-emerald-400">{fmtMoney(totalRecettes)}</div>
+            <div className="font-bold text-[var(--finance-positive-text)]">{fmtMoney(totalRecettes)}</div>
           )}
           <span className="text-[9px] text-stone-500 block truncate" title={documentStatusLabel}>{sourceLabel}</span>
         </div>
@@ -105,11 +105,11 @@ export default function TreasuryEventsRow({
                 onChange={(e) => setEditDepense(e.target.value)}
                 disabled={isSaving}
                 title={t('treasury.eventsExtraExpensesTitle')}
-                className="w-16 text-right text-xs p-1 border border-[var(--theme-primary)] rounded outline-none"
+                className="w-16 text-right text-xs p-1 border border-[var(--finance-negative-border)] rounded outline-none"
               />
             </div>
           ) : (
-            <div className="font-bold text-[var(--theme-primary)] dark:text-rose-400">{fmtMoney(totalDepenses)}</div>
+            <div className="font-bold text-[var(--finance-negative-text)]">{fmtMoney(totalDepenses)}</div>
           )}
           <span className="text-[9px] text-stone-500 block truncate" title={depenseTooltip}>
             🚗 {fmtMoney(covoiturageAmount, { decimals: 0 })} | 📝 {fmtMoney(displayedExtra, { decimals: 0 })}
@@ -119,7 +119,7 @@ export default function TreasuryEventsRow({
         <div className="col-span-1 flex flex-col items-center justify-center gap-1 font-extrabold">
           {!isEditing ? (
             <>
-              <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] border ${soldeNet >= 0 ? 'bg-[var(--color-cordel-vert)]/15 border-[var(--color-cordel-vert)] text-[var(--color-cordel-vert)]' : 'bg-[var(--theme-primary)]/15 border-[var(--theme-primary)] text-[var(--theme-primary)]'}`}>
+              <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] border ${soldeNet >= 0 ? 'bg-[var(--finance-positive-badge-bg)] border-[var(--finance-positive-border)] text-[var(--finance-positive-text)]' : 'bg-[var(--finance-negative-badge-bg)] border-[var(--finance-negative-border)] text-[var(--finance-negative-text)]'}`}>
                 {fmtMoney(soldeNet, { signed: true, decimals: 0 })}
               </span>
               <button type="button" onClick={openEditMode} className="text-[9px] text-stone-500 hover:text-stone-800 underline cursor-pointer">
@@ -128,7 +128,7 @@ export default function TreasuryEventsRow({
             </>
           ) : (
             <>
-              <button type="button" onClick={handleSave} disabled={busy} className="text-[9px] bg-[var(--color-cordel-vert)] text-white px-2 py-0.5 rounded hover:brightness-110 disabled:opacity-50">
+              <button type="button" onClick={handleSave} disabled={busy} className="text-[9px] bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border border-[var(--finance-positive-border)] px-2 py-0.5 rounded hover:brightness-95 disabled:opacity-50">
                 {busy ? '...' : 'OK'}
               </button>
               <button type="button" onClick={() => setIsEditing(false)} disabled={isSaving} className="text-[9px] text-stone-500 hover:text-stone-800 underline cursor-pointer">

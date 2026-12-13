@@ -11,10 +11,12 @@ import { computePublicAnonymousShifts, validatePublicVolunteerSubmission } from 
 import PublicVolunteerStatusScreen from './PublicVolunteerStatusScreen';
 import PublicVolunteerShiftsSelector from './PublicVolunteerShiftsSelector';
 import PublicVolunteerFormFields from './PublicVolunteerFormFields';
+import PublicLanguageSwitcher from '../PublicLanguageSwitcher';
 
 function PublicVolunteerCallContent({ event, loadingEvent, effectiveGroupId, user, navigateToRoute }) {
   const { publicTheme } = usePublicThemeContext();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const dateLocale = String(locale || 'fr').toLowerCase().startsWith('pt') ? 'pt-BR' : 'fr-FR';
   const [selectedShiftIds, setSelectedShiftIds] = useState([]);
   const [honeypot, setHoneypot] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -28,24 +30,38 @@ function PublicVolunteerCallContent({ event, loadingEvent, effectiveGroupId, use
   const cfg = useMemo(() => normalizePublicVolunteerConfig(event?.publicVolunteerConfig, t('agenda.volunteerPublicWelcomeDefault')), [event, t]);
 
   const handleBackToVitrine = () => {
-    const host = typeof window !== 'undefined' ? window.location.hostname : '', isLocal = host === 'localhost' || host === '127.0.0.1';
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    const isLocal = host === 'localhost' || host === '127.0.0.1';
     if (isDemoMode()) { window.location.href = '/demo?app=mostrador'; return; }
     if (isCustomDomainHost(host)) { window.location.href = '/'; return; }
     window.location.href = isLocal ? `/?app=mostrador${effectiveGroupId ? `&groupe=${encodeURIComponent(effectiveGroupId)}` : ''}` : `/${encodeURIComponent(effectiveGroupId || '')}`;
   };
 
   const handleOpenMemberSpace = () => {
-    const host = typeof window !== 'undefined' ? window.location.hostname : '', isLocal = host === 'localhost' || host === '127.0.0.1';
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    const isLocal = host === 'localhost' || host === '127.0.0.1';
     if (isLocal && user && navigateToRoute) { navigateToRoute('/app'); return; }
     window.location.href = buildOrganizadorMemberUrl(effectiveGroupId, { isLocal, isDemo: isDemoMode(), eventId: event?.id || '' });
   };
 
-  if (loadingEvent) return <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--public-bg,#F4ECD8)] text-[var(--public-primary,#8B2A1A)] font-bold text-xs uppercase tracking-widest">⏳ {t('agenda.volunteerPublicLoading') || "Chargement de l'appel à bénévoles..."}</div>;
-  if (!event || !cfg.enabled) return <PublicVolunteerStatusScreen mode="closed" eventTitle={event?.titre || ''} onBackToVitrine={handleBackToVitrine} />;
-  if (submittedSummary) return <PublicVolunteerStatusScreen mode="confirmed" event={event} eventTitle={event.titre} summary={submittedSummary} onBackToVitrine={handleBackToVitrine} />;
+  if (loadingEvent) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--public-bg,#F4ECD8)] text-[var(--public-primary,#8B2A1A)] font-bold text-xs uppercase tracking-widest">
+        ⏳ {t('agenda.volunteerPublicLoading')}
+      </div>
+    );
+  }
+  if (!event || !cfg.enabled) {
+    return <PublicVolunteerStatusScreen mode="closed" eventTitle={event?.titre || ''} onBackToVitrine={handleBackToVitrine} />;
+  }
+  if (submittedSummary) {
+    return <PublicVolunteerStatusScreen mode="confirmed" event={event} eventTitle={event.titre} summary={submittedSummary} onBackToVitrine={handleBackToVitrine} />;
+  }
 
   const eventDateJour = /^\d{4}-\d{2}-\d{2}/.test(String(event.date || '')) ? String(event.date).slice(0, 10) : '';
-  const formattedDate = event.date && !isNaN(new Date(event.date).getTime()) ? new Date(event.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : (event.date || '');
+  const formattedDate = event.date && !isNaN(new Date(event.date).getTime())
+    ? new Date(event.date).toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+    : (event.date || '');
   const validation = validatePublicVolunteerSubmission({ ...form, requestedShiftIds: selectedShiftIds }, { honeypot });
 
   const handleSubmit = async (e) => {
@@ -61,8 +77,11 @@ function PublicVolunteerCallContent({ event, loadingEvent, effectiveGroupId, use
       const selectedShifts = selectedShiftIds.map((id) => anonymousShifts.find((s) => s.id === id)).filter(Boolean);
       const shiftLabels = selectedShifts.map((s) => s.nomTache);
       setSubmittedSummary({ prenom: payload.prenom, nom: payload.nom, isFlexible: payload.isFlexible, disponibilitesNote: payload.disponibilitesNote, shiftLabels, selectedShifts });
-    } catch (err) { console.error('Erreur envoi proposition bénévole :', err); }
-    finally { setSubmitting(false); }
+    } catch (err) {
+      console.error('Erreur envoi proposition bénévole :', err);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const logoSrc = publicTheme?.logoUrl || '';
@@ -72,9 +91,12 @@ function PublicVolunteerCallContent({ event, loadingEvent, effectiveGroupId, use
   return (
     <div className="min-h-screen w-full bg-[var(--public-bg,#F4ECD8)] text-[var(--public-text,#181716)] py-6 sm:py-10 px-4">
       <div className="max-w-3xl mx-auto flex flex-col gap-5 text-left">
-        <button type="button" onClick={handleOpenMemberSpace} className="w-full px-4 py-2.5 rounded-xl bg-white/85 border border-stone-300 text-xs font-bold text-stone-700 hover:bg-white transition-colors text-center cursor-pointer shadow-2xs">
-          🔑 {t('agenda.volunteerPublicAlreadyMemberBanner') || "Déjà membre de l'association ? Inscris-toi directement en 1 clic depuis ton espace membre →"}
-        </button>
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" onClick={handleOpenMemberSpace} className="flex-1 px-4 py-2.5 rounded-xl bg-white/85 border border-stone-300 text-xs font-bold text-stone-700 hover:bg-white transition-colors text-center cursor-pointer shadow-2xs">
+            🔑 {t('agenda.volunteerPublicAlreadyMemberBanner')}
+          </button>
+          <PublicLanguageSwitcher />
+        </div>
 
         <header className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
           {coverImg && <img src={coverImg} alt={event.titre} className="w-full h-44 sm:h-56 object-cover bg-stone-100" />}

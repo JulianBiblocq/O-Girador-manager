@@ -410,14 +410,14 @@ export default function TreasuryOperations({
                         <span className="text-[9px] text-neutral-400 italic" title={t('treasury.noReceipt')}>{t('treasury.noReceipt')}</span>
                       )}
                     </div>
-                    <div className={`col-span-2 lg:col-span-1 text-right font-black ${tx.type === 'recette' ? 'text-[var(--color-cordel-vert)]' : 'text-[var(--color-cordel-rouge)]'}`}>
+                    <div className={`col-span-2 lg:col-span-1 text-right font-black ${tx.type === 'recette' ? 'text-[var(--finance-positive-text)]' : 'text-[var(--finance-negative-text)]'}`}>
                       {tx.type === 'recette' ? '+' : '-'}{fmtMoney(tx.montant)}
                     </div>
                     <div className="col-span-1 text-center">
                       <button
                         type="button"
                         onClick={() => onDelete(tx.id)}
-                        className="text-[var(--color-cordel-rouge)] hover:opacity-80 font-bold hover:underline select-none text-[10px] cursor-pointer"
+                        className="text-[var(--finance-negative-text)] hover:opacity-80 font-bold hover:underline select-none text-[10px] cursor-pointer"
                         title={t('common.delete')}
                       >
                         ❌

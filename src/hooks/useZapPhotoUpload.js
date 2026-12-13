@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { uploadChatAttachment, formatAttachmentUploadError, getFirebaseErrorCode } from '../utils/attachmentUploadUtils';
+import { translateStandalone } from '../utils/standaloneI18n';
 
 // Durée d'affichage du bandeau d'erreur avant disparition automatique (ms)
 const ERROR_DISPLAY_MS = 8000;
@@ -14,10 +15,10 @@ const toReadableError = (err, t) => {
   }
   if (code.includes('retry-limit') || code.includes('canceled') || err?.message === 'Failed to fetch') {
     return typeof t === 'function'
-      ? t('forumExtra.errUploadNetwork', "Connexion instable : le fichier n'a pas pu être envoyé. Veuillez réessayer.")
-      : "Connexion instable : la photo n'a pas pu être envoyée. Réessayez.";
+      ? t('forumExtra.errUploadNetwork')
+      : translateStandalone('forumExtra.errUploadNetwork');
   }
-  return err?.message || "La photo n'a pas pu être envoyée.";
+  return err?.message || (typeof t === 'function' ? t('commsUi.errPhotoUploadFailed') : translateStandalone('commsUi.errPhotoUploadFailed'));
 };
 
 /**

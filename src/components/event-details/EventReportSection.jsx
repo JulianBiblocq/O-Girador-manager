@@ -140,6 +140,7 @@ export default function EventReportSection({ event, user, profileData, associati
   }, [event?.compteRenduValidationTags]);
 
   const handlePublishDefinitive = async (pointsToPublish = localPoints, approvalsToPublish = approvals, isAutomatic = false) => {
+    recognitionRef.current?.stop();
     setIsSaving(true);
     try {
       await publishReportDefinitive({
@@ -204,9 +205,8 @@ export default function EventReportSection({ event, user, profileData, associati
     });
   };
 
-  const handleToggleCustomUser = (userId) => {
+  const handleToggleCustomUser = (userId) =>
     setSelectedCustomUserIds((prev) => (prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]));
-  };
 
   const handleSelectAllCustomUsers = () => setSelectedCustomUserIds(presents.map((p) => p.userId));
   const handleDeselectAllCustomUsers = () => setSelectedCustomUserIds([]);
@@ -335,7 +335,7 @@ export default function EventReportSection({ event, user, profileData, associati
     recognitionRef.current?.stop();
 
     const { supported, recognition } = startSpeechRecognitionSession({
-      lang: locale === 'pt' ? 'pt-BR' : 'fr-FR',
+      lang: locale?.startsWith('pt') ? 'pt-BR' : 'fr-FR',
       onStart: () => setActiveMicPointId(pointId),
       onError: (e) => {
         console.error('Speech recognition error:', e);
@@ -345,14 +345,12 @@ export default function EventReportSection({ event, user, profileData, associati
       onEnd: () => setActiveMicPointId(null),
       onFinalTranscript: (finalTranscript) => {
         const result = appendSpeechToPoint(pointId, finalTranscript);
-        if (result) {
-          patchReportEvent({ pointsOrdreDuJour: result.updatedPoints, compteRenduUpdatedAt: new Date().toISOString() })
-            .then(() => markSavedIfCurrent(result.version))
-            .catch((err) => console.error('Speech autosave error:', err));
-        }
+        if (!result) return;
+        patchReportEvent({ pointsOrdreDuJour: result.updatedPoints, compteRenduUpdatedAt: new Date().toISOString() })
+          .then(() => markSavedIfCurrent(result.version))
+          .catch((err) => console.error('Speech autosave error:', err));
       }
     });
-
     if (!supported) {
       showNotice(t('eventReportUi.speechUnsupported'), 'error');
       return;
@@ -361,6 +359,7 @@ export default function EventReportSection({ event, user, profileData, associati
   };
 
   const handleSaveDraft = async () => {
+    recognitionRef.current?.stop();
     setIsSaving(true);
     const saveVersion = getCurrentEditVersion();
     const pointsToSave = latestPointsRef.current;

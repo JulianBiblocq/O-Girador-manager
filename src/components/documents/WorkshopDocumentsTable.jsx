@@ -17,7 +17,8 @@ export default function WorkshopDocumentsTable({
   onSelectDoc,
   onToggleViewMode
 }) {
-  const { t: _t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const intlLocale = locale?.startsWith('pt') ? 'pt-BR' : 'fr-FR';
   const [filterCategory, setFilterCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -48,7 +49,7 @@ export default function WorkshopDocumentsTable({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Rechercher une fiche ou patron..."
+            placeholder={t('studioVaralUi.workshopSearchPlaceholder')}
             className="theme-input text-xs font-semibold py-1 px-2.5 w-full sm:w-56 bg-cordel-bg-light"
           />
 
@@ -59,7 +60,7 @@ export default function WorkshopDocumentsTable({
               onChange={(e) => setFilterCategory(e.target.value)}
               className="theme-input text-xs font-bold py-1 px-2 bg-cordel-bg-light cursor-pointer"
             >
-              <option value="all">Toutes les thématiques</option>
+              <option value="all">{t('studioVaralUi.workshopAllThemes')}</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nom}
@@ -75,9 +76,9 @@ export default function WorkshopDocumentsTable({
               type="button"
               onClick={onToggleViewMode}
               className="px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded border border-cordel-master-dark/30 bg-cordel-bg hover:bg-white text-encre-noire cursor-pointer transition-all shadow-2xs"
-              title="Basculer vers l'affichage visuel des cordes"
+              title={t('studioVaralUi.workshopSwitchVaralTitle')}
             >
-              🪢 Vue Varal
+              🪢 {t('lutherie.btnVaralView')}
             </button>
           )}
 
@@ -88,7 +89,7 @@ export default function WorkshopDocumentsTable({
               onClick={onOpenAdd}
               className="text-[10px] px-3 py-1 font-black uppercase tracking-wider"
             >
-              ➕ Nouvelle fiche / patron
+              ➕ {t('studioVaralUi.workshopNewSheetBtn')}
             </CordelButton>
           )}
         </div>
@@ -97,23 +98,23 @@ export default function WorkshopDocumentsTable({
       {/* Tableau des fiches d'atelier */}
       {filteredDocs.length === 0 ? (
         <div className="text-center py-10 text-xs font-bold text-cordel-master-dark/60 border border-dashed border-cordel-master-dark/15 rounded bg-cordel-bg/30">
-          Aucun livret technique ou fiche d'atelier trouvé.
+          {t('studioVaralUi.workshopEmptyTable')}
         </div>
       ) : (
         <div className="w-full overflow-x-auto">
           <table className="min-w-full divide-y divide-cordel-master-dark/15 text-xs">
             <thead>
               <tr className="bg-cordel-master-dark/5 text-[9px] font-black uppercase tracking-wider text-cordel-master-dark text-left">
-                <th className="px-3 py-2">Titre de la fiche / patron</th>
-                <th className="px-3 py-2">Thématique & Tampon</th>
-                <th className="px-3 py-2">Dernière modification</th>
-                <th className="px-3 py-2 text-right">Actions</th>
+                <th className="px-3 py-2">{t('studioVaralUi.workshopColTitle')}</th>
+                <th className="px-3 py-2">{t('studioVaralUi.workshopColTheme')}</th>
+                <th className="px-3 py-2">{t('studioVaralUi.workshopColUpdated')}</th>
+                <th className="px-3 py-2 text-right">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-cordel-master-dark/10 font-semibold">
               {filteredDocs.map((docItem) => {
                 const dateStr = docItem.dateModification || docItem.updatedAt || docItem.dateAjout || docItem.createdAt;
-                const formattedDate = dateStr ? new Date(dateStr).toLocaleDateString('fr-FR') : "—";
+                const formattedDate = dateStr ? new Date(dateStr).toLocaleDateString(intlLocale) : '—';
                 const isVirtual = docItem.isVirtualWorkshopDoc === true;
 
                 return (
@@ -153,7 +154,7 @@ export default function WorkshopDocumentsTable({
                         onClick={() => onSelectDoc(docItem)}
                         className="px-2 py-0.5 text-[9px] font-black uppercase rounded bg-cordel-bg border border-encre-noire shadow-2xs hover:bg-white cursor-pointer"
                       >
-                        Consulter
+                        {t('lutherie.btnConsult')}
                       </button>
                       {canWrite && !isVirtual && (
                         <>
@@ -162,7 +163,7 @@ export default function WorkshopDocumentsTable({
                             onClick={() => onEditDoc(docItem)}
                             className="px-2 py-0.5 text-[9px] font-black uppercase rounded bg-amber-100 border border-amber-900 shadow-2xs hover:bg-amber-200 cursor-pointer"
                           >
-                            Éditer
+                            {t('common.edit')}
                           </button>
                           <button
                             type="button"

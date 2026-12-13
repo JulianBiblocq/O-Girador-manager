@@ -11,9 +11,11 @@ import { uploadForumAttachment, formatAttachmentUploadError } from '../utils/att
 import { useTranslation } from './LanguageContext';
 import VoiceDictationButton from './common/VoiceDictationButton';
 import { useConfirm } from '../context/ConfirmContext';
+import { useAgendaToast } from '../hooks/useAgendaToast';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
 
-export default function RichTextEditor({ 
-  value = '', onChange, placeholder: _placeholder = 'Rédigez votre message...', groupId = '',
+export default function RichTextEditor({
+  value = '', onChange, placeholder: _placeholder = '', groupId = '',
   lienDepotForum = '',
   consignesDepotForum = '',
   disabled = false,
@@ -26,26 +28,27 @@ export default function RichTextEditor({
   allUsers = [],
   onAddPoll = null
 }) {
-  const { t } = useTranslation(); const { prompt } = useConfirm();
+  const { t } = useTranslation();
+  const { prompt } = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
   const [isMentionListOpen, setIsMentionListOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState(null); // { query, from, to }
   const [isUploadingPasteDrop, setIsUploadingPasteDrop] = useState(false);
+  const [voiceStopSignal, setVoiceStopSignal] = useState(0);
   const editorRef = useRef(null);
   const [, forceUpdate] = useState({});
 
   // Insertion d'un émoticône à l'emplacement du curseur dans l'éditeur
   const handleInsertEmoji = (emoji) => {
-    if (editor && emoji) {
-      editor.chain().focus().insertContent(emoji).run();
-    }
+    if (editor && emoji) editor.chain().focus().insertContent(emoji).run();
   };
 
   // Insertion d'une mention de membre (@Prénom Nom)
   const handleSelectMentionUser = (targetUser) => {
     if (!editor || !targetUser) return;
-    const fullName = `${targetUser.prenom || ''} ${targetUser.nom || ''}`.trim() || targetUser.email || 'Membre';
+    const fullName = `${targetUser.prenom || ''} ${targetUser.nom || ''}`.trim() || targetUser.email || t('commsUi.roleMember');
     const mentionText = `@${fullName} `;
 
     if (mentionQuery && mentionQuery.from !== undefined) {
@@ -64,6 +67,30 @@ export default function RichTextEditor({
     }
     setMentionQuery(null);
     setIsMentionListOpen(false);
+  };
+
+  const uploadDroppedOrPastedFile = (file, logContext) => {
+    setIsUploadingPasteDrop(true);
+    uploadForumAttachment({ file, groupId })
+      .then((res) => {
+        if (!editorRef.current || !res?.url) return;
+        if (res.isImage) {
+          editorRef.current.chain().focus().setImage({ src: res.url, alt: res.fileName }).run();
+        } else {
+          editorRef.current
+            .chain()
+            .focus()
+            .insertContent(`<p><a href="${res.url}" target="_blank" rel="noopener noreferrer">📎 ${res.fileName}</a></p>`)
+            .run();
+        }
+      })
+      .catch((err) => {
+        console.error(logContext, err);
+        showToast(formatAttachmentUploadError(err, t), 'error');
+      })
+      .finally(() => {
+        setIsUploadingPasteDrop(false);
+      });
   };
 
   const editor = useEditor({
@@ -96,72 +123,20 @@ export default function RichTextEditor({
     ],
     editorProps: {
       // Interception du collage pour téléverser sur Firebase Storage au lieu d'injecter du base64 géant
-      handlePaste: (view, event) => {
-        const items = Array.from(event.clipboardData?.items || []);
-        const fileItems = items.filter(item => item.kind === 'file');
-        if (fileItems.length === 0) return false;
-
-        const file = fileItems[0].getAsFile();
+      handlePaste: (_view, event) => {
+        const fileItems = Array.from(event.clipboardData?.items || []).filter((item) => item.kind === 'file');
+        const file = fileItems[0]?.getAsFile();
         if (!file) return false;
-
         event.preventDefault();
-        setIsUploadingPasteDrop(true);
-
-        uploadForumAttachment({ file, groupId: groupId })
-          .then((res) => {
-            if (editorRef.current && res?.url) {
-              if (res.isImage) {
-                editorRef.current.chain().focus().setImage({ src: res.url, alt: res.fileName }).run();
-              } else {
-                editorRef.current
-                  .chain()
-                  .focus()
-                  .insertContent(`<p><a href="${res.url}" target="_blank" rel="noopener noreferrer">📎 ${res.fileName}</a></p>`)
-                  .run();
-              }
-            }
-          })
-          .catch((err) => {
-            console.error("Échec du téléversement au collage :", err);
-            alert(formatAttachmentUploadError(err, t));
-          })
-          .finally(() => {
-            setIsUploadingPasteDrop(false);
-          });
-
+        uploadDroppedOrPastedFile(file, 'Échec du téléversement au collage :');
         return true;
       },
       // Interception du glisser-déposer de fichiers
-      handleDrop: (view, event) => {
-        const files = Array.from(event.dataTransfer?.files || []);
-        if (files.length === 0) return false;
-
-        const file = files[0];
+      handleDrop: (_view, event) => {
+        const file = Array.from(event.dataTransfer?.files || [])[0];
+        if (!file) return false;
         event.preventDefault();
-        setIsUploadingPasteDrop(true);
-
-        uploadForumAttachment({ file, groupId: groupId })
-          .then((res) => {
-            if (editorRef.current && res?.url) {
-              if (res.isImage) {
-                editorRef.current.chain().focus().setImage({ src: res.url, alt: res.fileName }).run();
-              } else {
-                editorRef.current
-                  .chain()
-                  .focus()
-                  .insertContent(`<p><a href="${res.url}" target="_blank" rel="noopener noreferrer">📎 ${res.fileName}</a></p>`)
-                  .run();
-              }
-            }
-          })
-          .catch((err) => {
-            console.error("Échec du téléversement au glisser-déposer :", err);
-            alert(formatAttachmentUploadError(err, t));
-          })
-          .finally(() => {
-            setIsUploadingPasteDrop(false);
-          });
-
+        uploadDroppedOrPastedFile(file, 'Échec du téléversement au glisser-déposer :');
         return true;
       }
     },
@@ -203,34 +178,33 @@ export default function RichTextEditor({
   // Maintien de la référence mutable vers l'instance de l'éditeur
   editorRef.current = editor;
 
-  // Synchroniser value prop when changed externally (e.g. form resets)
+  // Synchroniser value prop when changed externally (e.g. form resets) et couper la dictée vocale
   useEffect(() => {
     if (editor && value !== editor.getHTML()) {
       if (value === '' || value === '<p></p>') {
         editor.commands.setContent('');
+        setVoiceStopSignal((n) => n + 1);
       } else {
         editor.commands.setContent(value);
       }
     }
   }, [value, editor]);
 
-  if (!editor) {
-    return null;
-  }
+  if (!editor) return null;
 
   // Gérer Link Button
   const handleSetLink = async () => {
     const previousUrl = editor.getAttributes('link').href;
     const url = await prompt({
-      title: 'Insérer un lien',
-      message: 'URL du lien :',
+      title: t('commsUi.editorInsertLinkTitle'),
+      message: t('commsUi.editorLinkUrlPrompt'),
       defaultValue: previousUrl || 'https://',
       inputType: 'url',
       placeholder: 'https://...',
-      confirmLabel: 'Appliquer',
-      cancelLabel: 'Annuler',
+      confirmLabel: t('commsUi.editorLinkApply'),
+      cancelLabel: t('common.cancel'),
       variant: 'vert',
-      badge: '🔗 Lien web'
+      badge: t('commsUi.editorLinkBadge')
     });
     if (url === null) return;
     if (url === '') {
@@ -253,7 +227,7 @@ export default function RichTextEditor({
               ? 'bg-cordel-wood text-white border-encre-noire'
               : 'bg-white text-encre-noire border-encre-noire/20 hover:bg-neutral-100'
           }`}
-          title="Gras"
+          title={t('commsUi.editorBold')}
         >
           <b>B</b>
         </button>
@@ -267,7 +241,7 @@ export default function RichTextEditor({
               ? 'bg-cordel-wood text-white border-encre-noire'
               : 'bg-white text-encre-noire border-encre-noire/20 hover:bg-neutral-100'
           }`}
-          title="Italique"
+          title={t('commsUi.editorItalic')}
         >
           <i>I</i>
         </button>
@@ -283,7 +257,7 @@ export default function RichTextEditor({
               ? 'bg-cordel-wood text-white border-encre-noire'
               : 'bg-white text-encre-noire border-encre-noire/20 hover:bg-neutral-100'
           }`}
-          title="Lien hypertexte"
+          title={t('commsUi.editorHyperlink')}
         >
           🔗
         </button>
@@ -301,9 +275,9 @@ export default function RichTextEditor({
                   ? 'bg-cordel-wood text-white border-encre-noire'
                   : 'bg-white text-encre-noire border-encre-noire/20 hover:bg-neutral-100'
               }`}
-              title="Liste à puces"
+              title={t('commsUi.editorBulletList')}
             >
-              • List
+              {t('commsUi.editorBulletListShort')}
             </button>
 
             {/* Ordered List */}
@@ -315,9 +289,9 @@ export default function RichTextEditor({
                   ? 'bg-cordel-wood text-white border-encre-noire'
                   : 'bg-white text-encre-noire border-encre-noire/20 hover:bg-neutral-100'
               }`}
-              title="Liste numérotée"
+              title={t('commsUi.editorOrderedList')}
             >
-              1. List
+              {t('commsUi.editorOrderedListShort')}
             </button>
           </>
         )}
@@ -335,7 +309,7 @@ export default function RichTextEditor({
                   ? 'bg-cordel-wood text-white border-encre-noire'
                   : 'bg-white text-encre-noire border-encre-noire/20 hover:bg-neutral-100'
               }`}
-              title="Aligner à gauche"
+              title={t('commsUi.editorAlignLeft')}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="21" x2="3" y1="6" y2="6"/><line x1="15" x2="3" y1="12" y2="12"/><line x1="17" x2="3" y1="18" y2="18"/></svg>
             </button>
@@ -349,7 +323,7 @@ export default function RichTextEditor({
                   ? 'bg-cordel-wood text-white border-encre-noire'
                   : 'bg-white text-encre-noire border-encre-noire/20 hover:bg-neutral-100'
               }`}
-              title="Centrer"
+              title={t('commsUi.editorAlignCenter')}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="21" x2="3" y1="6" y2="6"/><line x1="17" x2="7" y1="12" y2="12"/><line x1="19" x2="5" y1="18" y2="18"/></svg>
             </button>
@@ -363,7 +337,7 @@ export default function RichTextEditor({
                   ? 'bg-cordel-wood text-white border-encre-noire'
                   : 'bg-white text-encre-noire border-encre-noire/20 hover:bg-neutral-100'
               }`}
-              title="Aligner à droite"
+              title={t('commsUi.editorAlignRight')}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="21" x2="3" y1="6" y2="6"/><line x1="21" x2="9" y1="12" y2="12"/><line x1="21" x2="7" y1="18" y2="18"/></svg>
             </button>
@@ -379,9 +353,9 @@ export default function RichTextEditor({
                 type="button"
                 onClick={() => setIsImageModalOpen(true)}
                 className="px-2.5 py-1 text-xs font-bold rounded border bg-amber-50 hover:bg-amber-100 border-amber-600/40 text-amber-900 transition-all cursor-pointer flex items-center gap-1 shadow-sm"
-                title="Joindre une photo ou un fichier (PDF, document, audio...)"
+                title={t('commsUi.editorAttachTooltip')}
               >
-                📎 <span className="hidden sm:inline text-[10px] font-black uppercase">Photo / Doc</span>
+                📎 <span className="hidden sm:inline text-[10px] font-black uppercase">{t('commsUi.editorPhotoDoc')}</span>
               </button>
             )}
 
@@ -390,9 +364,9 @@ export default function RichTextEditor({
                 type="button"
                 onClick={onAddPoll}
                 className="px-2.5 py-1 text-xs font-bold rounded border bg-blue-50 hover:bg-blue-100 border-blue-600/40 text-blue-900 transition-all cursor-pointer flex items-center gap-1 shadow-sm ml-1"
-                title="Ajouter un sondage"
+                title={t('commsUi.editorAddPollTooltip')}
               >
-                📊 <span className="hidden sm:inline text-[10px] font-black uppercase">Sondage</span>
+                📊 <span className="hidden sm:inline text-[10px] font-black uppercase">{t('commsUi.editorPollShort')}</span>
               </button>
             )}
           </>
@@ -410,10 +384,10 @@ export default function RichTextEditor({
                     ? 'bg-cordel-wood text-white border-encre-noire'
                     : 'bg-white hover:bg-neutral-100 border-encre-noire/20 text-encre-noire'
                 }`}
-                title="Insérer un émoticône"
+                title={t('commsUi.editorInsertEmojiTooltip')}
               >
                 <span>😀</span>
-                <span className="hidden sm:inline text-[10px] font-bold">Émojis</span>
+                <span className="hidden sm:inline text-[10px] font-bold">{t('commsUi.editorEmojisShort')}</span>
               </button>
 
               {isEmojiPickerOpen && (
@@ -442,10 +416,10 @@ export default function RichTextEditor({
                     ? 'bg-cordel-wood text-white border-encre-noire'
                     : 'bg-white hover:bg-neutral-100 border-encre-noire/20 text-encre-noire'
                 }`}
-                title="Mentionner un membre (@)"
+                title={t('commsUi.editorMentionTooltip')}
               >
                 <span className="font-black text-cordel-wood text-sm leading-none">@</span>
-                <span className="hidden sm:inline text-[10px] font-bold">Mentionner</span>
+                <span className="hidden sm:inline text-[10px] font-bold">{t('commsUi.editorMentionShort')}</span>
               </button>
 
               {isMentionListOpen && (
@@ -464,13 +438,15 @@ export default function RichTextEditor({
         <div className="h-4 w-[1px] bg-encre-noire/20 mx-1"></div>
         <VoiceDictationButton
           size="sm"
+          stopSignal={voiceStopSignal}
           onTranscript={(spokenText) => {
             if (editor && spokenText) {
-              editor.chain().focus().insertContent(` ${spokenText} `).run();
+              const needsSpace = editor.getText().trim().length > 0;
+              editor.chain().focus().insertContent(`${needsSpace ? ' ' : ''}${spokenText}`).run();
             }
           }}
           disabled={disabled}
-          title="Dicter à la voix (microphone)"
+          title={t('commsUi.editorDictateTooltip')}
         />
       </div>
 
@@ -490,7 +466,7 @@ export default function RichTextEditor({
       {showEmojis && (
         <div className="flex items-center px-2 py-0.5 bg-cordel-master-light/5 border-b border-dashed border-encre-noire/15 text-xs">
           <span className="text-[8px] font-black uppercase text-cordel-wood opacity-75 shrink-0 select-none mr-1.5">
-            Émojis :
+            {t('commsUi.editorEmojisPrefix')}
           </span>
           <EmojiQuickRow
             onSelectEmoji={handleInsertEmoji}
@@ -504,7 +480,13 @@ export default function RichTextEditor({
       {isUploadingPasteDrop && (
         <div className="flex items-center gap-2 px-3 py-1.5 bg-amber-50 border-b border-amber-300 text-amber-900 text-xs font-bold animate-pulse">
           <span className="inline-block animate-spin text-sm">⏳</span>
-          <span>Envoi et optimisation de la pièce jointe...</span>
+          <span>{t('commsUi.editorUploadingAttachment')}</span>
+        </div>
+      )}
+
+      {toast && (
+        <div className="px-2 pt-1">
+          <AgendaToastBanner toast={toast} onClose={clearToast} />
         </div>
       )}
 
@@ -527,9 +509,9 @@ export default function RichTextEditor({
         onInsertAttachment={({ url, type, name }) => {
           if (!editor || !url) return;
           if (type === 'image') {
-            editor.chain().focus().setImage({ src: url, alt: name || 'Photo forum' }).run();
+            editor.chain().focus().setImage({ src: url, alt: name || t('commsUi.editorDefaultPhotoAlt') }).run();
           } else {
-            const cleanName = name || 'Télécharger le document';
+            const cleanName = name || t('commsUi.editorDownloadDoc');
             editor
               .chain()
               .focus()

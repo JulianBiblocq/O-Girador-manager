@@ -1,17 +1,18 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { collection, query, where, onSnapshot, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import CordelButton from './CordelButton';
 import XiloAvatar from './XiloAvatar';
 import { useTerminologie } from '../hooks/useTerminologie';
 import { useTranslation } from './LanguageContext';
 import useConfirm from '../hooks/useConfirm';
 import useHardwareBack from '../hooks/useHardwareBack';
-import EmojiPickerPopover, { EmojiQuickRow } from './forum/EmojiPickerPopover';
 import GroupMembersModal from './forum/GroupMembersModal';
 import PrivateChatHeader from './forum/PrivateChatHeader';
 import PrivateChatModals from './forum/PrivateChatModals';
-import ChatComposerPlusMenu from './forum/ChatComposerPlusMenu';
+import PrivateChatComposer from './forum/PrivateChatComposer';
+import { useSpeechToText } from '../hooks/useSpeechToText';
+import { appendSpokenSegment } from '../utils/speechSilenceWatchdog';
+import { isBlockedByOnboardingSas } from '../utils/lot6PoleAccessUtils';
 import { useConversationMessages } from '../hooks/useConversationMessages';
 import { uploadChatAttachment, formatAttachmentUploadError } from '../utils/attachmentUploadUtils';
 import { dispatchInAppAndPushNotification, NOTIFICATION_TYPES } from '../utils/inAppNotificationService';
@@ -19,11 +20,13 @@ import MessageReadReceipt from './forum/MessageReadReceipt';
 import ChatYouTubePreview from './forum/ChatYouTubePreview';
 import { isMessageReadByAll, shouldMarkConversationAsRead, getTimestampMs } from '../utils/readReceiptUtils';
 import { isGeneralGroupConversation, resolveZapDisplayName } from '../utils/generalGroupChatUtils';
+import { useAgendaToast } from '../hooks/useAgendaToast';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
 
 /**
  * Composant PrivateChatView : discussion privée (1-à-1, Groupe ou Le Zap) avec saut direct vers un message recherché.
  */
-export default function PrivateChatView({ 
+export default function PrivateChatView({
   user, conversation, recipientId, otherUser, profileData, usersMap = {}, initialText = '',
   onClose, onBack, onMarkAsRead, onAddParticipants, onRemoveParticipant, onRenameGroup, onLeaveGroup,
   isSystemAdmin = false, highlightMessageId = null, highlightMessageDoc = null,
@@ -33,10 +36,20 @@ export default function PrivateChatView({
   const { t, locale } = useTranslation();
   const bcp47 = locale === 'pt' ? 'pt-BR' : 'fr-FR';
   const { confirm } = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const conversationId = conversation?.id;
   const groupId = profileData?.groupId || conversation?.groupId || '';
+  const isSasBlocked = isBlockedByOnboardingSas(profileData);
 
   const [inputText, setInputText] = useState(initialText || '');
+  const handleAppendVoiceText = useCallback(
+    (spokenText) => setInputText((prev) => appendSpokenSegment(prev, spokenText)),
+    []
+  );
+  const voiceDictation = useSpeechToText({
+    onTranscript: handleAppendVoiceText,
+    resetKey: `${conversationId || ''}:${recipientId || ''}`
+  });
   const [sending, setSending] = useState(false);
   const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
   const [isMembersModalOpen, setIsMembersModalOpen] = useState(false);
@@ -57,7 +70,8 @@ export default function PrivateChatView({
   });
 
   useEffect(() => {
-    const origBody = document.body.style.overflow, origHtml = document.documentElement.style.overflow;
+    const origBody = document.body.style.overflow;
+    const origHtml = document.documentElement.style.overflow;
     const origOver = document.body.style.overscrollBehavior;
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
@@ -74,21 +88,13 @@ export default function PrivateChatView({
     const el = privateChatInputRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const nextHeight = Math.min(el.scrollHeight, 128);
-    el.style.height = `${nextHeight}px`;
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [inputText]);
 
   // Synchronisation et écoute temps réel du document de conversation pour actualisation immédiate de readStatus
   const [liveConversation, setLiveConversation] = useState(conversation || null);
-
-  useEffect(() => {
-    if (conversation) {
-      setLiveConversation(conversation);
-    }
-  }, [conversation]);
+  useEffect(() => { if (conversation) setLiveConversation(conversation); }, [conversation]);
 
   useEffect(() => {
     if (!conversationId) return;
@@ -132,19 +138,19 @@ export default function PrivateChatView({
 
   const headerTitle = useMemo(() => {
     if (isGeneralGroup) {
-      const zapLabel = t?.('forum.zapTitle') && t('forum.zapTitle') !== 'forum.zapTitle' ? `💬 ${t('forum.zapTitle')}` : '💬 Le Zap';
+      const zapLabel = `💬 ${t('forum.zapTitle')}`;
       return resolveZapDisplayName(effectiveConversation?.name, zapLabel);
     }
     if (isGroup) {
-      return effectiveConversation?.name || t('forumExtra.privateGroupDefault', 'Groupe Privé');
+      return effectiveConversation?.name || t('forumExtra.privateGroupDefault');
     }
-    return `${effectiveOtherUser?.prenom || ''} ${effectiveOtherUser?.nom || ''}`.trim() || effectiveOtherUser?.email || t('common.member', 'Membre');
+    return `${effectiveOtherUser?.prenom || ''} ${effectiveOtherUser?.nom || ''}`.trim() || effectiveOtherUser?.email || t('common.member');
   }, [isGeneralGroup, isGroup, effectiveConversation?.name, effectiveOtherUser, t]);
 
   // 2. Gestion des messages via le hook useConversationMessages
-  const { 
-    messages: convMessages, 
-    sendMessage: sendConvMessage, 
+  const {
+    messages: convMessages,
+    sendMessage: sendConvMessage,
     toggleReaction: toggleConvReaction,
     deleteMessage: deleteConvMessage,
     editMessage: editConvMessage
@@ -169,12 +175,12 @@ export default function PrivateChatView({
 
   // Suppression d'un de ses propres messages
   const handleDeleteMessage = async (msg) => {
-    if (!isMsgAuthor(msg)) return;
+    if (isSasBlocked || !isMsgAuthor(msg)) return;
     const ok = await confirm({
-      title: t('forumExtra.deleteMessageTitle', 'Supprimer le message'),
-      message: t('forumExtra.deleteMessagePrompt', 'Êtes-vous sûr de vouloir supprimer définitivement ce message ?'),
-      confirmText: t('common.delete', 'Supprimer'),
-      cancelText: t('common.cancel', 'Annuler'),
+      title: t('forumExtra.deleteMessageTitle'),
+      message: t('forumExtra.deleteMessagePrompt'),
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel'),
       confirmVariant: 'danger'
     });
     if (!ok) return;
@@ -186,8 +192,8 @@ export default function PrivateChatView({
         await deleteConvMessage(msg.id);
       }
     } catch (err) {
-      console.error("PrivateChatView - Erreur lors de la suppression du message :", err);
-      alert(t('forumExtra.errDeleteMessage', { error: err.message || err }));
+      console.error('PrivateChatView - Erreur lors de la suppression du message :', err);
+      showToast(t('forumExtra.errDeleteMessage', { error: err.message || err }), 'error');
     }
   };
 
@@ -202,26 +208,25 @@ export default function PrivateChatView({
   const handleSaveEdit = async (e) => {
     if (e) e.preventDefault();
     const trimmed = (editText || '').trim();
-    if (!editingMessage || !trimmed || isSubmittingEdit) return;
+    if (isSasBlocked || !editingMessage || !trimmed || isSubmittingEdit) return;
 
     setIsSubmittingEdit(true);
     try {
       const nowIso = new Date().toISOString();
       if (editingMessage.isLegacy || !conversationId) {
-        const payload = {
+        await updateDoc(doc(db, 'private_messages', editingMessage.id), {
           content: trimmed,
           isEdited: true,
           editedAt: nowIso
-        };
-        await updateDoc(doc(db, 'private_messages', editingMessage.id), payload);
+        });
       } else {
         await editConvMessage(editingMessage.id, trimmed);
       }
       setEditingMessage(null);
       setEditText('');
     } catch (err) {
-      console.error("PrivateChatView - Erreur lors de la modification du message :", err);
-      alert(t('forumExtra.errEditMessage', { error: err.message || err }));
+      console.error('PrivateChatView - Erreur lors de la modification du message :', err);
+      showToast(t('forumExtra.errEditMessage', { error: err.message || err }), 'error');
     } finally {
       setIsSubmittingEdit(false);
     }
@@ -230,7 +235,6 @@ export default function PrivateChatView({
   // 3. Récupération résiliente des messages privés historiques (1-à-1 legacy)
   const [legacyMessages, setLegacyMessages] = useState([]);
   useEffect(() => {
-    // Si c'est un groupe ou si les identifiants d'interlocuteurs sont indisponibles, ignorer l'historique direct 1-à-1
     if (isGroup || !user?.uid || !effectiveOtherUser?.id) {
       setLegacyMessages([]);
       return;
@@ -248,7 +252,6 @@ export default function PrivateChatView({
       list.sort((a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime());
       setLegacyMessages(list);
 
-      // Acquittement des messages reçus non lus
       list.forEach((msg) => {
         if (msg.recipientId === user.uid && msg.senderId === effectiveOtherUser.id && !msg.read) {
           updateDoc(doc(db, 'private_messages', msg.id), { read: true }).catch(() => {});
@@ -256,41 +259,19 @@ export default function PrivateChatView({
       });
     };
 
-    // Écoute des messages envoyés par l'utilisateur connecté à cet interlocuteur
-    const qSent = query(
-      messagesRef,
-      where('senderId', '==', user.uid),
-      where('recipientId', '==', effectiveOtherUser.id)
-    );
-    const unsubSent = onSnapshot(
-      qSent,
-      (snap) => {
-        sentList = [];
-        snap.forEach((d) => sentList.push({ id: d.id, ...d.data() }));
-        syncCombinedLegacy();
-      },
-      (error) => {
-        console.warn('PrivateChatView - Erreur écoute messages historiques envoyés :', error);
-      }
-    );
+    const qSent = query(messagesRef, where('senderId', '==', user.uid), where('recipientId', '==', effectiveOtherUser.id));
+    const unsubSent = onSnapshot(qSent, (snap) => {
+      sentList = [];
+      snap.forEach((d) => sentList.push({ id: d.id, ...d.data() }));
+      syncCombinedLegacy();
+    }, (error) => console.warn('PrivateChatView - Erreur écoute messages historiques envoyés :', error));
 
-    // Écoute des messages reçus par l'utilisateur connecté depuis cet interlocuteur
-    const qRecv = query(
-      messagesRef,
-      where('recipientId', '==', user.uid),
-      where('senderId', '==', effectiveOtherUser.id)
-    );
-    const unsubRecv = onSnapshot(
-      qRecv,
-      (snap) => {
-        receivedList = [];
-        snap.forEach((d) => receivedList.push({ id: d.id, ...d.data() }));
-        syncCombinedLegacy();
-      },
-      (error) => {
-        console.warn('PrivateChatView - Erreur écoute messages historiques reçus :', error);
-      }
-    );
+    const qRecv = query(messagesRef, where('recipientId', '==', user.uid), where('senderId', '==', effectiveOtherUser.id));
+    const unsubRecv = onSnapshot(qRecv, (snap) => {
+      receivedList = [];
+      snap.forEach((d) => receivedList.push({ id: d.id, ...d.data() }));
+      syncCombinedLegacy();
+    }, (error) => console.warn('PrivateChatView - Erreur écoute messages historiques reçus :', error));
 
     return () => {
       unsubSent();
@@ -301,6 +282,7 @@ export default function PrivateChatView({
   // 4. Fusion unifiée des messages modernes, historiques et du message ciblé par la recherche
   const activeMessages = useMemo(() => {
     const combined = [...convMessages];
+    const memberFallback = t('common.member');
     if (!isGroup) {
       const modernLegacyIds = new Set(convMessages.map((m) => m.legacyMessageId || m.id).filter(Boolean));
       const modernSignatures = new Set(convMessages.map((m) => `${m.senderId}_${m.timestamp}_${m.content}`));
@@ -309,8 +291,8 @@ export default function PrivateChatView({
         if (!modernLegacyIds.has(legacyMsg.id) && !modernSignatures.has(sig)) {
           const isSelf = legacyMsg.senderId === user?.uid;
           const fallbackName = isSelf
-            ? (profileData?.prenom ? `${profileData.prenom} ${profileData.nom || ''}`.trim() : user.displayName || 'Membre')
-            : (effectiveOtherUser?.prenom ? `${effectiveOtherUser.prenom} ${effectiveOtherUser.nom || ''}`.trim() : effectiveOtherUser?.email || 'Membre');
+            ? (profileData?.prenom ? `${profileData.prenom} ${profileData.nom || ''}`.trim() : user.displayName || memberFallback)
+            : (effectiveOtherUser?.prenom ? `${effectiveOtherUser.prenom} ${effectiveOtherUser.nom || ''}`.trim() : effectiveOtherUser?.email || memberFallback);
           combined.push({
             ...legacyMsg,
             isLegacy: true,
@@ -325,7 +307,7 @@ export default function PrivateChatView({
     }
     combined.sort((a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime());
     return combined;
-  }, [isGroup, convMessages, legacyMessages, highlightMessageDoc, user, profileData, effectiveOtherUser]);
+  }, [isGroup, convMessages, legacyMessages, highlightMessageDoc, user, profileData, effectiveOtherUser, t]);
 
   // Acquittement sécurisé de lecture de la conversation
   const lastMarkedTimestampRef = useRef(0);
@@ -371,7 +353,7 @@ export default function PrivateChatView({
     try {
       const senderFullName = profileData?.prenom
         ? `${profileData.prenom} ${profileData.nom || ''}`.trim()
-        : user.displayName || 'Membre';
+        : user.displayName || t('common.member');
       const cleanSnippet = (textSnippet || '').length > 80 ? `${textSnippet.slice(0, 80)}...` : (textSnippet || '');
       await dispatchInAppAndPushNotification({
         recipientId: effectiveOtherUser.id,
@@ -383,26 +365,22 @@ export default function PrivateChatView({
         sendPush: true
       });
     } catch (notifErr) {
-      console.warn("PrivateChatView - Erreur envoi notification legacy :", notifErr);
+      console.warn('PrivateChatView - Erreur envoi notification legacy :', notifErr);
     }
   };
 
   // Gestion de l'envoi d'un message
   const handleSendMessage = async (e) => {
     e.preventDefault();
+    voiceDictation.stopListening();
     const trimmed = inputText.trim();
-    if (!trimmed || sending) return;
+    if (isSasBlocked || !trimmed || sending) return;
 
     setSending(true);
     try {
       if (conversationId) {
-        // Envoi dans la conversation moderne (groupe ou direct)
-        await sendConvMessage({
-          content: trimmed,
-          replyTo: replyingTo
-        });
+        await sendConvMessage({ content: trimmed, replyTo: replyingTo });
       } else {
-        // Fallback envoi legacy 1-à-1
         await addDoc(collection(db, 'private_messages'), {
           senderId: user.uid,
           recipientId: effectiveOtherUser.id,
@@ -417,7 +395,7 @@ export default function PrivateChatView({
       setReplyingTo(null);
     } catch (err) {
       console.error("PrivateChatView - Erreur lors de l'envoi du message :", err);
-      alert(t('forumExtra.errSendMessage', { error: err.message || err }));
+      showToast(t('forumExtra.errSendMessage', { error: err.message || err }), 'error');
     } finally {
       setSending(false);
     }
@@ -425,75 +403,42 @@ export default function PrivateChatView({
 
   // Envoi d'une photo ou d'un document directement depuis l'appareil de l'utilisateur
   const handleDirectFileUpload = async (e) => {
+    if (isSasBlocked) return;
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (file.size > 30 * 1024 * 1024) {
-      alert(t('forumExtra.errFileTooLarge30Mb', 'Le fichier est trop volumineux (maximum 30 Mo).'));
+      showToast(t('forumExtra.errFileTooLarge30Mb'), 'warning');
       return;
     }
 
     setIsUploadingAttachment(true);
     try {
-      const effectiveGroupId = groupId;
-      const result = await uploadChatAttachment({
-        file,
-        groupId: effectiveGroupId
-      });
-
+      const result = await uploadChatAttachment({ file, groupId });
       if (result?.success && result?.url) {
-        if (result.isImage) {
-          if (conversationId) {
-            await sendConvMessage({
-              imageUrl: result.url,
-              thumbnailUrl: result.url,
-              mediaName: result.fileName,
-              replyTo: replyingTo
-            });
-          } else {
-            // Fallback envoi legacy 1-à-1
-            await addDoc(collection(db, 'private_messages'), {
-              senderId: user.uid,
-              recipientId: effectiveOtherUser.id,
-              content: '📷 Photo',
-              imageUrl: result.url,
-              thumbnailUrl: result.url,
-              mediaName: result.fileName,
-              timestamp: new Date().toISOString(),
-              read: false,
-              groupId: effectiveGroupId
-            });
-            await notifyLegacyRecipient('📷 Photo');
-          }
+        const mediaFields = result.isImage
+          ? { imageUrl: result.url, thumbnailUrl: result.url, mediaName: result.fileName }
+          : { content: `📎 ${result.fileName}`, fileUrl: result.url, fileName: result.fileName };
+        if (conversationId) {
+          await sendConvMessage({ ...mediaFields, replyTo: replyingTo });
         } else {
-          // Document / Fichier joint (PDF, tableur, archive, etc.)
-          if (conversationId) {
-            await sendConvMessage({
-              content: `📎 ${result.fileName}`,
-              fileUrl: result.url,
-              fileName: result.fileName,
-              replyTo: replyingTo
-            });
-          } else {
-            // Fallback envoi legacy 1-à-1
-            await addDoc(collection(db, 'private_messages'), {
-              senderId: user.uid,
-              recipientId: effectiveOtherUser.id,
-              content: `📎 ${result.fileName}`,
-              fileUrl: result.url,
-              fileName: result.fileName,
-              timestamp: new Date().toISOString(),
-              read: false,
-              groupId: effectiveGroupId
-            });
-            await notifyLegacyRecipient(`📎 ${result.fileName}`);
-          }
+          const previewText = result.isImage ? '📷 Photo' : `📎 ${result.fileName}`;
+          await addDoc(collection(db, 'private_messages'), {
+            senderId: user.uid,
+            recipientId: effectiveOtherUser.id,
+            content: previewText,
+            ...mediaFields,
+            timestamp: new Date().toISOString(),
+            read: false,
+            groupId
+          });
+          await notifyLegacyRecipient(previewText);
         }
         setReplyingTo(null);
       }
     } catch (err) {
       console.error("PrivateChatView - Erreur lors de l'envoi de la pièce jointe :", err);
-      alert(formatAttachmentUploadError(err, t));
+      showToast(formatAttachmentUploadError(err, t), 'error');
     } finally {
       setIsUploadingAttachment(false);
       if (attachmentInputRef.current) attachmentInputRef.current.value = '';
@@ -513,7 +458,6 @@ export default function PrivateChatView({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col h-[100dvh] max-h-[100dvh] overflow-hidden overscroll-contain w-full bg-cordel-bg text-left select-none">
-      
       {/* 1. En-tête de la discussion (shrink-0) */}
       <PrivateChatHeader
         isGroup={isGroup} isGeneralGroup={isGeneralGroup} headerTitle={headerTitle}
@@ -529,84 +473,71 @@ export default function PrivateChatView({
           <div className="flex-1 flex flex-col justify-center items-center opacity-50 select-none">
             <span className="text-xl mb-2">{isGroup ? '👥' : '✉️'}</span>
             <span className="text-[10px] font-bold uppercase tracking-wider">
-              {isGroup ? t('forumExtra.emptyGroupLoop', 'Boucle créée ! Envoyez le premier message au groupe.') : t('forumExtra.emptyDirectLoop', 'Aucun message. Lancez la discussion !')}
+              {isGroup ? t('forumExtra.emptyGroupLoop') : t('forumExtra.emptyDirectLoop')}
             </span>
           </div>
         ) : (
           activeMessages.map((msg) => {
             const isMe = isMsgAuthor(msg);
-            const defaultMember = t('common.member', 'Membre');
+            const defaultMember = t('common.member');
             const senderProfile = usersMap[msg.senderId] || { prenom: msg.senderName || defaultMember };
             const senderDisplayName = msg.senderName || `${senderProfile.prenom || ''} ${senderProfile.nom || ''}`.trim() || defaultMember;
             const isHighlighted = highlightedId === msg.id;
 
             return (
-              <div 
+              <div
                 key={msg.id}
                 id={`chat-msg-${msg.id}`}
                 className={`flex flex-col w-full transition-all duration-300 ${isMe ? 'items-end' : 'items-start'} ${isHighlighted ? 'ring-2 ring-[var(--color-cordel-ocre)] bg-amber-100/50 rounded-lg p-1.5' : ''}`}
               >
-                {/* Nom et avatar de l'expéditeur dans les groupes pour les messages reçus */}
                 {isGroup && !isMe && (
                   <div className="flex items-center gap-1.5 mb-1 pl-1">
                     <XiloAvatar src={msg.senderAvatar || senderProfile.photoURL} name={senderDisplayName} size={18} />
-                    <span className="text-[10px] font-extrabold text-cordel-wood">
-                      {senderDisplayName}
-                    </span>
+                    <span className="text-[10px] font-extrabold text-cordel-wood">{senderDisplayName}</span>
                   </div>
                 )}
 
                 <div className="relative group max-w-[80%] flex flex-col">
-                  {/* Bulle de message principale */}
-                  <div 
+                  <div
                     className={`px-3.5 py-2.5 rounded-[8px_12px_10px_9px] border-2 border-encre-noire flex flex-col gap-1 ${
-                      isMe 
-                        ? 'bg-cordel-wood text-cordel-bg-light shadow-[2.5px_2.5px_0px_0px_rgba(24,23,22,0.15)] rounded-tr-none' 
+                      isMe
+                        ? 'bg-cordel-wood text-cordel-bg-light shadow-[2.5px_2.5px_0px_0px_rgba(24,23,22,0.15)] rounded-tr-none'
                         : 'bg-white text-encre-noire shadow-[2.5px_2.5px_0px_0px_rgba(24,23,22,0.15)] rounded-tl-none'
                     }`}
                   >
-                    {/* Encadré de citation si le message répond à un autre */}
                     {msg.replyTo && (
                       <div className={`p-1.5 mb-1 rounded text-[10px] border-l-2 ${
-                        isMe 
-                          ? 'bg-black/20 border-white/80 text-white/90' 
+                        isMe
+                          ? 'bg-black/20 border-white/80 text-white/90'
                           : 'bg-amber-50 border-cordel-wood text-encre-noire'
                       }`}>
-                        <span className="font-bold block text-[9px] opacity-80">
-                          {msg.replyTo.senderName} :
-                        </span>
-                        <p className="truncate italic">
-                          {msg.replyTo.content}
-                        </p>
+                        <span className="font-bold block text-[9px] opacity-80">{msg.replyTo.senderName} :</span>
+                        <p className="truncate italic">{msg.replyTo.content}</p>
                       </div>
                     )}
 
-                    {/* Image partagée depuis Firebase Storage */}
                     {msg.imageUrl && (
-                      <div 
+                      <div
                         className="mt-1 mb-1 rounded-[6px_8px_6px_7px] overflow-hidden border-2 border-encre-noire shadow-[2px_2px_0px_0px_#181716] cursor-pointer bg-black/10 group/img relative max-w-[240px] sm:max-w-[300px]"
                         onClick={() => setLightboxUrl(msg.imageUrl)}
-                        title={t('forumExtra.clickToZoomPhoto', 'Cliquer pour afficher la photo en grand format')}
+                        title={t('forumExtra.clickToZoomPhoto')}
                       >
                         <img
                           src={msg.thumbnailUrl || msg.imageUrl}
-                          alt={msg.mediaName || t('forum.sharedPhotoAlt', 'Photo partagée')}
+                          alt={msg.mediaName || t('forum.sharedPhotoAlt')}
                           loading="lazy"
                           decoding="async"
                           onError={(e) => {
-                            if (msg.imageUrl && e.target.src !== msg.imageUrl) {
-                              e.target.src = msg.imageUrl;
-                            }
+                            if (msg.imageUrl && e.target.src !== msg.imageUrl) e.target.src = msg.imageUrl;
                           }}
                           className="w-full max-h-60 object-cover object-center block group-hover/img:scale-105 transition-transform duration-200"
                         />
                         <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1 select-none">
-                          <span>{t('forumExtra.zoomBtn', '🔍 Agrandir')}</span>
+                          <span>{t('forumExtra.zoomBtn')}</span>
                         </div>
                       </div>
                     )}
 
-                    {/* Pièce jointe / Document joint (PDF, tableur, etc.) */}
                     {msg.fileUrl && (
                       <div className="mt-1 mb-1">
                         <a
@@ -618,11 +549,11 @@ export default function PrivateChatView({
                               ? 'bg-amber-100/25 text-cordel-bg-light border-white/60 hover:bg-amber-100/35'
                               : 'bg-cordel-bg text-encre-noire border-encre-noire hover:bg-amber-50'
                           }`}
-                          title={t('forumExtra.downloadAttachmentTitle', 'Télécharger / Ouvrir la pièce jointe')}
+                          title={t('forumExtra.downloadAttachmentTitle')}
                         >
                           <span className="text-sm shrink-0">📄</span>
                           <span className="truncate max-w-[190px] underline decoration-dashed">
-                            {msg.fileName || t('forumExtra.attachedDocDefault', 'Document joint')}
+                            {msg.fileName || t('forumExtra.attachedDocDefault')}
                           </span>
                           <span className="text-[10px] opacity-75 shrink-0 font-mono">↗</span>
                         </a>
@@ -638,24 +569,22 @@ export default function PrivateChatView({
                     {msg.content && <ChatYouTubePreview text={msg.content} />}
 
                     <div className="flex items-center justify-between gap-2 mt-0.5">
-                      {/* Actions sur le message */}
                       <div className="flex items-center gap-1.5 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                         <button
                           type="button"
                           onClick={() => setReplyingTo({
                             id: msg.id,
-                            senderName: isMe ? t('common.you', 'Vous') : senderDisplayName,
-                            content: msg.content || (msg.imageUrl ? t('forumExtra.photoLabel', '📷 Photo') : (msg.fileUrl ? `📎 ${msg.fileName || t('common.file', 'Fichier')}` : ''))
+                            senderName: isMe ? t('common.you') : senderDisplayName,
+                            content: msg.content || (msg.imageUrl ? t('forumExtra.photoLabel') : (msg.fileUrl ? `📎 ${msg.fileName || t('common.file')}` : ''))
                           })}
                           className={`text-[9px] font-bold cursor-pointer ${
                             isMe ? 'text-white/80 hover:text-white' : 'text-cordel-master-dark/70 hover:text-encre-noire'
                           }`}
-                          title={t('forumExtra.replyTooltip', 'Répondre à ce message')}
+                          title={t('forumExtra.replyTooltip')}
                         >
-                          {t('forumExtra.replyBtn', '↩️ Répondre')}
+                          {t('forumExtra.replyBtn')}
                         </button>
 
-                        {/* Édition et suppression réservées exclusivement à l'auteur du message */}
                         {isMe && (
                           <>
                             {msg.content && msg.content !== '📷 Photo' && (!msg.fileUrl || msg.content !== `📎 ${msg.fileName}`) && (
@@ -663,18 +592,18 @@ export default function PrivateChatView({
                                 type="button"
                                 onClick={() => handleStartEdit(msg)}
                                 className="text-[9px] font-bold cursor-pointer text-amber-200 hover:text-white transition-colors"
-                                title={t('forumExtra.editTooltip', 'Modifier ce message')}
+                                title={t('forumExtra.editTooltip')}
                               >
-                                {t('forumExtra.editBtn', '✏️ Éditer')}
+                                {t('forumExtra.editBtn')}
                               </button>
                             )}
                             <button
                               type="button"
                               onClick={() => handleDeleteMessage(msg)}
                               className="text-[9px] font-bold cursor-pointer text-red-200 hover:text-red-100 transition-colors"
-                              title={t('forumExtra.deleteTooltip', 'Supprimer ce message')}
+                              title={t('forumExtra.deleteTooltip')}
                             >
-                              {t('forumExtra.deleteBtn', '🗑️ Supprimer')}
+                              {t('forumExtra.deleteBtn')}
                             </button>
                           </>
                         )}
@@ -683,7 +612,7 @@ export default function PrivateChatView({
                       <div className="flex items-center gap-1 shrink-0">
                         {msg.isEdited && (
                           <span className={`text-[7px] italic font-semibold ${isMe ? 'text-white/70' : 'text-encre-noire/60'}`}>
-                            {t('forumExtra.editedTag', '(modifié)')}
+                            {t('forumExtra.editedTag')}
                           </span>
                         )}
                         <span className={`text-[8px] font-black uppercase text-right opacity-60 ${
@@ -711,13 +640,11 @@ export default function PrivateChatView({
                     </div>
                   </div>
 
-                  {/* Rangée des réactions emojis existantes */}
                   {msg.reactions && Object.keys(msg.reactions).length > 0 && (
                     <div className={`flex flex-wrap gap-1 mt-1 ${isMe ? 'justify-end' : 'justify-start'}`}>
                       {Object.entries(msg.reactions).map(([emoji, uids]) => {
                         if (!Array.isArray(uids) || uids.length === 0) return null;
                         const hasReacted = uids.includes(user.uid);
-
                         return (
                           <button
                             key={emoji}
@@ -738,9 +665,8 @@ export default function PrivateChatView({
                     </div>
                   )}
 
-                  {/* Accès rapide pour réagir au message */}
                   <div className={`opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 mt-0.5 ${isMe ? 'justify-end' : 'justify-start'}`}>
-                    {['👍', '❤️', '👏', '😂'].map(emoji => (
+                    {['👍', '❤️', '👏', '😂'].map((emoji) => (
                       <button
                         key={emoji}
                         type="button"
@@ -757,116 +683,32 @@ export default function PrivateChatView({
             );
           })
         )}
-        {/* Coussin d'espacement (pb-6) et ancre invisible de fin de liste pour le scroll automatique */}
         <div ref={messagesEndRef} className="h-8 shrink-0 pb-6 pointer-events-none" aria-hidden="true" />
       </div>
 
       {/* 3. Zone de saisie et d'envoi dockée en bas d'écran */}
-      <div className="shrink-0 flex flex-col border-t-2 border-dashed border-cordel-master-dark/25 p-2.5 pb-[max(env(safe-area-inset-bottom),0.75rem)] bg-[var(--theme-bg)] select-none">
-        
-        {/* Bandeau de réponse / citation active */}
-        {replyingTo && (
-          <div className="mb-2 p-1.5 bg-amber-100/90 border border-encre-noire rounded flex items-center justify-between text-[10px]">
-            <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <span className="font-bold text-cordel-wood shrink-0">{t('forumExtra.replyingToPrefix', { name: replyingTo.senderName })}</span>
-              <span className="truncate italic text-cordel-master-dark">{replyingTo.content}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setReplyingTo(null)}
-              className="text-xs font-bold text-cordel-wood hover:text-red-700 px-1 cursor-pointer shrink-0"
-              title={t('forumExtra.cancelReplyTooltip', 'Annuler la réponse')}
-            >
-              ✕
-            </button>
-          </div>
-        )}
+      <PrivateChatComposer
+        replyingTo={replyingTo}
+        onCancelReply={() => setReplyingTo(null)}
+        isEmojiPickerOpen={isEmojiPickerOpen}
+        setIsEmojiPickerOpen={setIsEmojiPickerOpen}
+        attachmentInputRef={attachmentInputRef}
+        privateChatInputRef={privateChatInputRef}
+        inputText={inputText}
+        setInputText={setInputText}
+        sending={sending}
+        isUploadingAttachment={isUploadingAttachment}
+        isSasBlocked={isSasBlocked}
+        groupId={groupId}
+        isGeneralGroup={isGeneralGroup}
+        isGroup={isGroup}
+        conversationName={conversation?.name || ''}
+        voiceDictation={voiceDictation}
+        onSendMessage={handleSendMessage}
+        onDirectFileUpload={handleDirectFileUpload}
+        t={t}
+      />
 
-        {/* Ligne d'accès direct aux émoticônes fréquents */}
-        <div className="flex items-center gap-1.5 px-1 pb-1.5">
-          <span className="text-[8px] font-black uppercase text-cordel-wood opacity-75 shrink-0">
-            {t('forumExtra.emojisLabel', 'Émojis :')}
-          </span>
-          <EmojiQuickRow
-            onSelectEmoji={(emoji) => setInputText(prev => (prev || '') + emoji)}
-            onOpenFullPicker={() => setIsEmojiPickerOpen(prev => !prev)}
-            className="flex-1"
-          />
-        </div>
-
-        <form 
-          onSubmit={handleSendMessage}
-          className="relative flex items-end gap-2"
-        >
-          {isEmojiPickerOpen && (
-            <EmojiPickerPopover
-              onSelectEmoji={(emoji) => {
-                setInputText(prev => (prev || '') + emoji);
-                setIsEmojiPickerOpen(false);
-              }}
-              onClose={() => setIsEmojiPickerOpen(false)}
-            />
-          )}
-
-          {/* Sélecteur de fichier direct depuis l'appareil (photo ou document) */}
-          <input
-            ref={attachmentInputRef}
-            type="file"
-            accept="image/*,image/heic,image/heif,.heic,.heif,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,.mp3,.ogg,.wav"
-            onChange={handleDirectFileUpload}
-            disabled={sending || isUploadingAttachment || !groupId}
-            className="hidden"
-          />
-
-          {/* Bouton « + » unique (PC et smartphone) : photo ou fichier, émoji, dictée vocale */}
-          <ChatComposerPlusMenu
-            canAttach={Boolean(groupId)}
-            isUploading={isUploadingAttachment}
-            busy={sending}
-            onPickAttachment={() => attachmentInputRef.current?.click()}
-            onOpenEmoji={() => setIsEmojiPickerOpen(prev => !prev)}
-            onVoiceTranscript={(spokenText) => setInputText(prev => {
-              const trimmed = (prev || '').trim();
-              return trimmed ? `${trimmed} ${spokenText}` : spokenText;
-            })}
-          />
-
-          <textarea 
-            ref={privateChatInputRef}
-            rows={1}
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                if (!sending && inputText.trim()) {
-                  handleSendMessage(e);
-                }
-              }
-            }}
-            placeholder={
-              isGeneralGroup
-                ? (t?.('forum.zapPlaceholder') && t('forum.zapPlaceholder') !== 'forum.zapPlaceholder' ? t('forum.zapPlaceholder') : 'Écrire sur le Zap...')
-                : isGroup
-                  ? t('forumExtra.groupMessagePlaceholder', { name: conversation?.name || '' })
-                  : (t?.('forum.writeMessagePlaceholder') || 'Rédiger un message...')
-            }
-            disabled={sending}
-            className="theme-input text-xs font-bold py-2 bg-cordel-bg-light flex-1 min-w-0 resize-none max-h-32 overflow-y-auto min-h-[38px] leading-relaxed"
-          />
-          <CordelButton
-            type="submit"
-            variant="vert"
-            useExtremeBorder={true}
-            disabled={sending || !inputText.trim()}
-            className="px-4 py-2 text-[10px] font-black uppercase tracking-wider min-h-[38px] shrink-0 mb-0.5"
-          >
-            {t('common.send', 'Envoyer')}
-          </CordelButton>
-        </form>
-      </div>
-
-      {/* Modale de gestion des membres pour les discussions de groupe */}
       {isGroup && (
         <GroupMembersModal
           isOpen={isMembersModalOpen}
@@ -879,6 +721,7 @@ export default function PrivateChatView({
           onRemoveParticipant={onRemoveParticipant}
           onRenameGroup={onRenameGroup}
           onLeaveGroup={onLeaveGroup}
+          onNotify={showToast}
         />
       )}
 
@@ -896,6 +739,8 @@ export default function PrivateChatView({
         }}
         t={t}
       />
+
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

@@ -33,7 +33,7 @@ export default function MemberExpenseHistoryList({
           ? t('userProfile.statusRefunded', { date: dateStr })
           : t('userProfile.statusRefunded', { date: '' }).replace('()', '').trim();
         return (
-          <span className="theme-stamp-badge font-black uppercase text-[9px] px-2 py-0.5 bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]/40 rounded">
+          <span className="theme-stamp-badge font-black uppercase text-[9px] px-2 py-0.5 bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border border-[var(--finance-positive-border)] rounded">
             🟢 {label}
           </span>
         );
@@ -46,7 +46,7 @@ export default function MemberExpenseHistoryList({
         );
       case 'rejected':
         return (
-          <span className="theme-stamp-badge font-black uppercase text-[9px] px-2 py-0.5 bg-[var(--color-cordel-rouge)]/15 text-[var(--color-cordel-rouge)] border border-[var(--color-cordel-rouge)]/40 rounded">
+          <span className="theme-stamp-badge font-black uppercase text-[9px] px-2 py-0.5 bg-[var(--finance-negative-badge-bg)] text-[var(--finance-negative-text)] border border-[var(--finance-negative-border)] rounded">
             🔴 {t('userProfile.statusRefused')}
           </span>
         );

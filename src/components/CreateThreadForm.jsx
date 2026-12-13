@@ -19,9 +19,12 @@ import PendingVideoAttachmentBar from './forum/video/PendingVideoAttachmentBar';
 import { sanitizeFirestoreObject } from '../utils/forumThreadSyncUtils';
 import { getTagId } from '../utils/tagUtils';
 import { stripForbiddenMegaphones } from '../utils/sanitizeIcons';
+import { useAgendaToast } from '../hooks/useAgendaToast';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
 
 export default function CreateThreadForm({ groupId, channelId, channels = [], user, profileData, allUsers = [], onClose, inModal = false }) {
   const { t } = useTranslation();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [videoAttachment, setVideoAttachment] = useState(null);
@@ -159,12 +162,6 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
         ]
       });
 
-      // Détecter les mentions @Badge
-      const _mentions = availableTargets.filter(tag => {
-        const regex = new RegExp(`@${tag}\\b`, 'gi');
-        return regex.test(cleanMessage);
-      });
-
       // Notifications automatiques pour 100 % des membres actifs ayant accès au salon de discussion
       try {
         const notifRecipientIds = new Set();
@@ -189,13 +186,13 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
         const rawPlain = cleanMessage.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
         const plainText = rawPlain || (hasVideo ? `🎬 ${videoAttachment.title || cleanTitle}` : '');
         const snippet = plainText.length > 80 ? `${plainText.slice(0, 80)}...` : plainText;
-        const channelLabel = currentChannelName || 'Porte-voix';
+        const channelLabel = currentChannelName || t('menu.forum');
 
         await dispatchBulkInAppAndPushNotification({
           recipientIds: Array.from(notifRecipientIds),
           groupId: effectiveGroupId,
           type: NOTIFICATION_TYPES.FORUM_NEW_THREAD,
-          titre: `${authorName} dans "${channelLabel}" : "${cleanTitle}"`,
+          titre: t('commsUi.newThreadNotifTitle', { author: authorName, channel: channelLabel, title: cleanTitle }),
           message: `"${snippet}"`,
           targetUrl: `/app/forum?threadId=${docRef.id}`,
           sendPush: Boolean(sendPushNotification)
@@ -207,7 +204,7 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
       if (onClose) onClose();
     } catch (error) {
       console.error("CreateThreadForm - Erreur addDoc :", error);
-      alert(t('common.saveError'));
+      showToast(t('common.saveError'), 'error');
     } finally {
       setSaving(false);
     }
@@ -217,6 +214,7 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
     <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
       {/* 2. Body (Défilable) */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4 text-left">
+        <AgendaToastBanner toast={toast} onClose={clearToast} />
         {/* Title */}
         <div className="flex flex-col gap-1">
           <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
@@ -234,7 +232,7 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
         {/* Salon de destination */}
         <div className="flex items-center justify-between px-3 py-2 bg-cordel-bg-light/60 border border-dashed border-encre-noire/20 rounded-[4px] select-none">
           <span className="text-[10px] font-bold uppercase tracking-wider text-cordel-wood">
-            Salon de publication :
+            {t('commsUi.publishChannelLabel')}
           </span>
           <span className="text-xs font-black text-encre-noire flex items-center gap-1.5">
             📁 {currentChannelName}
@@ -248,7 +246,7 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
             onClick={() => setIsTargetingExpanded(!isTargetingExpanded)}
             className="text-[10px] font-black uppercase tracking-wider text-cordel-master-dark hover:text-cordel-wood flex items-center gap-1.5 w-fit cursor-pointer transition-colors"
           >
-            {isTargetingExpanded ? '▼ Masquer les options de ciblage & mentions' : '▶ Afficher les options de ciblage & mentions (Optionnel)'}
+            {isTargetingExpanded ? t('commsUi.hideTargetingOptions') : t('commsUi.showTargetingOptions')}
           </button>
           
           {isTargetingExpanded && (
@@ -256,7 +254,7 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
               {/* Target Group Selector */}
               <div className="flex flex-col gap-1">
                 <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                  🗣️ {t('forum.targetGroup') || "Cibler un groupe (Optionnel)"}
+                  🗣️ {t('forum.targetGroup')}
                 </label>
                 <select
                   value={selectedTarget}
@@ -264,7 +262,7 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
                   disabled={saving}
                   className="theme-input w-full disabled:opacity-50 text-xs py-1.5 font-bold"
                 >
-                  <option value="">{t('forum.targetAll') || "-- Tout le monde --"}</option>
+                  <option value="">{t('forum.targetAll')}</option>
                   {availableTargets.map((target) => (
                     <option key={target} value={target}>
                       {target}
@@ -276,11 +274,11 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
               {/* Mentions */}
               <div className="flex flex-col gap-1">
                 <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                  {t('forum.firstMessageLabel')} (Mentions)
+                  {t('forum.firstMessageLabel')} {t('commsUi.mentionsSuffix')}
                 </label>
                 {availableTargets.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 mt-1 select-none">
-                    <span className="text-[9px] font-black uppercase text-cordel-master-dark opacity-60">Mentionner :</span>
+                    <span className="text-[9px] font-black uppercase text-cordel-master-dark opacity-60">{t('commsUi.mentionPrefix')}</span>
                     {availableTargets.map(tag => (
                       <button
                         key={tag}
@@ -338,7 +336,7 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
             />
             <span className="flex items-center gap-1.5">
               <XiloMegaphone size={14} className="text-cordel-wood" />
-              Alerter les membres par notification Push
+              {t('commsUi.notifyPushMembers')}
             </span>
           </label>
         </div>
@@ -357,7 +355,7 @@ export default function CreateThreadForm({ groupId, channelId, channels = [], us
           </CordelButton>
         )}
         <CordelButton type="submit" variant="ocre" useExtremeBorder={true} disabled={saving} className="text-xs px-4 py-2">
-          {saving ? t('forum.creatingMsg') : (t('common.confirm') || "Valider")}
+          {saving ? t('forum.creatingMsg') : t('common.confirm')}
         </CordelButton>
       </div>
     </form>

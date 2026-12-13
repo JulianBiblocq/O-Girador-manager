@@ -6,6 +6,7 @@ import CordelButton from '../CordelButton';
 import { useTranslation } from '../LanguageContext';
 import { cleanFirestorePayload } from '../../utils/firestoreUtils';
 import { parseYouTubeMedia } from '../../utils/mediaUrlUtils';
+import { buildQuickCultureFicheDoc } from '../pedagogy/cultureFichesTableUtils';
 
 /**
  * Modale passerelle permettant de créer instantanément une nouvelle fiche
@@ -81,31 +82,16 @@ export default function CreateCultureFicheModal({
     try {
       // 1. Construction du document pour la collection 'documents' (Varal Culture)
       // Conforme à la directive : structuration en tableau pour les chapitres
-      const newDoc = {
-        groupId: groupId,
-        titre: titre.trim(),
-        title: titre.trim(),
-        type: 'culture_fiche',
-        categorie: 'Culture',
-        categorieFiche: categorieFiche || 'Histoire',
-        themeCulture: 'histoire',
-        annee: new Date().getFullYear(),
-        videoUrl: (videoUrl || '').trim() || '',
-        chapitres: [
-          {
-            id: `chap_${Date.now()}`,
-            sousTitre: (sousTitre || t('repertoireUi.cultureDefaultSubtitle')).trim(),
-            titre: (sousTitre || t('repertoireUi.cultureDefaultSubtitle')).trim(),
-            texte: (texte || '').trim(),
-            contenu: (texte || '').trim()
-          }
-        ],
-        anecdote: (anecdote || '').trim() || '',
-        isArchived: false,
-        isHidden: false,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
+      const newDoc = buildQuickCultureFicheDoc({
+        groupId,
+        titre,
+        categorieFiche,
+        videoUrl,
+        sousTitre,
+        texte,
+        anecdote,
+        defaultSubtitle: t('repertoireUi.cultureDefaultSubtitle')
+      });
 
       // 2. Nettoyage strict anti-undefined pour Firestore
       const cleanedPayload = cleanFirestorePayload(newDoc);
@@ -201,6 +187,7 @@ export default function CreateCultureFicheModal({
                 className="theme-input text-xs font-semibold p-2.5 bg-cordel-bg-light border border-encre-noire/30 rounded cursor-pointer"
               >
                 <option value="Histoire">{t('mestre.repertoire.catHistory')}</option>
+                <option value="Nations & Mestres">{t('studioVaralUi.cultureThemeNationsMestres')}</option>
                 <option value="Musique & Danse">{t('mestre.repertoire.catMusicAndDance')}</option>
                 <option value="Tradition">{t('mestre.repertoire.catTraditionAndCourt')}</option>
                 <option value="Orixás">{t('mestre.repertoire.catOrixas')}</option>

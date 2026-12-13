@@ -90,11 +90,11 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
 
   const handleDeleteThreadConfirm = async (thread) => {
     const ok = await confirm({
-      title: "Suppression de la discussion",
-      message: `Voulez-vous vraiment supprimer la discussion "${thread.titre}" et toutes ses réponses ?`,
-      confirmText: "Oui, supprimer",
-      cancelText: "Annuler",
-      variant: "danger"
+      title: t('commsUi.deleteThreadTitle'),
+      message: t('commsUi.deleteThreadConfirm', { title: thread.titre }),
+      confirmText: t('common.yesDelete'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
     });
     if (ok) {
       await deleteThread(thread.id);
@@ -103,11 +103,11 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
 
   const handleDeleteReplyConfirm = async (threadId, replyIndex) => {
     const ok = await confirm({
-      title: "Suppression du message",
-      message: "Voulez-vous vraiment supprimer ce message ?",
-      confirmText: "Oui, supprimer",
-      cancelText: "Annuler",
-      variant: "danger"
+      title: t('commsUi.deleteReplyTitle'),
+      message: t('commsUi.deleteReplyConfirm'),
+      confirmText: t('common.yesDelete'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
     });
     if (ok) {
       await deleteReply(threadId, replyIndex);
@@ -115,10 +115,10 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
   };
 
   const categories = [
-    { value: 'Général', label: t('forum.Général') || 'Général' },
-    { value: 'Costumes', label: t('forum.Costumes') || 'Costumes' },
-    { value: 'Covoiturage', label: t('forum.Covoiturage') || 'Covoiturage' },
-    { value: 'Autre', label: t('forum.Autre') || 'Autre' }
+    { value: 'Général', label: t('forum.Général') },
+    { value: 'Costumes', label: t('forum.Costumes') },
+    { value: 'Covoiturage', label: t('forum.Covoiturage') },
+    { value: 'Autre', label: t('forum.Autre') }
   ];
 
   return (
@@ -131,21 +131,21 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Rechercher un sujet ou auteur..."
+            placeholder={t('commsUi.searchThreadAuthorPlaceholder')}
             className="theme-input text-xs font-bold w-full"
           />
         </div>
 
         <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
           <label className="text-[10px] font-black uppercase text-cordel-master-dark shrink-0">
-            Salon :
+            {t('commsUi.channelFilterLabel')}
           </label>
           <select
             value={filterChannelId}
             onChange={(e) => setFilterChannelId(e.target.value)}
             className="theme-input text-xs font-bold bg-white w-full sm:w-auto"
           >
-            <option value="all">Tous les salons ({threads.length})</option>
+            <option value="all">{t('commsUi.allChannelsCount', { count: threads.length })}</option>
             {channels.map(ch => (
               <option key={ch.id} value={ch.id}>{stripForbiddenMegaphones(ch.name).trim() || ch.name}</option>
             ))}
@@ -155,10 +155,10 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
 
       {/* Threads List */}
       {loading ? (
-        <div className="py-8 text-center text-xs opacity-60 animate-pulse">⏳ Chargement des sujets...</div>
+        <div className="py-8 text-center text-xs opacity-60 animate-pulse">{t('commsUi.loadingThreads')}</div>
       ) : filteredThreads.length === 0 ? (
         <CordelCard variant="default" useExtremeBorder={false} className="p-6 text-center bg-cordel-bg">
-          <p className="text-xs italic text-cordel-master-dark/70">Aucune discussion trouvée.</p>
+          <p className="text-xs italic text-cordel-master-dark/70">{t('commsUi.noThreadsFound')}</p>
         </CordelCard>
       ) : (
         <div className="flex flex-col gap-3">
@@ -175,13 +175,13 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-dashed border-cordel-master-dark/15 pb-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     {thread.isPinned && (
-                      <span className="theme-stamp-badge theme-stamp-badge-wood text-[8px] flex items-center gap-1">📌 Épinglé</span>
+                      <span className="theme-stamp-badge theme-stamp-badge-wood text-[8px] flex items-center gap-1">📌 {t('commsUi.pinnedBadge')}</span>
                     )}
                     <span className="theme-stamp-badge theme-stamp-badge-dark text-[7px] inline-flex items-center gap-1">
                       {isForbiddenMegaphone(channelObj?.icon) || isForbiddenMegaphone(channelObj?.name)
                         ? <TerracottaMegaphoneIcon className="w-3.5 h-3.5 inline-block shrink-0" />
                         : '📂'}{' '}
-                      {stripForbiddenMegaphones(channelObj?.name || 'Général').trim() || 'Général'}
+                      {stripForbiddenMegaphones(channelObj?.name || t('forum.defaultChannelGeneral')).trim() || t('forum.defaultChannelGeneral')}
                     </span>
                     <span className="theme-stamp-badge theme-stamp-badge-ocre text-[7px]">
                       {stripForbiddenMegaphones(thread.categorie).trim() || thread.categorie}
@@ -192,7 +192,7 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
                   </div>
 
                   <span className="text-[9px] font-semibold text-cordel-master-dark opacity-75 shrink-0">
-                    Par {thread.auteurNom} • {repliesCount > 0 ? `${repliesCount} rép.` : '0 rép.'}
+                    {t('commsUi.byAuthorReplies', { author: thread.auteurNom || t('commsUi.unknownAuthor'), count: Math.max(0, repliesCount) })}
                   </span>
                 </div>
 
@@ -209,9 +209,9 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
                           ? 'bg-amber-100 border-amber-400 text-amber-900'
                           : 'bg-cordel-bg-light border-cordel-master-dark/20 text-encre-noire hover:bg-white'
                       }`}
-                      title={thread.isPinned ? "Désépingler ce sujet" : "Épingler ce sujet en haut"}
+                      title={thread.isPinned ? t('commsUi.unpinTitle') : t('commsUi.pinTitle')}
                     >
-                      📌 {thread.isPinned ? 'Désépingler' : 'Épingler'}
+                      📌 {thread.isPinned ? t('commsUi.unpinBtn') : t('commsUi.pinBtn')}
                     </button>
 
                     {/* Move Thread Button */}
@@ -220,9 +220,9 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
                       onClick={() => setMovingThread(thread)}
                       disabled={actionLoading}
                       className="text-[9.5px] font-bold px-2 py-1 bg-cordel-bg-light border border-cordel-master-dark/20 text-encre-noire rounded hover:bg-white cursor-pointer"
-                      title="Déplacer vers un autre salon ou changer la catégorie"
+                      title={t('commsUi.moveThreadTooltip')}
                     >
-                      🚚 Déplacer le sujet
+                      {t('commsUi.moveThreadBtn')}
                     </button>
 
                     {/* Edit Details */}
@@ -232,7 +232,7 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
                       disabled={actionLoading}
                       className="text-[9.5px] font-bold px-2 py-1 bg-cordel-bg-light border border-cordel-master-dark/20 text-encre-noire rounded hover:bg-white cursor-pointer"
                     >
-                      ✏️ Éditer titre
+                      {t('commsUi.editTitleBtn')}
                     </button>
                   </div>
 
@@ -243,7 +243,7 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
                     disabled={actionLoading}
                     className="text-[9.5px] font-bold px-2 py-1 bg-red-100 text-red-700 border border-red-300 rounded hover:bg-red-200 cursor-pointer"
                   >
-                    🗑️ Supprimer sujet
+                    {t('commsUi.deleteThreadBtn')}
                   </button>
                 </div>
 
@@ -251,7 +251,7 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
                 {thread.reponses && thread.reponses.length > 0 && (
                   <details className="mt-1 bg-white/40 rounded p-2 border border-cordel-master-dark/10">
                     <summary className="text-[10px] font-black uppercase text-cordel-wood cursor-pointer select-none hover:underline">
-                      💬 Inspecter &amp; Déplacer les messages ({thread.reponses.length})
+                      {t('commsUi.inspectMessages', { count: thread.reponses.length })}
                     </summary>
                     <div className="flex flex-col gap-1.5 mt-2 max-h-56 overflow-y-auto pr-1">
                       {thread.reponses.map((rep, idx) => (
@@ -274,16 +274,16 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
                               onClick={() => setMovingReplyData({ thread, reply: rep, index: idx })}
                               disabled={actionLoading}
                               className="text-[9px] font-bold px-1.5 py-0.5 bg-white border border-cordel-master-dark/20 rounded hover:bg-cordel-bg cursor-pointer"
-                              title="Déplacer ce message vers une autre discussion"
+                              title={t('commsUi.moveReplyTooltip')}
                             >
-                              ➡️ Déplacer
+                              {t('commsUi.moveReplyBtn')}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteReplyConfirm(thread.id, idx)}
                               disabled={actionLoading}
                               className="text-[9px] font-bold px-1.5 py-0.5 bg-red-50 text-red-700 border border-red-200 rounded hover:bg-red-100 cursor-pointer"
-                              title="Supprimer ce message"
+                              title={t('commsUi.deleteReplyTooltip')}
                             >
                               🗑️
                             </button>
@@ -306,7 +306,7 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
             <CordelCard variant="default" useExtremeBorder={true} className="p-5 flex flex-col gap-4 text-left bg-cordel-bg">
               <div className="flex justify-between items-start border-b-2 border-dashed border-cordel-master-dark/25 pb-2">
                 <h3 className="font-heading font-black text-base text-encre-noire tracking-wider uppercase">
-                  ✏️ Modifier la discussion
+                  {t('commsUi.editThreadModalTitle')}
                 </h3>
                 <button
                   type="button"
@@ -320,7 +320,7 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
               <form onSubmit={handleSaveEditThread} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1 text-left">
                   <label className="text-[10px] font-black uppercase text-cordel-master-dark">
-                    Titre du sujet *
+                    {t('commsUi.threadTitleLabel')}
                   </label>
                   <input
                     type="text" value={editTitleInput}
@@ -331,7 +331,7 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
 
                 <div className="flex flex-col gap-1 text-left">
                   <label className="text-[10px] font-black uppercase text-cordel-master-dark">
-                    Catégorie
+                    {t('commsUi.categoryLabel')}
                   </label>
                   <select
                     value={editCategoryInput}
@@ -354,7 +354,7 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
                     disabled={actionLoading}
                     className="py-2 px-4 text-xs font-bold uppercase"
                   >
-                    Annuler
+                    {t('common.cancel')}
                   </CordelButton>
                   <CordelButton
                     type="submit"
@@ -363,7 +363,7 @@ export default function ForumModerationPanel({ groupId, channels = [] }) {
                     disabled={actionLoading || !editTitleInput.trim()}
                     className="py-2 px-4 text-xs font-black uppercase tracking-wider"
                   >
-                    {actionLoading ? "Enregistrement..." : "Enregistrer"}
+                    {actionLoading ? t('common.saving') : t('common.save')}
                   </CordelButton>
                 </div>
               </form>

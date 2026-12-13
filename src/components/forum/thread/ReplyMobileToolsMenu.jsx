@@ -1,10 +1,11 @@
 /**
  * Tiroir d'outils mobile (« + ») de la barre de réponse compacte du Porte-Voix :
- * regroupe Émojis, Caméra vidéo 480p, Pièce jointe, Formatage enrichi, Sondage et Dictée vocale (< 140 lignes).
+ * regroupe Émojis, Caméra vidéo 480p, Pièce jointe, Formatage enrichi, Sondage et Dictée vocale continue.
+ * La session de dictée est hébergée par `ThreadReplyBar` afin que la fermeture du menu
+ * n'interrompe jamais la dictée en cours.
  */
 
 import React, { useRef, useEffect } from 'react';
-import VoiceDictationButton from '../../common/VoiceDictationButton';
 import { useTranslation } from '../../LanguageContext';
 
 export default function ReplyMobileToolsMenu({
@@ -14,7 +15,7 @@ export default function ReplyMobileToolsMenu({
   onOpenVideoCapture,
   onExpandEditor,
   onOpenAddPoll,
-  onAppendTranscript,
+  voiceDictation = null,
   sending = false
 }) {
   const { t } = useTranslation();
@@ -36,6 +37,13 @@ export default function ReplyMobileToolsMenu({
 
   const itemClass =
     'flex items-center gap-2.5 p-1.5 rounded hover:bg-cordel-hover transition-colors text-left w-full cursor-pointer text-xs font-bold text-encre-noire';
+  const voiceSupported = Boolean(voiceDictation?.isSupported);
+  const isListening = Boolean(voiceDictation?.isListening);
+
+  const handleToggleVoice = () => {
+    setIsOpen(false);
+    voiceDictation?.toggleListening?.();
+  };
 
   return (
     <div className="relative md:hidden shrink-0 mb-0.5" ref={menuRef}>
@@ -86,18 +94,17 @@ export default function ReplyMobileToolsMenu({
             </button>
           )}
 
-          <div className="flex items-center justify-between p-1.5 rounded hover:bg-cordel-hover transition-colors">
-            <span className="text-xs font-bold text-encre-noire flex items-center gap-2.5">
-              <span className="text-sm shrink-0">🎙️</span>
-              <span>{t('ecoVideo.voiceDictationLabel')}</span>
-            </span>
-            <VoiceDictationButton
-              size="sm"
-              onTranscript={(spoken) => { onAppendTranscript(spoken); setIsOpen(false); }}
-              disabled={sending}
-              title={t('ecoVideo.voiceDictationLabel')}
-            />
-          </div>
+          {voiceSupported && (
+            <button
+              type="button"
+              disabled={sending && !isListening}
+              onClick={handleToggleVoice}
+              className={`${itemClass} ${isListening ? 'bg-[var(--color-cordel-rouge,#8b2a1a)]/15 text-[var(--color-cordel-rouge,#8b2a1a)]' : ''}`}
+            >
+              <span className="text-sm shrink-0">{isListening ? '🔴' : '🎙️'}</span>
+              <span className="truncate">{isListening ? t('voiceDictation.stopShort') : t('ecoVideo.voiceDictationLabel')}</span>
+            </button>
+          )}
         </div>
       )}
     </div>

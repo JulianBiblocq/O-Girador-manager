@@ -137,7 +137,7 @@ export default function SendContractModal({ isOpen, onClose, event, groupId }) {
                   value={form.recipientEmail}
                   onChange={(e) => setField('recipientEmail', e.target.value)}
                   disabled={sending}
-                  placeholder="organisateur@festival.com"
+                  placeholder={t('studioVaralUi.organizerEmailPlaceholder')}
                   className="text-xs px-3 py-2 border border-encre-noire/30 rounded bg-white font-mono"
                 />
               </div>

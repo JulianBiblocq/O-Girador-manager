@@ -6,6 +6,7 @@ import { syncSixToadasPresetsToDocs } from '../utils/toadaSixPresetsSync';
 import { getNonFabricationTemplate } from '../utils/documentCulturePayloadHelper';
 import { submitSingleDocument, compressImageIfNeeded } from '../utils/documentSingleSubmitService';
 import { useToadaSequencerLock } from './useToadaSequencerLock';
+import { useAgendaToast } from './useAgendaToast';
 
 export { compressImageIfNeeded };
 
@@ -13,9 +14,14 @@ export { compressImageIfNeeded };
  * Hook personnalisé gérant le pipeline de soumission, d'upload Firebase Storage (avec compression d'image),
  * la prise en charge du type 'projet_presentation', la fusion JSON et la synchro des 6 Toadas (< 150 lignes).
  */
-export function useDocumentUploadPipeline({ groupId, varalCategories = [], documentToEdit = null, onClose }) {
+export function useDocumentUploadPipeline({ groupId, varalCategories = [], documentToEdit = null, onClose, onNotify = null }) {
   const { t } = useTranslation();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { toast, showToast, clearToast } = useAgendaToast(4500);
+  const notify = (msg, tone = 'info') => {
+    if (typeof onNotify === 'function') onNotify(msg, tone);
+    else showToast(msg, tone);
+  };
   const isToadaEdit = Boolean(
     documentToEdit?.id &&
       (documentToEdit.type === 'song' || documentToEdit.categoryId === 'Toadas' || documentToEdit.categorie === 'Toadas')
@@ -78,14 +84,14 @@ export function useDocumentUploadPipeline({ groupId, varalCategories = [], docum
   };
 
   const executeBatchImport = async (batchFile, category, computedType) => {
-    if (!batchFile) { alert("Veuillez sélectionner un fichier JSON d'import."); return; }
+    if (!batchFile) { notify(t('studioVaralUi.batchSelectJsonFile'), 'info'); return; }
     setIsSubmitting(true);
     const reader = new FileReader();
     reader.onload = async (event) => {
       try {
         const rawData = JSON.parse(event.target.result);
         if (!Array.isArray(rawData)) {
-          alert("Le fichier JSON doit contenir un tableau d'objets (array).");
+          notify(t('studioVaralUi.batchJsonArrayRequired'), 'error');
           setIsSubmitting(false);
           return;
         }
@@ -106,11 +112,11 @@ export function useDocumentUploadPipeline({ groupId, varalCategories = [], docum
         const { totalCount, createdCount, updatedCount } = await executeSmartBatchImport({
           db, data: normalizedItems, groupId, category, categoryName, computedType
         });
-        alert(`${totalCount} éléments traités avec succès (${createdCount} créés, ${updatedCount} fusionnés sans doublon) !`);
+        notify(t('studioVaralUi.batchImportSuccess', { total: totalCount, created: createdCount, updated: updatedCount }), 'success');
         if (onClose) onClose();
       } catch (err) {
         console.error('Erreur import JSON :', err);
-        alert("Erreur lors de la lecture ou de l'import du fichier JSON. Vérifiez le format.");
+        notify(t('studioVaralUi.batchJsonReadError'), 'error');
       } finally {
         setIsSubmitting(false);
       }
@@ -142,15 +148,15 @@ export function useDocumentUploadPipeline({ groupId, varalCategories = [], docum
           }
         : formData;
       await submitSingleDocument({
-        db, storage, groupId, varalCategories, documentToEdit, formData: normalizedFormData, sequencerLock, t, onClose
+        db, storage, groupId, varalCategories, documentToEdit, formData: normalizedFormData, sequencerLock, t, onClose, onNotify: notify
       });
     } catch (error) {
       console.error("DocumentUploadForm - Erreur d'enregistrement :", error);
-      alert(t('common.saveError') || "Une erreur est survenue lors de l'enregistrement.");
+      notify(t('common.saveError'), 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  return { isSubmitting, submitDocument, executeBatchImport, downloadTemplate, syncSixToadasPresets, compressImageIfNeeded };
+  return { isSubmitting, submitDocument, executeBatchImport, downloadTemplate, syncSixToadasPresets, compressImageIfNeeded, toast, clearToast };
 }

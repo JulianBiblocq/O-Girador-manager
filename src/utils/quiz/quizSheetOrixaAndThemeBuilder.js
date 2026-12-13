@@ -25,11 +25,13 @@ export function buildCultureFicheQuestions(sheetData, allSheetsData = [], config
   const docId = sheetData.id || 'doc';
   const rawT = config.t || null;
   const tr = (key, fb, params) => translateQuiz(rawT, key, fb, params);
-  const isOrixa = sheetData.themeCulture === 'orixas';
-  const isCortejo = /cort(ejo|ège)/i.test(sheetData.themeCulture || '');
-  const isCuisine = /cuisine/i.test(sheetData.categorieFiche || sheetData.themeCulture || '');
-  const isStyle = /styles de musique/i.test(sheetData.categorieFiche || sheetData.themeCulture || '');
-  const isTerritoire = /territoire/i.test(sheetData.categorieFiche || sheetData.themeCulture || '');
+  const themeCorpus = `${sheetData.categorieFiche || ''} ${sheetData.themeCulture || ''}`;
+  const isOrixa = /orix|spirit|espiritual/i.test(themeCorpus);
+  const isCortejo = /cort(ejo|ège)|cour royale/i.test(themeCorpus);
+  const isCuisine = /cuisine|cozinh/i.test(themeCorpus);
+  const isStyle = /styles de musique|musique|música/i.test(themeCorpus);
+  const isTerritoire = /territoire|territór/i.test(themeCorpus);
+  const isNationsMestres = /nations|na[cç][oõ]es|mestre/i.test(themeCorpus);
 
   // 1. Orixás : Devinette visuelle, Identité, Outil sacré, Élément & Geste
   if (isOrixa && sheetData.personnageOrisha && sheetData.stampKey && sheetData.couleursTheme) {
@@ -108,8 +110,8 @@ export function buildCultureFicheQuestions(sheetData, allSheetsData = [], config
     });
   }
 
-  // 2. Géographie (Cortège, Cuisine, Style, Territoire)
-  if ((isCortejo || isCuisine || isStyle || isTerritoire) && sheetData.villeRegion) {
+  // 2. Géographie (Cortège, Cuisine, Style, Territoire, Nations et Mestres)
+  if ((isCortejo || isCuisine || isStyle || isTerritoire || isNationsMestres) && sheetData.villeRegion) {
     const cleanTitle = cleanPromptTitle(sheetData.titre, sheetData.villeRegion);
     const otherPlaces = allSheetsData.map((s) => s.villeRegion).filter((v) => v && v !== sheetData.villeRegion);
     const wrong = getDistractors([otherPlaces, distractorPool.villesCortejo, distractorPool.regionsCuisineStyle], 3, sheetData.villeRegion);

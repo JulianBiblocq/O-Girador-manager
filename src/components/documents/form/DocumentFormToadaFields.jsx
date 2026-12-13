@@ -5,6 +5,7 @@ import ToadaMusicalStructureEditor from '../toada/ToadaMusicalStructureEditor';
 import ToadaChantTabFields from './ToadaChantTabFields';
 import { findSixPresetForTitle } from '../../../utils/toadaSixPresetsSync';
 import { useToadaSequencerLock } from '../../../hooks/useToadaSequencerLock';
+import { useTranslation } from '../../LanguageContext';
 
 export function formatCantadorLockedTonalite(tonaliteDefaut = '', tonaliteChanteeOrigine = '', transpositionSemitones = undefined) {
   if (!tonaliteDefaut) return '';
@@ -30,6 +31,7 @@ export default function DocumentFormToadaFields({
   rawTxtCode = '', setRawTxtCode, parolesPhonetiques = '', setParolesPhonetiques,
   traduction = '', setTraduction, anecdote = '', setAnecdote, isSubmitting = false
 }) {
+  const { t } = useTranslation();
   const [localActiveTab, setLocalActiveTab] = useState('chant');
   const activeTab = propActiveTab !== undefined ? propActiveTab : localActiveTab;
   const setActiveTab = propSetActiveTab || setLocalActiveTab;
@@ -60,12 +62,12 @@ export default function DocumentFormToadaFields({
     <div className="flex flex-col gap-3 mt-2 border-t-2 border-dashed border-cordel-master-dark/20 pt-4 text-left w-full">
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1">
-          <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">Origine / Auteur</label>
-          <input type="text" value={nacao} onChange={(e) => setNacao(e.target.value)} disabled={isSubmitting} placeholder="Ex: Porto Rico" className="theme-input w-full text-xs" />
+          <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">{t('studioVaralUi.toadaOriginAuthorLabel')}</label>
+          <input type="text" value={nacao} onChange={(e) => setNacao(e.target.value)} disabled={isSubmitting} placeholder={t('studioVaralUi.toadaOriginPlaceholder')} className="theme-input w-full text-xs" />
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">{category === 'Culture' ? "Période" : "Rythme"}</label>
-          <input type="text" value={rythme} onChange={(e) => setRythme(e.target.value)} disabled={isSubmitting} placeholder={category === 'Culture' ? "19ème Siècle" : "Baque de Virada"} className="theme-input w-full text-xs" />
+          <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">{category === 'Culture' ? t('studioVaralUi.toadaPeriodLabel') : t('studioVaralUi.toadaRhythmLabel')}</label>
+          <input type="text" value={rythme} onChange={(e) => setRythme(e.target.value)} disabled={isSubmitting} placeholder={category === 'Culture' ? t('studioVaralUi.toadaPeriodPlaceholder') : t('studioVaralUi.toadaRhythmPlaceholder')} className="theme-input w-full text-xs" />
         </div>
       </div>
 
@@ -109,7 +111,7 @@ export default function DocumentFormToadaFields({
               activeTab === 'chant' ? 'bg-cordel-wood text-white shadow-xs' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
             }`}
           >
-            📖 Fiche Chant (Varal & Impression)
+            📖 {t('studioVaralUi.toadaTabChant')}
           </button>
           <button
             type="button" onClick={() => setActiveTab('structure')}
@@ -117,7 +119,7 @@ export default function DocumentFormToadaFields({
               activeTab === 'structure' ? 'bg-cordel-wood text-white shadow-xs' : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
             }`}
           >
-            🎼 Structure Musicale (Cantador & Sequenciador)
+            🎼 {t('studioVaralUi.toadaTabStructure')}
           </button>
         </div>
       )}

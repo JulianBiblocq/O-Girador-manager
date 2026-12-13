@@ -2,7 +2,7 @@ import React from 'react';
 
 /**
  * Bannière ou toast sémantique non bloquant remplaçant les appels natifs `alert()`.
- * Repose exclusivement sur les jetons CSS sémantiques Cordel (`--color-cordel-*`, `--theme-border`).
+ * Repose exclusivement sur les jetons CSS financiers et Cordel (`--finance-*`, `--color-cordel-ocre`, `--theme-border`).
  */
 export default function TreasuryFeedbackBanner({ feedback, onClose, floating = false, className = '' }) {
   if (!feedback || !feedback.message) return null;
@@ -11,9 +11,9 @@ export default function TreasuryFeedbackBanner({ feedback, onClose, floating = f
   const isError = feedback.type === 'error';
 
   const variantClasses = isSuccess
-    ? 'bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border-[var(--color-cordel-vert)]'
+    ? 'bg-[var(--finance-positive-bg)] text-[var(--finance-positive-text)] border-[var(--finance-positive-border)]'
     : isError
-      ? 'bg-[var(--color-cordel-rouge)]/15 text-[var(--color-cordel-rouge)] border-[var(--color-cordel-rouge)]'
+      ? 'bg-[var(--finance-negative-bg)] text-[var(--finance-negative-text)] border-[var(--finance-negative-border)]'
       : 'bg-[var(--color-cordel-ocre)]/15 text-[var(--color-cordel-ocre)] border-[var(--color-cordel-ocre)]';
 
   const icon = isSuccess ? '✅' : isError ? '⚠️' : 'ℹ️';

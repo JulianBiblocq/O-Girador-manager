@@ -130,7 +130,7 @@ export default function ForumImageInsertModal({
                 )}
                 <div className="flex flex-col text-[11px] font-medium text-stone-700 truncate min-w-0 flex-1">
                   <span className="font-bold truncate">{selectedFile.name}</span>
-                  <span className="text-stone-500">{(selectedFile.size / 1024).toFixed(1)} Ko</span>
+                  <span className="text-stone-500">{t('commsUi.fileSizeKb', { size: (selectedFile.size / 1024).toFixed(1) })}</span>
                   <span className="text-[10px] text-stone-400 font-mono">{isImage ? t('forumExtra.attachmentPhotoWillOptimize', 'Photo (sera optimisée)') : t('forumExtra.attachedDocDefault', 'Document joint')}</span>
                 </div>
                 {!isUploading && (

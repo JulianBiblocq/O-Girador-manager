@@ -19,7 +19,7 @@ export default function TreasuryEvents({
 
   return (
     <div className="flex flex-col gap-3 w-full text-left">
-      <div className="text-xs text-stone-700 dark:text-stone-300 border border-dashed border-[var(--color-cordel-vert)]/30 p-3 rounded-[var(--theme-border-radius,6px)] bg-[var(--color-cordel-vert)]/5 leading-relaxed">
+      <div className="text-xs text-stone-700 dark:text-stone-300 border border-dashed border-[var(--finance-positive-border)]/45 p-3 rounded-[var(--theme-border-radius,6px)] bg-[var(--finance-positive-bg)]/50 leading-relaxed">
         <span className="font-medium">💡 {t('treasury.eventsFinancialModelNotice')}</span>
       </div>
 

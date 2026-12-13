@@ -97,7 +97,7 @@ export default function SongCardHeader({
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[9px] font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
                   <span>🎬</span>
-                  <span>YouTube</span>
+                  <span>{t('studioVaralUi.youtubeLabel')}</span>
                 </span>
                 <div className="flex items-center gap-1.5">
                   {youtubeMedia?.embedUrl && (
@@ -110,7 +110,7 @@ export default function SongCardHeader({
                     </button>
                   )}
                   <a href={rawVideoUrl} target="_blank" rel="noopener noreferrer" className="px-2 py-0.5 text-[9px] font-black uppercase rounded bg-white text-encre-noire border border-encre-noire/30 hover:bg-stone-100 transition-colors">
-                    YouTube ↗
+                    {t('studioVaralUi.youtubeLabel')} ↗
                   </a>
                 </div>
               </div>

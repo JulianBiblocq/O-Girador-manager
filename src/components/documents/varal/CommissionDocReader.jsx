@@ -1,5 +1,6 @@
 import React from 'react';
 import { getCommissionBookletData } from '../../../utils/commissionBookletParser';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Découpe une chaîne textuelle et rend les URLs brutes et liens Markdown cliquables.
@@ -54,6 +55,7 @@ export function renderRichTextWithLinks(text) {
  * Affiche la mission, les jalons avec statut et carnet de bord, et rend les liens interactifs.
  */
 export default function CommissionDocReader({ docItem }) {
+  const { t } = useTranslation();
   if (!docItem) return null;
 
   const { description, jalons, sections, rawContent } = getCommissionBookletData(docItem);
@@ -63,7 +65,7 @@ export default function CommissionDocReader({ docItem }) {
   if (!hasStructuredContent) {
     return (
       <div className="p-4 sm:p-6 bg-white border-2 border-encre-noire/20 rounded-[6px_10px_4px_8px] shadow-xs text-xs whitespace-pre-line leading-relaxed font-medium text-encre-noire">
-        {renderRichTextWithLinks(rawContent || 'Aucun contenu rédigé pour cette commission.')}
+        {renderRichTextWithLinks(rawContent || t('studioVaralUi.commissionNoContent'))}
       </div>
     );
   }
@@ -76,7 +78,7 @@ export default function CommissionDocReader({ docItem }) {
           <div className="flex items-center gap-2 border-b border-dashed border-encre-noire/15 pb-1.5">
             <span className="text-sm select-none">🎯</span>
             <h4 className="font-extrabold text-xs uppercase tracking-wider text-cordel-wood">
-              Mission &amp; Objectifs
+              {t('studioVaralUi.commissionMissionHeading')}
             </h4>
           </div>
           <div className="leading-relaxed text-stone-800 font-sans whitespace-pre-line">
@@ -92,11 +94,11 @@ export default function CommissionDocReader({ docItem }) {
             <div className="flex items-center gap-2">
               <span className="text-sm select-none">🗓️</span>
               <h4 className="font-extrabold text-xs uppercase tracking-wider text-cordel-wood">
-                Jalons &amp; Avancées
+                {t('studioVaralUi.commissionMilestonesHeading')}
               </h4>
             </div>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-encre-noire/5 text-stone-600">
-              {completedCount} / {jalons.length} terminés
+              {t('studioVaralUi.commissionMilestonesDone', { done: completedCount, total: jalons.length })}
             </span>
           </div>
 

@@ -236,9 +236,9 @@ export default function TreasuryCotisations({
           <div className="text-[10px] uppercase font-bold text-cordel-master-dark opacity-60">{t('widgetTreasury.activeMembers')}</div>
           <div className="text-xl font-black text-encre-noire">{totalActive}</div>
         </div>
-        <div className="border border-encre-noire/25 p-2 bg-[var(--color-cordel-vert)]/10 rounded">
-          <div className="text-[10px] uppercase font-bold text-[var(--color-cordel-vert)] opacity-80">{t('treasury.statusPaidCashCheck')}</div>
-          <div className="text-xl font-black text-[var(--color-cordel-vert)]">{countPaid}</div>
+        <div className="border border-[var(--finance-positive-border)] p-2 bg-[var(--finance-positive-bg)] rounded">
+          <div className="text-[10px] uppercase font-bold text-[var(--finance-positive-text)] opacity-85">{t('treasury.statusPaidCashCheck')}</div>
+          <div className="text-xl font-black text-[var(--finance-positive-text)]">{countPaid}</div>
         </div>
         <div className="border border-encre-noire/25 p-2 bg-[var(--color-cordel-ocre)]/10 rounded">
           <div className="text-[10px] uppercase font-bold text-[var(--color-cordel-ocre)] opacity-80">{t('treasury.remainderToPay')}</div>
@@ -248,9 +248,9 @@ export default function TreasuryCotisations({
           <div className="text-[10px] uppercase font-bold text-blue-700 dark:text-blue-400 opacity-80">{t('treasury.statusExempted')}</div>
           <div className="text-xl font-black text-blue-700 dark:text-blue-400">{countExempted}</div>
         </div>
-        <div className="border border-encre-noire/25 p-2 bg-[var(--color-cordel-rouge)]/10 rounded">
-          <div className="text-[10px] uppercase font-bold text-[var(--color-cordel-rouge)] opacity-80">{t('treasury.statusPending')}</div>
-          <div className="text-xl font-black text-[var(--color-cordel-rouge)]">{countUnpaid}</div>
+        <div className="border border-[var(--finance-negative-border)] p-2 bg-[var(--finance-negative-bg)] rounded">
+          <div className="text-[10px] uppercase font-bold text-[var(--finance-negative-text)] opacity-85">{t('treasury.statusPending')}</div>
+          <div className="text-xl font-black text-[var(--finance-negative-text)]">{countUnpaid}</div>
         </div>
       </div>
 
@@ -360,7 +360,7 @@ export default function TreasuryCotisations({
           onClick={handleSyncHelloAsso}
           disabled={isSyncingHelloAsso}
           title={t('treasury.cotSyncBtnTitle')}
-          className="text-[10px] font-black uppercase tracking-wider bg-[var(--color-cordel-rouge)] hover:brightness-110 text-white border-2 border-[var(--theme-border)] px-3 py-1.5 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_var(--theme-border)] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer flex items-center justify-center gap-1.5 w-full md:w-auto h-[34px] disabled:opacity-50 disabled:cursor-not-allowed select-none"
+          className="text-[10px] font-black uppercase tracking-wider bg-cordel-wood hover:brightness-110 text-white border-2 border-[var(--theme-border)] px-3 py-1.5 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_var(--theme-border)] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer flex items-center justify-center gap-1.5 w-full md:w-auto h-[34px] disabled:opacity-50 disabled:cursor-not-allowed select-none"
         >
           {isSyncingHelloAsso ? (
             <>
@@ -378,7 +378,7 @@ export default function TreasuryCotisations({
         <button
           type="button"
           onClick={exportToCSV}
-          className="text-[10px] font-black uppercase tracking-widest bg-[var(--color-cordel-vert)] hover:brightness-110 text-white border-2 border-[var(--theme-border)] px-4 py-1.5 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_var(--theme-border)] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer flex items-center justify-center gap-1.5 w-full md:w-auto h-[34px]"
+          className="text-[10px] font-black uppercase tracking-widest bg-[var(--finance-positive-badge-bg)] hover:brightness-95 text-[var(--finance-positive-text)] border-2 border-[var(--finance-positive-border)] px-4 py-1.5 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_var(--theme-border)] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer flex items-center justify-center gap-1.5 w-full md:w-auto h-[34px]"
         >
           {t('widgetTreasury.exportCSV')}
         </button>

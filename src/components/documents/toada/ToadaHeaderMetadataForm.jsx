@@ -92,7 +92,7 @@ export default function ToadaHeaderMetadataForm({
               value={effectiveBpmValue}
               onChange={(e) => onChangeBpm && onChangeBpm(e.target.value ? parseInt(e.target.value, 10) : '')}
               disabled={disabled}
-              placeholder="Ex: 85"
+              placeholder={t('studioVaralUi.bpmPlaceholderExample')}
               className="theme-input text-xs font-bold py-1 bg-white"
             />
           )}

@@ -10,7 +10,7 @@ const FULL_AGENDA_EXEC_ROLES = [
   'president', 'président', 'presidente', 'présidente', 'secretaire', 'secrétaire'
 ];
 const AGENDA_MATRICE_KEYS = ['agenda', 'studio-events', 'mestre-events', 'events'];
-const REUNION_MATRICE_KEYS = ['reunion-manager'];
+const REUNION_MATRICE_KEYS = ['reunion-manager', 'ca-reunions', 'gouvernance'];
 const AGENDA_FALLBACK_KEYWORDS = [
   'bureau', 'président', 'présidente', 'présidence', 'admin', 'direction',
   'secrétaire', 'secretaire', 'secrétariat', 'secretariat'

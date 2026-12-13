@@ -15,6 +15,8 @@ import CreatePollModal from './forum/CreatePollModal';
 import EditPollModal from './forum/EditPollModal';
 import ThreadProjectContextBar from './forum/thread/ThreadProjectContextBar';
 import { stripForbiddenMegaphones } from '../utils/sanitizeIcons';
+import { useAgendaToast } from '../hooks/useAgendaToast';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
 
 /** Vue principale d'un sujet de discussion (ThreadView). */
 export default function ThreadView({ 
@@ -23,6 +25,7 @@ export default function ThreadView({
   onNavigateToView = null, highlightReplyIndex = null, onClearHighlight = null
 }) {
   const { t } = useTranslation();
+  const { toast, showToast, clearToast } = useAgendaToast();
   useHardwareBack(Boolean(threadId), onClose);
 
   // Verrouillage étanche du débordement sur la fenêtre globale (élimination définitive du double scroll)
@@ -43,7 +46,8 @@ export default function ThreadView({
   const threadData = useThreadData({
     threadId, user, profileData, channels, allUsers,
     breakGlassActive, tagsDisponibles, effectiveUserTags, onClose, t,
-    skipInitialScroll: hasHighlightTarget
+    skipInitialScroll: hasHighlightTarget,
+    onNotify: showToast
   });
 
   const [isMoveThreadOpen, setIsMoveThreadOpen] = useState(false);
@@ -51,7 +55,7 @@ export default function ThreadView({
   const [editingReplyData, setEditingReplyData] = useState(null);
   const [editingPoll, setEditingPoll] = useState(null);
 
-  const pollManager = usePoll(threadId, user?.uid);
+  const pollManager = usePoll(threadId, user?.uid, profileData, { onNotify: showToast });
 
   const handleSaveEditReply = async (e) => {
     e.preventDefault();
@@ -70,18 +74,18 @@ export default function ThreadView({
             variant="default" 
             onClick={onClose} 
             className="px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs shrink-0 flex items-center gap-1.5 font-black cursor-pointer border-2 border-encre-noire bg-cordel-bg shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px]"
-            title={t('forum.backToChannels') || "Retour aux salons"}
-            aria-label={t('forum.backToChannels') || "Retour aux salons"}
+            title={t('forum.backToChannels')}
+            aria-label={t('forum.backToChannels')}
           >
             <span className="text-sm select-none" aria-hidden="true">⬅️</span>
             <span className="inline font-black uppercase text-[11px] tracking-wide">
-              {t('forum.channelsHeader') || "Salons"}
+              {t('forum.channelsHeader')}
             </span>
           </CordelButton>
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
               {threadData.thread?.isPinned && (
-                <span className="text-[11px] shrink-0" title="Sujet épinglé">📌</span>
+                <span className="text-[11px] shrink-0" title={t('commsUi.pinnedBadge')}>📌</span>
               )}
               <h2 className="font-extrabold text-xs sm:text-sm text-encre-noire truncate leading-tight">
                 {stripForbiddenMegaphones(threadData.thread?.titre || '').trim() || t('forum.discussionHeader')}
@@ -109,7 +113,7 @@ export default function ThreadView({
                     ? 'bg-cordel-wood text-white border-encre-noire'
                     : 'bg-white hover:bg-cordel-bg text-encre-noire border-cordel-master-dark/30'
                 }`}
-                title={threadData.thread?.isPinned ? "Désépingler le sujet" : "Épingler le sujet"}
+                title={threadData.thread?.isPinned ? t('commsUi.unpinTitle') : t('commsUi.pinTitle')}
               >
                 📌
               </button>
@@ -120,7 +124,7 @@ export default function ThreadView({
                 onClick={() => setIsMoveThreadOpen(true)}
                 disabled={threadData.actionLoading}
                 className="p-1.5 text-xs rounded bg-white hover:bg-cordel-bg text-encre-noire border border-cordel-master-dark/30 cursor-pointer shadow-xs"
-                title="Déplacer vers un autre salon"
+                title={t('commsUi.moveThreadTooltip')}
               >
                 🚚
               </button>
@@ -130,7 +134,7 @@ export default function ThreadView({
               onClick={() => threadData.handleDeleteThread()}
               disabled={threadData.actionLoading}
               className="p-1.5 text-xs rounded bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-300 cursor-pointer shadow-xs transition-colors"
-              title={(t && t('common.delete')) || "Supprimer la discussion"}
+              title={t('common.delete')}
             >
               🗑️
             </button>
@@ -161,7 +165,7 @@ export default function ThreadView({
         <div className="p-4 flex-1">
           <CordelCard variant="default" className="p-8 text-center select-none">
             <p className="text-xs font-black text-cordel-wood">
-              🔒 Ce salon est privé et réservé à un groupe spécifique. Vous n'avez pas les droits d'accès requis pour consulter cette discussion.
+              {t('commsUi.privateChannelForbidden')}
             </p>
           </CordelCard>
         </div>
@@ -189,9 +193,12 @@ export default function ThreadView({
                   <ThreadValidationCard
                     thread={threadData.thread}
                     userId={user?.uid}
-                    profileData={profileData} groupId={threadData.thread?.groupId || groupId || profileData?.groupId || user?.groupId || ''} user={user}
+                    profileData={profileData}
+                    groupId={threadData.thread?.groupId || groupId || profileData?.groupId || user?.groupId || ''}
+                    user={user}
                     isModeratorOrAdmin={threadData.isModeratorOrAdmin}
                     allUsers={allUsers}
+                    onNotify={showToast}
                   />
                 )}
 
@@ -281,16 +288,8 @@ export default function ThreadView({
           <CreatePollModal
             isOpen={threadData.isAddPollOpen}
             onClose={() => threadData.setIsAddPollOpen(false)}
-            onSubmit={async ({ question, options, allowMultipleChoices }) => {
-              const ok = await pollManager.handleCreatePoll({
-                question,
-                options,
-                allowMultipleChoices,
-                user,
-                profileData
-              });
-              return ok;
-            }}
+            onNotify={showToast}
+            onSubmit={(payload) => pollManager.handleCreatePoll({ ...payload, user, profileData })}
             loading={pollManager.creatingPoll}
           />
 
@@ -299,20 +298,13 @@ export default function ThreadView({
             isOpen={Boolean(editingPoll)}
             poll={editingPoll}
             onClose={() => setEditingPoll(null)}
-            onSave={async ({ pollId, question, options, isClosed, allowMultipleChoices }) => {
-              const ok = await pollManager.handleEditPoll({
-                pollId,
-                question,
-                options,
-                isClosed,
-                allowMultipleChoices
-              });
-              return ok;
-            }}
+            onNotify={showToast}
+            onSave={(payload) => pollManager.handleEditPoll(payload)}
             loading={pollManager.savingEdit}
           />
         </div>
       )}
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

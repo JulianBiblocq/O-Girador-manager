@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { useTerminologyContext } from '../TerminologyContext';
+import { useTranslation } from '../LanguageContext';
 import {
   isRenfortMember,
   resolveMemberPrimaryPupitre,
@@ -49,6 +50,8 @@ export default function GroupQuickSelectPills({
   onToggleGroupMembers
 }) {
   const { hasDanceSection } = useTerminologyContext();
+  const { t, locale } = useTranslation();
+  const sortLocale = locale === 'pt' ? 'pt-BR' : 'fr-FR';
   const { pupitrePills, tagPills } = useMemo(() => {
     const byPupitre = {
       alfaias: [],
@@ -94,22 +97,22 @@ export default function GroupQuickSelectPills({
       .filter((p) => hasDanceSection || p.id !== 'danse')
       .map((p) => ({
         id: p.id,
-        label: p.label,
+        label: p.id === 'danse' ? t('commsUi.danceSectionLabel') : p.label,
         memberIds: byPupitre[p.id] || []
       }))
       .filter((p) => p.memberIds.length > 0);
 
     const resolvedTags = Array.from(tagMap.values())
-      .filter((t) => t.memberIds.length > 0)
+      .filter((item) => item.memberIds.length > 0)
       .sort((a, b) => {
         const prioA = TAG_PRIORITY_ORDER[a.id] || 99;
         const prioB = TAG_PRIORITY_ORDER[b.id] || 99;
         if (prioA !== prioB) return prioA - prioB;
-        return a.label.localeCompare(b.label, 'fr');
+        return a.label.localeCompare(b.label, sortLocale);
       });
 
     return { pupitrePills: resolvedPupitres, tagPills: resolvedTags };
-  }, [activeMembers]);
+  }, [activeMembers, hasDanceSection, sortLocale, t]);
 
   if (pupitrePills.length === 0 && tagPills.length === 0) return null;
 
@@ -128,7 +131,7 @@ export default function GroupQuickSelectPills({
             ? 'bg-[var(--cordel-wood)] text-[var(--theme-bg)] border-encre-noire shadow-[1px_1px_0px_0px_#181716]'
             : 'bg-cordel-bg-light text-encre-noire border-cordel-master-dark/30 hover:border-encre-noire'
         }`}
-        title={`Sélectionner / Désélectionner tous les membres de ${pill.label} (${pill.memberIds.length})`}
+        title={t('commsUi.quickSelectToggleTooltip', { label: pill.label, count: pill.memberIds.length })}
       >
         <span>{pill.label}</span>
         <span className="opacity-80 font-bold">({pill.memberIds.length})</span>
@@ -141,7 +144,7 @@ export default function GroupQuickSelectPills({
       {pupitrePills.length > 0 && (
         <div className="flex flex-wrap items-center gap-1">
           <span className="text-[9.5px] font-black uppercase tracking-wider text-cordel-master-dark/80 mr-1 shrink-0">
-            🥁 Pupitres :
+            {t('commsUi.pupitresPrefix')}
           </span>
           {pupitrePills.map((pill) => renderPillButton(pill, 'pupitre'))}
         </div>
@@ -150,7 +153,7 @@ export default function GroupQuickSelectPills({
       {tagPills.length > 0 && (
         <div className="flex flex-wrap items-center gap-1">
           <span className="text-[9.5px] font-black uppercase tracking-wider text-cordel-master-dark/80 mr-1 shrink-0">
-            🏷️ Étiquettes :
+            {t('commsUi.tagsPrefix')}
           </span>
           {tagPills.map((pill) => renderPillButton(pill, 'tag'))}
         </div>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import CordelCard from '../CordelCard';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * PollCard.jsx
@@ -16,8 +17,11 @@ export default function PollCard({
   onOpenEdit,
   onDelete,
   voting = false,
-  t: _t
+  t: propT
 }) {
+  const i18n = useTranslation();
+  const t = propT || i18n.t;
+  const bcp47 = i18n.locale === 'pt' ? 'pt-BR' : 'fr-FR';
   const [showVoters, setShowVoters] = useState(false);
 
   if (!poll || !Array.isArray(poll.options)) return null;
@@ -38,9 +42,9 @@ export default function PollCard({
     const found = allUsers.find(u => u.id === uid || u.uid === uid);
     if (found) {
       const name = `${found.prenom || ''} ${found.nom || ''}`.trim();
-      return name || found.email || 'Membre';
+      return name || found.email || t('commsUi.roleMember');
     }
-    return 'Membre';
+    return t('commsUi.roleMember');
   };
 
   const handleOptionClick = (optionId) => {
@@ -53,7 +57,7 @@ export default function PollCard({
   };
 
   const formattedDate = poll.dateCreation
-    ? new Date(poll.dateCreation).toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    ? new Date(poll.dateCreation).toLocaleDateString(bcp47, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
     : null;
 
   return (
@@ -65,25 +69,25 @@ export default function PollCard({
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[9px] uppercase font-black tracking-widest text-cordel-wood">
-                Sondage
+                {t('commsUi.pollBadge')}
               </span>
               {allowMultiple && (
                 <span className="text-[8px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-300 bg-blue-100 dark:bg-blue-950/40 px-1.5 py-0.5 rounded border border-blue-300/40">
-                  Choix multiples
+                  {t('commsUi.pollMultipleBadge')}
                 </span>
               )}
               {isClosed ? (
                 <span className="text-[8px] font-black uppercase tracking-wider text-white bg-[var(--color-cordel-rouge)] px-1.5 py-0.5 rounded border border-encre-noire shadow-xs">
-                  🔒 Sondage clos
+                  {t('commsUi.pollClosedBadge')}
                 </span>
               ) : (
                 <span className="text-[8px] font-black uppercase tracking-wider text-white bg-[var(--color-cordel-vert)] px-1.5 py-0.5 rounded border border-encre-noire shadow-xs">
-                  Ouvert
+                  {t('commsUi.pollOpenBadge')}
                 </span>
               )}
               {poll.auteurNom && (
                 <span className="text-[9px] text-cordel-master-dark/70 font-semibold truncate">
-                  par {poll.auteurNom} {formattedDate && `• ${formattedDate}`}
+                  {t('commsUi.pollByAuthor', { author: poll.auteurNom })} {formattedDate && `• ${formattedDate}`}
                 </span>
               )}
             </div>
@@ -100,10 +104,10 @@ export default function PollCard({
               type="button"
               onClick={() => onOpenEdit(poll)}
               className="text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded border border-cordel-master-dark/30 bg-cordel-bg hover:bg-white text-encre-noire active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer shadow-xs transition-colors flex items-center gap-1"
-              title="Modifier ce sondage"
+              title={t('commsUi.pollEditTooltip')}
             >
               <span>✏️</span>
-              <span className="hidden sm:inline">Modifier</span>
+              <span className="hidden sm:inline">{t('common.edit')}</span>
             </button>
           )}
           {isAuthorOrAdmin && onDelete && (
@@ -111,7 +115,7 @@ export default function PollCard({
               type="button"
               onClick={onDelete}
               className="p-1 text-xs rounded hover:bg-red-100 text-cordel-wood hover:text-red-700 cursor-pointer transition-colors"
-              title="Supprimer ce sondage"
+              title={t('commsUi.pollDeleteTooltip')}
             >
               🗑️
             </button>
@@ -126,7 +130,7 @@ export default function PollCard({
           const count = votes.length;
           const percentage = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
           const isUserChoice = userId && votes.includes(userId);
-          const optLabel = opt.text || opt.label || 'Option';
+          const optLabel = opt.text || opt.label || t('commsUi.pollOptionFallback');
 
           return (
             <div key={opt.id} className="flex flex-col gap-1">
@@ -162,7 +166,7 @@ export default function PollCard({
                     </span>
                     {isUserChoice && (
                       <span className="text-[8px] font-black uppercase tracking-wider text-cordel-wood bg-amber-200/90 dark:bg-amber-900/60 px-1.5 py-0.2 rounded shrink-0">
-                        Votre choix
+                        {t('commsUi.pollYourChoice')}
                       </span>
                     )}
                   </div>
@@ -181,31 +185,35 @@ export default function PollCard({
       {/* Pied de carte : Décompte des votants et règles */}
       <div className="mt-3 pt-2 border-t border-dashed border-cordel-master-dark/15 flex flex-wrap justify-between items-center text-[10px] font-bold text-cordel-master-dark/75 gap-2">
         <div className="flex items-center gap-2">
-          <span>{uniqueVoters.size} votant{uniqueVoters.size > 1 ? 's' : ''} ({totalVotes} voix)</span>
+          <span>
+            {uniqueVoters.size > 1
+              ? t('commsUi.pollVotersSummaryPlural', { voters: uniqueVoters.size, votes: totalVotes })
+              : t('commsUi.pollVotersSummarySingular', { voters: uniqueVoters.size, votes: totalVotes })}
+          </span>
           {uniqueVoters.size > 0 && (
             <button
               type="button"
               onClick={() => setShowVoters(!showVoters)}
               className="text-[9px] font-black uppercase text-cordel-wood hover:underline cursor-pointer ml-1"
             >
-              👥 {showVoters ? "Masquer" : "Voir"}
+              👥 {showVoters ? t('commsUi.pollHideVoters') : t('commsUi.pollShowVoters')}
             </button>
           )}
         </div>
 
         <span className="italic text-[9.5px]">
           {isClosed
-            ? "🔒 Votes clos"
+            ? t('commsUi.pollVotesClosedHint')
             : allowMultiple
-              ? "Plusieurs choix possibles"
-              : "Cliquez sur une option pour voter"}
+              ? t('commsUi.pollMultipleHint')
+              : t('commsUi.pollSingleHint')}
         </span>
       </div>
 
       {/* Liste déroulante des participants */}
       {showVoters && uniqueVoters.size > 0 && (
         <div className="mt-2.5 pt-2 border-t border-dashed border-cordel-master-dark/10 flex flex-wrap gap-1 items-center">
-          <span className="text-[9px] font-black uppercase text-cordel-master-dark opacity-60 mr-1">Votants :</span>
+          <span className="text-[9px] font-black uppercase text-cordel-master-dark opacity-60 mr-1">{t('commsUi.pollVotersLabel')}</span>
           {Array.from(uniqueVoters).map((uid) => (
             <span key={uid} className="bg-cordel-bg border border-encre-noire/20 px-1.5 py-0.5 rounded text-[9px] font-bold text-encre-noire">
               {getUserName(uid)}

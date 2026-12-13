@@ -77,7 +77,7 @@ export default function StudioCommunication({ groupId, onBack }) {
             type="button"
             variant="vert"
             useExtremeBorder={true}
-            onClick={handleSave}
+            onClick={() => handleSave('studio')}
             disabled={saving}
             className="px-6 py-2.5 uppercase font-black tracking-wider text-xs shadow-[2px_2px_0px_0px_#181716]"
           >

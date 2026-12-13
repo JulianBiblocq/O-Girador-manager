@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Mark } from '@tiptap/core';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { useTranslation } from '../../LanguageContext';
 
 const UnderlineMark = Mark.create({
   name: 'underline',
@@ -49,6 +50,7 @@ export default function ToadaLyricsWysiwygEditor({
   minHeight = '280px',
   disabled = false
 }) {
+  const { t } = useTranslation();
   const isUpdatingRef = useRef(false);
 
   const editor = useEditor({
@@ -103,33 +105,33 @@ export default function ToadaLyricsWysiwygEditor({
         <button type="button" disabled={disabled} onClick={handleTogglePuxador}
           className={`px-2 py-0.5 rounded text-[10px] font-black uppercase cursor-pointer transition-all ${
             isPuxOnlyActive ? 'bg-cordel-wood text-white shadow-2xs' : 'bg-white text-stone-700 hover:bg-stone-200 border border-stone-300'
-          }`} title="Mettre en gras (Ctrl+B) - Soliste / Puxador">
-          <span className="font-black">B</span> Gras (Puxador)
+          }`} title={t('studioVaralUi.toadaBoldPuxadorTitle')}>
+          <span className="font-black">B</span> {t('studioVaralUi.toadaBoldPuxadorBtn')}
         </button>
 
         <button type="button" disabled={disabled} onClick={handleToggleEnsemble}
           className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase cursor-pointer transition-all ${
             isTuttiActive ? 'bg-purple-800 text-white shadow-2xs' : 'bg-white text-stone-700 hover:bg-stone-200 border border-stone-300'
-          }`} title="Gras + Italique (***...***) - Chanté simultanément par le Puxador et le Coro">
-          👥 Ensemble (Pux + Coro)
+          }`} title={t('studioVaralUi.toadaEnsembleTitle')}>
+          👥 {t('studioVaralUi.toadaEnsembleBtn')}
         </button>
 
         <button type="button" disabled={disabled} onClick={() => editor.chain().focus().toggleMark('underline').run()}
           className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase cursor-pointer transition-all ${
             editor.isActive('underline') ? 'bg-cordel-wood text-white shadow-2xs' : 'bg-white text-stone-700 hover:bg-stone-200 border border-stone-300'
-          }`} title="Souligner un début de syllabe (<u>)">
-          <span className="underline">U</span> Syllabe
+          }`} title={t('studioVaralUi.toadaSyllableTitle')}>
+          <span className="underline">U</span> {t('studioVaralUi.toadaSyllableBtn')}
         </button>
 
         <div className="h-4 w-px bg-stone-300 mx-1" />
 
         <button type="button" disabled={disabled || !editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}
-          className="p-1 rounded text-stone-600 hover:bg-stone-200 disabled:opacity-30 cursor-pointer text-xs" title="Annuler (Ctrl+Z)">↶</button>
+          className="p-1 rounded text-stone-600 hover:bg-stone-200 disabled:opacity-30 cursor-pointer text-xs" title={t('studioVaralUi.undoCtrlZ')}>↶</button>
         <button type="button" disabled={disabled || !editor.can().redo()} onClick={() => editor.chain().focus().redo().run()}
-          className="p-1 rounded text-stone-600 hover:bg-stone-200 disabled:opacity-30 cursor-pointer text-xs" title="Rétablir (Ctrl+Y)">↷</button>
+          className="p-1 rounded text-stone-600 hover:bg-stone-200 disabled:opacity-30 cursor-pointer text-xs" title={t('studioVaralUi.redoCtrlY')}>↷</button>
 
         <span className="ml-auto text-[9px] text-stone-500 italic pr-1">
-          Gras = Puxador • Normal = Coro • Gras+Italique = Pux + Coro simultanés
+          {t('studioVaralUi.toadaLyricsLegendHint')}
         </span>
       </div>
 

@@ -5,11 +5,12 @@
 
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import imageCompression from 'browser-image-compression';
-import { collection, addDoc, doc, updateDoc } from 'firebase/firestore';
 import { auth } from '../firebase.js';
+import { saveVaralDocument } from '../services/commsStudioVitrineService.js';
 import { cleanFirestorePayload } from './firestoreUtils.js';
 import { applyCultureDocumentFields, processEtapesImages } from './documentCulturePayloadHelper.js';
 import { applyProtectedSongDocumentFields } from './toadaEditPayloadGuard.js';
+import { translateStandalone } from './standaloneI18n.js';
 
 export async function compressImageIfNeeded(fileObj, maxWidthOrHeight = 1280) {
   if (!fileObj || !fileObj.type?.startsWith('image/') || fileObj.type === 'image/gif' || fileObj.type === 'image/svg+xml') return fileObj;
@@ -17,8 +18,12 @@ export async function compressImageIfNeeded(fileObj, maxWidthOrHeight = 1280) {
   catch { return fileObj; }
 }
 
-export async function submitSingleDocument({ db, storage, groupId, varalCategories, documentToEdit, formData, sequencerLock = null, t, onClose }) {
+export async function submitSingleDocument({ storage, groupId, varalCategories, documentToEdit, formData, sequencerLock = null, t, onClose, onNotify = null }) {
   const isEditMode = Boolean(documentToEdit);
+  const tr = (key) => (typeof t === 'function' ? t(key) : translateStandalone(key));
+  const notify = (msg, tone = 'error') => {
+    if (typeof onNotify === 'function') onNotify(msg, tone);
+  };
   const { title, category, computedType, annee, isArchived, isHidden, excludeFromPedagogy, lienSequenceurId, file, externalUrl, songData = {}, cultureData = {}, fabricationData = {}, quizData = {}, projectData = {} } = formData;
   if (!title) return;
 
@@ -28,10 +33,10 @@ export async function submitSingleDocument({ db, storage, groupId, varalCategori
   const isManualType = isSongType || isFabricationType || computedType === 'culture_fiche' || isProjectPresentation;
 
   if (!isEditMode) {
-    if (!isLinkType && !isManualType && !file) { alert('Veuillez sélectionner un fichier.'); return; }
-    if (isLinkType && !externalUrl) { alert('Veuillez entrer une URL.'); return; }
+    if (!isLinkType && !isManualType && !file) { notify(tr('studioVaralUi.selectFileRequired'), 'info'); return; }
+    if (isLinkType && !externalUrl) { notify(tr('studioVaralUi.enterUrlRequired'), 'info'); return; }
     if (!isLinkType && !isManualType && computedType === 'audio' && file?.size > 15 * 1024 * 1024) {
-      alert(t('documents.audioSizeError') || 'Le fichier audio est trop volumineux (max 15 Mo).'); return;
+      notify(tr('documents.audioSizeError'), 'error'); return;
     }
   }
 
@@ -126,7 +131,10 @@ export async function submitSingleDocument({ db, storage, groupId, varalCategori
   }
   if (computedType === 'culture_fiche') applyCultureDocumentFields(payload, cultureData, isEditMode);
 
-  if (isEditMode) await updateDoc(doc(db, 'documents', documentToEdit.id), cleanFirestorePayload(payload));
-  else await addDoc(collection(db, 'documents'), cleanFirestorePayload(payload));
+  await saveVaralDocument({
+    groupId,
+    docId: isEditMode ? documentToEdit.id : null,
+    docData: cleanFirestorePayload(payload)
+  });
   if (onClose) onClose();
 }

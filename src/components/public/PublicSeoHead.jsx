@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { useTranslation } from '../LanguageContext';
 import { isCustomDomainHost } from '../../utils/tenantUtils';
+import { resolveVitrineUniversePresets } from '../../utils/vitrineUniverseDefaults';
 
 /**
  * Synchronise une balise `<meta>` unique dans `document.head` sans interférer avec `data-rh` (`react-helmet-async`).
@@ -64,20 +66,29 @@ function resolveClientCanonicalUrl() {
 }
 
 /**
- * Synchronisation SEO côté client (`react-helmet-async` + dédoublonnage `<head>`) pour la Vitrine (Mostrador).
+ * Synchronisation SEO côté client (`react-helmet-async` + dédoublonnage `<head>`) pour la Vitrine (`Mostrador`).
+ * Respecte l'univers culturel (`universeId`), `hasAssociationDanceSection` et la locale active (`FR` | `PT-BR`).
  */
 export default function PublicSeoHead({ publicTheme = {}, associationName = '', branding = {} }) {
+  const { t, locale } = useTranslation();
+  const isPt = String(locale || 'fr').toLowerCase().startsWith('pt');
+  const htmlLang = isPt ? 'pt-BR' : 'fr';
+  const ogLocale = isPt ? 'pt_BR' : 'fr_FR';
+  const universePresets = resolveVitrineUniversePresets(publicTheme, locale);
+
   const cleanName = (associationName || publicTheme?.associationName || '').trim();
-  const displayTitle = publicTheme?.seoTitle?.trim() || (cleanName ? `${cleanName} | Site Officiel` : 'O Girador');
+  const displayTitle = publicTheme?.seoTitle?.trim()
+    || (cleanName ? t('vitrine.public.seoDefaultTitleWithName', { name: cleanName }) : 'O Girador');
   const displayDescription = publicTheme?.seoDescription?.trim()
     || publicTheme?.publicCatchphrase?.trim()
     || (cleanName
-      ? `Découvrez ${cleanName} : actualités, prochaines dates, prestations et vie associative.`
-      : 'Découvrez notre association sur O Girador, la plateforme dédiée aux groupes de percussions brésiliennes.');
+      ? t('vitrine.public.seoDefaultDescWithName', { name: cleanName })
+      : t('vitrine.public.seoDefaultDescGeneric'));
 
   const userKeywords = publicTheme?.seoKeywords ? publicTheme.seoKeywords.trim() : '';
-  const forcedSaasKeywords = 'O Girador, application de gestion associative, séquenceur musical, site vitrine, percussions brésiliennes, maracatu';
-  const finalKeywords = userKeywords ? `${userKeywords}, ${forcedSaasKeywords}` : forcedSaasKeywords;
+  const finalKeywords = userKeywords
+    ? `${userKeywords}, ${universePresets.seoKeywords}`
+    : universePresets.seoKeywords;
   const ogImage = publicTheme?.publicHeroImage || branding?.logoUrl || publicTheme?.logoUrl || branding?.combinedLogoUrl || '/og-girador-frame.png';
   const faviconUrl = branding?.logoUrl || publicTheme?.logoUrl || publicTheme?.branding?.logoUrl || '';
   const canonicalUrl = resolveClientCanonicalUrl();
@@ -85,9 +96,11 @@ export default function PublicSeoHead({ publicTheme = {}, associationName = '', 
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    document.documentElement.lang = htmlLang;
     document.title = displayTitle;
     upsertSingleMetaTag('name', 'title', displayTitle);
     upsertSingleMetaTag('name', 'description', displayDescription);
+    upsertSingleMetaTag('property', 'og:locale', ogLocale);
     upsertSingleMetaTag('property', 'og:site_name', siteName);
     upsertSingleMetaTag('property', 'og:title', displayTitle);
     upsertSingleMetaTag('property', 'og:description', displayDescription);
@@ -106,10 +119,10 @@ export default function PublicSeoHead({ publicTheme = {}, associationName = '', 
       const apple = document.querySelector('link[rel="apple-touch-icon"]');
       if (apple) apple.setAttribute('href', faviconUrl);
     }
-  }, [displayTitle, displayDescription, ogImage, faviconUrl, siteName, canonicalUrl]);
+  }, [displayTitle, displayDescription, ogImage, faviconUrl, siteName, canonicalUrl, htmlLang, ogLocale]);
 
   return (
-    <Helmet prioritizeSeoTags>
+    <Helmet prioritizeSeoTags htmlAttributes={{ lang: htmlLang }}>
       <title>{displayTitle}</title>
       <meta name="title" content={displayTitle} />
       <meta name="description" content={displayDescription} />
@@ -118,6 +131,7 @@ export default function PublicSeoHead({ publicTheme = {}, associationName = '', 
       <meta name="author" content="O Girador" />
       {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
       <meta property="og:type" content="website" />
+      <meta property="og:locale" content={ogLocale} />
       <meta property="og:site_name" content={siteName} />
       <meta property="og:title" content={displayTitle} />
       <meta property="og:description" content={displayDescription} />

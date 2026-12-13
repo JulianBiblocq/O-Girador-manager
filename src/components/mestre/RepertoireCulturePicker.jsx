@@ -1,19 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from '../LanguageContext';
-
-/**
- * Normalise une chaîne de caractères (minuscules, sans accents) pour la recherche.
- * @param {string} str - Chaîne source
- * @returns {string} Chaîne normalisée
- */
-function normalizeSearchText(str) {
-  if (!str || typeof str !== 'string') return '';
-  return str
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
-}
+import { getThemeBadgeLabel, normalizeCultureSearchText as normalizeSearchText } from '../pedagogy/cultureFichesTableUtils';
 
 /**
  * Sélecteur ergonomique de fiches culturelles du Varal Culture.
@@ -233,7 +220,7 @@ export default function RepertoireCulturePicker({
                     : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
                 }`}
               >
-                {cat === 'Toutes' ? t('pedagogy.progress.toutes') : cat}
+                {cat === 'Toutes' ? t('pedagogy.progress.toutes') : getThemeBadgeLabel(cat, t)}
               </button>
             );
           })}
@@ -278,7 +265,7 @@ export default function RepertoireCulturePicker({
                     </span>
                     {docCategory && (
                       <span className="text-[8.5px] uppercase font-bold px-1.5 py-0.2 rounded bg-stone-100 text-stone-600 border border-stone-200">
-                        {docCategory}
+                        {getThemeBadgeLabel(docCategory, t)}
                       </span>
                     )}
                   </div>

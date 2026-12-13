@@ -133,7 +133,7 @@ export default function MemberOrdersPaymentAlert({ groupId, currentUser, profile
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-dashed border-[var(--color-cordel-ocre)]/20">
                 {req.virementDeclare ? (
-                  <span className="text-[10px] font-black text-[var(--color-cordel-vert)] flex items-center gap-1.5">
+                  <span className="text-[10px] font-black text-[var(--finance-positive-text)] flex items-center gap-1.5">
                     <span>✓</span> {t('logistics.transferDeclaredWaitingTreasurer')}
                   </span>
                 ) : (
@@ -141,7 +141,7 @@ export default function MemberOrdersPaymentAlert({ groupId, currentUser, profile
                     type="button"
                     disabled={declaringPaymentId === req.id}
                     onClick={() => handleDeclarePayment(req)}
-                    className="px-3 py-1.5 text-[9.5px] font-black uppercase tracking-wider bg-[var(--color-cordel-vert)] text-white rounded border border-[var(--theme-border)] shadow-[1.5px_1.5px_0px_0px_var(--theme-border)] active:translate-x-[0.5px] active:translate-y-[0.5px] hover:brightness-105 cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                    className="px-3 py-1.5 text-[9.5px] font-black uppercase tracking-wider bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] rounded border border-[var(--finance-positive-border)] shadow-[1.5px_1.5px_0px_0px_var(--theme-border)] active:translate-x-[0.5px] active:translate-y-[0.5px] hover:brightness-95 cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                   >
                     <span>💳</span> {declaringPaymentId === req.id ? t('treasury.ordersSendingTransfer') : t('treasury.ordersDeclareTransferBtn')}
                   </button>
@@ -166,7 +166,7 @@ export default function MemberOrdersPaymentAlert({ groupId, currentUser, profile
                     <span className="text-[11px] font-extrabold text-cordel-wood">({fmtMoney(req.montantFacture)})</span>
                   )}
                 </div>
-                <span className="theme-stamp-badge font-black uppercase text-[8.5px] px-2 py-0.5 bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]/40 rounded">
+                <span className="theme-stamp-badge font-black uppercase text-[8.5px] px-2 py-0.5 bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border border-[var(--finance-positive-border)] rounded">
                   {t('logistics.badgeSettledOnDate')} {formatDateDisplay(req.datePaiement)}
                 </span>
               </div>

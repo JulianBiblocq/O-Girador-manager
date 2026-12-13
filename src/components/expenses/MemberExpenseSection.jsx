@@ -96,7 +96,7 @@ export default function MemberExpenseSection({ groupId, currentUser, profileData
           variant="ocre"
           useExtremeBorder={true}
           onClick={() => setIsModalOpen(true)}
-          className="py-1 px-2.5 text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_0px_0px_#181716]"
+          className="py-1 px-2.5 text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_0px_0px_var(--theme-border)]"
         >
           {t('userProfile.btnDeclareExpense')}
         </CordelButton>
@@ -105,7 +105,7 @@ export default function MemberExpenseSection({ groupId, currentUser, profileData
       {/* Ligne 2 : Compteurs synthétiques sur une seule ligne + Bouton [Voir l'historique (N) ▾] */}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-cordel-bg-light/70 px-2.5 py-2 rounded border border-dashed border-cordel-master-dark/20 text-[11px]">
         <div className="flex flex-wrap items-center gap-2 font-bold">
-          <span className="text-[var(--color-cordel-vert)]">
+          <span className="text-[var(--finance-positive-text)]">
             {t('userProfile.reimbursedPrefix')} <strong>{totalRembourseSaison.toFixed(2)} €</strong>
           </span>
           <span className="opacity-30">|</span>

@@ -19,7 +19,7 @@ import {
 
 const OPTION_BADGE_VARIANTS = [
   'bg-[var(--color-cordel-ocre)] text-white border-[var(--theme-border)]/30',
-  'bg-[var(--color-cordel-vert)] text-white border-[var(--theme-border)]/30',
+  'bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border-[var(--finance-positive-border)]',
   'bg-cordel-wood text-cordel-bg-light border-[var(--theme-border)]/20'
 ];
 
@@ -199,7 +199,7 @@ function MemberTreasuryRow({
             onChange={handleToggleBaseAdhesion}
             className="theme-checkbox h-3.5 w-3.5 text-cordel-wood focus:ring-cordel-wood border-encre-noire rounded cursor-pointer"
           />
-          <span className={`text-[9px] font-bold ${hasBaseAdhesion ? 'text-[var(--color-cordel-vert)] font-extrabold' : 'text-neutral-400'}`}>
+          <span className={`text-[9px] font-bold ${hasBaseAdhesion ? 'text-[var(--finance-positive-text)] font-extrabold' : 'text-neutral-400'}`}>
             {hasBaseAdhesion ? fmtMoney(numericBaseAdhesion, 0) : t('widgetTreasury.disabledStatus')}
           </span>
         </label>
@@ -235,7 +235,7 @@ function MemberTreasuryRow({
 
           {isEchelonne && (
             <span
-              className="inline-block text-[7px] font-black uppercase tracking-wider bg-[var(--color-cordel-rouge)] text-white px-1.5 py-0.5 rounded-[3px] border border-[var(--theme-border)]/20 shadow-[0.5px_0.5px_0px_0px_rgba(0,0,0,0.1)]"
+              className="inline-block text-[7px] font-black uppercase tracking-wider bg-[var(--finance-negative-badge-bg)] text-[var(--finance-negative-text)] px-1.5 py-0.5 rounded-[3px] border border-[var(--finance-negative-border)] shadow-[0.5px_0.5px_0px_0px_rgba(0,0,0,0.1)]"
               title={t('treasury.cotInstallment3xTitle')}
             >
               3x
@@ -298,7 +298,7 @@ function MemberTreasuryRow({
             <button
               type="button"
               onClick={() => setShowCautionPopover(!showCautionPopover)}
-              className="text-[8px] font-black uppercase tracking-wider bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]/40 hover:bg-[var(--color-cordel-vert)]/25 px-2 py-0.5 rounded-[4px_5px_3px_4px] cursor-pointer transition-all flex items-center gap-1 select-none"
+              className="text-[8px] font-black uppercase tracking-wider bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border border-[var(--finance-positive-border)] hover:brightness-95 px-2 py-0.5 rounded-[4px_5px_3px_4px] cursor-pointer transition-all flex items-center gap-1 select-none"
               title={t('treasury.cotCautionViewEditTitle')}
             >
               ✓ {t('treasury.cotCautionReceivedBtn', { amount: fmtMoney(caution.totalCaution) })}
@@ -342,7 +342,7 @@ function MemberTreasuryRow({
 
                     <div className="flex items-center justify-between text-[8px] text-cordel-master-dark/70">
                       <span>{t('treasury.cotCautionTypeLabel')} <strong>{inst.typeGarantie || t('treasury.cotCautionDefaultType')}</strong></span>
-                      <span className={`font-black ${isRecue ? 'text-[var(--color-cordel-vert)]' : 'text-[var(--color-cordel-ocre)]'}`}>
+                      <span className={`font-black ${isRecue ? 'text-[var(--finance-positive-text)]' : 'text-[var(--color-cordel-ocre)]'}`}>
                         {isRecue ? `✓ ${t('treasury.cotCsvCautionReceived')}` : `⏳ ${t('treasury.cotCsvCautionPending')}`}
                       </span>
                     </div>
@@ -360,7 +360,7 @@ function MemberTreasuryRow({
                         <button
                           type="button"
                           onClick={() => handleToggleInstrumentCaution(inst, 'en_attente')}
-                          className="text-[7.5px] font-black uppercase px-2 py-0.5 rounded bg-[var(--color-cordel-rouge)]/15 text-[var(--color-cordel-rouge)] hover:bg-[var(--color-cordel-rouge)]/25 border border-[var(--color-cordel-rouge)]/30"
+                          className="text-[7.5px] font-black uppercase px-2 py-0.5 rounded bg-[var(--finance-negative-bg)] text-[var(--finance-negative-text)] hover:bg-[var(--finance-negative-badge-bg)] border border-[var(--finance-negative-border)]"
                         >
                           {t('treasury.cotCautionCancelReceipt')}
                         </button>
@@ -368,7 +368,7 @@ function MemberTreasuryRow({
                         <button
                           type="button"
                           onClick={() => handleToggleInstrumentCaution(inst, 'recue')}
-                          className="text-[7.5px] font-black uppercase px-2 py-0.5 rounded bg-[var(--color-cordel-vert)] text-white hover:brightness-110 shadow-[1px_1px_0px_0px_var(--theme-border)]"
+                          className="text-[7.5px] font-black uppercase px-2 py-0.5 rounded bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border border-[var(--finance-positive-border)] hover:brightness-95 shadow-[1px_1px_0px_0px_var(--theme-border)]"
                         >
                           ✓ {t('treasury.btnMarkAsPaid')}
                         </button>
@@ -389,14 +389,14 @@ function MemberTreasuryRow({
           <select
             value={currentStatus}
             onChange={(e) => handleUpdateStatus(e.target.value)}
-            className={`theme-input text-[8.5px] font-black py-1 px-2 bg-cordel-bg-light cursor-pointer rounded-[4px_6px_3px_5px] border-2 ${
+            className={`theme-input text-[8.5px] font-black py-1 px-2 cursor-pointer rounded-[4px_6px_3px_5px] border-2 ${
               currentStatus === 'paid'
-                ? 'border-[var(--color-cordel-vert)] text-[var(--color-cordel-vert)]'
+                ? 'border-[var(--finance-positive-border)] bg-[var(--finance-positive-bg)] text-[var(--finance-positive-text)]'
                 : (currentStatus === 'partial' || currentStatus === 'en_cours')
-                  ? 'border-[var(--color-cordel-ocre)]/60 text-[var(--color-cordel-ocre)]'
+                  ? 'border-[var(--color-cordel-ocre)]/60 bg-cordel-bg-light text-[var(--color-cordel-ocre)]'
                   : currentStatus === 'exempted'
-                    ? 'border-blue-600/40 text-blue-700 dark:text-blue-400'
-                    : 'border-[var(--color-cordel-rouge)]/50 text-[var(--color-cordel-rouge)]'
+                    ? 'border-blue-600/40 bg-cordel-bg-light text-blue-700 dark:text-blue-400'
+                    : 'border-[var(--finance-negative-border)] bg-[var(--finance-negative-bg)] text-[var(--finance-negative-text)]'
             }`}
           >
             <option value="unpaid">{t('treasury.statusPending')}</option>
@@ -411,7 +411,7 @@ function MemberTreasuryRow({
 
         {(isHelloAssoPaid || member.helloAssoLastPayment) && (
           <div
-            className="flex items-center gap-1 text-[7.5px] font-bold text-[var(--color-cordel-vert)] bg-[var(--color-cordel-vert)]/10 px-1.5 py-0.5 rounded border border-[var(--color-cordel-vert)]/30 select-none"
+            className="flex items-center gap-1 text-[7.5px] font-bold text-[var(--finance-positive-text)] bg-[var(--finance-positive-bg)] px-1.5 py-0.5 rounded border border-[var(--finance-positive-border)] select-none"
             title={t('treasury.cotHelloAssoRefTooltip', { ref: haRef, formula: haFormula, date: haDate }).trim()}
           >
             <span>💳</span>

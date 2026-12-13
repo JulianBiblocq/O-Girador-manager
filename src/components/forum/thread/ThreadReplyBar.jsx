@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import CordelButton from '../../CordelButton';
 import RichTextEditor from '../../RichTextEditor';
 import EmojiPickerPopover, { EmojiQuickRow } from '../EmojiPickerPopover';
@@ -6,16 +6,14 @@ import { MentionDropdown, getMentionQueryAtCursor, filterUsersByMentionQuery } f
 import { getTagId } from '../../../utils/tagUtils';
 import VoiceDictationButton from '../../common/VoiceDictationButton';
 import ReplyMobileToolsMenu from './ReplyMobileToolsMenu';
+import ThreadReplyDesktopTools from './ThreadReplyDesktopTools';
 import EcoVideoCaptureModal from '../video/EcoVideoCaptureModal';
 import PendingVideoAttachmentBar from '../video/PendingVideoAttachmentBar';
-
-// Vérifie si le message contient du contenu effectif (texte non-vide ou élément multimédia)
-const hasValidContent = (text, videoAttachment = null) => {
-  if (videoAttachment?.url) return true;
-  if (!text) return false;
-  const stripped = text.replace(/<[^>]*>/g, '').trim();
-  return stripped.length > 0 || text.includes('<img') || text.includes('<a ');
-};
+import { useSpeechToText } from '../../../hooks/useSpeechToText';
+import { appendSpokenSegment } from '../../../utils/speechSilenceWatchdog';
+import { isBlockedByOnboardingSas } from '../../../utils/lot6PoleAccessUtils';
+import { hasValidReplyContent } from '../../../utils/threadReplyPayloadHelper';
+import { useTranslation } from '../../LanguageContext';
 
 export default function ThreadReplyBar({
   isReadOnly = false,
@@ -38,8 +36,10 @@ export default function ThreadReplyBar({
   onOpenAddPoll,
   onExpand,
   onAutoResize,
-  t
+  t: propT
 }) {
+  const i18n = useTranslation();
+  const t = propT || i18n.t;
   const [isReplyExpanded, setIsReplyExpanded] = useState(false);
   const [isTargetingExpanded, setIsTargetingExpanded] = useState(false);
   const [isCompactEmojiOpen, setIsCompactEmojiOpen] = useState(false);
@@ -48,15 +48,31 @@ export default function ThreadReplyBar({
   const [compactMentionQuery, setCompactMentionQuery] = useState(null);
   const compactInputRef = useRef(null);
   const effectiveGroupId = thread?.groupId || profileData?.groupId || user?.groupId || groupId || '';
+  const isSasBlocked = isBlockedByOnboardingSas(profileData);
+
+  const handleAppendVoice = useCallback(
+    (spokenText) => setReplyText((prev) => appendSpokenSegment(prev, spokenText)),
+    [setReplyText]
+  );
+  const voiceDictation = useSpeechToText({
+    onTranscript: handleAppendVoice,
+    resetKey: `${thread?.id || ''}:${isReplyExpanded ? 'exp' : 'cmp'}`
+  });
+
+  const handleReplySubmit = (event) => {
+    if (isSasBlocked) {
+      event?.preventDefault?.();
+      return;
+    }
+    voiceDictation.stopListening();
+    onSubmit(event);
+  };
 
   // Défilement automatique vers le bas lors du dépliage du champ de saisie
   React.useEffect(() => {
-    if (isReplyExpanded && onExpand) {
-      const timer = setTimeout(() => {
-        onExpand();
-      }, 100);
-      return () => clearTimeout(timer);
-    }
+    if (!isReplyExpanded || !onExpand) return undefined;
+    const timer = setTimeout(() => onExpand(), 100);
+    return () => clearTimeout(timer);
   }, [isReplyExpanded, onExpand]);
 
   // Ajustement dynamique de la hauteur du champ de saisie compact (auto-resize jusqu'à max-h-32 = 128px)
@@ -64,18 +80,15 @@ export default function ThreadReplyBar({
     const el = compactInputRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    const nextHeight = Math.min(el.scrollHeight, 128); // 128px correspond à max-h-32
-    el.style.height = `${nextHeight}px`;
-    if (onAutoResize) {
-      onAutoResize();
-    }
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+    if (onAutoResize) onAutoResize();
   }, [replyText, isReplyExpanded, onAutoResize]);
 
-  if (isReadOnly) {
+  if (isReadOnly || isSasBlocked) {
     return (
       <div className="p-3 text-center border-2 border-dashed border-cordel-wood/30 bg-cordel-bg rounded-md select-none mt-2">
         <span className="text-xs font-black text-cordel-wood">
-          🔇 Ce salon est en lecture seule pour votre rôle.
+          {isSasBlocked ? t('onboarding.sasWriteBlocked') : t('commsUi.readOnlyChannelBanner')}
         </span>
       </div>
     );
@@ -83,7 +96,7 @@ export default function ThreadReplyBar({
 
   return (
     <form
-      onSubmit={onSubmit}
+      onSubmit={handleReplySubmit}
       className="shrink-0 border-t border-dashed border-cordel-master-dark/25 bg-[var(--theme-bg)] pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] flex flex-col gap-2 select-none"
     >
       {/* Bandeau contextuel élégant de réponse / citation */}
@@ -93,7 +106,7 @@ export default function ThreadReplyBar({
             <span className="text-xs shrink-0">↩️</span>
             <div className="flex flex-col min-w-0">
               <span className="text-[9px] font-black uppercase tracking-wider text-cordel-wood truncate">
-                En réponse à @{replyingTo.authorName}
+                {t('commsUi.replyingToBanner', { author: replyingTo.authorName })}
               </span>
               <span className="text-[10px] text-stone-700 dark:text-stone-300 truncate italic">
                 "{replyingTo.snippet}"
@@ -105,7 +118,7 @@ export default function ThreadReplyBar({
               type="button"
               onClick={onCancelReply}
               className="text-stone-500 hover:text-cordel-rouge p-1 text-xs font-black cursor-pointer shrink-0 transition-colors"
-              title="Annuler la citation"
+              title={t('commsUi.cancelQuoteTooltip')}
             >
               ✕
             </button>
@@ -125,11 +138,11 @@ export default function ThreadReplyBar({
           {/* Petite ligne d'émoticônes fréquents en accès direct */}
           <div className="flex items-center gap-1.5 px-1">
             <span className="text-[8px] font-black uppercase text-cordel-wood opacity-75 shrink-0 select-none">
-              Émojis :
+              {t('commsUi.editorEmojisPrefix')}
             </span>
             <EmojiQuickRow
-              onSelectEmoji={(emoji) => setReplyText(prev => (prev || '') + emoji)}
-              onOpenFullPicker={() => setIsCompactEmojiOpen(prev => !prev)}
+              onSelectEmoji={(emoji) => setReplyText((prev) => (prev || '') + emoji)}
+              onOpenFullPicker={() => setIsCompactEmojiOpen((prev) => !prev)}
               className="flex-1"
             />
           </div>
@@ -138,7 +151,7 @@ export default function ThreadReplyBar({
             {isCompactEmojiOpen && (
               <EmojiPickerPopover
                 onSelectEmoji={(emoji) => {
-                  setReplyText(prev => (prev || '') + emoji);
+                  setReplyText((prev) => (prev || '') + emoji);
                   setIsCompactEmojiOpen(false);
                 }}
                 onClose={() => setIsCompactEmojiOpen(false)}
@@ -150,7 +163,7 @@ export default function ThreadReplyBar({
               <MentionDropdown
                 suggestions={filterUsersByMentionQuery(allUsers, compactMentionQuery.query)}
                 onSelectUser={(targetUser) => {
-                  const fullName = `${targetUser.prenom || ''} ${targetUser.nom || ''}`.trim() || targetUser.email || 'Membre';
+                  const fullName = `${targetUser.prenom || ''} ${targetUser.nom || ''}`.trim() || targetUser.email || t('commsUi.roleMember');
                   const mentionInsert = `@${fullName} `;
                   const nextText = replyText.slice(0, compactMentionQuery.start) + mentionInsert + replyText.slice(compactMentionQuery.end);
                   setReplyText(nextText);
@@ -162,7 +175,7 @@ export default function ThreadReplyBar({
               />
             )}
 
-            {/* 1. Mode mobile (< md) : Bouton d'action unique carré « + » rétractable */}
+            {/* 1. Mode mobile (< md) : Bouton d'action unique carré « + » + micro pulsant visible si écoute active */}
             <ReplyMobileToolsMenu
               isOpen={isMobileToolsOpen}
               setIsOpen={setIsMobileToolsOpen}
@@ -170,125 +183,56 @@ export default function ThreadReplyBar({
               onOpenVideoCapture={() => setIsVideoModalOpen(true)}
               onExpandEditor={() => setIsReplyExpanded(true)}
               onOpenAddPoll={onOpenAddPoll}
-              onAppendTranscript={(spokenText) => {
-                setReplyText((prev) => {
-                  const trimmed = (prev || '').trim();
-                  return trimmed ? `${trimmed} ${spokenText}` : spokenText;
-                });
-              }}
+              voiceDictation={voiceDictation}
               sending={sending}
             />
+            {voiceDictation.isListening && (
+              <div className="md:hidden shrink-0 mb-0.5">
+                <VoiceDictationButton size="sm" speech={voiceDictation} disabled={sending} />
+              </div>
+            )}
 
             {/* 2. Mode grand écran (>= md) : Affichage en ligne */}
-            <div className="hidden md:flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsReplyExpanded(true)}
-                className="w-7 h-7 flex items-center justify-center font-black text-xs text-cordel-wood hover:text-encre-noire bg-cordel-bg hover:bg-cordel-hover rounded border border-cordel-master-dark/30 cursor-pointer shrink-0 transition-all mb-0.5"
-                title="Options de réponse (Groupe cible, mentions, mise en forme)"
-              >
-                ➕
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsVideoModalOpen(true)}
-                className="h-7 px-1.5 flex items-center gap-1 font-black text-xs text-cordel-wood hover:text-encre-noire bg-cordel-bg hover:bg-cordel-hover rounded border border-cordel-master-dark/30 cursor-pointer shrink-0 transition-all mb-0.5 shadow-xs"
-                title={t && t('ecoVideo.filmBtnTooltip')}
-              >
-                <span>🎥</span>
-                <span className="text-[9.5px] uppercase tracking-wider hidden lg:inline">{(t && t('ecoVideo.filmShortLabel')) || 'Filmer'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsReplyExpanded(true)}
-                className="w-7 h-7 flex items-center justify-center text-xs text-cordel-wood hover:text-encre-noire bg-cordel-bg hover:bg-white rounded border border-cordel-master-dark/30 cursor-pointer shrink-0 transition-all mb-0.5"
-                title="Ajouter une pièce jointe ou une photo (déplier l'éditeur)"
-              >
-                📎
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsCompactEmojiOpen(prev => !prev)}
-                className={`w-7 h-7 flex items-center justify-center text-sm rounded border transition-all cursor-pointer shrink-0 mb-0.5 ${
-                  isCompactEmojiOpen
-                    ? 'bg-cordel-wood text-white border-encre-noire'
-                    : 'bg-cordel-bg hover:bg-white border-cordel-master-dark/30'
-                }`}
-                title="Choisir un émoticône"
-              >
-                😀
-              </button>
-
-              {/* Bouton Sondage */}
-              {onOpenAddPoll && (
-                <button
-                  type="button"
-                  onClick={onOpenAddPoll}
-                  className="h-7 px-1.5 flex items-center gap-1 font-black text-xs text-cordel-wood hover:text-encre-noire bg-cordel-bg hover:bg-white rounded border border-cordel-master-dark/30 cursor-pointer shrink-0 transition-all mb-0.5 shadow-xs"
-                  title="Créer un sondage"
-                >
-                  <span>📊</span>
-                  <span className="text-[9.5px] uppercase tracking-wider hidden lg:inline">Sondage</span>
-                </button>
-              )}
-
-              {/* Dictée vocale au microphone */}
-              <div className="mb-0.5">
-                <VoiceDictationButton
-                  size="sm"
-                  onTranscript={(spokenText) => {
-                    setReplyText(prev => {
-                      const trimmed = (prev || '').trim();
-                      return trimmed ? `${trimmed} ${spokenText}` : spokenText;
-                    });
-                  }}
-                  disabled={sending}
-                  title="Dicter votre réponse au microphone"
-                />
-              </div>
-            </div>
+            <ThreadReplyDesktopTools
+              isCompactEmojiOpen={isCompactEmojiOpen}
+              onExpandEditor={() => setIsReplyExpanded(true)}
+              onOpenVideoCapture={() => setIsVideoModalOpen(true)}
+              onToggleEmoji={() => setIsCompactEmojiOpen((prev) => !prev)}
+              onOpenAddPoll={onOpenAddPoll}
+              voiceDictation={voiceDictation}
+              sending={sending}
+              t={t}
+            />
 
             <textarea
               ref={compactInputRef}
               rows={1}
               value={replyText ? (replyText.includes('<') ? replyText.replace(/<[^>]*>/g, '') : replyText) : ''}
-              onInput={(e) => {
-                const val = e.target.value;
-                setReplyText(val);
-                const cursor = e.target.selectionStart;
-                const match = getMentionQueryAtCursor(val, cursor);
-                setCompactMentionQuery(match);
-              }}
               onChange={(e) => {
                 const val = e.target.value;
                 setReplyText(val);
-                const cursor = e.target.selectionStart;
-                const match = getMentionQueryAtCursor(val, cursor);
-                setCompactMentionQuery(match);
+                setCompactMentionQuery(getMentionQueryAtCursor(val, e.target.selectionStart));
               }}
               onKeyDown={(e) => {
                 // Touche Entrée simple (sans Shift) : envoi du message si aucune suggestion de mention ouverte
                 if (e.key === 'Enter' && !e.shiftKey && !compactMentionQuery) {
                   e.preventDefault();
-                  if (!sending && hasValidContent(replyText, videoAttachment)) {
-                    onSubmit(e);
+                  if (!sending && hasValidReplyContent(replyText, videoAttachment)) {
+                    handleReplySubmit(e);
                   }
                 }
               }}
-              placeholder={(t && t('forum.writeReplyPlaceholder')) || "Écrire une réponse..."}
+              placeholder={t('forum.writeReplyPlaceholder')}
               disabled={sending}
               className="flex-1 min-w-0 bg-transparent text-xs font-semibold text-encre-noire placeholder:opacity-50 outline-none px-1 resize-none max-h-32 overflow-y-auto leading-relaxed py-1 min-h-[28px]"
             />
             <CordelButton
               type="submit"
               variant="ocre"
-              disabled={sending || !hasValidContent(replyText, videoAttachment)}
+              disabled={sending || !hasValidReplyContent(replyText, videoAttachment)}
               className="text-xs px-3 py-1 uppercase font-bold tracking-wider shrink-0 mb-0.5"
             >
-              {sending ? "..." : "➤"}
+              {sending ? '...' : '➤'}
             </CordelButton>
           </div>
         </div>
@@ -297,15 +241,15 @@ export default function ThreadReplyBar({
         <div className="flex flex-col gap-2 bg-cordel-bg-light p-3 border-2 border-encre-noire rounded-[6px_8px_6px_8px] shadow-[2px_2px_0px_0px_#181716]">
           <div className="flex justify-between items-center pb-1 border-b border-dashed border-cordel-master-dark/20">
             <span className="text-[9px] font-black uppercase tracking-wider text-cordel-wood">
-              ✍️ {(t && t('forum.writeReplyPlaceholder')) || "Rédiger une réponse"}
+              ✍️ {t('forum.writeReplyPlaceholder')}
             </span>
             <button
               type="button"
               onClick={() => setIsReplyExpanded(false)}
               className="text-[9px] font-black text-cordel-master-dark/60 hover:text-encre-noire hover:underline cursor-pointer"
-              title="Revenir à la barre compacte"
+              title={t('commsUi.collapseToCompactTooltip')}
             >
-              Réduire ✕
+              {t('commsUi.collapseBtn')}
             </button>
           </div>
 
@@ -316,15 +260,15 @@ export default function ThreadReplyBar({
               onClick={() => setIsTargetingExpanded(!isTargetingExpanded)}
               className="text-[9px] font-black uppercase tracking-wider text-cordel-master-dark hover:text-cordel-wood flex items-center gap-1.5 w-fit cursor-pointer transition-colors"
             >
-              {isTargetingExpanded ? '▼ Masquer les options de ciblage & mentions' : '▶ Afficher les options de ciblage & mentions (Optionnel)'}
+              {isTargetingExpanded ? t('commsUi.hideTargetingOptions') : t('commsUi.showTargetingOptions')}
             </button>
-            
+
             {isTargetingExpanded && (
               <div className="flex flex-col gap-2 p-2 bg-cordel-master-light/5 border border-cordel-master-dark/20 rounded">
                 {/* Sélecteur de groupe cible */}
                 <div className="flex flex-col gap-1">
                   <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    🗣️ {(t && t('forum.targetGroup')) || "Cibler un groupe (Optionnel)"}
+                    🗣️ {t('forum.targetGroup')}
                   </label>
                   <select
                     value={selectedTarget}
@@ -332,7 +276,7 @@ export default function ThreadReplyBar({
                     disabled={sending}
                     className="theme-input w-full disabled:opacity-50 text-[10px] py-1 font-bold bg-cordel-bg"
                   >
-                    <option value="">{(t && t('forum.targetAll')) || "-- Tout le monde --"}</option>
+                    <option value="">{t('forum.targetAll')}</option>
                     {availableTargets.map((target) => (
                       <option key={target} value={target}>
                         {target}
@@ -344,14 +288,14 @@ export default function ThreadReplyBar({
                 {/* Étiquettes de mention rapide */}
                 {availableTargets.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 select-none mt-1">
-                    <span className="text-[9px] font-black uppercase text-cordel-master-dark opacity-60">Mentionner :</span>
-                    {availableTargets.map(tag => {
+                    <span className="text-[9px] font-black uppercase text-cordel-master-dark opacity-60">{t('commsUi.mentionPrefix')}</span>
+                    {availableTargets.map((tag) => {
                       const tagLabel = typeof tag === 'string' ? tag : getTagId(tag);
                       return (
                         <button
                           key={tagLabel}
                           type="button"
-                          onClick={() => setReplyText(prev => (prev || '') + `@${tagLabel} `)}
+                          onClick={() => setReplyText((prev) => (prev || '') + `@${tagLabel} `)}
                           className="px-2 py-0.5 text-[9px] font-bold bg-cordel-bg border border-cordel-master-dark/20 rounded hover:border-encre-noire transition-all cursor-pointer shadow-[1px_1px_0px_0px_rgba(24,23,22,0.15)] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none"
                         >
                           @{tagLabel}
@@ -369,7 +313,7 @@ export default function ThreadReplyBar({
             value={replyText}
             onChange={setReplyText}
             disabled={sending}
-            placeholder={t && t('forum.writeReplyPlaceholder')}
+            placeholder={t('forum.writeReplyPlaceholder')}
             groupId={thread?.groupId || profileData?.groupId || user?.groupId || groupId || ''}
             lienDepotForum={lienDepotForum}
             allUsers={allUsers}
@@ -384,15 +328,15 @@ export default function ThreadReplyBar({
                 onClick={() => setIsReplyExpanded(false)}
                 className="text-[10px] font-bold text-cordel-master-dark hover:underline cursor-pointer"
               >
-                Mode compact
+                {t('commsUi.compactModeBtn')}
               </button>
               <button
                 type="button"
                 onClick={() => setIsVideoModalOpen(true)}
                 className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-cordel-wood hover:text-encre-noire bg-cordel-bg hover:bg-cordel-hover rounded border border-cordel-master-dark/30 cursor-pointer transition-all flex items-center gap-1 shadow-xs"
-                title={t && t('ecoVideo.filmBtnTooltip')}
+                title={t('ecoVideo.filmBtnTooltip')}
               >
-                <span>{(t && t('ecoVideo.filmBtn')) || '🎥 Filmer'}</span>
+                <span>{t('ecoVideo.filmBtn')}</span>
               </button>
               {onOpenAddPoll && (
                 <button
@@ -401,17 +345,17 @@ export default function ThreadReplyBar({
                   className="px-2 py-1 text-[10px] font-black uppercase tracking-wider text-cordel-wood hover:text-encre-noire bg-cordel-bg hover:bg-cordel-hover rounded border border-cordel-master-dark/30 cursor-pointer transition-all flex items-center gap-1 shadow-xs"
                 >
                   <span>📊</span>
-                  <span>Sondage</span>
+                  <span>{t('commsUi.editorPollShort')}</span>
                 </button>
               )}
             </div>
             <CordelButton
               variant="ocre"
               useExtremeBorder={true}
-              disabled={sending || !hasValidContent(replyText, videoAttachment)}
+              disabled={sending || !hasValidReplyContent(replyText, videoAttachment)}
               className="text-xs px-5 py-2 uppercase font-bold tracking-widest"
             >
-              {sending ? (t && t('forum.sendingMsg')) : ((t && t('common.send')) || "Envoyer")}
+              {sending ? t('forum.sendingMsg') : t('common.send')}
             </CordelButton>
           </div>
         </div>

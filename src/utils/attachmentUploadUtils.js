@@ -1,6 +1,7 @@
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase';
 import { compressImageClientSide, resolveCompressibleMime } from './imageCompressionUtils';
+import { translateStandalone } from './standaloneI18n';
 
 /**
  * Nettoie et sécurise un nom de fichier pour le stockage distant.
@@ -49,19 +50,19 @@ export const formatAttachmentUploadError = (err, t) => {
     code.endsWith('/permission-denied')
   ) {
     const normalizedCode = code === 'firestore/permission-denied' ? 'permission-denied' : (code || 'storage/unauthorized');
-    const fallbackFr = `Envoi refusé faute d'autorisation (${normalizedCode}) : vérifiez que votre compte est bien rattaché à l'association ou reconnectez-vous.`;
     return typeof t === 'function'
-      ? t('forumExtra.errUploadUnauthorized', fallbackFr, { code: normalizedCode })
-      : fallbackFr;
+      ? t('forumExtra.errUploadUnauthorized', { code: normalizedCode })
+      : translateStandalone('forumExtra.errUploadUnauthorized', { code: normalizedCode });
   }
   if (code.includes('retry-limit') || code.includes('canceled') || err?.message === 'Failed to fetch') {
-    const fallbackNet = "Connexion instable : le fichier n'a pas pu être envoyé. Veuillez réessayer.";
-    return typeof t === 'function' ? t('forumExtra.errUploadNetwork', fallbackNet) : fallbackNet;
+    return typeof t === 'function'
+      ? t('forumExtra.errUploadNetwork')
+      : translateStandalone('forumExtra.errUploadNetwork');
   }
-  const detail = err?.message || 'Erreur réseau';
+  const detail = err?.message || translateStandalone('common.error');
   return typeof t === 'function'
-    ? t('forumExtra.errUploadAttachment', "Erreur lors de l'envoi du fichier : {{error}}", { error: detail })
-    : `Erreur lors de l'envoi du fichier : ${detail}`;
+    ? t('forumExtra.errUploadAttachment', { error: detail })
+    : translateStandalone('forumExtra.errUploadAttachment', { error: detail });
 };
 
 /**
@@ -72,7 +73,7 @@ export const formatAttachmentUploadError = (err, t) => {
 export const requireGroupId = (groupId) => {
   const clean = typeof groupId === 'string' ? groupId.trim() : '';
   if (!clean) {
-    throw new Error("Association introuvable : impossible d'envoyer le fichier pour le moment.");
+    throw new Error(translateStandalone('commsUi.errUploadMissingGroup'));
   }
   return clean;
 };
@@ -101,7 +102,7 @@ export const uploadAttachmentToStorage = async (file, folderPath) => {
  * Compresse (si image, y compris HEIC iPhone) puis téléverse dans documents/{groupId}/{subFolder}.
  */
 const uploadToGroupFolder = async (file, groupId, subFolder) => {
-  if (!file) throw new Error('Aucun fichier sélectionné.');
+  if (!file) throw new Error(translateStandalone('commsUi.errNoFileSelected'));
   const cleanGroupId = requireGroupId(groupId);
   const isImage = isImageAttachment(file);
   const fileToUpload = isImage ? await compressImageClientSide(file) : file;

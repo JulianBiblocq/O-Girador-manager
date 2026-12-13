@@ -3,7 +3,7 @@ import { useTranslation } from '../../LanguageContext';
 import { parseStructureTxt } from '../../../utils/toadaTwoLineConverter';
 
 export default function ToadaBulkPasteModal({ isOpen = false, onClose, lines = [], onApplyLines }) {
-  const { language } = useTranslation();
+  const { t, language } = useTranslation();
   const isPt = language === 'pt';
   const [rawText, setRawText] = useState('');
 
@@ -55,7 +55,7 @@ export default function ToadaBulkPasteModal({ isOpen = false, onClose, lines = [
             type="button" onClick={handleInsertPauseTag}
             className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-stone-200 hover:bg-stone-300 text-stone-800 cursor-pointer"
           >
-            + 🔇 [PAUSE 1M]
+            {t('studioVaralUi.toadaInsertPauseTagBtn')}
           </button>
         </div>
 

@@ -134,7 +134,7 @@ export default function OrderPaymentControls({ request, groupId, currency = null
         </span>
 
         {isPaid ? (
-          <span className="theme-stamp-badge font-black uppercase text-[8px] px-2 py-0.5 bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]/40 rounded">
+          <span className="theme-stamp-badge font-black uppercase text-[8px] px-2 py-0.5 bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border border-[var(--finance-positive-border)] rounded">
             {t('logistics.badgeSettled')}
           </span>
         ) : currentStatus === 'en_attente' ? (
@@ -182,7 +182,7 @@ export default function OrderPaymentControls({ request, groupId, currency = null
               type="button"
               onClick={handleMarkAsPaid}
               disabled={processing || isPaid || !montantInput}
-              className="px-2 py-1 text-[8.5px] font-black uppercase tracking-wider bg-[var(--color-cordel-vert)] hover:opacity-90 text-white rounded border border-[var(--theme-border)] shadow-[1px_1px_0px_0px_var(--theme-border)] cursor-pointer disabled:opacity-50 select-none"
+              className="px-2 py-1 text-[8.5px] font-black uppercase tracking-wider bg-[var(--finance-positive-badge-bg)] hover:brightness-95 text-[var(--finance-positive-text)] rounded border border-[var(--finance-positive-border)] shadow-[1px_1px_0px_0px_var(--theme-border)] cursor-pointer disabled:opacity-50 select-none"
               title={t('logistics.validateReceiptAndInsertEntryTitle')}
             >
               {t('logistics.btnMarkAsPaid')}
@@ -191,7 +191,7 @@ export default function OrderPaymentControls({ request, groupId, currency = null
         )}
 
         {isPaid && request.datePaiement && (
-          <span className="text-[9px] font-bold text-[var(--color-cordel-vert)] italic">
+          <span className="text-[9px] font-bold text-[var(--finance-positive-text)] italic">
             {t('logistics.paidOnDatePrefix')} {new Date(request.datePaiement).toLocaleDateString(locale === 'pt' ? 'pt-BR' : 'fr-FR')}
           </span>
         )}

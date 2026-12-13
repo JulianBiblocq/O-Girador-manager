@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import ThreadMessageItem from './ThreadMessageItem';
 import PollCard from '../PollCard';
 import { resolveEffectiveMessageLectures } from '../../../utils/forumThreadSyncUtils';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Conteneur scrollable des messages d'une discussion avec séparateur de non-lus,
@@ -14,8 +15,11 @@ export default function ThreadMessageList({
   onScroll, showScrollBottom = false, onScrollToBottom,
   onDeleteReply, onMoveReply, onEditReply, onReplyToMessage, onToggleReaction,
   onVotePoll, onOpenEditPoll, votingPollId = null,
-  highlightReplyIndex = null, onClearHighlight = null, t
+  highlightReplyIndex = null, onClearHighlight = null, t: propT
 }) {
+  const i18n = useTranslation();
+  const t = propT || i18n.t;
+  const bcp47 = i18n.locale === 'pt' ? 'pt-BR' : 'fr-FR';
   const rawReponses = Array.isArray(passedReponses)
     ? passedReponses
     : Array.isArray(thread?.reponses)
@@ -66,7 +70,7 @@ export default function ThreadMessageList({
         </div>
         {reponses.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full min-h-[160px] text-center text-xs opacity-60 font-semibold italic select-none py-8">
-            <span>📭 {(t && t('forum.noReplies')) || 'Aucun message dans cette discussion pour le moment.'}</span>
+            <span>📭 {t('forum.noReplies')}</span>
           </div>
         ) : (
           reponses.map((reply, index) => {
@@ -74,9 +78,10 @@ export default function ThreadMessageList({
             const dateMsg = new Date(reply.dateCreation);
             const formattedTime = Number.isNaN(dateMsg.getTime())
               ? ''
-              : ((t && t('forum.atTime')) || '{time} le {date}')
-                  .replace('{time}', dateMsg.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }))
-                  .replace('{date}', dateMsg.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }));
+              : t('forum.atTime', {
+                  time: dateMsg.toLocaleTimeString(bcp47, { hour: '2-digit', minute: '2-digit' }),
+                  date: dateMsg.toLocaleDateString(bcp47, { day: 'numeric', month: 'short' })
+                });
             const isHighlighted = activeHighlight === index;
 
             return (
@@ -85,7 +90,7 @@ export default function ThreadMessageList({
                   <div ref={unreadSeparatorRef} className="flex items-center my-3 gap-2 select-none w-full">
                     <div className="flex-1 h-[1.5px] bg-[var(--theme-primary)]/40" />
                     <span className="text-[10px] font-black uppercase tracking-wider text-[var(--theme-primary)] bg-cordel-bg px-2.5 py-0.5 rounded border border-[var(--theme-primary)]/40 shadow-xs">
-                      ── Nouveaux messages ──
+                      {t('commsUi.newMessagesSeparator')}
                     </span>
                     <div className="flex-1 h-[1.5px] bg-[var(--theme-primary)]/40" />
                   </div>
@@ -127,7 +132,7 @@ export default function ThreadMessageList({
             type="button"
             onClick={onScrollToBottom}
             className="pointer-events-auto w-8 h-8 rounded-full bg-cordel-bg/95 hover:bg-white text-encre-noire border-2 border-encre-noire flex items-center justify-center font-black shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer transition-all text-xs select-none backdrop-blur-xs"
-            title="Sauter au dernier message"
+            title={t('commsUi.jumpToLatestTooltip')}
           >
             ↓
           </button>

@@ -25,7 +25,7 @@ export default function StudioPhotoQrPrintModal({
   mode = 'depot',
   onClose
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const canvasRef = useRef(null);
   const [copied, setCopied] = useState(false);
 
@@ -38,7 +38,7 @@ export default function StudioPhotoQrPrintModal({
     try {
       const d = new Date(eventDate);
       if (isNaN(d.getTime())) return eventDate;
-      return d.toLocaleDateString('fr-FR', {
+      return d.toLocaleDateString(locale?.startsWith('pt') ? 'pt-BR' : 'fr-FR', {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -47,7 +47,7 @@ export default function StudioPhotoQrPrintModal({
     } catch {
       return eventDate;
     }
-  }, [eventDate]);
+  }, [eventDate, locale]);
 
   // Clause de garde placée impérativement après tous les hooks (Rules of Hooks)
   if (!qrUrl) return null;

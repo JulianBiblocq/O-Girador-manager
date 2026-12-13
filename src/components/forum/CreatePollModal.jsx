@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
+import { useTranslation } from '../LanguageContext';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 
 /**
  * CreatePollModal.jsx
@@ -12,8 +15,11 @@ export default function CreatePollModal({
   isOpen,
   onClose,
   onSubmit,
+  onNotify = null,
   loading = false
 }) {
+  const { t } = useTranslation();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState(['', '']);
   const [allowMultipleChoices, setAllowMultipleChoices] = useState(false);
@@ -46,7 +52,9 @@ export default function CreatePollModal({
 
     const validOpts = options.map(o => o.trim()).filter(Boolean);
     if (validOpts.length < 2) {
-      alert("Veuillez renseigner au moins 2 choix de réponses.");
+      const msg = t('commsUi.pollMinOptionsErr');
+      if (typeof onNotify === 'function') onNotify(msg, 'warning');
+      else showToast(msg, 'warning');
       return;
     }
 
@@ -74,30 +82,33 @@ export default function CreatePollModal({
         <div className="flex justify-between items-center mb-3 pb-2 border-b border-dashed border-cordel-master-dark/20">
           <h3 className="font-extrabold text-sm sm:text-base text-encre-noire uppercase tracking-wider flex items-center gap-2">
             <span>📊</span>
-            <span>Nouveau Sondage</span>
+            <span>{t('commsUi.pollNewTitle')}</span>
           </h3>
           <button
             type="button"
             onClick={onClose}
             disabled={loading}
             className="text-stone-500 hover:text-cordel-rouge font-black text-sm p-1 cursor-pointer transition-colors"
+            title={t('common.close')}
           >
             ✕
           </button>
         </div>
 
+        <AgendaToastBanner toast={toast} onClose={clearToast} />
+
         <form onSubmit={handleSubmit} className="flex flex-col gap-3 text-left">
           {/* Champ de la question */}
           <div className="flex flex-col gap-1">
             <label className="text-[10px] uppercase font-black tracking-wider text-cordel-master-dark">
-              Question du sondage *
+              {t('commsUi.pollQuestionLabel')}
             </label>
             <input
               type="text"
               required
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ex : Quelle date préférez-vous pour la répétition ?"
+              placeholder={t('commsUi.pollQuestionPlaceholder')}
               disabled={loading}
               className="theme-input w-full text-xs font-bold"
               autoFocus
@@ -107,7 +118,7 @@ export default function CreatePollModal({
           {/* Liste des options */}
           <div className="flex flex-col gap-1.5">
             <label className="text-[10px] uppercase font-black tracking-wider text-cordel-master-dark">
-              Choix de réponses (min. 2, max. 10)
+              {t('commsUi.pollOptionsMinMaxLabel')}
             </label>
             {options.map((opt, idx) => (
               <div key={idx} className="flex gap-2 items-center">
@@ -116,7 +127,7 @@ export default function CreatePollModal({
                   required={idx < 2}
                   value={opt}
                   onChange={(e) => handleOptionChange(idx, e.target.value)}
-                  placeholder={`Choix ${idx + 1}...`}
+                  placeholder={t('commsUi.pollChoicePlaceholder', { index: idx + 1 })}
                   disabled={loading}
                   className="theme-input text-xs flex-1 font-semibold py-1.5"
                 />
@@ -126,7 +137,7 @@ export default function CreatePollModal({
                     onClick={() => handleRemoveOption(idx)}
                     disabled={loading}
                     className="text-cordel-rouge hover:text-white text-xs font-black px-2 py-1 rounded bg-cordel-rouge/10 hover:bg-cordel-rouge border border-cordel-rouge/30 cursor-pointer transition-colors"
-                    title="Supprimer ce choix"
+                    title={t('commsUi.pollRemoveChoiceTooltip')}
                   >
                     ✕
                   </button>
@@ -142,7 +153,7 @@ export default function CreatePollModal({
                 className="text-[10px] font-black uppercase text-cordel-wood hover:underline mt-0.5 self-start cursor-pointer flex items-center gap-1"
               >
                 <span>➕</span>
-                <span>Ajouter un choix</span>
+                <span>{t('commsUi.pollAddChoiceBtn')}</span>
               </button>
             )}
           </div>
@@ -157,7 +168,7 @@ export default function CreatePollModal({
               className="w-3.5 h-3.5 border border-encre-noire rounded accent-cordel-wood cursor-pointer"
             />
             <span className="text-[11px] font-bold text-encre-noire">
-              Autoriser les choix multiples
+              {t('commsUi.pollAllowMultipleLabel')}
             </span>
           </label>
 
@@ -170,7 +181,7 @@ export default function CreatePollModal({
               disabled={loading}
               className="px-3 py-1.5 text-xs font-bold"
             >
-              Annuler
+              {t('common.cancel')}
             </CordelButton>
             <CordelButton
               type="submit"
@@ -178,7 +189,7 @@ export default function CreatePollModal({
               disabled={loading || !question.trim()}
               className="px-4 py-1.5 text-xs font-black uppercase"
             >
-              {loading ? "Création..." : "Publier le sondage"}
+              {loading ? t('forum.creatingMsg') : t('commsUi.pollPublishBtn')}
             </CordelButton>
           </div>
         </form>

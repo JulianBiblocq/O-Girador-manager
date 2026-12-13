@@ -10,10 +10,10 @@ import { useFeedbackBanner } from '../hooks/useFeedbackBanner';
 import { formatCurrencyAmount } from '../utils/treasuryMathUtils';
 
 const STATUS_BADGE_STYLES = {
-  paid: 'bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border-[var(--color-cordel-vert)]/35',
+  paid: 'bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border-[var(--finance-positive-border)]',
   exempted: 'bg-blue-100 text-blue-800 dark:bg-blue-950/20 dark:text-blue-400 border-blue-700/35',
   partial: 'bg-[var(--color-cordel-ocre)]/15 text-[var(--color-cordel-ocre)] border-[var(--color-cordel-ocre)]/35 animate-pulse',
-  unpaid: 'bg-[var(--color-cordel-rouge)]/15 text-[var(--color-cordel-rouge)] border-[var(--color-cordel-rouge)]/35'
+  unpaid: 'bg-[var(--finance-negative-badge-bg)] text-[var(--finance-negative-text)] border-[var(--finance-negative-border)]'
 };
 
 export default function WidgetTreasury({ groupId, profileData, user, currentUser }) {
@@ -163,7 +163,7 @@ export default function WidgetTreasury({ groupId, profileData, user, currentUser
         <TreasuryFeedbackBanner feedback={feedback} onDismiss={clearFeedback} />
 
         {showSuccessBanner && (
-          <div className="bg-[var(--color-cordel-vert)]/15 border-l-4 border-[var(--color-cordel-vert)] text-[var(--color-cordel-vert)] p-3 rounded text-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-1 animate-fadeIn border border-[var(--color-cordel-vert)]/30">
+          <div className="bg-[var(--finance-positive-bg)] border-l-4 border-[var(--finance-positive-border)] text-[var(--finance-positive-text)] p-3 rounded text-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-1 animate-fadeIn border">
             <p className="font-bold leading-snug">
               💳 {t('helloAsso.successMessage')}
             </p>
@@ -171,7 +171,7 @@ export default function WidgetTreasury({ groupId, profileData, user, currentUser
               type="button"
               onClick={handleRefreshStatus}
               disabled={isRefreshing}
-              className="px-3 py-1.5 font-black uppercase tracking-wider text-[10px] bg-[var(--color-cordel-vert)] hover:brightness-110 text-white rounded border border-[var(--theme-border)] shadow cursor-pointer transition-all shrink-0"
+              className="px-3 py-1.5 font-black uppercase tracking-wider text-[10px] bg-[var(--finance-positive-badge-bg)] hover:brightness-95 text-[var(--finance-positive-text)] rounded border border-[var(--finance-positive-border)] shadow cursor-pointer transition-all shrink-0"
             >
               {isRefreshing ? '🔄 ...' : `🔄 ${t('helloAsso.refreshButton')}`}
             </button>
@@ -245,7 +245,7 @@ export default function WidgetTreasury({ groupId, profileData, user, currentUser
                 💳 {t('treasury.widgetPayMyContributionBtn')}
               </button>
             ) : (
-              <div className="text-[9px] italic text-[var(--color-cordel-rouge)] font-bold text-center bg-[var(--color-cordel-rouge)]/10 p-2 border border-dashed border-[var(--color-cordel-rouge)]/25 rounded">
+              <div className="text-[9px] italic text-[var(--finance-negative-text)] font-bold text-center bg-[var(--finance-negative-bg)] p-2 border border-dashed border-[var(--finance-negative-border)] rounded">
                 ⚠️ {t('treasury.widgetPayLinkUnavailable')}
               </div>
             )}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, addDoc, doc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import CordelCard from './CordelCard';
 import EventReportSection from './event-details/EventReportSection';
 import ImportAgendaModal from './agenda/ImportAgendaModal';
@@ -9,10 +10,17 @@ import { useTranslation } from './LanguageContext';
 import { XiloCalendar } from './XiloIcons';
 import { checkAndExecuteAutoValidation } from '../utils/reportPublicationUtils';
 import { getEffectiveMemberTags, isMemberCaOrBureau } from '../utils/memberUtils';
+import { resolveEffectiveUserTags } from '../utils/tagUtils';
 import { canManageReunions } from '../utils/permissionUtils';
-import { notifyNewAgendaEventOrPoll } from '../utils/agendaNotificationUtils';
 import { canUserSeeReunionInAgenda } from '../utils/reunionPrivacyUtils';
 import { resolveAssociationSections } from '../utils/associationSectionsHelper';
+import {
+  buildBaseReunionPayload,
+  submitReunionCreation,
+  validateReunionCreationInput,
+  formatReunionDateLabel,
+  createDefaultReunionPollSlots
+} from '../utils/reunionCreationService';
 import ReunionPrivacyBadge from './agenda/ReunionPrivacyBadge';
 
 /**
@@ -32,6 +40,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
   const [reunionPrivacyMode, setReunionPrivacyMode] = useState('public');
   const [hideAgendaFromNonTarget, setHideAgendaFromNonTarget] = useState(false);
   const [tagsDisponibles, setTagsDisponibles] = useState([]);
+  const [permissionsMatrice, setPermissionsMatrice] = useState(null);
   const [availableSections, setAvailableSections] = useState([]);
 
   const [title, setTitle] = useState('');
@@ -39,10 +48,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
   const [time, setTime] = useState('');
   const [timeEnd, setTimeEnd] = useState('');
 
-  const [pollSlots, setPollSlots] = useState([
-    { date: '', timeStart: '19:00', timeEnd: '21:00' },
-    { date: '', timeStart: '19:00', timeEnd: '21:00' }
-  ]);
+  const [pollSlots, setPollSlots] = useState(createDefaultReunionPollSlots);
   const [pollRestrictionType, setPollRestrictionType] = useState('aucun');
   const [pollTarget, setPollTarget] = useState('');
 
@@ -56,17 +62,23 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const effectiveUserTags = resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles);
   const isAdmin =
     profileData?.role === 'mestre' ||
     profileData?.role === 'super-admin' ||
     profileData?.role === 'secretaire' ||
     profileData?.isSystemAdmin === true ||
-    isMemberCaOrBureau(profileData) ||
-    canManageReunions(profileData, null, getEffectiveMemberTags(profileData));
+    isMemberCaOrBureau(profileData, effectiveUserTags) ||
+    canManageReunions(profileData, permissionsMatrice, [...getEffectiveMemberTags(profileData), ...effectiveUserTags]);
 
   // Synchronisation temps réel des réunions et de la configuration de l'association
   useEffect(() => {
-    if (!groupId) return;
+    const hasAuth = Boolean(user?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuth) {
+      setEvents([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const q = query(collection(db, 'events'), where('groupId', '==', groupId), where('type', '==', 'reunion'));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -91,6 +103,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
         const lieux = Array.isArray(data.lieuxImportants) ? data.lieuxImportants : [];
         setLieuxImportants(lieux);
         setTagsDisponibles(Array.isArray(data.tagsDisponibles) ? data.tagsDisponibles : []);
+        setPermissionsMatrice(data.permissionsMatrice && typeof data.permissionsMatrice === 'object' ? data.permissionsMatrice : null);
         setAvailableSections(resolveAssociationSections(data).sections);
 
         const defaultLieuId = data.defaultLocationsByEventType?.reunion;
@@ -112,13 +125,9 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
     };
   }, [groupId]);
 
-  const handleAddPollSlot = () => {
-    setPollSlots((prev) => [...prev, { date: '', timeStart: '19:00', timeEnd: '21:00' }]);
-  };
-
+  const handleAddPollSlot = () => setPollSlots((prev) => [...prev, { date: '', timeStart: '19:00', timeEnd: '21:00' }]);
   const handleRemovePollSlot = (index) => {
-    if (pollSlots.length <= 2) return;
-    setPollSlots((prev) => prev.filter((_, i) => i !== index));
+    if (pollSlots.length > 2) setPollSlots((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handlePollSlotChange = (index, field, value) => {
@@ -139,115 +148,30 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
     setNewPointTitle('');
   };
 
-  const buildBaseReunionPayload = () => ({
-    titre: title.trim(),
-    type: 'reunion',
-    groupId,
-    audience: audience,
-    portee: audience,
-    targetGroup: targetGroup || 'all',
-    reunionPrivacyMode: reunionPrivacyMode || 'public',
-    hideAgendaFromNonTarget: Boolean(hideAgendaFromNonTarget),
-    pointsOrdreDuJour,
-    lienDocument: (lienDocument || '').trim(),
-    sendPushNotification: sendPushNotification !== false,
-    clientNotified: true,
-    compteRenduStatus: 'brouillon',
-    compteRenduApprovals: {},
-    autoValidateAfter7Days: false,
-    compteRenduAutoValidateAt: null,
-    compteRenduValidationMode: 'all_presents',
-    compteRenduValidationTags: [],
-    compteRenduValidators: [],
-    suggestionsOrdreDuJour: [],
-    inscriptions: [],
-    lieu: (lieu || '').trim() || 'Salle de réunion / En ligne',
-    lieuSimple: (lieu || '').trim() || 'Salle de réunion / En ligne',
-    lieuId: lieuId || null
-  });
-
   const handleCreateReunion = async (e) => {
     e.preventDefault();
     setFeedbackNotice(null);
-    if (!title.trim()) return;
-
-    if (creationMode === 'date' && (!date || !time)) {
-      setFeedbackNotice({ type: 'error', text: t('lot2.secretariatUi.reunionNeedDate') });
+    const errKey = validateReunionCreationInput({ title, creationMode, date, time, pollSlots });
+    if (errKey) {
+      if (errKey !== 'empty') setFeedbackNotice({ type: 'error', text: t(errKey) });
       return;
-    }
-
-    if (creationMode === 'poll') {
-      const validSlots = pollSlots.filter((s) => s.date && s.timeStart);
-      if (validSlots.length < 2) {
-        setFeedbackNotice({ type: 'error', text: t('lot2.secretariatUi.reunionNeedSlots') });
-        return;
-      }
     }
 
     setIsSubmitting(true);
     try {
-      const basePayload = buildBaseReunionPayload();
-      if (creationMode === 'poll') {
-        const validSlots = pollSlots.filter((s) => s.date && s.timeStart);
-        const pollGroupId = `poll_reunion_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-        let firstCreatedEventId = null;
-
-        for (let i = 0; i < validSlots.length; i++) {
-          const slot = validSlots[i];
-          const createdRef = await addDoc(collection(db, 'events'), {
-            ...basePayload,
-            date: `${slot.date}T${slot.timeStart}:00`,
-            dateFin: slot.timeEnd ? `${slot.date}T${slot.timeEnd}:00` : '',
-            status: 'sondage',
-            pollGroupId,
-            optionIndex: i + 1,
-            totalOptions: validSlots.length,
-            pollRestrictionType: pollRestrictionType || 'aucun',
-            pollTarget: pollTarget || ''
-          });
-          if (i === 0) firstCreatedEventId = createdRef.id;
-        }
-        if (firstCreatedEventId) {
-          await notifyNewAgendaEventOrPoll({
-            groupId,
-            creatorId: user?.uid,
-            titre: title.trim(),
-            isPoll: true,
-            validDatesCount: validSlots.length,
-            firstCreatedEventId,
-            audience,
-            targetGroup,
-            reunionPrivacyMode,
-            hideAgendaFromNonTarget,
-            pollRestrictionType: pollRestrictionType === 'tag' ? 'badge' : pollRestrictionType,
-            pollTarget,
-            sendPush: sendPushNotification !== false
-          });
-        }
-        setFeedbackNotice({ type: 'success', text: t('lot2.secretariatUi.reunionPollCreated', { count: validSlots.length }) });
+      const basePayload = buildBaseReunionPayload({
+        title, groupId, audience, targetGroup, reunionPrivacyMode,
+        hideAgendaFromNonTarget, pointsOrdreDuJour, lienDocument,
+        sendPushNotification, lieu, lieuId
+      });
+      const res = await submitReunionCreation({
+        creationMode, basePayload, groupId, creatorId: user?.uid,
+        date, time, timeEnd, pollSlots, pollRestrictionType, pollTarget
+      });
+      if (res.mode === 'poll') {
+        setFeedbackNotice({ type: 'success', text: t('lot2.secretariatUi.reunionPollCreated', { count: res.count }) });
       } else {
-        const dateTimeStartStr = `${date}T${time}:00`;
-        const docRef = await addDoc(collection(db, 'events'), {
-          ...basePayload,
-          date: dateTimeStartStr,
-          dateFin: timeEnd ? `${date}T${timeEnd}:00` : ''
-        });
-        if (docRef?.id) {
-          await notifyNewAgendaEventOrPoll({
-            groupId,
-            creatorId: user?.uid,
-            titre: title.trim(),
-            isPoll: false,
-            dateStr: dateTimeStartStr,
-            firstCreatedEventId: docRef.id,
-            audience,
-            targetGroup,
-            reunionPrivacyMode,
-            hideAgendaFromNonTarget,
-            sendPush: sendPushNotification !== false
-          });
-        }
-        setSelectedEventId(docRef.id);
+        if (res.createdId) setSelectedEventId(res.createdId);
         setFeedbackNotice({ type: 'success', text: t('lot2.secretariatUi.reunionCreated') });
       }
 
@@ -263,10 +187,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
       setLienDocument('');
       setSendPushNotification(true);
       setLieuId(null);
-      setPollSlots([
-        { date: '', timeStart: '19:00', timeEnd: '21:00' },
-        { date: '', timeStart: '19:00', timeEnd: '21:00' }
-      ]);
+      setPollSlots(createDefaultReunionPollSlots());
     } catch (err) {
       console.error('ReunionManager - Erreur lors de la création de la réunion :', err);
       setFeedbackNotice({ type: 'error', text: t('lot2.secretariatUi.reunionCreateError') });
@@ -307,15 +228,7 @@ export default function ReunionManager({ groupId, user, profileData, onBack }) {
     }
   };
 
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '';
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    const formattedDate = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    const hours = String(d.getHours()).padStart(2, '0');
-    const minutes = String(d.getMinutes()).padStart(2, '0');
-    return `${formattedDate} à ${hours}h${minutes}`;
-  };
+  const formatDate = formatReunionDateLabel;
 
   const visibleEvents = events.filter((ev) =>
     canUserSeeReunionInAgenda(ev, profileData, getEffectiveMemberTags(profileData))

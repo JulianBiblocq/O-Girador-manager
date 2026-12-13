@@ -6,7 +6,7 @@
 export const DEFAULT_VITRINE_TEXTS = {
   // Section Présentation ("Qui sommes-nous ?")
   titrePresentation: 'Qui sommes-nous ?',
-  accrochePresentation: "Découvrez la puissance du Maracatu, la richesse de nos rythmes traditionnels et la ferveur de nos prestations scéniques.",
+  accrochePresentation: "Découvrez l'énergie de notre collectif musical, la richesse de nos rythmes et la ferveur de nos prestations scéniques.",
 
   // Section Vie Associative
   badgeVieAssociative: 'Notre Quotidien',

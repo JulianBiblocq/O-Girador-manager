@@ -1,6 +1,8 @@
 import { collection, doc, getDoc, getDocs, addDoc, updateDoc, query, where } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { generateCommissionMarkdown } from '../components/event-details/commissions/commissionUtils.js';
+import { formatCurrencyAmount } from './treasuryMathUtils.js';
+import { resolveActiveLocale, resolveIntlLocale, translateStandalone } from './standaloneI18n.js';
 
 export { generateCommissionMarkdown };
 
@@ -14,8 +16,12 @@ export const DEFAULT_VARAL_CATEGORIES = [
  * Convertit les données d'une commission en un document Varal normalisé (Livret Cordel).
  * Enrichi avec la mission, les jalons (statuts, butoirs, notes détaillées indentées) et les postes.
  */
-export function convertCommissionToVaralDoc(event, commission, referentsNames = []) {
+export function convertCommissionToVaralDoc(event, commission, referentsNames = [], options = {}) {
   if (!event || !commission) throw new Error('Événement et commission requis pour la conversion');
+  const activeLocale = resolveActiveLocale(options.locale);
+  const intlLocale = resolveIntlLocale(activeLocale);
+  const tr = (key, params) => translateStandalone(key, params, activeLocale);
+  const currencyRef = options.currency || event.currency || event.devise || undefined;
 
   const refs = Array.isArray(referentsNames) ? referentsNames.filter(Boolean) : (referentsNames ? [String(referentsNames)] : []);
   const auteur = refs.length > 0 ? refs.join(' & ') : 'Référents de la commission';
@@ -54,13 +60,13 @@ export function convertCommissionToVaralDoc(event, commission, referentsNames = 
     `# ${commission.icone || '📌'} Commission : ${commission.titre}`, '',
     `**🎪 Événement :** ${eventTitle}`,
     `**✍️ Auteur(s) :** ${auteur}`,
-    commission.budget?.alloue ? `**💰 Enveloppe allouée :** ${commission.budget.alloue} €` : '',
+    commission.budget?.alloue ? `**💰 ${tr('studioVaralUi.commissionAllocatedBudget')} :** ${formatCurrencyAmount(commission.budget.alloue, { currency: currencyRef, locale: activeLocale })}` : '',
     '', '## 🎯 Mission & Description', desc,
     '', '## 🗓️ Jalons clés', jalons,
     '', '## 🤝 Postes bénévoles', creneaux,
     '', '## 📦 Besoins matériels', besoins,
     '', '## 📞 Contacts des référents', contacts,
-    '', '---', `*Livret officiel de commission édité le ${new Date().toLocaleDateString('fr-FR')} • Varal O Girador*`
+    '', '---', `*${tr('studioVaralUi.commissionEditedFooter', { date: new Date().toLocaleDateString(intlLocale) })}*`
   ].filter((l) => l !== '').join('\n');
 
   const ropeId = `projet_${eventId}`;

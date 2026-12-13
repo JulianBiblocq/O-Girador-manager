@@ -1,26 +1,30 @@
 /**
  * Formules d'adhésion par défaut partagées entre la vitrine publique (`PublicRecruitmentSection`)
- * et son éditeur d'administration (`FormulesManager`), adaptées à l'interrupteur Section Danse.
+ * et son éditeur d'administration (`FormulesManager`), adaptées à l'interrupteur Section Danse
+ * et à la langue active (`FR` | `PT-BR`).
  */
 
+import { translateStandalone } from './standaloneI18n.js';
+
 /**
- * Retourne les formules par défaut de la vitrine publique (masque Danse si section inactive).
+ * Construit les formules par défaut bilingues (masque la formule Danse si section inactive).
  *
+ * @param {Function} tr Fonction de traduction (`t`)
  * @param {boolean} [hasDanceSection=true] Indique si la section Danse est active
  * @returns {Array<Object>}
  */
-export function getDefaultPublicFormules(hasDanceSection = true) {
+function buildTranslatedFormules(tr, hasDanceSection = true) {
   const formules = [
     {
       id: 'percussion',
-      titre: 'Formule Percussion',
+      titre: tr('vitrine.admin.recruitment.formulesManager.formulePercussion'),
       icone: '🥁',
-      description: 'Ateliers hebdomadaires de percussion collective (apprentissage des rythmes et de la technique).',
-      tarif: 'Adhésion annuelle',
+      description: tr('vitrine.public.defaultFormulePercussionDesc'),
+      tarif: tr('vitrine.admin.recruitment.formulesManager.adhesionAnnuelle'),
       avantages: [
-        'Prêt des instruments inclus',
-        'Accès aux répétitions & prestations',
-        'Apprentissage des rythmes et de la technique'
+        tr('vitrine.admin.recruitment.formulesManager.pretDesInstrumentsInclus'),
+        tr('vitrine.admin.recruitment.formulesManager.accesAuxRepetitionsPrestations'),
+        tr('vitrine.admin.recruitment.formulesManager.apprentissageDesRythmesEtDe')
       ]
     }
   ];
@@ -28,34 +32,46 @@ export function getDefaultPublicFormules(hasDanceSection = true) {
   if (hasDanceSection) {
     formules.push({
       id: 'danse',
-      titre: 'Formule Danse & Chant',
+      titre: tr('vitrine.admin.recruitment.formulesManager.formuleDanseChant'),
       icone: '💃',
-      description: 'Ateliers de danse traditionnelle brésilienne, expression scénique et chant polyphonique.',
-      tarif: 'Adhésion annuelle',
+      description: tr('vitrine.admin.recruitment.formulesManager.ateliersDeDanseTraditionnelleBresilienne'),
+      tarif: tr('vitrine.admin.recruitment.formulesManager.adhesionAnnuelle'),
       avantages: [
-        'Développement corporel & chorégraphies',
-        'Accès aux costumes et sorties scéniques',
-        'Ouvert à tous niveaux'
+        tr('vitrine.admin.recruitment.formulesManager.developpementCorporelChoregraphies'),
+        tr('vitrine.admin.recruitment.formulesManager.accesAuxCostumesEtSorties'),
+        tr('vitrine.admin.recruitment.formulesManager.ouvertATousNiveaux')
       ]
     });
   }
 
   formules.push({
     id: 'complete',
-    titre: 'Formule Complète',
+    titre: tr('vitrine.admin.recruitment.formulesManager.formuleComplete'),
     icone: '✨',
     description: hasDanceSection
-      ? "Accès illimité à l'ensemble des ateliers de percussion, de danse, de chant et aux stages."
-      : "Accès illimité à l'ensemble des ateliers de percussion, de chant et aux stages.",
-    tarif: 'Tarif préférentiel',
+      ? tr('vitrine.public.defaultFormuleCompleteDescDance')
+      : tr('vitrine.public.defaultFormuleCompleteDescNoDance'),
+    tarif: tr('vitrine.admin.recruitment.formulesManager.tarifPreferentiel'),
     avantages: [
-      'Accès à tous les ateliers de la semaine',
-      'Participation prioritaire aux stages',
-      'Immersion totale dans la culture du groupe'
+      tr('vitrine.admin.recruitment.formulesManager.accesATousLesAteliers'),
+      tr('vitrine.admin.recruitment.formulesManager.participationPrioritaireAuxStages'),
+      tr('vitrine.admin.recruitment.formulesManager.immersionTotaleDansLaCulture')
     ]
   });
 
   return formules;
+}
+
+/**
+ * Retourne les formules par défaut de la vitrine publique (masque Danse si section inactive).
+ *
+ * @param {boolean} [hasDanceSection=true] Indique si la section Danse est active
+ * @param {Function} [t] Fonction de traduction optionnelle (repli sur `translateStandalone`)
+ * @returns {Array<Object>}
+ */
+export function getDefaultPublicFormules(hasDanceSection = true, t = null) {
+  const tr = typeof t === 'function' ? t : (key) => translateStandalone(key);
+  return buildTranslatedFormules(tr, hasDanceSection);
 }
 
 /**
@@ -66,48 +82,6 @@ export function getDefaultPublicFormules(hasDanceSection = true) {
  * @returns {Array<Object>}
  */
 export function buildDefaultAdminFormules(t, hasDanceSection = true) {
-  const list = [
-    {
-      id: 'percussion',
-      titre: t('vitrine.admin.recruitment.formulesManager.formulePercussion'),
-      icone: '🥁',
-      description: t('vitrine.admin.recruitment.formulesManager.ateliersHebdomadairesDePercussionMaracatu'),
-      tarif: t('vitrine.admin.recruitment.formulesManager.adhesionAnnuelle'),
-      avantages: [
-        t('vitrine.admin.recruitment.formulesManager.pretDesInstrumentsInclus'),
-        t('vitrine.admin.recruitment.formulesManager.accesAuxRepetitionsPrestations'),
-        t('vitrine.admin.recruitment.formulesManager.apprentissageDesRythmesEtDe')
-      ]
-    }
-  ];
-
-  if (hasDanceSection) {
-    list.push({
-      id: 'danse',
-      titre: t('vitrine.admin.recruitment.formulesManager.formuleDanseChant'),
-      icone: '💃',
-      description: t('vitrine.admin.recruitment.formulesManager.ateliersDeDanseTraditionnelleBresilienne'),
-      tarif: t('vitrine.admin.recruitment.formulesManager.adhesionAnnuelle'),
-      avantages: [
-        t('vitrine.admin.recruitment.formulesManager.developpementCorporelChoregraphies'),
-        t('vitrine.admin.recruitment.formulesManager.accesAuxCostumesEtSorties'),
-        t('vitrine.admin.recruitment.formulesManager.ouvertATousNiveaux')
-      ]
-    });
-  }
-
-  list.push({
-    id: 'complete',
-    titre: t('vitrine.admin.recruitment.formulesManager.formuleComplete'),
-    icone: '✨',
-    description: t('vitrine.admin.recruitment.formulesManager.accesIllimiteALEnsemble'),
-    tarif: t('vitrine.admin.recruitment.formulesManager.tarifPreferentiel'),
-    avantages: [
-      t('vitrine.admin.recruitment.formulesManager.accesATousLesAteliers'),
-      t('vitrine.admin.recruitment.formulesManager.participationPrioritaireAuxStages'),
-      t('vitrine.admin.recruitment.formulesManager.immersionTotaleDansLaCulture')
-    ]
-  });
-
-  return list;
+  const tr = typeof t === 'function' ? t : (key) => translateStandalone(key);
+  return buildTranslatedFormules(tr, hasDanceSection);
 }

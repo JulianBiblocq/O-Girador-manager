@@ -23,7 +23,7 @@ export default function StudioEventMediaAccordionRow({
   setActiveQrModal,
   onSwitchToVaral
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const evDate = ev.dateDebut || ev.date || '';
   const isPresta = ev.type === 'prestation' || ev.isPrestation;
   const hasDepot = Boolean((ev.lienDepotMedias || '').trim());
@@ -46,7 +46,7 @@ export default function StudioEventMediaAccordionRow({
           </h4>
           {evDate && (
             <span className="text-[11px] font-bold text-encre-noire/75 shrink-0">
-              • 📅 {new Date(evDate).toLocaleDateString('fr-FR')}
+              • 📅 {new Date(evDate).toLocaleDateString(locale?.startsWith('pt') ? 'pt-BR' : 'fr-FR')}
             </span>
           )}
           {ev.lieu && (
@@ -61,7 +61,7 @@ export default function StudioEventMediaAccordionRow({
           {ev.framaspaceFolder && (
             <span
               className="px-1.5 py-0.5 rounded text-[8px] font-bold font-mono bg-amber-50 text-amber-950 border border-amber-300 truncate max-w-[120px]"
-              title={`Dossier Cloud : ${ev.framaspaceFolder}`}
+              title={t('studioVaralUi.cloudFolderTitle', { folder: ev.framaspaceFolder })}
             >
               📁 {ev.framaspaceFolder}
             </span>

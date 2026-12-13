@@ -36,6 +36,7 @@ import {
   normalizeAssociationEnabledModules,
   normalizeAssociationMemberTabsVisibility
 } from '../utils/associationSettingsMapper.js';
+import { saveScopedAssociationSettings, buildAssociationCredentialsPayload, normalizeYoutubePlaylistsForSave } from '../utils/associationSettingsScopedSaveHelper.js';
 export { DEFAULT_VITRINE_TEXTS, DEFAULT_PUBLIC_THEME };
 export { uploadCombinedSealToStorage, uploadDualCombinedSealsToStorage, generateCombinedSealBlob } from '../utils/shareUtils.js';
 
@@ -596,7 +597,8 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
     return getDownloadURL(snapshot.ref);
   };
 
-  const handleSave = async () => {
+  const handleSave = async (saveScopeArg = null) => {
+    const saveScope = typeof saveScopeArg === 'string' ? saveScopeArg : null;
     if (!groupId || !isAuthorized) return;
 
     setSaving(true);
@@ -702,18 +704,19 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
         setSignatureTresorierFile(null);
       }
 
-      // Assainissement des playlists YouTube de l'association (suppression des lignes sans playlistId ou label vide)
-      const cleanYoutubePlaylists = Array.isArray(formData.youtubePlaylists)
-        ? formData.youtubePlaylists
-            .map((pl) => ({
-              id: pl.id || `pl_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-              label: (pl.label || '').trim(),
-              playlistId: (pl.playlistId || '').trim()
-            }))
-            .filter((pl) => pl.label && pl.playlistId)
-        : [];
+      const cleanYoutubePlaylists = normalizeYoutubePlaylistsForSave(formData.youtubePlaylists);
 
       const { brevoApiKey: rawPublicBrevoKey, ...cleanPublicTheme } = (formData.publicTheme || DEFAULT_PUBLIC_THEME);
+      if (saveScope === 'studio' || saveScope === 'vitrine') {
+        const uploaded = {
+          finalLogoUrl, finalCombinedLogoUrl, finalCombinedLogoMaskableUrl, finalPublicHeroImage,
+          finalDossierProPdfUrl, finalDossierPresentationUrl, finalFicheTechniqueUrl, finalPlanSceneUrl, finalKitPresseUrl
+        };
+        await saveScopedAssociationSettings({ scope: saveScope, groupId, formData, cleanPublicTheme, rawPublicBrevoKey, cleanYoutubePlaylists, uploaded });
+        showToast(t('associationSettings.successMsg') || '✅ Configuration enregistrée avec succès !');
+        return;
+      }
+
       const assocRef = doc(db, 'associations', groupId);
       await setDoc(assocRef, {
         // Champs légaux, administratifs et bancaires (alias historiques inclus)
@@ -829,17 +832,7 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
       }, { merge: true });
 
       const credentialsRef = doc(db, 'associations', groupId, 'private_settings', 'credentials');
-      await setDoc(credentialsRef, {
-        helloAssoSignatureKey: formData.helloAssoSignatureKey || '',
-        emailProviderApiKey: formData.emailProviderApiKey || '',
-        brevoApiKey: (rawPublicBrevoKey || formData.emailProviderApiKey || '').trim(),
-        brevoListId: formData.brevoListId || '',
-        smtpPassword: formData.smtpPassword || '',
-        framaspaceUrl: formData.framaspaceUrl || '',
-        framaspaceUsername: formData.framaspaceUsername || '',
-        framaspaceAppPassword: formData.framaspaceAppPassword || '',
-        youtubeApiKey: (formData.youtubeApiKey || '').trim()
-      }, { merge: true });
+      await setDoc(credentialsRef, buildAssociationCredentialsPayload(formData, rawPublicBrevoKey), { merge: true });
 
       // Migration automatique en lot des catégories historiques 'debutant' / 'confirme' des profils membres dans Firestore
       await batchMigrateUserCategories(db, groupId, formData.customCategories || DEFAULT_CUSTOM_CATEGORIES);

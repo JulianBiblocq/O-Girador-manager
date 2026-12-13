@@ -31,7 +31,7 @@ export default function ToadaPrintStyloView({ isOpen, onClose, lines = [], metad
                 {t('toada.printStyloTitle') || "Feuille de travail Manuscrite (Stylo / Crayon)"}
               </h3>
               <p className="text-[9.5px] text-stone-500">
-                {metadata.titre || "Toada"} • Signature {sig} (Temps 1 à {beats})
+                {t('studioVaralUi.styloSubtitle', { title: metadata.titre || 'Toada', sig, beats })}
               </p>
             </div>
           </div>
@@ -57,10 +57,10 @@ export default function ToadaPrintStyloView({ isOpen, onClose, lines = [], metad
           <div className="border-b-2 border-encre-noire pb-2">
             <h1 className="text-lg font-black tracking-wide">{metadata.titre || t('toada.defaultTitle') || "Toada de Maracatu"}</h1>
             <div className="flex flex-wrap gap-4 text-[10px] text-stone-600 mt-1 uppercase font-sans font-bold">
-              <span>⏱️ Signature : {sig} — Temps 1 à {beats}</span>
-              {metadata.rythme && <span>🥁 Rythme : {metadata.rythme}</span>}
-              {metadata.bpmDefaut && <span>⚡ BPM : {metadata.bpmDefaut}</span>}
-              {metadata.tonaliteDefaut && <span>🎵 Tom : {metadata.tonaliteDefaut}</span>}
+              <span>⏱️ {t('studioVaralUi.styloSignatureMeta', { sig, beats })}</span>
+              {metadata.rythme && <span>🥁 {t('studioVaralUi.styloRhythmMeta', { value: metadata.rythme })}</span>}
+              {metadata.bpmDefaut && <span>⚡ {t('studioVaralUi.styloBpmMeta', { value: metadata.bpmDefaut })}</span>}
+              {metadata.tonaliteDefaut && <span>🎵 {t('studioVaralUi.styloKeyMeta', { value: metadata.tonaliteDefaut })}</span>}
             </div>
           </div>
 
@@ -73,7 +73,7 @@ export default function ToadaPrintStyloView({ isOpen, onClose, lines = [], metad
               return (
                 <div key={idx} className="flex flex-col">
                   <div className="h-6 border-b border-dashed border-stone-400/80 mb-1 flex items-end px-1">
-                    <span className="text-[8px] font-mono text-stone-400 select-none pb-0.5">Temps 1..{beats} ➔</span>
+                    <span className="text-[8px] font-mono text-stone-400 select-none pb-0.5">{t('studioVaralUi.styloBeatsArrow', { beats })}</span>
                   </div>
                   <div className="text-sm font-sans tracking-wide px-1">
                     {isPuxador ? (
@@ -88,7 +88,7 @@ export default function ToadaPrintStyloView({ isOpen, onClose, lines = [], metad
           </div>
 
           <div className="mt-4 pt-3 border-t border-stone-300 text-center text-[9px] font-sans text-stone-500 italic select-none">
-            💡 Mémo : Écrivez les chiffres des temps au-dessus des syllabes • 1 rouge = début de mesure • _ = temps dans le vide
+            💡 {t('studioVaralUi.styloFooterMemo')}
           </div>
         </div>
       </div>

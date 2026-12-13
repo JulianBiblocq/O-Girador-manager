@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from '../components/LanguageContext';
 import { collection, query, where, onSnapshot, doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { exportNewsletterDraft } from '../services/newsletterService';
 
 /**
@@ -40,7 +41,10 @@ export function useNewsletterData(groupId) {
 
   // Écoute en temps réel des événements Firestore
   useEffect(() => {
-    if (!groupId) {
+    const hasAuth = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuth) {
+      setEvents([]);
+      setGalleryPhotos([]);
       setLoading(false);
       return;
     }
@@ -161,9 +165,9 @@ export function useNewsletterData(groupId) {
     const prochaines_dates = upcomingEvents
       .filter((evt) => selectedUpcomingIds.includes(evt.id))
       .map((evt) => ({
-        titre: evt.title || evt.titre || evt.nom || 'Sans titre',
+        titre: evt.title || evt.titre || evt.nom || t('studioVaralUi.untitledEvent'),
         date: evt.date || evt.startDate || '',
-        lieu: evt.location || evt.lieu || evt.adresse || 'Lieu non spécifié',
+        lieu: evt.location || evt.lieu || evt.adresse || t('studioVaralUi.unspecifiedLocation'),
         description: evt.description || evt.details || evt.publicDescription || ''
       }));
 
@@ -179,7 +183,7 @@ export function useNewsletterData(groupId) {
         });
 
         return {
-          titre: evt.title || evt.titre || evt.nom || 'Sans titre',
+          titre: evt.title || evt.titre || evt.nom || t('studioVaralUi.untitledEvent'),
           bilan: pastEventBilans[evt.id] || evt.report || evt.bilan || '',
           photos: evtPhotos.length > 0 ? evtPhotos : selectedPhotos // Si pas de filtre spécifique par événement, inclure les photos sélectionnées
         };

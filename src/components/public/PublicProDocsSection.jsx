@@ -1,71 +1,74 @@
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
+import { DEFAULT_VITRINE_TEXTS } from '../../constants/associationPublicThemeDefaults';
+import { resolveVitrineText } from '../../utils/vitrineUniverseDefaults';
 
 /**
- * Composant de l'Espace Pro & Organisateurs sur la Vitrine Publique.
- * Affiche une section visuellement distincte avec un rendu conditionnel des 4 boutons de téléchargement
- * (Dossier de Présentation, Fiche Technique, Plan de Scène, Kit Presse).
- *
- * @param {Object} props
- * @param {Object} props.publicTheme - Configuration dynamique de la vitrine contenant les URLs de documents.
+ * Composant de l'Espace Pro & Organisateurs sur la Vitrine Publique (`Mostrador`).
+ * Affiche jusqu'à 4 boutons de téléchargement (Dossier, Fiche Technique, Plan de Scène, Kit Presse).
  */
 export default function PublicProDocsSection({ publicTheme }) {
+  const { t } = useTranslation();
+
   if (!publicTheme || publicTheme.afficherEspacePro === false) return null;
 
-  // Récupération des URLs des 4 documents Espace Pro avec rétro-compatibilité
   const dossierPresentationUrl = publicTheme.dossierPresentationUrl || publicTheme.dossierProPdfUrl || '';
   const ficheTechniqueUrl = publicTheme.ficheTechniqueUrl || '';
   const planSceneUrl = publicTheme.planSceneUrl || '';
   const kitPresseUrl = publicTheme.kitPresseUrl || '';
 
-  // Vérification si au moins un document est disponible pour affichage de la section
-  const hasAnyDoc = Boolean(dossierPresentationUrl || ficheTechniqueUrl || planSceneUrl || kitPresseUrl);
-
-  if (!hasAnyDoc) {
+  if (!dossierPresentationUrl && !ficheTechniqueUrl && !planSceneUrl && !kitPresseUrl) {
     return null;
   }
 
   const vitrineTexts = publicTheme.vitrineTexts || {};
-  const titreProDocs = vitrineTexts.titreProDocs || "Espace Pro & Organisateurs";
-  const accrocheProDocs = vitrineTexts.accrocheProDocs || "Téléchargez les documents officiels et éléments de presse pour votre événement.";
+  const titreProDocs = resolveVitrineText(
+    vitrineTexts.titreProDocs,
+    DEFAULT_VITRINE_TEXTS.titreProDocs,
+    t('vitrine.public.defaultTitreProDocs')
+  );
+  const accrocheProDocs = resolveVitrineText(
+    vitrineTexts.accrocheProDocs,
+    DEFAULT_VITRINE_TEXTS.accrocheProDocs,
+    t('vitrine.public.defaultAccrocheProDocs')
+  );
 
-  // Configuration des boutons de téléchargement avec libellés dynamiques
   const buttonsConfig = [
     {
       url: dossierPresentationUrl,
-      label: `📥 ${vitrineTexts.labelDossierPresentation || 'Télécharger le Dossier de Présentation'}`,
-      title: 'Télécharger le dossier de présentation complet (PDF)'
+      label: `📥 ${resolveVitrineText(vitrineTexts.labelDossierPresentation, DEFAULT_VITRINE_TEXTS.labelDossierPresentation, t('vitrine.public.defaultLabelDossierPresentation'))}`,
+      title: t('vitrine.public.proDocsPresentationTitle')
     },
     {
       url: ficheTechniqueUrl,
-      label: `📥 ${vitrineTexts.labelFicheTechnique || 'Télécharger la Fiche Technique'}`,
-      title: 'Télécharger la fiche technique (PDF)'
+      label: `📥 ${resolveVitrineText(vitrineTexts.labelFicheTechnique, DEFAULT_VITRINE_TEXTS.labelFicheTechnique, t('vitrine.public.defaultLabelFicheTechnique'))}`,
+      title: t('vitrine.public.proDocsTechSheetTitle')
     },
     {
       url: planSceneUrl,
-      label: `📥 ${vitrineTexts.labelPlanScene || 'Télécharger le Plan de Scène'}`,
-      title: 'Télécharger le plan de scène (PDF/Image)'
+      label: `📥 ${resolveVitrineText(vitrineTexts.labelPlanScene, DEFAULT_VITRINE_TEXTS.labelPlanScene, t('vitrine.public.defaultLabelPlanScene'))}`,
+      title: t('vitrine.public.proDocsStagePlotTitle')
     },
     {
       url: kitPresseUrl,
-      label: `📥 ${vitrineTexts.labelKitPresse || 'Télécharger le Kit Presse (Texte & Photos)'}`,
-      title: 'Télécharger le kit presse complet (ZIP/PDF)'
+      label: `📥 ${resolveVitrineText(vitrineTexts.labelKitPresse, DEFAULT_VITRINE_TEXTS.labelKitPresse, t('vitrine.public.defaultLabelKitPresse'))}`,
+      title: t('vitrine.public.proDocsPressKitTitle')
     }
   ];
 
   return (
     <div className="bg-stone-50/90 rounded-2xl border-2 border-stone-200/90 p-6 sm:p-8 shadow-sm flex flex-col gap-6 w-full">
-      {/* En-tête de la sous-section Espace Pro */}
       <div className="flex flex-col gap-1 border-b border-stone-200 pb-3">
-        <h4 
+        <h4
           className="text-lg sm:text-xl font-extrabold uppercase tracking-tight flex items-center gap-2"
-          style={{ 
+          style={{
             fontFamily: 'var(--public-font-heading, sans-serif)',
             color: 'var(--public-primary, #8B2A1A)'
           }}
         >
           <span>📂 {titreProDocs}</span>
         </h4>
-        <p 
+        <p
           className="text-xs sm:text-sm text-stone-600 font-medium"
           style={{ fontFamily: 'var(--public-font-body, sans-serif)' }}
         >
@@ -73,7 +76,6 @@ export default function PublicProDocsSection({ publicTheme }) {
         </p>
       </div>
 
-      {/* Grille des boutons de téléchargement conditionnels */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {buttonsConfig.map((btn, index) => {
           if (!btn.url) return null;

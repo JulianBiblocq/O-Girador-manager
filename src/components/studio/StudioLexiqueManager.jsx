@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../LanguageContext';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { saveStudioSettings } from '../../services/commsStudioVitrineService';
 import {
   DEFAULT_STUDIO_MENTIONS_OBJECTS,
   DEFAULT_STUDIO_EQUIVALENCES,
-  DEFAULT_STUDIO_HASHTAGS
+  DEFAULT_STUDIO_HASHTAGS,
+  getStudioLexiqueDefaultsForUniverse
 } from '../../config/studioSocialConfig';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
 import MentionsSection from './lexique/MentionsSection';
 import VocabSection from './lexique/VocabSection';
 import HashtagsSection from './lexique/HashtagsSection';
@@ -30,24 +34,17 @@ export default function StudioLexiqueManager({
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [toastMessage, setToastMessage] = useState('');
+  const { toast, showToast } = useAgendaToast(3000);
 
   // États locaux synchronisés avec Firestore
   const [mentions, setMentions] = useState(DEFAULT_STUDIO_MENTIONS_OBJECTS);
   const [equivalences, setEquivalences] = useState(DEFAULT_STUDIO_EQUIVALENCES);
   const [hashtags, setHashtags] = useState(DEFAULT_STUDIO_HASHTAGS);
 
-  // Affiche un message de rétroaction temporaire
-  const showToast = (message) => {
-    setToastMessage(message);
-    setTimeout(() => {
-      setToastMessage('');
-    }, 3000);
-  };
-
-  // 1. Écoute en temps réel des données Firestore
+  // 1. Écoute en temps réel des données Firestore (gardée par authentification ou Mode Démo)
   useEffect(() => {
-    if (!groupId) {
+    const hasAuth = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuth) {
       setLoading(false);
       return;
     }
@@ -59,12 +56,12 @@ export default function StudioLexiqueManager({
         if (docSnap.exists()) {
           const data = docSnap.data();
           const config = data.studioLexiqueConfig || {};
+          const universeDefaults = getStudioLexiqueDefaultsForUniverse(data.universeId || data.universe || 'maracatu');
 
-          // Chargement des mentions (avec repli sur constantes)
+          // Chargement des mentions (sans jamais écraser un lexique personnalisé en base)
           if (Array.isArray(config.mentions) && config.mentions.length > 0) {
             setMentions(config.mentions);
           } else if (Array.isArray(data.studioMentions) && data.studioMentions.length > 0) {
-            // Conversion éventuelle d'anciennes mentions textuelles simples
             const converted = data.studioMentions.map((m, idx) =>
               typeof m === 'string'
                 ? { id: `legacy-${idx}`, label: m.replace(/^@+/, ''), handle: m.startsWith('@') ? m : `@${m}` }
@@ -72,23 +69,21 @@ export default function StudioLexiqueManager({
             );
             setMentions(converted);
           } else {
-            setMentions(DEFAULT_STUDIO_MENTIONS_OBJECTS);
+            setMentions(universeDefaults.mentionsObjects);
           }
 
-          // Chargement des équivalences culturelles (avec repli)
           if (Array.isArray(config.equivalences) && config.equivalences.length > 0) {
             setEquivalences(config.equivalences);
           } else {
-            setEquivalences(DEFAULT_STUDIO_EQUIVALENCES);
+            setEquivalences(universeDefaults.equivalences);
           }
 
-          // Chargement des hashtags (avec repli sur tags existants ou constantes)
           if (Array.isArray(config.hashtags) && config.hashtags.length > 0) {
             setHashtags(config.hashtags);
           } else if (Array.isArray(data.studioSocialTags) && data.studioSocialTags.length > 0) {
             setHashtags(data.studioSocialTags);
           } else {
-            setHashtags(DEFAULT_STUDIO_HASHTAGS);
+            setHashtags(universeDefaults.hashtags);
           }
         }
         setLoading(false);
@@ -108,8 +103,6 @@ export default function StudioLexiqueManager({
     setSaving(true);
 
     try {
-      const assocRef = doc(db, 'associations', groupId);
-
       // Extraire les listes dérivées pour rétrocompatibilité avec StudioSocial
       const activeChips = newEquivalences
         .filter((eq) => eq.activeChip !== false)
@@ -118,22 +111,20 @@ export default function StudioLexiqueManager({
 
       const mentionHandles = newMentions.map((m) => m.handle).filter(Boolean);
 
-      await setDoc(
-        assocRef,
-        {
+      await saveStudioSettings({
+        groupId,
+        assocPatch: {
           studioLexiqueConfig: {
             mentions: newMentions,
             equivalences: newEquivalences,
             hashtags: newHashtags,
             updatedAt: new Date().toISOString()
           },
-          // Champs de rétrocompatibilité synchronisés
           studioSocialTags: newHashtags,
           studioLexique: activeChips,
           studioMentions: mentionHandles
-        },
-        { merge: true }
-      );
+        }
+      });
 
       showToast(t('studio.lexique.modificationsEnregistreesAvecSucces'));
     } catch (error) {
@@ -196,9 +187,9 @@ export default function StudioLexiqueManager({
             </span>
           )}
 
-          {toastMessage && (
+          {toast?.text && (
             <span className="text-xs font-bold text-[var(--color-cordel-vert)] bg-emerald-50 px-2 py-1 rounded border border-emerald-300 animate-fade-in">
-              ✅ {toastMessage}
+              ✅ {toast.text}
             </span>
           )}
 

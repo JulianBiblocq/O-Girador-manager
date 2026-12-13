@@ -16,7 +16,7 @@ import { useTranslation } from '../components/LanguageContext';
 
 /** Hook gérant la sous-collection `events/{eventId}/commissions/{commissionId}` et son miroir public. */
 export function useEventCommissions(eventId, eventData = null, user = null) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [commissions, setCommissions] = useState([]);
   const [loading, setLoading] = useState(Boolean(eventId));
   const [error, setError] = useState(null);
@@ -104,11 +104,19 @@ export function useEventCommissions(eventId, eventData = null, user = null) {
     const effGroupId = meta.groupId || eventData?.groupId;
     const effEventTitle = meta.eventTitle || eventData?.titre || eventData?.title || t('eventCommissionsUi.eventFallback');
     if (effGroupId) {
-      notifyBudgetApprovalRequest({ eventId: eid, eventTitle: effEventTitle, commission: { ...comm, budget: updatedBudget }, montantDemande, groupId: effGroupId }).catch((e) => console.warn('Notification arbitrage :', e));
+      notifyBudgetApprovalRequest({
+        eventId: eid,
+        eventTitle: effEventTitle,
+        commission: { ...comm, budget: updatedBudget },
+        montantDemande,
+        groupId: effGroupId,
+        currency: meta.currency || eventData?.currency || eventData?.devise || 'EUR',
+        locale
+      }).catch((e) => console.warn('Notification arbitrage :', e));
     }
   }, [eventId, commissions, updateCommission, eventData]);
 
-  const arbitrateBudget = useCallback(async (targetEventId, commissionId, { alloue, approuve, motifRefus = '', groupId }) => {
+  const arbitrateBudget = useCallback(async (targetEventId, commissionId, { alloue, approuve, motifRefus = '', groupId, currency }) => {
     const eid = targetEventId || eventId;
     const comm = commissions.find((c) => c.id === commissionId);
     if (!eid || !comm) return;
@@ -117,9 +125,18 @@ export function useEventCommissions(eventId, eventData = null, user = null) {
 
     const effGroupId = groupId || eventData?.groupId;
     if (effGroupId) {
-      notifyBudgetVerdict({ eventId: eid, commission: { ...comm, budget: updatedBudget }, alloue, approuve, motifRefus, groupId: effGroupId }).catch((e) => console.warn('Notification verdict :', e));
+      notifyBudgetVerdict({
+        eventId: eid,
+        commission: { ...comm, budget: updatedBudget },
+        alloue,
+        approuve,
+        motifRefus,
+        groupId: effGroupId,
+        currency: currency || eventData?.currency || eventData?.devise || 'EUR',
+        locale
+      }).catch((e) => console.warn('Notification verdict :', e));
     }
-  }, [eventId, commissions, updateCommission, eventData]);
+  }, [eventId, commissions, updateCommission, eventData, locale]);
 
   // 4. Action de publication d'une commission sur le Varal (Passerelle Commissions ➔ Varal)
   const publishCommissionToVaral = useCallback(async (targetEventId, commissionId, options = {}) => {

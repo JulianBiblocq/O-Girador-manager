@@ -1,12 +1,16 @@
 import React from 'react';
 import CordelButton from '../CordelButton';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Bannière d'accès prioritaire épinglée « 💬 Le Zap — Le tchat de toute l'asso »
  * affichée en haut du Porte-Voix (`Forum.jsx`) avec l'aperçu du dernier message
  * et son badge de non-lus dédié.
  */
-export default function GeneralGroupBanner({ conversation, onOpenGeneralChat, t }) {
+export default function GeneralGroupBanner({ conversation, onOpenGeneralChat, t: propT }) {
+  const i18n = useTranslation();
+  const t = propT || i18n.t;
+  const bcp47 = i18n.locale === 'pt' ? 'pt-BR' : 'fr-FR';
   const lastMsg = conversation?.lastMessage;
   const isUnread = Boolean(conversation?.isUnread);
 
@@ -14,7 +18,7 @@ export default function GeneralGroupBanner({ conversation, onOpenGeneralChat, t 
     if (!lastMsg?.timestamp) return '';
     const d = new Date(lastMsg.timestamp);
     if (isNaN(d.getTime())) return '';
-    return d.toLocaleDateString('fr-FR', {
+    return d.toLocaleDateString(bcp47, {
       day: 'numeric',
       month: 'short',
       hour: '2-digit',
@@ -22,15 +26,8 @@ export default function GeneralGroupBanner({ conversation, onOpenGeneralChat, t 
     });
   })();
 
-  const bannerTitle =
-    t?.('forum.generalDiscussionTitle') && t('forum.generalDiscussionTitle') !== 'forum.generalDiscussionTitle'
-      ? t('forum.generalDiscussionTitle')
-      : "Le Zap — Le tchat de toute l'asso";
-
-  const openBtnLabel =
-    t?.('forum.btnOpenGeneralThread') && t('forum.btnOpenGeneralThread') !== 'forum.btnOpenGeneralThread'
-      ? t('forum.btnOpenGeneralThread')
-      : 'Ouvrir Le Zap →';
+  const bannerTitle = t('forum.generalDiscussionTitle');
+  const openBtnLabel = t('forum.btnOpenGeneralThread');
 
   return (
     <div
@@ -64,7 +61,7 @@ export default function GeneralGroupBanner({ conversation, onOpenGeneralChat, t 
             </h3>
             {isUnread && (
               <span className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full bg-red-600 text-white animate-pulse">
-                {t?.('forum.newBadge') && t('forum.newBadge') !== 'forum.newBadge' ? t('forum.newBadge') : 'Nouveau'}
+                {t('forum.newBadge')}
               </span>
             )}
           </div>
@@ -72,19 +69,17 @@ export default function GeneralGroupBanner({ conversation, onOpenGeneralChat, t 
           {lastMsg?.content || lastMsg?.imageUrl ? (
             <p className="text-[11px] font-semibold text-cordel-master-dark truncate mt-0.5">
               <strong className="text-cordel-wood">
-                {(lastMsg.senderName || 'Membre').split(' ')[0]} :
+                {(lastMsg.senderName || t('commsUi.roleMember')).split(' ')[0]} :
               </strong>{' '}
               {lastMsg.imageUrl && !lastMsg.content?.includes('📷') ? '📷 ' : ''}
-              {lastMsg.content || 'Photo'}
+              {lastMsg.content || t('forum.sharedPhotoAlt')}
               {formattedTime && (
                 <span className="text-[9px] opacity-65 ml-1.5">• {formattedTime}</span>
               )}
             </p>
           ) : (
             <p className="text-[11px] font-semibold text-cordel-master-dark/75 truncate mt-0.5">
-              {t?.('forum.generalBannerEmptyDesc') && t('forum.generalBannerEmptyDesc') !== 'forum.generalBannerEmptyDesc'
-                ? t('forum.generalBannerEmptyDesc')
-                : "Partagez un mot, une photo ou un lien avec toute l'asso sur le Zap !"}
+              {t('forum.generalBannerEmptyDesc')}
             </p>
           )}
         </div>

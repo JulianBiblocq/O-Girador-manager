@@ -171,7 +171,7 @@ export default function VaralBookletCover({
       {/* Macaron Cordel « 🌟 Présentation » pour le livret éditorial épinglé en tête de la corde Projet */}
       {isProjectPresentation && !isLatestDoc && (
         <span className="absolute -top-2.5 -left-3 z-40 bg-[var(--color-cordel-ocre,#c05621)] text-[#FEF9E7] border-2 border-encre-noire rounded-[4px_6px_3px_5px] px-2 py-0.5 text-[8.5px] font-black uppercase tracking-wider shadow-[2px_2px_0px_0px_#181716] select-none flex items-center gap-1">
-          <span>🌟 Présentation</span>
+          <span>{t('studioVaralUi.viewerBadgePresentation')}</span>
         </span>
       )}
 
@@ -234,7 +234,7 @@ export default function VaralBookletCover({
         {docItem.type === 'reunion' && !docItem.isPublished && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 rotate-[10deg] opacity-90">
             <span className="border-[3px] border-[#c05621] text-[var(--color-cordel-ocre)] px-2 py-1 text-[9px] font-black uppercase tracking-widest shadow-[2px_2px_0px_0px_#181716] bg-cordel-bg-light/95 rotate-[-5deg] text-center leading-tight whitespace-pre-line">
-              {docItem.isPast ? "En attente\nde CA" : "ODJ\nen cours"}
+              {docItem.isPast ? t('studioVaralUi.bookletPendingCa') : t('studioVaralUi.bookletAgendaDraft')}
             </span>
           </div>
         )}
@@ -278,7 +278,7 @@ export default function VaralBookletCover({
                   if (onMoveLeft) onMoveLeft(docItem, docList);
                 }}
                 className="p-1 rounded bg-[var(--cordel-bg)] text-[var(--cordel-text)] border border-[var(--cordel-border)] hover:bg-[var(--cordel-master-bg)] cursor-pointer select-none flex items-center justify-center shadow-sm font-bold text-[8px]"
-                title="Déplacer vers la gauche"
+                title={t('studioVaralUi.moveLeftTitle')}
               >
                 ◀
               </button>
@@ -290,7 +290,7 @@ export default function VaralBookletCover({
                   if (onMoveRight) onMoveRight(docItem, docList);
                 }}
                 className="p-1 rounded bg-[var(--cordel-bg)] text-[var(--cordel-text)] border border-[var(--cordel-border)] hover:bg-[var(--cordel-master-bg)] cursor-pointer select-none flex items-center justify-center shadow-sm font-bold text-[8px]"
-                title="Déplacer vers la droite"
+                title={t('studioVaralUi.moveRightTitle')}
               >
                 ▶
               </button>
@@ -337,18 +337,18 @@ export default function VaralBookletCover({
                 {docItem.partsCount ? `📐 ${docItem.partsCount} p.` : '📐 Modèle'}
               </span>
             ) : isHidden ? (
-              <span className="theme-stamp-badge text-[7.5px] font-black uppercase px-1.5 py-0.5 bg-[var(--color-cordel-ocre,#c05621)]/20 text-[var(--color-cordel-wood,#8b2a1a)] border border-[var(--color-cordel-wood,#8b2a1a)]/40 rounded shadow-xs flex items-center gap-0.5" title="Document masqué du Varal (Brouillon)">
-                <span>🙈 Masqué</span>
+              <span className="theme-stamp-badge text-[7.5px] font-black uppercase px-1.5 py-0.5 bg-[var(--color-cordel-ocre,#c05621)]/20 text-[var(--color-cordel-wood,#8b2a1a)] border border-[var(--color-cordel-wood,#8b2a1a)]/40 rounded shadow-xs flex items-center gap-0.5" title={t('studioVaralUi.bookletHiddenTitle')}>
+                <span>🙈 {t('studioVaralUi.bookletHiddenBadge')}</span>
               </span>
             ) : isArchived ? (
-              <span className="theme-stamp-badge text-[7.5px] font-black uppercase px-1.5 py-0.5 bg-neutral-500/20 text-neutral-800 dark:text-neutral-300 border border-neutral-600/30 rounded shadow-xs flex items-center gap-0.5" title="Document archivé">
-                <span>📦 Archive</span>
+              <span className="theme-stamp-badge text-[7.5px] font-black uppercase px-1.5 py-0.5 bg-neutral-500/20 text-neutral-800 dark:text-neutral-300 border border-neutral-600/30 rounded shadow-xs flex items-center gap-0.5" title={t('studioVaralUi.bookletArchivedTitle')}>
+                <span>📦 {t('studioVaralUi.bookletArchivedBadge')}</span>
               </span>
             ) : (
               <div className="flex items-center gap-1">
                 {(docItem.audience === 'ca' || docItem.portee === 'ca' || (docItem.sousCategorie || '').includes('CA')) && (
-                  <span className="text-[7.5px] font-black uppercase px-1 py-0.2 rounded bg-amber-400/30 text-amber-950 border border-amber-800/40" title="Réunion de CA / Bureau (Restreinte)">
-                    🔒 CA
+                  <span className="text-[7.5px] font-black uppercase px-1 py-0.2 rounded bg-amber-400/30 text-amber-950 border border-amber-800/40" title={t('studioVaralUi.reportScopeCa')}>
+                    🔒 {t('studioVaralUi.bookletCaBadge')}
                   </span>
                 )}
                 {docItem.annee && (

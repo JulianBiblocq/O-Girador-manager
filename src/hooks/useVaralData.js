@@ -1,7 +1,15 @@
 import { useState, useEffect, useMemo } from 'react';
-import { collection, query, where, onSnapshot, doc, deleteDoc, updateDoc, writeBatch, getDocs } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
 import { ref, deleteObject } from 'firebase/storage';
-import { db, storage } from '../firebase';
+import { db, storage, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import {
+  reorderVaralDocuments,
+  deleteVaralDocument,
+  saveVaralCategories,
+  updateVaralDocumentStatus,
+  toggleWeeklyCultureDoc
+} from '../services/commsStudioVitrineService';
 import { projectWorkshopBooklets, isWorkshopVirtualDoc } from '../utils/workshopProjectionUtils';
 import { isProjectRopeActive } from '../utils/commissionVaralAdapter';
 import { normalizeVaralCategoryId, resolveProjectRopeLabel } from '../utils/documentCategories';
@@ -52,7 +60,7 @@ export default function useVaralData({
   canWrite = false,
   user = null
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { confirm } = useConfirm();
 
   const [documents, setDocuments] = useState([]);
@@ -120,9 +128,15 @@ export default function useVaralData({
     };
   }, [allEventsMap, isManagementView, activeProfile, activeUserTags, isSimulating, breakGlassActive, canAccessCa]);
 
+  const hasAuthUid = Boolean(activeProfile?.uid || auth?.currentUser?.uid) || isDemoMode();
+
   // 1. Écouteur Firestore pour tous les documents réels de l'association (sans troncature)
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !hasAuthUid) {
+      setDocuments([]);
+      setLoading(false);
+      return;
+    }
 
     const docsRef = collection(db, 'documents');
     const q = query(docsRef, where('groupId', '==', groupId));
@@ -153,11 +167,14 @@ export default function useVaralData({
     });
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, hasAuthUid]);
 
   // 2. Écouteur Firestore pour les modèles d'instruments de l'atelier lutherie
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !hasAuthUid) {
+      setInstrumentModels([]);
+      return;
+    }
 
     const modelsRef = collection(db, 'instrument_models');
     const qModels = query(modelsRef, where('groupId', '==', groupId));
@@ -175,11 +192,15 @@ export default function useVaralData({
     });
 
     return () => unsubscribeModels();
-  }, [groupId]);
+  }, [groupId, hasAuthUid]);
 
   // 3. Écouteur Firestore pour les événements (médias et réunions)
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !hasAuthUid) {
+      setEventsWithMedia([]);
+      setReunions([]);
+      return;
+    }
 
     const eventsRef = collection(db, 'events');
     const qEvents = query(eventsRef, where('groupId', '==', groupId));
@@ -207,11 +228,14 @@ export default function useVaralData({
     });
 
     return () => unsubscribeEvents();
-  }, [groupId]);
+  }, [groupId, hasAuthUid]);
 
   // 4. Écouteur Firestore pour la configuration des catégories du Varal dans l'association
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !hasAuthUid) {
+      setVaralCategories(DEFAULT_VARAL_CATEGORIES);
+      return;
+    }
 
     const assocRef = doc(db, 'associations', groupId);
     const unsubscribe = onSnapshot(assocRef, (docSnap) => {
@@ -249,7 +273,7 @@ export default function useVaralData({
     });
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, hasAuthUid]);
 
   // 5. Identification globale du tout dernier document ajouté sur l'ensemble du Varal
   const newestDocumentId = useMemo(() => {
@@ -401,7 +425,7 @@ export default function useVaralData({
           const targetUrl = (ev.albumPhotosUrl || ev.lienDepotMedias || '').trim();
 
           if (targetUrl) {
-            const eventDateFormatted = ev.dateDebut ? new Date(ev.dateDebut).toLocaleDateString('fr-FR') : '';
+            const eventDateFormatted = ev.dateDebut ? new Date(ev.dateDebut).toLocaleDateString(locale?.startsWith('pt') ? 'pt-BR' : 'fr-FR') : '';
             groups['PhotosPrestations'].push({
               id: `event-media-${ev.id}`,
               titre: hasAlbum
@@ -688,16 +712,14 @@ export default function useVaralData({
       user
     });
 
-  // 10. Actions de réordonnancement par lot (writeBatch)
+  // 10. Actions de réordonnancement par lot via la callable RBAC
   const updateDocumentsOrder = async (newOrderedList) => {
     try {
-      const batch = writeBatch(db);
-      newOrderedList.forEach((docItem, idx) => {
-        if (docItem.id && !docItem.isVirtualEventMedia && docItem.typeDoc !== 'reunion') {
-          batch.update(doc(db, 'documents', docItem.id), { order: idx });
-        }
-      });
-      await batch.commit();
+      const items = newOrderedList
+        .map((docItem, idx) => ({ docItem, idx }))
+        .filter(({ docItem }) => docItem.id && !docItem.isVirtualEventMedia && docItem.typeDoc !== 'reunion')
+        .map(({ docItem, idx }) => ({ id: docItem.id, order: idx }));
+      if (items.length > 0) await reorderVaralDocuments({ groupId, items });
     } catch (err) {
       console.error("useVaralData - Erreur lors de la mise à jour de l'ordre par lot :", err);
     }
@@ -748,48 +770,17 @@ export default function useVaralData({
         }
       }
 
-      // Si le document est un album média virtuel de PhotosPrestations relié à un événement :
-      // retirer la publication Varal et réinitialiser les liens Cloud sur l'événement
       const isEventMediaItem = Boolean(
         docItem.isVirtualEventMedia ||
         docItem.id?.startsWith('event-media-') ||
         (docItem.categoryId || docItem.categorie) === 'PhotosPrestations'
       );
-      if (docItem.eventId && isEventMediaItem) {
-        try {
-          const eventRef = doc(db, 'events', docItem.eventId);
-          await updateDoc(eventRef, {
-            publierSurVaral: false,
-            albumPhotosUrl: '',
-            lienDepotMedias: '',
-            framaspaceFolder: null
-          });
-        } catch (eventErr) {
-          console.error("useVaralData - Erreur mise à jour événement lors de la suppression :", eventErr);
-        }
-
-        // Nettoyer tous les documents physiques synchronisés avec cet événement dans la collection 'documents'
-        try {
-          const docsRef = collection(db, 'documents');
-          const qDoc = query(
-            docsRef,
-            where('groupId', '==', groupId),
-            where('eventId', '==', docItem.eventId)
-          );
-          const existingSnap = await getDocs(qDoc);
-          for (const d of existingSnap.docs) {
-            await deleteDoc(doc(db, 'documents', d.id));
-          }
-        } catch (delErr) {
-          console.error("useVaralData - Erreur nettoyage documents liés :", delErr);
-        }
-      }
-
-      // Si c'est un document physique dans Firestore (non virtuel 'event-media-...')
-      if (docItem.id && !docItem.id.startsWith('event-media-') && !docItem.isVirtualEventMedia) {
-
-        await deleteDoc(doc(db, 'documents', docItem.id));
-      }
+      await deleteVaralDocument({
+        groupId,
+        docId: docItem.id && !docItem.id.startsWith('event-media-') && !docItem.isVirtualEventMedia ? docItem.id : null,
+        eventId: docItem.eventId || null,
+        isEventMediaItem
+      });
     } catch (error) {
       console.error("useVaralData - Erreur de suppression document :", error);
       setVaralNotice({ type: 'error', text: t('documents.deleteError') || "Erreur lors de la suppression du document." });
@@ -814,7 +805,7 @@ export default function useVaralData({
             } 
           : c
       );
-      await updateDoc(doc(db, 'associations', groupId), { varalCategories: updatedCategories });
+      await saveVaralCategories({ groupId, varalCategories: updatedCategories });
     } catch (err) {
       console.error("useVaralData - Erreur lors de la mise à jour de la catégorie :", err);
       setVaralNotice({ type: 'error', text: t('common.saveError') || "Erreur lors de l'enregistrement." });
@@ -826,18 +817,18 @@ export default function useVaralData({
     const cat = varalCategories.find(c => c.id === categoryId);
     const catName = cat?.nom || categoryId;
     const isOk = await confirm({
-      title: "Supprimer la corde / catégorie",
-      message: `Êtes-vous sûr de vouloir supprimer la corde "${catName}" du Varal ?`,
-      confirmText: t('common.yesDelete') || "Oui, supprimer",
-      cancelText: t('common.cancel') || "Annuler",
-      variant: "danger"
+      title: t('studioVaralUi.deleteRopeTitle'),
+      message: t('studioVaralUi.deleteRopeMessage', { name: catName }),
+      confirmText: t('common.yesDelete'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
     });
     if (!isOk) return;
 
     try {
 
       const updatedCategories = varalCategories.filter(c => c.id !== categoryId);
-      await updateDoc(doc(db, 'associations', groupId), { varalCategories: updatedCategories });
+      await saveVaralCategories({ groupId, varalCategories: updatedCategories });
     } catch (err) {
       console.error("useVaralData - Erreur suppression catégorie :", err);
       setVaralNotice({ type: 'error', text: t('documents.deleteError') || "Erreur lors de la suppression de la catégorie." });
@@ -856,7 +847,7 @@ export default function useVaralData({
       } else if (status === 'archived') {
         updatePayload = { isArchived: true, isHidden: false };
       }
-      await updateDoc(doc(db, 'documents', docItem.id), updatePayload);
+      await updateVaralDocumentStatus({ groupId, docId: docItem.id, isHidden: Boolean(updatePayload.isHidden), isArchived: Boolean(updatePayload.isArchived) });
     } catch (err) {
       console.error("useVaralData - Erreur lors de la modification du statut :", err);
       setVaralNotice({ type: 'error', text: t('documents.updateError') || "Erreur lors de la modification du statut." });
@@ -881,7 +872,7 @@ export default function useVaralData({
     try {
 
       const nextPinnedId = pinnedWeeklyDocId === docItem.id ? null : docItem.id;
-      await updateDoc(doc(db, 'associations', groupId), { pinnedWeeklyDocId: nextPinnedId });
+      await toggleWeeklyCultureDoc({ groupId, pinnedWeeklyDocId: nextPinnedId });
     } catch (err) {
       console.error('useVaralData - Erreur lors de l\'épinglage de la Fiche de la semaine :', err);
     }

@@ -9,6 +9,7 @@ import { useZapPhotoUpload } from '../../hooks/useZapPhotoUpload';
 import CordelPlusIcon from '../common/CordelPlusIcon';
 import { extractFirstYouTubeIdFromText } from './ChatYouTubePreview';
 import { useTranslation } from '../LanguageContext';
+import { isBlockedByOnboardingSas } from '../../utils/lot6PoleAccessUtils';
 
 /** Mini-tchat interactif branché en temps réel sur « 💬 Le Zap » (`general_${groupId}`). */
 export default function WidgetZapPanel({
@@ -25,6 +26,7 @@ export default function WidgetZapPanel({
   const currentUserId = effectiveUser?.uid || profileData?.id || '';
   const effectiveGroupId = (groupId || profileData?.groupId || '').trim();
   const generalConvId = useMemo(() => getGeneralConversationId(effectiveGroupId), [effectiveGroupId]);
+  const isSasBlocked = isBlockedByOnboardingSas(profileData);
 
   const [convDoc, setConvDoc] = useState(null);
   const [inputText, setInputText] = useState('');
@@ -33,13 +35,13 @@ export default function WidgetZapPanel({
   const desktopListRef = useRef(null);
 
   useEffect(() => {
-    if (!generalConvId || !currentUserId) return;
+    if (!generalConvId || !currentUserId || isSasBlocked) return;
     ensureGeneralGroupConversation({ userId: currentUserId, groupId: effectiveGroupId });
     const unsub = onSnapshot(doc(db, 'conversations', generalConvId), (snap) => {
       if (snap.exists()) setConvDoc({ id: snap.id, ...snap.data() });
     }, () => {});
     return () => unsub();
-  }, [generalConvId, currentUserId, effectiveGroupId]);
+  }, [generalConvId, currentUserId, effectiveGroupId, isSasBlocked]);
 
   const { messages, sendMessage } = useConversationMessages(
     generalConvId, effectiveGroupId, effectiveUser, profileData, convDoc?.participantIds || [], convDoc
@@ -73,7 +75,7 @@ export default function WidgetZapPanel({
     e.preventDefault();
     e.stopPropagation();
     const trimmed = inputText.trim();
-    if (!trimmed || sending || uploadingPhoto) return;
+    if (isSasBlocked || !trimmed || sending || uploadingPhoto) return;
     setSending(true);
     try { setInputText(''); await sendMessage({ content: trimmed }); } finally { setSending(false); }
   };
@@ -129,7 +131,7 @@ export default function WidgetZapPanel({
                     <span className="text-[8px] font-bold opacity-60 shrink-0">{formatTimeDiscrete(msg.timestamp)}</span>
                   </div>
                   {(msg.thumbnailUrl || msg.imageUrl) && <img src={msg.thumbnailUrl || msg.imageUrl} alt={msg.mediaName || t('forum.sharedPhotoAlt', 'Photo')} loading="lazy" className="mt-0.5 max-h-16 w-auto rounded border border-encre-noire/25 object-cover self-start" />}
-                  {ytId && <span className="text-[9.5px] font-extrabold text-cordel-wood">🎥 YouTube</span>}
+                  {ytId && <span className="text-[9.5px] font-extrabold text-cordel-wood">🎥 {t('commsUi.youtubeLabel')}</span>}
                   {hasUrl && <span className="text-[9.5px] font-extrabold text-cordel-wood">🔗 {t('common.url', 'Lien')}</span>}
                   {msg.content && <p className="font-semibold leading-snug line-clamp-2 break-words">{msg.content}</p>}
                 </div>
@@ -144,12 +146,12 @@ export default function WidgetZapPanel({
       )}
 
       <form onSubmit={handleSendText} onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5 pt-1 w-full">
-        <input ref={fileInputRef} type="file" accept="image/*,image/heic,image/heif,.heic,.heif" onChange={handlePhotoChange} className="hidden" />
-        <button type="button" disabled={uploadingPhoto || sending || !effectiveGroupId} onClick={() => fileInputRef.current?.click()} title={t?.('widgetForum.sendPhotoTitle') || 'Envoyer une photo sur le Zap'} aria-label={t?.('widgetForum.sendPhotoTitle') || 'Envoyer une photo sur le Zap'} className="w-8 h-8 rounded-[5px_7px_4px_6px] border-2 border-encre-noire bg-cordel-wood text-cordel-bg-light hover:opacity-90 flex items-center justify-center text-xs shadow-[1px_1px_0px_0px_#181716] cursor-pointer shrink-0 disabled:opacity-50">
+        <input ref={fileInputRef} type="file" accept="image/*,image/heic,image/heif,.heic,.heif" onChange={(e) => { if (!isSasBlocked) handlePhotoChange(e); }} className="hidden" />
+        <button type="button" disabled={isSasBlocked || uploadingPhoto || sending || !effectiveGroupId} onClick={() => fileInputRef.current?.click()} title={t?.('widgetForum.sendPhotoTitle') || 'Envoyer une photo sur le Zap'} aria-label={t?.('widgetForum.sendPhotoTitle') || 'Envoyer une photo sur le Zap'} className="w-8 h-8 rounded-[5px_7px_4px_6px] border-2 border-encre-noire bg-cordel-wood text-cordel-bg-light hover:opacity-90 flex items-center justify-center text-xs shadow-[1px_1px_0px_0px_#181716] cursor-pointer shrink-0 disabled:opacity-50">
           {uploadingPhoto ? '⏳' : <CordelPlusIcon size={16} />}
         </button>
-        <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} disabled={sending || uploadingPhoto} placeholder={t?.('widgetForum.zapPlaceholder') || 'Écrire sur le Zap...'} className="theme-input text-xs font-semibold py-1.5 px-2.5 flex-1 min-w-0 h-8 bg-cordel-bg-light" />
-        <CordelButton type="submit" variant="vert" disabled={sending || uploadingPhoto || !inputText.trim()} title={t?.('widgetForum.sendBtnTitle') || 'Envoyer'} className="h-8 px-2.5 text-xs font-black flex items-center justify-center shrink-0">
+        <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} disabled={isSasBlocked || sending || uploadingPhoto} placeholder={isSasBlocked ? (t?.('onboarding.sasWriteBlocked') || '🔒 Finalisez votre inscription') : (t?.('widgetForum.zapPlaceholder') || 'Écrire sur le Zap...')} className="theme-input text-xs font-semibold py-1.5 px-2.5 flex-1 min-w-0 h-8 bg-cordel-bg-light" />
+        <CordelButton type="submit" variant="vert" disabled={isSasBlocked || sending || uploadingPhoto || !inputText.trim()} title={t?.('widgetForum.sendBtnTitle') || 'Envoyer'} className="h-8 px-2.5 text-xs font-black flex items-center justify-center shrink-0">
           {sending ? '⏳' : '➤'}
         </CordelButton>
       </form>

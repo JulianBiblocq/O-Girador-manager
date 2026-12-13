@@ -2,10 +2,13 @@ import { collection, addDoc } from 'firebase/firestore';
 import { db } from '../firebase.js';
 import { notifyMembersByTag } from './inAppNotificationService.js';
 import { dispatchInAppAndPushNotification } from './pushQueueService.js';
+import { formatCurrencyAmount, resolveCurrencyCode } from './treasuryMathUtils.js';
+import { resolveActiveLocale, translateStandalone } from './standaloneI18n.js';
 
 /**
  * Service de notifications pour le circuit d'arbitrage budgétaire des commissions (Bloc 2).
- * Gère les alertes in-app et les enregistrements dans notifications_queue pour FCM push.
+ * Gère les alertes in-app et les enregistrements dans notifications_queue pour FCM push,
+ * avec formatage dynamique de devise (`EUR` / `BRL`) et textes bilingues `FR | PT-BR`.
  */
 
 /**
@@ -15,21 +18,38 @@ import { dispatchInAppAndPushNotification } from './pushQueueService.js';
  * @param {string} params.eventId Identifiant de l'événement
  * @param {string} [params.eventTitle] Titre de l'événement
  * @param {Object} params.commission Données de la commission
- * @param {number|string} params.montantDemande Montant prévisionnel demandé en €
+ * @param {number|string} params.montantDemande Montant prévisionnel demandé
  * @param {string} params.groupId Identifiant du groupe de l'association
+ * @param {Object|string} [params.currency='EUR'] Code devise (`EUR`/`BRL`) ou `associationSettings`
+ * @param {string} [params.locale] Langue active (`fr`/`pt`)
  */
 export async function notifyBudgetApprovalRequest({
   eventId,
-  eventTitle = 'Événement',
+  eventTitle,
   commission,
   montantDemande,
-  groupId
+  groupId,
+  currency = 'EUR',
+  associationSettings = null,
+  locale = null
 }) {
   if (!eventId || !commission || !groupId) return { success: false };
 
-  const commTitre = commission.titre || 'Commission';
-  const displayTitle = `💰 Arbitrage budget — ${commTitre}`;
-  const displayMessage = `Budget prévisionnel soumis : ${montantDemande} € pour ${eventTitle}`;
+  const activeLocale = resolveActiveLocale(locale);
+  const currencyCode = resolveCurrencyCode(associationSettings || currency);
+  const formattedAmount = formatCurrencyAmount(montantDemande, {
+    currency: currencyCode,
+    locale: activeLocale
+  });
+
+  const commTitre = commission.titre || translateStandalone('commsUi.commissionFallback', null, activeLocale);
+  const resolvedEventTitle = eventTitle || translateStandalone('commsUi.eventFallback', null, activeLocale);
+  const displayTitle = translateStandalone('commsUi.budgetApprovalTitle', { commission: commTitre }, activeLocale);
+  const displayMessage = translateStandalone(
+    'commsUi.budgetApprovalMessage',
+    { amount: formattedAmount, event: resolvedEventTitle },
+    activeLocale
+  );
   const targetUrl = `/events/${eventId}?hub=commissions`;
 
   try {
@@ -92,6 +112,8 @@ export async function notifyBudgetApprovalRequest({
  * @param {boolean} params.approuve Indique si le budget est validé ou rejeté
  * @param {string} [params.motifRefus] Motif éventuel en cas de révision ou rejet
  * @param {string} params.groupId Identifiant du groupe
+ * @param {Object|string} [params.currency='EUR'] Code devise (`EUR`/`BRL`) ou `associationSettings`
+ * @param {string} [params.locale] Langue active (`fr`/`pt`)
  */
 export async function notifyBudgetVerdict({
   eventId,
@@ -99,23 +121,34 @@ export async function notifyBudgetVerdict({
   alloue,
   approuve,
   motifRefus = '',
-  groupId
+  groupId,
+  currency = 'EUR',
+  associationSettings = null,
+  locale = null
 }) {
   if (!eventId || !commission || !groupId) return { success: false };
 
   const referentsIds = (commission.referentsIds || []).filter(Boolean);
   if (referentsIds.length === 0) return { success: false, count: 0 };
 
-  const commTitre = commission.titre || 'Commission';
+  const activeLocale = resolveActiveLocale(locale);
+  const currencyCode = resolveCurrencyCode(associationSettings || currency);
+  const formattedAllocated = formatCurrencyAmount(alloue, {
+    currency: currencyCode,
+    locale: activeLocale
+  });
+
+  const commTitre = commission.titre || translateStandalone('commsUi.commissionFallback', null, activeLocale);
   const targetUrl = `/events/${eventId}?hub=commissions`;
+  const defaultReason = translateStandalone('commsUi.budgetVerdictDefaultReason', null, activeLocale);
 
   const title = approuve
-    ? `✅ Budget validé (${alloue} €)`
-    : `⚠️ Budget à réviser (${commTitre})`;
+    ? translateStandalone('commsUi.budgetVerdictApprovedTitle', { amount: formattedAllocated }, activeLocale)
+    : translateStandalone('commsUi.budgetVerdictReviewTitle', { commission: commTitre }, activeLocale);
 
   const message = approuve
-    ? `Votre enveloppe pour ${commTitre} a été validée.`
-    : `Motif : ${motifRefus || 'Révision demandée par la trésorerie'}`;
+    ? translateStandalone('commsUi.budgetVerdictApprovedMsg', { commission: commTitre }, activeLocale)
+    : translateStandalone('commsUi.budgetVerdictReviewMsg', { reason: motifRefus || defaultReason }, activeLocale);
 
   const icon = approuve ? '✅' : '⚠️';
 

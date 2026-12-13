@@ -12,7 +12,7 @@ export default function NewsletterBrevoBlock({
   groupId,
   saving
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const vitrineTexts = publicTheme.vitrineTexts || {};
   const [subscriberCount, setSubscriberCount] = useState(null);
   const [exportingNewsletter, setExportingNewsletter] = useState(false);
@@ -69,10 +69,10 @@ export default function NewsletterBrevoBlock({
       }
 
       subscribers.sort((a, b) => new Date(b.dateInscription || 0) - new Date(a.dateInscription || 0));
-      const headers = ["E-mail", "Date d'inscription", "Source"];
+      const headers = [t('studioVaralUi.csvColEmail'), t('studioVaralUi.csvColSignupDate'), t('studioVaralUi.csvColSource')];
       const rows = subscribers.map(sub => [
         `"${(sub.email || '').replace(/"/g, '""')}"`,
-        `"${sub.dateInscription ? new Date(sub.dateInscription).toLocaleString('fr-FR') : (sub.createdAt?.toDate ? sub.createdAt.toDate().toLocaleString('fr-FR') : '')}"`,
+        `"${sub.dateInscription ? new Date(sub.dateInscription).toLocaleString(locale?.startsWith('pt') ? 'pt-BR' : 'fr-FR') : (sub.createdAt?.toDate ? sub.createdAt.toDate().toLocaleString(locale?.startsWith('pt') ? 'pt-BR' : 'fr-FR') : '')}"`,
         `"${(sub.source || 'vitrine').replace(/"/g, '""')}"`
       ].join(';'));
 

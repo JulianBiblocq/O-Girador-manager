@@ -66,7 +66,7 @@ export default function ChannelTreeItem(props) {
       <div className="flex items-center gap-1 w-full min-w-0">
         {hasChildren ? (
           <button
-            type="button" onClick={() => setIsOpen((prev) => !prev)} title={isOpen ? 'Réduire' : 'Déplier les sujets'}
+            type="button" onClick={() => setIsOpen((prev) => !prev)} title={isOpen ? t('commsUi.collapse') : t('commsUi.expandThreads')}
             className="p-1 text-[10px] font-black text-cordel-wood hover:text-encre-noire cursor-pointer select-none shrink-0"
           >{isOpen ? '▼' : '►'}</button>
         ) : <span className="w-3 shrink-0" />}
@@ -91,7 +91,7 @@ export default function ChannelTreeItem(props) {
                 {unreadMessagesCount}
               </span>
             )}
-            {isReadOnly && <span className="text-[9px] opacity-75" title="Lecture seule">🔒</span>}
+            {isReadOnly && <span className="text-[9px] opacity-75" title={t('commsUi.readOnlyTooltip')}>🔒</span>}
           </div>
         </button>
       </div>

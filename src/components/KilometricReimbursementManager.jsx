@@ -350,7 +350,7 @@ export default function KilometricReimbursementManager({ groupId, onBack, role, 
                 </CordelCard>
                 <CordelCard className="p-4 flex flex-col gap-1 items-center bg-white/50">
                   <span className="text-[9px] font-black uppercase tracking-wider text-cordel-master-dark/60">{t('treasury.totalMileageDue')}</span>
-                  <span className="text-xl font-black text-[var(--color-cordel-vert)]">{fmtMoney(totalRefundedAmount)}</span>
+                  <span className="text-xl font-black text-[var(--finance-positive-text)]">{fmtMoney(totalRefundedAmount)}</span>
                 </CordelCard>
               </div>
 
@@ -375,7 +375,7 @@ export default function KilometricReimbursementManager({ groupId, onBack, role, 
                         <span className="font-semibold text-encre-noire">{m.nom}</span>
                         <div className="flex items-center gap-4">
                           <span className="text-[10px] opacity-75 font-medium">{m.totalKm.toFixed(0)} km</span>
-                          <span className="font-black text-[var(--color-cordel-vert)]">{fmtMoney(m.totalRefund)}</span>
+                          <span className="font-black text-[var(--finance-positive-text)]">{fmtMoney(m.totalRefund)}</span>
                         </div>
                       </div>
                     ))}
@@ -437,7 +437,7 @@ export default function KilometricReimbursementManager({ groupId, onBack, role, 
                                   {m.trips.filter((tr) => tr.isEligible).length}
                                 </td>
                                 <td className="py-2 px-1.5 md:py-2.5 md:px-3 text-center font-semibold">{m.totalKm.toFixed(0)} km</td>
-                                <td className="py-2 px-1.5 md:py-2.5 md:px-3 text-right font-black text-[var(--color-cordel-vert)]">
+                                <td className="py-2 px-1.5 md:py-2.5 md:px-3 text-right font-black text-[var(--finance-positive-text)]">
                                   {fmtMoney(m.totalRefund)}
                                 </td>
                                 <td className="py-2 px-1.5 md:py-2.5 md:px-3 text-center text-[10px] text-cordel-wood font-black">
@@ -464,7 +464,7 @@ export default function KilometricReimbursementManager({ groupId, onBack, role, 
                                               <span className="opacity-70 font-semibold">{trip.distance} km</span>
                                               <span className={`text-[9px] font-black px-1.5 py-0.5 rounded border ${
                                                 trip.isEligible
-                                                  ? 'bg-[var(--color-cordel-vert)]/10 border-[var(--color-cordel-vert)] text-[var(--color-cordel-vert)]'
+                                                  ? 'bg-[var(--finance-positive-bg)] border-[var(--finance-positive-border)] text-[var(--finance-positive-text)]'
                                                   : 'bg-neutral-50 border-neutral-300 text-neutral-600'
                                               }`}>
                                                 {trip.isEligible ? fmtMoney(trip.refundAmount) : t('treasury.kmNotEligible')}
@@ -483,7 +483,7 @@ export default function KilometricReimbursementManager({ groupId, onBack, role, 
                                                   })}
                                                   className={`text-[8px] font-black uppercase px-2 py-0.5 rounded transition-all cursor-pointer ${
                                                     trip.isPaid
-                                                      ? 'bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]/50'
+                                                      ? 'bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border border-[var(--finance-positive-border)]'
                                                       : 'bg-cordel-wood text-white hover:brightness-110 shadow-[1px_1px_0px_0px_var(--theme-border)]'
                                                   }`}
                                                 >
@@ -544,7 +544,7 @@ export default function KilometricReimbursementManager({ groupId, onBack, role, 
                                 <td className="py-2 px-1.5 md:py-2.5 md:px-3 text-center font-semibold">
                                   {e.drivers.filter((d) => d.isEligible).length} / {e.drivers.length}
                                 </td>
-                                <td className="py-2 px-1.5 md:py-2.5 md:px-3 text-right font-black text-[var(--color-cordel-vert)]">
+                                <td className="py-2 px-1.5 md:py-2.5 md:px-3 text-right font-black text-[var(--finance-positive-text)]">
                                   {fmtMoney(e.totalRefund)}
                                 </td>
                                 <td className="py-2 px-1.5 md:py-2.5 md:px-3 text-center text-[10px] text-cordel-wood font-black">
@@ -570,7 +570,7 @@ export default function KilometricReimbursementManager({ groupId, onBack, role, 
                                             <div className="flex items-center gap-2">
                                               <span className={`text-[9px] font-black px-1.5 py-0.5 rounded border ${
                                                 driver.isEligible
-                                                  ? 'bg-[var(--color-cordel-vert)]/10 border-[var(--color-cordel-vert)] text-[var(--color-cordel-vert)]'
+                                                  ? 'bg-[var(--finance-positive-bg)] border-[var(--finance-positive-border)] text-[var(--finance-positive-text)]'
                                                   : 'bg-neutral-50 border-neutral-300 text-neutral-600'
                                               }`}>
                                                 {driver.isEligible ? fmtMoney(driver.refundAmount) : t('treasury.kmNotEligible')}
@@ -589,7 +589,7 @@ export default function KilometricReimbursementManager({ groupId, onBack, role, 
                                                   })}
                                                   className={`text-[8px] font-black uppercase px-2 py-0.5 rounded transition-all cursor-pointer ${
                                                     driver.isPaid
-                                                      ? 'bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]/50'
+                                                      ? 'bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border border-[var(--finance-positive-border)]'
                                                       : 'bg-cordel-wood text-white hover:brightness-110 shadow-[1px_1px_0px_0px_var(--theme-border)]'
                                                   }`}
                                                 >

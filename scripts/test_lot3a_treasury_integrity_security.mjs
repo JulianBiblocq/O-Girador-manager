@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Suite de tests d'intégrité comptable, sécurité RGPD/HelloAsso, atomicité et RBAC intra-pôle — Lot 3A.
  */
 
@@ -174,7 +174,12 @@ await test('1.5 Filtres Firestore obligatoires : userId (useExpenseClaims) et gr
 
   const ordersMgr = readSrc('src/components/OrdersManager.jsx');
   assert.ok(ordersMgr.includes("where('groupId', '==', groupId), where('campaignId', '==', selectedCampaign.id)"));
-  assert.ok(ordersMgr.includes("where('groupId', '==', groupId), where('campaignId', '==', campaignId)"));
+  assert.ok(ordersMgr.includes('logisticsApi.deleteOrderCampaign({ groupId, campaignId })'), 'OrdersManager doit déléguer deleteOrderCampaign au service sécurisé logisticsApi');
+  const ordersServerHelper = readSrc('functions/helpers/ordersActionsHelper.js');
+  assert.ok(
+    ordersServerHelper.includes('db.collection("campaignRequests").where("groupId", "==", camp.groupId).where("campaignId", "==", camp.id)'),
+    'ordersActionsHelper doit isoler strictement campaignRequests par groupId + campaignId lors de delete_campaign'
+  );
 
   // Requête des factures du dossier déplacée en Passe 1 (Palier 4B) vers le hook useGigPayment.
   const gigPayment = readSrc('src/hooks/useGigPayment.js');
@@ -302,7 +307,14 @@ await test('2.3 Idempotence transactionnelle (runTransaction) : notes de frais, 
   assert.ok(atomicPay.includes('paidTransactionId'), 'paidTransactionId écrit sur commandes, factures et gigs');
   assert.ok(useExp.includes('reimburseExpenseClaimTransaction'), 'useExpenseClaims délègue markAsReimbursed à runTransaction');
   assert.ok(kmMgr.includes('reimburseKilometricTripTransaction') && !kmMgr.includes('validatedTrips'), 'KilometricReimbursementManager persiste dans Firestore sans useState factice');
-  assert.ok(orderCtrl.includes('markOrderRequestPaidTransaction'), 'OrderPaymentControls utilise runTransaction');
+  const ordersServerHelper = readSrc('functions/helpers/ordersActionsHelper.js');
+  assert.ok(orderCtrl.includes('markOrderRequestPaidRemote'), 'OrderPaymentControls délègue mark_order_paid au service sécurisé');
+  assert.ok(
+    ordersServerHelper.includes('db.runTransaction(') &&
+      ordersServerHelper.includes('order_req_') &&
+      ordersServerHelper.includes('paidTransactionId'),
+    'ordersActionsHelper exécute mark_order_paid dans db.runTransaction idempotente'
+  );
   assert.ok(gigModal.includes('markGigInvoicePaidTransaction'), 'useGigPayment (GigDetailsModal) utilise runTransaction idempotent');
 
   // Vérification anti-doublon du moteur comptable une fois le trajet km remboursé

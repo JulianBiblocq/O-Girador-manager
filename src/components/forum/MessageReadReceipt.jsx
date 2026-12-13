@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Sous-composant MessageReadReceipt
@@ -18,14 +19,15 @@ export default function MessageReadReceipt({
   className = '',
   title
 }) {
+  const { t } = useTranslation();
   const isRead = status === 'read';
 
   if (isRead) {
     return (
       <span
         className={`inline-flex items-center justify-center shrink-0 align-middle ml-0.5 select-none text-amber-300 drop-shadow-[0_0_2px_rgba(252,211,77,0.7)] ${className}`}
-        title={title || 'Lu par tous les destinataires'}
-        aria-label="Lu"
+        title={title || t('commsUi.readByAll')}
+        aria-label={t('commsUi.readAria')}
       >
         <svg
           viewBox="0 0 18 16"
@@ -57,8 +59,8 @@ export default function MessageReadReceipt({
   return (
     <span
       className={`inline-flex items-center justify-center shrink-0 align-middle ml-0.5 select-none text-cordel-bg-light/60 dark:text-stone-300/60 ${className}`}
-      title={title || 'Message envoyé et distribué'}
-      aria-label="Envoyé"
+      title={title || t('commsUi.sentAndDelivered')}
+      aria-label={t('commsUi.sentAria')}
     >
       <svg
         viewBox="0 0 16 16"

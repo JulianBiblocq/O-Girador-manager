@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
 
 export default function CreateThreadPollSection({
   showPollForm = false,
@@ -17,24 +18,25 @@ export default function CreateThreadPollSection({
   setPollAllowMultiple,
   saving = false
 }) {
+  const { t } = useTranslation();
   if (!showPollForm) return null;
 
   return (
     <div className="flex flex-col gap-2 select-none">
       <div className="p-3.5 bg-[var(--cordel-paper,#fffdf8)] border-2 border-[var(--theme-border-color,#181716)]/25 rounded-[6px] flex flex-col gap-3">
         <span className="text-[10px] font-black uppercase tracking-wider text-[var(--color-cordel-rouge,#8b2a1a)] border-b border-dashed border-[var(--theme-border-color,#181716)]/15 pb-1">
-          📊 Paramètres du Sondage
+          {t('commsUi.pollSettingsTitle')}
         </span>
 
         <div className="flex flex-col gap-1">
           <label className="text-[9px] uppercase font-bold tracking-wider">
-            Question du sondage
+            {t('commsUi.pollQuestionLabelOpt')}
           </label>
           <input
             type="text"
             value={pollQuestion}
             onChange={(e) => setPollQuestion(e.target.value)}
-            placeholder="Ex : Quelle date préférez-vous pour le stage ?"
+            placeholder={t('commsUi.pollQuestionStagePlaceholder')}
             disabled={saving}
             className="theme-input w-full text-xs font-bold"
           />
@@ -42,7 +44,7 @@ export default function CreateThreadPollSection({
 
         <div className="flex flex-col gap-1.5">
           <label className="text-[9px] uppercase font-bold tracking-wider">
-            Choix de réponses (Minimum 2)
+            {t('commsUi.pollOptionsMinLabel')}
           </label>
           {pollOptions.map((opt, idx) => (
             <div key={idx} className="flex gap-2 items-center">
@@ -50,7 +52,7 @@ export default function CreateThreadPollSection({
                 type="text"
                 value={opt}
                 onChange={(e) => onOptionChange(idx, e.target.value)}
-                placeholder={`Choix ${idx + 1}...`}
+                placeholder={t('commsUi.pollChoicePlaceholder', { index: idx + 1 })}
                 disabled={saving}
                 className="theme-input text-xs flex-1 font-semibold py-1.5"
               />
@@ -60,7 +62,7 @@ export default function CreateThreadPollSection({
                   onClick={() => onRemoveOption(idx)}
                   disabled={saving}
                   className="text-[var(--color-cordel-rouge,#8b2a1a)] text-xs font-black px-2 py-1 rounded bg-red-50 border border-red-200 cursor-pointer"
-                  title="Supprimer ce choix"
+                  title={t('commsUi.pollRemoveChoiceTooltip')}
                 >
                   ✕
                 </button>
@@ -75,7 +77,7 @@ export default function CreateThreadPollSection({
               disabled={saving}
               className="text-[9px] font-black uppercase text-[var(--color-cordel-rouge,#8b2a1a)] hover:underline mt-1 self-start cursor-pointer"
             >
-              ➕ Ajouter un choix
+              ➕ {t('commsUi.pollAddChoiceBtn')}
             </button>
           )}
         </div>
@@ -89,7 +91,7 @@ export default function CreateThreadPollSection({
             className="w-3.5 h-3.5 border border-[var(--theme-border-color,#181716)] rounded accent-[var(--color-cordel-rouge,#8b2a1a)] cursor-pointer"
           />
           <span className="text-[10px] font-bold">
-            Autoriser les choix multiples (les membres peuvent voter pour plusieurs réponses)
+            {t('commsUi.pollAllowMultipleLong')}
           </span>
         </label>
       </div>

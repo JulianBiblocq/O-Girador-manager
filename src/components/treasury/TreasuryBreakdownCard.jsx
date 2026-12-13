@@ -19,8 +19,9 @@ export default function TreasuryBreakdownCard({
       icon: '🟢',
       title: t('treasury.categoryIncome'),
       total: totalRecettes,
-      color: 'text-[var(--color-cordel-vert)]',
-      border: 'border-[var(--color-cordel-vert)]/20',
+      color: 'text-[var(--finance-positive-text)]',
+      border: 'border-[var(--finance-positive-border)]/35',
+      rowBg: 'bg-[var(--finance-positive-bg)]/55',
       rows: [
         { label: t('treasury.catCotisationsAdhesions'), val: categoriesBreakdown.recette['Cotisations'] },
         { label: t('treasury.catRecettesEvents'), val: categoriesBreakdown.recette['Événements'] },
@@ -32,8 +33,9 @@ export default function TreasuryBreakdownCard({
       icon: '🔴',
       title: t('treasury.categoryExpense'),
       total: totalDepenses,
-      color: 'text-[var(--color-cordel-rouge)]',
-      border: 'border-[var(--color-cordel-rouge)]/20',
+      color: 'text-[var(--finance-negative-text)]',
+      border: 'border-[var(--finance-negative-border)]/35',
+      rowBg: 'bg-[var(--finance-negative-bg)]/55',
       rows: [
         { label: t('treasury.catFraisEvents'), val: categoriesBreakdown.depense['Événements'] },
         { label: t('treasury.catDefraiementsKm'), val: categoriesBreakdown.depense['Frais Kilométriques'] },
@@ -56,9 +58,9 @@ export default function TreasuryBreakdownCard({
               <span>{col.icon} {col.title}</span>
               <span className="font-mono">{formatMoney(col.total)}</span>
             </h4>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-1.5">
               {col.rows.map((row) => (
-                <div key={row.label} className="flex justify-between items-center text-xs border-b border-dashed border-encre-noire/10 pb-1 text-left">
+                <div key={row.label} className={`flex justify-between items-center text-xs px-2 py-1 rounded ${col.rowBg} border-b border-dashed ${col.border} text-left`}>
                   <span className="font-semibold text-encre-noire">{row.label}</span>
                   <span className={`font-black ${col.color}`}>{formatMoney(row.val)}</span>
                 </div>
@@ -70,7 +72,7 @@ export default function TreasuryBreakdownCard({
 
       <div className="mt-4 pt-3 border-t-2 border-dashed border-cordel-master-dark/20 flex justify-between items-center text-sm font-black">
         <span className="uppercase tracking-wider text-cordel-wood">{t('treasury.currentBalance')}</span>
-        <span className={`px-3 py-0.5 rounded border-2 border-[var(--theme-border)] shadow-[1.5px_1.5px_0px_0px_var(--theme-border)] ${solde >= 0 ? 'bg-[var(--color-cordel-vert)]/20 text-[var(--color-cordel-vert)]' : 'bg-[var(--color-cordel-rouge)]/20 text-[var(--color-cordel-rouge)]'}`}>
+        <span className={`px-3 py-0.5 rounded border-2 shadow-[1.5px_1.5px_0px_0px_var(--theme-border)] ${solde >= 0 ? 'bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border-[var(--finance-positive-border)]' : 'bg-[var(--finance-negative-badge-bg)] text-[var(--finance-negative-text)] border-[var(--finance-negative-border)]'}`}>
           {formatMoney(solde, true)}
         </span>
       </div>

@@ -123,20 +123,20 @@ export default function BankAccountsTracker({
           </div>
         </div>
 
-        <div className="border border-encre-noire/25 p-3.5 bg-cordel-master-bg dark:bg-cordel-master-dark/10 rounded-[4px_6px_3px_5px] text-center shadow-[1px_1px_0px_0px_rgba(0,0,0,0.1)]">
+        <div className={`border p-3.5 rounded-[4px_6px_3px_5px] text-center shadow-[1px_1px_0px_0px_var(--cordel-shadow-color)] ${bilanOperationnel >= 0 ? 'bg-[var(--finance-positive-bg)] border-[var(--finance-positive-border)]/40' : 'bg-[var(--finance-negative-bg)] border-[var(--finance-negative-border)]/40'}`}>
           <div className="text-[10px] uppercase font-black text-encre-noire/80 dark:text-cordel-bg-light/80 tracking-wider">
             {t('treasury.operationalBalancePeriod')}
           </div>
-          <div className={`text-xl font-black mt-1 ${bilanOperationnel >= 0 ? 'text-[var(--color-cordel-vert)]' : 'text-[var(--color-cordel-rouge)]'}`}>
+          <div className={`text-xl font-black mt-1 ${bilanOperationnel >= 0 ? 'text-[var(--finance-positive-text)]' : 'text-[var(--finance-negative-text)]'}`}>
             {fmtMoney(bilanOperationnel, true)}
           </div>
         </div>
 
-        <div className={`border-2 border-[var(--theme-border)] p-3.5 rounded-[6px_4px_5px_3px] text-center shadow-[2px_2px_0px_0px_var(--theme-border)] ${projectedBalance >= 0 ? 'bg-[var(--color-cordel-vert)]/20' : 'bg-[var(--color-cordel-rouge)]/20'}`}>
+        <div className={`border-2 border-[var(--theme-border)] p-3.5 rounded-[6px_4px_5px_3px] text-center shadow-[2px_2px_0px_0px_var(--theme-border)] ${projectedBalance >= 0 ? 'bg-[var(--finance-positive-badge-bg)]' : 'bg-[var(--finance-negative-badge-bg)]'}`}>
           <div className="text-[10px] uppercase font-black text-[var(--theme-text)] tracking-wider">
             {t('treasury.projectedTreasury')} ({t('treasury.upcomingCommitmentsSuffix', { amount: fmtMoney(futureImpact, true) })})
           </div>
-          <div className={`text-xl font-black mt-1 ${projectedBalance >= 0 ? 'text-[var(--color-cordel-vert)]' : 'text-[var(--color-cordel-rouge)]'}`}>
+          <div className={`text-xl font-black mt-1 ${projectedBalance >= 0 ? 'text-[var(--finance-positive-text)]' : 'text-[var(--finance-negative-text)]'}`}>
             {fmtMoney(projectedBalance, true)}
           </div>
         </div>
@@ -255,7 +255,7 @@ export default function BankAccountsTracker({
                         <td className="py-2 px-1.5 md:py-2.5 md:px-3 font-bold text-encre-noire dark:text-cordel-bg-light">
                           {getAccountDisplayName(acc)}
                         </td>
-                        <td className={`py-2 px-1.5 md:py-2.5 md:px-3 text-right font-black ${isBelowThreshold ? 'text-[var(--color-cordel-rouge)] animate-pulse font-extrabold' : 'text-encre-noire dark:text-cordel-bg-light'}`}>
+                        <td className={`py-2 px-1.5 md:py-2.5 md:px-3 text-right font-black ${isBelowThreshold ? 'text-[var(--finance-negative-text)] animate-pulse font-extrabold' : 'text-encre-noire dark:text-cordel-bg-light'}`}>
                           {isBelowThreshold && <span className="mr-1.5" title={t('treasury.bankBelowThresholdTitle')}>⚠️</span>}
                           {fmtMoney(balanceVal)}
                         </td>

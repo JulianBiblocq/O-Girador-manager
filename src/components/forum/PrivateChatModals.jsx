@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import VoiceDictationButton from '../common/VoiceDictationButton';
+import { useSpeechToText } from '../../hooks/useSpeechToText';
+import { appendSpokenSegment } from '../../utils/speechSilenceWatchdog';
 
 /**
- * Modales secondaires de `PrivateChatView` : visionneuse photo plein écran et édition d'un message (< 140 lignes).
+ * Modales secondaires de `PrivateChatView` : visionneuse photo plein écran et édition d'un message.
+ * Coupe immédiatement la dictée vocale lors de la sauvegarde, de l'annulation ou du changement de message.
  */
 export default function PrivateChatModals({
   lightboxUrl,
@@ -17,6 +20,28 @@ export default function PrivateChatModals({
   onCancelEdit,
   t
 }) {
+  const handleAppendEditTranscript = useCallback(
+    (spokenText) => {
+      setEditText((prev) => appendSpokenSegment(prev, spokenText));
+    },
+    [setEditText]
+  );
+
+  const editVoiceDictation = useSpeechToText({
+    onTranscript: handleAppendEditTranscript,
+    resetKey: editingMessage?.id || ''
+  });
+
+  const handleSaveEditWithCutoff = (event) => {
+    editVoiceDictation.stopListening();
+    onSaveEdit(event);
+  };
+
+  const handleCancelEditWithCutoff = () => {
+    editVoiceDictation.stopListening();
+    onCancelEdit();
+  };
+
   return (
     <>
       {lightboxUrl && (
@@ -62,7 +87,7 @@ export default function PrivateChatModals({
                 </h3>
                 <button
                   type="button"
-                  onClick={onCancelEdit}
+                  onClick={handleCancelEditWithCutoff}
                   className="text-base font-extrabold text-cordel-wood hover:text-red-600 cursor-pointer"
                   aria-label={t?.('common.close') || 'Fermer'}
                 >
@@ -70,7 +95,7 @@ export default function PrivateChatModals({
                 </button>
               </div>
 
-              <form onSubmit={onSaveEdit} className="flex flex-col gap-4">
+              <form onSubmit={handleSaveEditWithCutoff} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1 text-left">
                   <div className="flex items-center justify-between">
                     <label className="text-[10px] font-black uppercase text-cordel-master-dark">
@@ -78,12 +103,7 @@ export default function PrivateChatModals({
                     </label>
                     <VoiceDictationButton
                       size="sm"
-                      onTranscript={(spokenText) => {
-                        setEditText((prev) => {
-                          const trimmed = (prev || '').trim();
-                          return trimmed ? `${trimmed} ${spokenText}` : spokenText;
-                        });
-                      }}
+                      speech={editVoiceDictation}
                       disabled={isSubmittingEdit}
                       title={t?.('forum.chatPlusVoiceTitle') || 'Dicter votre message à la voix'}
                     />
@@ -103,7 +123,7 @@ export default function PrivateChatModals({
                   <CordelButton
                     type="button"
                     variant="default"
-                    onClick={onCancelEdit}
+                    onClick={handleCancelEditWithCutoff}
                     disabled={isSubmittingEdit}
                     className="py-2 px-4 text-xs font-bold uppercase"
                   >

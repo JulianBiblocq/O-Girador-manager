@@ -3,8 +3,7 @@ import { useTranslation } from '../../LanguageContext';
 
 /**
  * Sélecteur chronologique 100 % anonyme des créneaux bénévoles publics
- * et option dédiée « 🔀 Je suis flexible : placez-moi là où il manque du monde ».
- * Zéro nom ou coordonnée d'inscrit n'est jamais passé ni affiché.
+ * et option dédiée « Poste flexible ». Zéro nom ou coordonnée d'inscrit n'est exposé.
  */
 export default function PublicVolunteerShiftsSelector({
   shifts = [],
@@ -22,7 +21,7 @@ export default function PublicVolunteerShiftsSelector({
   return (
     <section className="bg-white rounded-2xl border border-stone-200 shadow-sm p-5 sm:p-6 flex flex-col gap-4">
       <h2 className="text-sm sm:text-base font-extrabold uppercase tracking-wide text-[var(--public-primary,#8B2A1A)] [font-family:var(--public-font-heading,sans-serif)]">
-        🤝 {t('agenda.volunteerPublicChooseSlotsTitle') || '1. Choisis ton créneau (ou propose ton aide flexible)'}
+        🤝 {t('agenda.volunteerPublicChooseSlotsTitle')}
       </h2>
 
       {shifts.length > 0 && (
@@ -31,12 +30,13 @@ export default function PublicVolunteerShiftsSelector({
             const checked = selectedShiftIds.includes(shift.id);
             const isFull = Boolean(shift.isFull);
             const remainingLabel = isFull
-              ? (t('agenda.volunteerFull') || 'Complet')
+              ? t('agenda.volunteerFull')
               : shift.remaining !== null
-                ? (t('agenda.volunteerPublicRemainingPlaces') || 'Reste {remaining} place(s) sur {quota}')
-                  .replace('{remaining}', String(shift.remaining))
-                  .replace('{quota}', String(shift.quotaRequis))
-                : (t('agenda.volunteerPublicOpenPlaces') || 'Places ouvertes');
+                ? t('agenda.volunteerPublicRemainingPlaces', {
+                  remaining: String(shift.remaining),
+                  quota: String(shift.quotaRequis)
+                })
+                : t('agenda.volunteerPublicOpenPlaces');
 
             return (
               <label
@@ -82,7 +82,7 @@ export default function PublicVolunteerShiftsSelector({
                 <div className="pl-6 flex flex-col gap-0.5 text-xs text-stone-600">
                   <span className="font-semibold">
                     ⏱️ {shift.dateJour && shift.dateJour !== eventDateJour ? `${shift.dateJour} • ` : ''}
-                    {shift.horaires || (t('agenda.volunteerFreeSchedule') || 'Horaire libre')}
+                    {shift.horaires || t('agenda.volunteerFreeSchedule')}
                   </span>
                   {shift.consigne && <span className="italic text-[11px] text-stone-500">💡 {shift.consigne}</span>}
                 </div>
@@ -104,19 +104,19 @@ export default function PublicVolunteerShiftsSelector({
             className="w-4 h-4 accent-[var(--public-primary,#8B2A1A)] shrink-0"
           />
           <span className="font-extrabold text-xs sm:text-sm text-stone-900">
-            🔀 {t('agenda.volunteerPublicFlexibleOption') || 'Je suis flexible : placez-moi là où il manque du monde'}
+            🔀 {t('agenda.volunteerPublicFlexibleOption')}
           </span>
         </label>
 
         <div className="flex flex-col gap-1 pl-6">
           <label className="text-[11px] font-semibold text-stone-600">
-            {t('agenda.volunteerAvailabilityNoteLabel') || 'Disponibilités / Précisions horaires'}
+            {t('agenda.volunteerAvailabilityNoteLabel')}
           </label>
           <textarea
             rows={2}
             value={disponibilitesNote}
             disabled={disabled}
-            placeholder={t('agenda.volunteerPublicFlexiblePlaceholder') || 'Précise tes créneaux horaires de disponibilité ou tes préférences...'}
+            placeholder={t('agenda.volunteerPublicFlexiblePlaceholder')}
             onChange={(e) => onChangeNote(e.target.value)}
             className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:outline-none focus:border-[var(--public-primary,#8B2A1A)]"
           />

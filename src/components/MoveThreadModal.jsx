@@ -12,10 +12,10 @@ export default function MoveThreadModal({ thread, channels = [], onConfirm, onCl
   useModalEscape(true, onClose, isSubmitting);
 
   const categories = [
-    { value: 'Général', label: t('forum.Général') || 'Général' },
-    { value: 'Costumes', label: t('forum.Costumes') || 'Costumes' },
-    { value: 'Covoiturage', label: t('forum.Covoiturage') || 'Covoiturage' },
-    { value: 'Autre', label: t('forum.Autre') || 'Autre' }
+    { value: 'Général', label: t('forum.Général') },
+    { value: 'Costumes', label: t('forum.Costumes') },
+    { value: 'Covoiturage', label: t('forum.Covoiturage') },
+    { value: 'Autre', label: t('forum.Autre') }
   ];
 
   const handleSubmit = (e) => {
@@ -34,18 +34,18 @@ export default function MoveThreadModal({ thread, channels = [], onConfirm, onCl
         <div className="shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/25 flex items-start justify-between gap-3 bg-[var(--theme-bg)]">
           <div className="flex-1 min-w-0 pr-2">
             <span className="text-[8px] font-black uppercase text-cordel-wood tracking-widest block">
-              🚚 Modération Porte-voix
+              {t('commsUi.moderationKickerMove')}
             </span>
             <h3 className="font-heading font-black text-base text-encre-noire tracking-wider uppercase mt-0.5 break-words">
-              Déplacer la discussion
+              {t('commsUi.moveThreadModalTitle')}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-cordel-wood hover:text-red-600 hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer shrink-0 select-none touch-manipulation"
-            title="Fermer"
-            aria-label="Fermer"
+            title={t('common.close')}
+            aria-label={t('common.close')}
           >
             <span className="text-xl font-black leading-none pointer-events-none">✕</span>
           </button>
@@ -56,14 +56,14 @@ export default function MoveThreadModal({ thread, channels = [], onConfirm, onCl
           {/* 2. Body (Défilable verticalement) */}
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4 text-left">
             <div className="text-xs bg-cordel-bg-light p-2.5 rounded border border-cordel-master-dark/15 font-bold">
-              <span className="opacity-60 block text-[9px] uppercase font-black">Sujet concerné :</span>
+              <span className="opacity-60 block text-[9px] uppercase font-black">{t('commsUi.concernedThreadLabel')}</span>
               <span className="text-encre-noire font-extrabold">"{thread?.titre}"</span>
             </div>
 
             {/* Target Channel */}
             <div className="flex flex-col gap-1 text-left">
               <label className="text-[10px] font-black uppercase text-cordel-master-dark">
-                Nouveau Salon (Canal) *
+                {t('commsUi.targetChannelLabel')}
               </label>
               <select
                 value={selectedChannelId}
@@ -82,7 +82,7 @@ export default function MoveThreadModal({ thread, channels = [], onConfirm, onCl
             {/* Target Category Tag */}
             <div className="flex flex-col gap-1 text-left">
               <label className="text-[10px] font-black uppercase text-cordel-master-dark">
-                Catégorie du sujet
+                {t('commsUi.threadCategoryLabel')}
               </label>
               <select
                 value={selectedCategory}
@@ -107,7 +107,7 @@ export default function MoveThreadModal({ thread, channels = [], onConfirm, onCl
               disabled={isSubmitting}
               className="py-2 px-4 text-xs font-bold uppercase shrink-0"
             >
-              Annuler
+              {t('common.cancel')}
             </CordelButton>
             <CordelButton
               type="submit"
@@ -116,7 +116,7 @@ export default function MoveThreadModal({ thread, channels = [], onConfirm, onCl
               disabled={isSubmitting || !selectedChannelId}
               className="py-2 px-4 text-xs font-black uppercase tracking-wider shrink-0"
             >
-              {isSubmitting ? "Déplacement..." : "Déplacer le sujet"}
+              {isSubmitting ? t('commsUi.movingBtn') : t('commsUi.moveThreadModalTitle')}
             </CordelButton>
           </div>
         </form>

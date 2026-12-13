@@ -1,11 +1,16 @@
 /**
  * Utilitaires purs pour la rédaction de comptes-rendus de réunion :
  * - Résolution du collège de validateurs (tous présents, par badges, nominatif)
- * - Contrôleur Web Speech API pour la dictée vocale par point d'ordre du jour
+ * - Contrôleur Web Speech API continu avec watchdog silence 15 s & visibilitychange
  * - Formatage de date FR/PT-BR
  */
 
 import { getEffectiveMemberTags, getCanonicalTagKey, isMemberCaOrBureau } from './memberUtils.js';
+import {
+  SILENCE_TIMEOUT_MS,
+  isSpeechRecognitionSupported,
+  createContinuousSpeechController
+} from './speechSilenceWatchdog.js';
 
 /**
  * Résout la liste des validateurs désignés avant la soumission d'un compte-rendu.
@@ -69,37 +74,42 @@ export function resolveEffectiveReportValidators(eventValidators, presents = [],
 }
 
 /**
- * Instancie une session Web Speech API pour dicter les notes d'un point d'ordre du jour.
- * Retourne `{ supported: false }` si le navigateur ne supporte pas l'API.
+ * Instancie une session continue Web Speech API pour dicter les notes d'un point d'ordre du jour,
+ * dotée du coupe-circuit de silence à 15 s, auto-relance transparente et coupure `visibilitychange`.
  */
-export function startSpeechRecognitionSession({ lang = 'fr-FR', onStart, onError, onEnd, onFinalTranscript }) {
-  const SpeechRecognition = typeof window !== 'undefined'
-    ? (window.SpeechRecognition || window.webkitSpeechRecognition)
-    : null;
-  if (!SpeechRecognition) {
+export function startSpeechRecognitionSession({
+  lang = 'fr-FR',
+  onStart,
+  onError,
+  onEnd,
+  onFinalTranscript,
+  silenceTimeoutMs = SILENCE_TIMEOUT_MS
+}) {
+  if (!isSpeechRecognitionSupported()) {
     return { supported: false, recognition: null };
   }
 
-  const rec = new SpeechRecognition();
-  rec.continuous = true;
-  rec.interimResults = false;
-  rec.lang = lang;
-
-  rec.onstart = () => onStart?.();
-  rec.onerror = (err) => onError?.(err);
-  rec.onend = () => onEnd?.();
-  rec.onresult = (e) => {
-    let finalTranscript = '';
-    for (let i = e.resultIndex; i < e.results.length; ++i) {
-      if (e.results[i].isFinal) {
-        finalTranscript += e.results[i][0].transcript;
+  let started = false;
+  const controller = createContinuousSpeechController({
+    lang,
+    silenceTimeoutMs,
+    onTranscript: (finalTranscript) => {
+      if (finalTranscript) onFinalTranscript?.(finalTranscript);
+    },
+    onListeningChange: (active) => {
+      if (active && !started) {
+        started = true;
+        onStart?.();
+      } else if (!active && started) {
+        started = false;
+        onEnd?.();
       }
-    }
-    if (finalTranscript) onFinalTranscript?.(finalTranscript);
-  };
+    },
+    onError: (code, rawEvent) => onError?.(rawEvent || { error: code })
+  });
 
-  rec.start();
-  return { supported: true, recognition: rec };
+  const ok = controller.start(lang);
+  return { supported: ok, recognition: ok ? controller : null };
 }
 
 /**

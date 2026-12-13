@@ -185,7 +185,7 @@ export default function TreasuryExpenseClaims({
   const renderStatusBadge = (claim) => {
     const badgeConfig = {
       reimbursed: {
-        cls: 'bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border-[var(--color-cordel-vert)]/40',
+        cls: 'bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border-[var(--finance-positive-border)]',
         label: `🟢 ${t('treasury.statusReimbursedBadge')}`
       },
       approved: {
@@ -193,7 +193,7 @@ export default function TreasuryExpenseClaims({
         label: `🔵 ${t('treasury.statusApprovedToPay')}`
       },
       rejected: {
-        cls: 'bg-[var(--color-cordel-rouge)]/15 text-[var(--color-cordel-rouge)] border-[var(--color-cordel-rouge)]/40',
+        cls: 'bg-[var(--finance-negative-badge-bg)] text-[var(--finance-negative-text)] border-[var(--finance-negative-border)]',
         label: `🔴 ${t('treasury.statusRejectedBadge')}`
       },
       pending: {
@@ -240,7 +240,7 @@ export default function TreasuryExpenseClaims({
           <span className="text-[9px] font-black uppercase tracking-wider text-cordel-master-dark/60">
             {t('treasury.refundedOnSeasonYear', { season: selectedSeason })}
           </span>
-          <span className="text-xl font-black text-[var(--color-cordel-vert)]">
+          <span className="text-xl font-black text-[var(--finance-positive-text)]">
             {fmtMoney(stats.totalReimbursedSeason)}
           </span>
         </CordelCard>
@@ -321,7 +321,7 @@ export default function TreasuryExpenseClaims({
             ⏳ {t('treasury.expenseLoading')}
           </div>
         ) : error ? (
-          <div className="text-center py-4 text-xs font-bold text-[var(--color-cordel-rouge)]">⚠️ {error}</div>
+          <div className="text-center py-4 text-xs font-bold text-[var(--finance-negative-text)]">⚠️ {error}</div>
         ) : filteredClaims.length === 0 ? (
           <div className="text-center py-8 border border-dashed border-cordel-master-dark/20 rounded bg-white/20 text-xs italic text-cordel-master-dark/70">
             {t('treasury.expenseEmptyFiltered')}
@@ -375,7 +375,7 @@ export default function TreasuryExpenseClaims({
                       <td className="py-2.5 px-2 max-w-[200px]">
                         <p className="line-clamp-2 text-xs leading-tight" title={claim.motif}>{claim.motif}</p>
                         {claim.status === 'rejected' && claim.motifRefus && (
-                          <div className="text-[9px] text-[var(--color-cordel-rouge)] italic mt-0.5">
+                          <div className="text-[9px] text-[var(--finance-negative-text)] italic mt-0.5">
                             {t('treasury.expenseRefusalPrefix')} {claim.motifRefus}
                           </div>
                         )}
@@ -409,7 +409,7 @@ export default function TreasuryExpenseClaims({
                               onClick={() => handleCopyIban(claimId, currentIban)}
                               className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded border transition-all cursor-pointer select-none ${
                                 isIbanCopied
-                                  ? 'bg-[var(--color-cordel-vert)] text-white border-[var(--theme-border)] shadow-sm'
+                                  ? 'bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border-[var(--finance-positive-border)] shadow-sm'
                                   : 'bg-white hover:bg-neutral-100 text-cordel-master-dark border-cordel-master-dark/30'
                               }`}
                               title={t('treasury.expenseCopyIbanTitle')}
@@ -440,7 +440,7 @@ export default function TreasuryExpenseClaims({
                               type="button"
                               onClick={() => setRefusalModalClaim(claim)}
                               disabled={isProcessing}
-                              className="px-2 py-1 text-[9px] font-black uppercase tracking-wider bg-[var(--color-cordel-rouge)] hover:opacity-90 text-white rounded border border-[var(--theme-border)] shadow-[1px_1px_0px_0px_var(--theme-border)] cursor-pointer select-none"
+                              className="px-2 py-1 text-[9px] font-black uppercase tracking-wider bg-[var(--finance-negative-badge-bg)] hover:brightness-95 text-[var(--finance-negative-text)] rounded border border-[var(--finance-negative-border)] shadow-[1px_1px_0px_0px_var(--theme-border)] cursor-pointer select-none"
                               title={t('treasury.expenseBtnRejectTitle')}
                             >
                               ✕ {t('treasury.btnReject')}
@@ -451,19 +451,19 @@ export default function TreasuryExpenseClaims({
                               type="button"
                               onClick={() => handleReimburse(claim)}
                               disabled={isProcessing}
-                              className="px-2.5 py-1 text-[9px] font-black uppercase tracking-wider bg-[var(--color-cordel-vert)] hover:opacity-90 text-white rounded border border-[var(--theme-border)] shadow-[1.5px_1.5px_0px_0px_var(--theme-border)] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer select-none"
+                              className="px-2.5 py-1 text-[9px] font-black uppercase tracking-wider bg-[var(--finance-positive-badge-bg)] hover:brightness-95 text-[var(--finance-positive-text)] rounded border border-[var(--finance-positive-border)] shadow-[1.5px_1.5px_0px_0px_var(--theme-border)] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer select-none"
                               title={t('treasury.expenseBtnReimburseTitle')}
                             >
                               💸 {t('treasury.btnReimburseAction')}
                             </button>
                           )}
                           {claim.status === 'reimbursed' && (
-                            <span className="text-[9px] text-[var(--color-cordel-vert)] font-bold italic">
+                            <span className="text-[9px] text-[var(--finance-positive-text)] font-bold italic">
                               {t('treasury.paidOnDateNotice', { date: formatDate(claim.reimbursedAt) })}
                             </span>
                           )}
                           {claim.status === 'rejected' && (
-                            <span className="text-[9px] text-[var(--color-cordel-rouge)] font-bold italic">
+                            <span className="text-[9px] text-[var(--finance-negative-text)] font-bold italic">
                               {t('treasury.rejectedStatusNotice')}
                             </span>
                           )}

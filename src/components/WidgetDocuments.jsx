@@ -287,6 +287,13 @@ function VaralWidgetContent({
     setIsAdding(true);
   };
 
+  const handleCloseUploadPanel = () => {
+    setIsAdding(false);
+    setDocumentToEdit(null);
+    setSelectedCategoryForAdd(null);
+    setInitialSharedData(null);
+  };
+
   return (
     <div className="flex flex-col gap-3 w-full max-w-none">
       {/* Barre de titre, bouton discret de cordes masquées (Admin/Mestre) et bouton d'ajout global */}
@@ -322,12 +329,7 @@ function VaralWidgetContent({
           <div className="flex justify-start select-none">
             <button
               type="button"
-              onClick={() => {
-                setIsAdding(false);
-                setDocumentToEdit(null);
-                setSelectedCategoryForAdd(null);
-              setInitialSharedData(null);
-              }}
+              onClick={handleCloseUploadPanel}
               className="text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-1.5 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer flex items-center gap-1.5 transition-all"
             >
               <span>⬅️</span>
@@ -337,17 +339,13 @@ function VaralWidgetContent({
 
           <DocumentUploadForm
             groupId={groupId}
+            profileData={activeProfile || profileData}
             varalCategories={visibleCategories.length > 0 ? visibleCategories : varalCategories}
             documentToEdit={resolveLiveVaralDocument(groupedDocs, documentToEdit)}
             initialCategoryId={selectedCategoryForAdd ? selectedCategoryForAdd.id : undefined}
             lockCategory={!!selectedCategoryForAdd}
             initialSharedData={initialSharedData}
-            onClose={() => {
-              setIsAdding(false);
-              setDocumentToEdit(null);
-              setSelectedCategoryForAdd(null);
-              setInitialSharedData(null);
-            }}
+            onClose={handleCloseUploadPanel}
           />
         </div>
       )}
@@ -407,7 +405,7 @@ function VaralWidgetContent({
         ) : displayedCategories.length === 0 ? (
           <CordelCard variant="default" useExtremeBorder={false} className="p-6 text-center bg-cordel-bg">
             <p className="text-xs font-bold text-cordel-master-dark opacity-75">
-              Aucun document ou corde accessible dans ce pôle.
+              {t('studioVaralUi.noAccessibleDocsInPole')}
             </p>
           </CordelCard>
         ) : (
@@ -418,9 +416,9 @@ function VaralWidgetContent({
                   type="button"
                   onClick={() => setWorkshopViewMode('table')}
                   className="px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded border border-cordel-master-dark/30 bg-cordel-bg hover:bg-white text-encre-noire cursor-pointer transition-all shadow-2xs"
-                  title="Revenir à la liste d'atelier"
+                  title={t('studioVaralUi.backToWorkshopListTitle')}
                 >
-                  📋 Vue Liste d'atelier
+                  📋 {t('studioVaralUi.workshopListViewBtn')}
                 </button>
               </div>
             )}
@@ -490,7 +488,7 @@ function VaralWidgetContent({
             <div className="flex justify-between items-start border-b-2 border-dashed border-cordel-master-dark/20 pb-3 mb-4 shrink-0">
               <div>
                 <span className="theme-stamp-badge theme-stamp-badge-wood text-[8px] tracking-wider mb-1 inline-block">
-                  📜 COMPTE-RENDU DE RÉUNION
+                  📜 {t('studioVaralUi.meetingReportStamp')}
                 </span>
                 <h3 className="text-base font-extrabold text-cordel-wood uppercase">
                   {selectedReport.titre}
@@ -510,14 +508,14 @@ function VaralWidgetContent({
               {selectedReport.quorum && (
                 <div className="bg-[var(--color-cordel-vert,#2d6a4f)]/10 text-[var(--color-cordel-vert,#2d6a4f)] border border-[var(--color-cordel-vert,#2d6a4f)]/30 px-3 py-1.5 rounded text-xs font-bold flex items-center gap-2">
                   <span>⚖️</span>
-                  <span><strong>Quorum :</strong> {selectedReport.quorum}</span>
+                  <span><strong>{t('studioVaralUi.quorumLabel')}</strong> {selectedReport.quorum}</span>
                 </div>
               )}
 
               {selectedReport.presents && selectedReport.presents.length > 0 && (
                 <div className="bg-cordel-bg-light/45 p-3 rounded border border-dashed border-encre-noire/15 flex flex-col gap-1.5">
                   <span className="text-[8px] font-black uppercase tracking-wider text-cordel-master-dark opacity-65">
-                    Membres présents à cette réunion :
+                    {t('studioVaralUi.reportMembersPresentLabel')}
                   </span>
                   <div className="flex flex-wrap gap-1">
                     {selectedReport.presents.map((name, i) => (
@@ -533,7 +531,7 @@ function VaralWidgetContent({
               {selectedReport.representes && selectedReport.representes.length > 0 && (
                 <div className="bg-cordel-bg-light/45 p-3 rounded border border-dashed border-encre-noire/15 flex flex-col gap-1.5">
                   <span className="text-[8px] font-black uppercase tracking-wider text-cordel-master-dark opacity-65">
-                    Membres représentés (pouvoirs validés) :
+                    {t('studioVaralUi.reportProxiesLabel')}
                   </span>
                   <div className="flex flex-wrap gap-1">
                     {selectedReport.representes.map((item, i) => (
@@ -549,7 +547,7 @@ function VaralWidgetContent({
               {selectedReport.resolutions && selectedReport.resolutions.length > 0 && (
                 <div className="bg-white p-3.5 rounded border-2 border-[var(--color-cordel-vert,#2d6a4f)] shadow-xs flex flex-col gap-2">
                   <span className="text-[9px] font-black uppercase tracking-wider text-[var(--color-cordel-vert,#2d6a4f)] flex items-center gap-1.5 border-b border-dashed border-[var(--color-cordel-vert,#2d6a4f)]/30 pb-1">
-                    <span>🗳️</span> Résolutions et Délibérations adoptées
+                    <span>🗳️</span> {t('studioVaralUi.reportResolutionsHeading')}
                   </span>
                   <div className="flex flex-col gap-1.5">
                     {selectedReport.resolutions.map((res, i) => (
@@ -586,7 +584,7 @@ function VaralWidgetContent({
                   <div className="mt-2 flex flex-col gap-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-black uppercase tracking-wider text-cordel-wood">
-                        📄 Document officiel (PDF joint) :
+                        {t('studioVaralUi.reportOfficialPdfAttachedShort')}
                       </span>
                       <a
                         href={selectedReport.fileUrl}
@@ -594,7 +592,7 @@ function VaralWidgetContent({
                         rel="noopener noreferrer"
                         className="text-[9px] font-black uppercase text-blue-700 hover:underline"
                       >
-                        Ouvrir en plein écran ↗
+                        {t('studioVaralUi.openFullscreenLink')} ↗
                       </a>
                     </div>
                     <div className="w-full h-72 rounded border-2 border-encre-noire overflow-hidden bg-white shadow-inner">
@@ -627,7 +625,7 @@ function VaralWidgetContent({
             )}
 
             <div className="mt-4 pt-3 border-t border-dashed border-cordel-master-dark/15 text-center text-[9px] font-black text-cordel-wood opacity-55 shrink-0 select-none uppercase tracking-widest">
-              O Girador - Document Officiel Archivé
+              {t('studioVaralUi.archivedOfficialFooter')}
             </div>
           </CordelCard>
         </div>

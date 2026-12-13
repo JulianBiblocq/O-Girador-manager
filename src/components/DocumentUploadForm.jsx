@@ -4,7 +4,16 @@ import CordelButton from './CordelButton';
 import ErrorBoundary from './ErrorBoundary';
 import { useTranslation } from './LanguageContext';
 import { useDocumentUploadPipeline } from '../hooks/useDocumentUploadPipeline';
-import { resolveVaralCategoryLabel, resolveDefaultVaralCategory } from '../utils/documentCategories';
+import { resolveVaralCategoryLabel } from '../utils/documentCategories';
+import {
+  parseDocumentTagsList as parseTagsList,
+  normalizeDocumentLyricsToHtml as normalizeLyricsToHtml,
+  extractFileBaseTitle,
+  resolveInitialDocumentTitle,
+  resolveInitialDocumentCategory
+} from '../utils/documentFormFieldHelper';
+import { isBlockedByOnboardingSas } from '../utils/lot6PoleAccessUtils';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
 import DocumentFormBatchSection from './documents/form/DocumentFormBatchSection';
 import DocumentFormToadaFields from './documents/form/DocumentFormToadaFields';
 import DocumentFormCultureFields from './documents/form/DocumentFormCultureFields';
@@ -13,68 +22,28 @@ import DocumentFormQuizBuilder from './documents/form/DocumentFormQuizBuilder';
 import DocumentFormProjectFields from './documents/form/DocumentFormProjectFields';
 
 /**
- * Utilitaire de normalisation des listes de tags / mots-clés.
- */
-const parseTagsList = (val) => {
-  if (!val) return [];
-  if (Array.isArray(val)) return val.filter(Boolean);
-  if (typeof val === 'string') {
-    return val.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-  }
-  return [];
-};
-
-/**
  * Conteneur d'orchestration pour le dépôt et l'édition de documents du Varal.
  * Rôle : gestion des métadonnées globales, sélection du type et affichage modulaire des sous-formulaires.
  */
-export default function DocumentUploadForm({ 
-  groupId, 
-  varalCategories = [], 
-  onClose, 
+export default function DocumentUploadForm({
+  groupId,
+  varalCategories = [],
+  onClose,
   documentToEdit = null,
   initialCategoryId = null,
   defaultCategory = null,
   lockCategory: _lockCategory = false,
-  initialSharedData = null
+  initialSharedData = null,
+  profileData = null
 }) {
   const { t } = useTranslation();
   const isEditMode = Boolean(documentToEdit);
+  const isSasBlocked = Boolean(profileData) && isBlockedByOnboardingSas(profileData);
 
   // 1. États généraux du document
-  const [title, setTitle] = useState(() => {
-    if (documentToEdit) return documentToEdit.titre || '';
-    if (initialSharedData?.title) return initialSharedData.title;
-    if (initialSharedData?.file?.name) {
-      return initialSharedData.file.name.replace(/\.[^/.]+$/, '');
-    }
-    return '';
-  });
+  const [title, setTitle] = useState(() => resolveInitialDocumentTitle(documentToEdit, initialSharedData));
   const targetCategory = initialCategoryId || defaultCategory;
-  const [category, setCategory] = useState(() => {
-    if (targetCategory) {
-      const matchById = varalCategories.find(c => c.id === targetCategory);
-      if (matchById) return matchById.id;
-      const matchByName = varalCategories.find(c => c.nom === targetCategory);
-      if (matchByName) return matchByName.id;
-      return targetCategory;
-    }
-    if (!documentToEdit) {
-      if (initialSharedData?.file) {
-        const pdfCat = varalCategories.find(c => c.id === 'Administratif' || c.id === 'ComptesRendus');
-        if (pdfCat) return pdfCat.id;
-      }
-      if (initialSharedData?.externalUrl) {
-        const vidCat = varalCategories.find(c => c.id === 'TutorielsVideo' || c.id === 'PhotosPrestations');
-        if (vidCat) return vidCat.id;
-      }
-      return resolveDefaultVaralCategory(varalCategories, 'Toadas');
-    }
-    const match = (documentToEdit.categoryId && varalCategories.find(c => c.id === documentToEdit.categoryId))
-      || (documentToEdit.categorie && varalCategories.find(c => c.nom === documentToEdit.categorie))
-      || (documentToEdit.categorie && varalCategories.find(c => c.id === documentToEdit.categorie));
-    return match ? match.id : (documentToEdit.categoryId || documentToEdit.categorie || resolveDefaultVaralCategory(varalCategories, 'Toadas'));
-  });
+  const [category, setCategory] = useState(() => resolveInitialDocumentCategory(varalCategories, targetCategory, documentToEdit, initialSharedData));
 
   const [annee] = useState(documentToEdit ? documentToEdit.annee : new Date().getFullYear());
   const [isArchived, setIsArchived] = useState(documentToEdit ? Boolean(documentToEdit.isArchived) : false);
@@ -155,25 +124,6 @@ export default function DocumentUploadForm({
   const [batchFile, setBatchFile] = useState(null);
 
   // 4. Sous-états Chants / Toadas
-  const normalizeLyricsToHtml = (lyrics) => {
-    if (!lyrics) return '';
-    if (typeof lyrics === 'string') return lyrics;
-    if (Array.isArray(lyrics)) {
-      return lyrics.map(block => {
-        if (typeof block === 'string') return `<p>${block}</p>`;
-        if (block?.isMixed && Array.isArray(block.segments)) {
-          return `<p>${block.segments.map(seg => seg.isBold ? `<strong>${seg.text}</strong>` : seg.text).join('')}</p>`;
-        }
-        const parts = [];
-        if (block?.puxador) parts.push(`<strong>${block.puxador}</strong>`);
-        if (block?.coro) parts.push(`${block.coro}`);
-        if (block?.choeur) parts.push(`${block.choeur}`);
-        return `<p>${parts.join(' ')}</p>`;
-      }).join('');
-    }
-    return '';
-  };
-
   const [nacao, setNacao] = useState(documentToEdit ? documentToEdit.nacao || '' : '');
   const [rythme, setRythme] = useState(documentToEdit ? documentToEdit.rythme || '' : '');
   const [signature, setSignature] = useState(documentToEdit ? documentToEdit.signature || '4/4' : '4/4');
@@ -195,16 +145,11 @@ export default function DocumentUploadForm({
       : orig;
     return normalizeLyricsToHtml(cleaned);
   });
-  const [rawTxtCode, setRawTxtCode] = useState(() => {
-    if (!documentToEdit) return '';
-    return documentToEdit.rawTxtCode || '';
-  });
+  const [rawTxtCode, setRawTxtCode] = useState(() => (documentToEdit ? documentToEdit.rawTxtCode || '' : ''));
   const [toadaActiveTab, setToadaActiveTab] = useState('chant');
-  const [parolesPhonetiques, setParolesPhonetiques] = useState(() => {
-    if (!documentToEdit) return '';
-    if (typeof documentToEdit.parolesPhonetiques === 'string') return documentToEdit.parolesPhonetiques;
-    return normalizeLyricsToHtml(documentToEdit.parolesPhonetiques);
-  });
+  const [parolesPhonetiques, setParolesPhonetiques] = useState(() => (
+    !documentToEdit ? '' : (typeof documentToEdit.parolesPhonetiques === 'string' ? documentToEdit.parolesPhonetiques : normalizeLyricsToHtml(documentToEdit.parolesPhonetiques))
+  ));
   const [traduction, setTraduction] = useState(documentToEdit ? documentToEdit.traduction || '' : '');
   const [anecdoteSong, setAnecdoteSong] = useState(documentToEdit ? documentToEdit.anecdote || '' : '');
   const [audioUploadType, setAudioUploadType] = useState('file');
@@ -305,7 +250,7 @@ export default function DocumentUploadForm({
   const [questionsQcm, setQuestionsQcm] = useState(documentToEdit ? documentToEdit.questionsQcm || [] : []);
 
   // 8. Pipeline d'upload et mutations asynchrones
-  const { isSubmitting, submitDocument, executeBatchImport, downloadTemplate } = useDocumentUploadPipeline({
+  const { isSubmitting, submitDocument, executeBatchImport, downloadTemplate, toast, clearToast } = useDocumentUploadPipeline({
     groupId,
     varalCategories,
     documentToEdit,
@@ -313,17 +258,15 @@ export default function DocumentUploadForm({
   });
 
   const handleFileChange = (e) => {
-    if (e.target.files[0]) {
-      setFile(e.target.files[0]);
-      if (!title) {
-        const nameWithoutExt = e.target.files[0].name.substring(0, e.target.files[0].name.lastIndexOf('.')) || e.target.files[0].name;
-        setTitle(nameWithoutExt);
-      }
-    }
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    setFile(picked);
+    if (!title) setTitle(extractFileBaseTitle(picked.name));
   };
 
   const handleFormSubmit = (e) => {
     e.preventDefault();
+    if (isSasBlocked) return;
     if (importMode === 'import' && !isEditMode) {
       executeBatchImport(batchFile, category, computedType);
       return;
@@ -420,7 +363,8 @@ export default function DocumentUploadForm({
   const showModeSelector = !isEditMode && (category === 'Toadas' || category === 'Culture' || category === 'TutosFabrication');
 
   return (
-    <ErrorBoundary compact title="Formulaire Document">
+    <ErrorBoundary compact title={t('studioVaralUi.documentFormTitle')}>
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
       <CordelCard variant="default" useExtremeBorder={true} className="text-left py-6">
       {/* En-tête avec bouton retour direct */}
       <div className="flex justify-between items-center mb-4 pb-3 border-b border-dashed border-cordel-master-dark/20 select-none">
@@ -459,7 +403,7 @@ export default function DocumentUploadForm({
           ) : (
             <div className="theme-input w-full bg-cordel-wood/10 text-cordel-wood font-extrabold text-xs py-2 px-3 border-2 border-cordel-wood/40 select-none flex items-center justify-between">
               <span className="flex items-center gap-2">
-                <span>🪢</span> Corde : {currentCategoryName}
+                <span>🪢</span> {t('studioVaralUi.ropePrefix')} {currentCategoryName}
               </span>
               <span className="text-[9px] uppercase font-bold text-cordel-master-dark/60 tracking-wider">
                 {t('documents.badgeFixed')}
@@ -551,14 +495,14 @@ export default function DocumentUploadForm({
             {(category.toLowerCase().includes('signe') || category === 'SignesMestre') && (
               <div className="flex flex-col gap-1 mt-2">
                 <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                  Lien Sequenciador (Optionnel)
+                  {t('studioVaralUi.sequenciadorLinkOptional')}
                 </label>
                 <input
                   type="text"
                   value={lienSequenceurId}
                   onChange={(e) => setLienSequenceurId(e.target.value)}
                   disabled={isSubmitting}
-                  placeholder="ID ou URL du motif dans Sequenciador..."
+                  placeholder={t('studioVaralUi.sequenciadorLinkPlaceholder')}
                   className="theme-input w-full disabled:opacity-50 text-xs font-semibold"
                 />
               </div>
@@ -568,7 +512,7 @@ export default function DocumentUploadForm({
             {category === 'ComptesRendus' && !isEditMode && (
               <div className="flex flex-col gap-1">
                 <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                  Format du Compte-Rendu
+                  {t('studioVaralUi.reportFormatLabel')}
                 </label>
                 <select
                   value={pvType}
@@ -576,8 +520,8 @@ export default function DocumentUploadForm({
                   disabled={isSubmitting}
                   className="theme-input w-full disabled:opacity-50 cursor-pointer"
                 >
-                  <option value="pdf">Uploader un fichier (PDF)</option>
-                  <option value="web">Lien URL (vers PV Studio Réunion)</option>
+                  <option value="pdf">{t('studioVaralUi.uploadPdfOption')}</option>
+                  <option value="web">{t('studioVaralUi.reportUrlOption')}</option>
                 </select>
               </div>
             )}
@@ -604,7 +548,7 @@ export default function DocumentUploadForm({
             {category === 'Culture' && !isEditMode && importMode === 'manual' && (
               <div className="flex flex-col gap-1">
                 <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                  Format de la Fiche Culture
+                  {t('studioVaralUi.cultureSheetFormatLabel')}
                 </label>
                 <select
                   value={cultureType}
@@ -612,8 +556,8 @@ export default function DocumentUploadForm({
                   disabled={isSubmitting}
                   className="theme-input w-full disabled:opacity-50 cursor-pointer"
                 >
-                  <option value="culture_fiche">Créer une fiche (Saisie manuelle)</option>
-                  <option value="web">Lien URL externe (Vidéo YouTube, Article, etc.)</option>
+                  <option value="culture_fiche">{t('studioVaralUi.createManualSheetOption')}</option>
+                  <option value="web">{t('studioVaralUi.externalUrlMediaOption')}</option>
                 </select>
               </div>
             )}
@@ -622,11 +566,11 @@ export default function DocumentUploadForm({
             {(computedType === 'video' || computedType === 'web' || computedType === 'dossier_externe') && (
               <div className="flex flex-col gap-1">
                 <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                  {computedType === 'dossier_externe' 
-                    ? "Lien du dossier public (Google Drive, Framaspace, Dropbox...)" 
+                  {computedType === 'dossier_externe'
+                    ? t('studioVaralUi.publicFolderUrlLabel')
                     : computedType === 'video'
-                    ? "URL de la vidéo externe (YouTube, Vimeo...)"
-                    : "URL Externe (Lien web, etc.)"}
+                    ? t('studioVaralUi.externalVideoUrlLabel')
+                    : t('studioVaralUi.externalWebUrlLabel')}
                 </label>
                 <input
                   type="url"
@@ -828,7 +772,7 @@ export default function DocumentUploadForm({
                     className="w-4 h-4 text-cordel-ocre rounded focus:ring-cordel-ocre cursor-pointer"
                   />
                   <label htmlFor="excludeFromPedagogyCheck" className="text-xs font-bold text-cordel-master-dark cursor-pointer select-none">
-                    📙 Exclure du parcours (Ne pas utiliser pour les QCM ni le Carnet d'Aisance)
+                    📙 {t('studioVaralUi.excludeFromPedagogyLabel')}
                   </label>
                 </div>
               </div>
@@ -877,11 +821,11 @@ export default function DocumentUploadForm({
           >
             {t('common.cancel')}
           </CordelButton>
-          <CordelButton 
-            type="submit" 
-            variant="ocre" 
+          <CordelButton
+            type="submit"
+            variant="ocre"
             useExtremeBorder={true}
-            disabled={isSubmitting}
+            disabled={isSubmitting || isSasBlocked}
             className="text-xs px-4 py-2 cursor-pointer"
           >
             {isSubmitting ? (
@@ -890,7 +834,7 @@ export default function DocumentUploadForm({
                 {t('documents.uploadingMsg') || "Enregistrement..."}
               </span>
             ) : (
-              isEditMode ? t('common.save') : (importMode === 'import' ? "Importer le lot JSON" : t('common.confirm') || "Valider")
+              isEditMode ? t('common.save') : (importMode === 'import' ? t('studioVaralUi.importJsonBatchBtn') : t('common.confirm'))
             )}
           </CordelButton>
         </div>

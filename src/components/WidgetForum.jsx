@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { collection, query, where, onSnapshot, limit } from 'firebase/firestore';
 import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import CordelCard from './CordelCard';
 import { useTranslation } from './LanguageContext';
 import { canUserReadForumChannel } from '../utils/permissionUtils';
@@ -78,18 +79,27 @@ export default function WidgetForum({
     };
   }, []);
 
+  const hasAuthUid = Boolean(user?.uid || auth?.currentUser?.uid) || isDemoMode();
+
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !hasAuthUid) {
+      setChannels([]);
+      return;
+    }
     const qChan = query(collection(db, 'forum_channels'), where('groupId', '==', groupId));
     return onSnapshot(qChan, (snap) => {
       const list = [];
       snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
       setChannels(list);
     }, () => {});
-  }, [groupId]);
+  }, [groupId, hasAuthUid]);
 
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !hasAuthUid) {
+      setThreads([]);
+      setLoading(false);
+      return;
+    }
     const qThreads = query(collection(db, 'forum'), where('groupId', '==', groupId), limit(150));
     return onSnapshot(qThreads, (snap) => {
       const fetched = [];
@@ -98,7 +108,7 @@ export default function WidgetForum({
       setThreads(fetched);
       setLoading(false);
     }, () => setLoading(false));
-  }, [groupId]);
+  }, [groupId, hasAuthUid]);
 
   const activeChannels = useMemo(() => (groupId ? channels : []), [groupId, channels]);
   const activeThreads = useMemo(() => (groupId ? threads : []), [groupId, threads]);

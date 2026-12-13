@@ -1,21 +1,34 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { collection, query, where, onSnapshot, doc, updateDoc, addDoc, getDocs } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '../firebase';
+import { db, storage, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import {
+  persistStudioSocialTags,
+  persistStudioSocialLexique,
+  persistStudioSocialMentions
+} from '../utils/studioSocialLexiqueActions';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import { useTranslation } from './LanguageContext';
 import { XiloMegaphone } from './XiloIcons';
 import useConfirm from '../hooks/useConfirm';
 import { getSocialVideoThumbnail } from '../utils/videoUtils';
+import { getStudioLexiqueDefaultsForUniverse } from '../config/studioSocialConfig';
+import { renderStudioSocialCanvas } from '../utils/studioSocialCanvasRenderer';
+import { resolveIntlLocale } from '../utils/standaloneI18n';
+import { useAgendaToast } from '../hooks/useAgendaToast';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
 import StudioTextToolbar from './studio/StudioTextToolbar';
 import { DEFAULT_STUDIO_LEXIQUE, DEFAULT_STUDIO_MENTIONS } from './studio/StudioQuickChips';
 import StudioMultiPhotoManager from './studio/StudioMultiPhotoManager';
 import StudioSocialPreview from './studio/StudioSocialPreview';
 
 export default function StudioSocial({ groupId, branding, onBack, role, isSystemAdmin, user, profileData, onNavigateToView }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const intlLocale = resolveIntlLocale(locale);
   const { confirm } = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast(4200);
   const [events, setEvents] = useState([]);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [varalImages, setVaralImages] = useState([]);
@@ -53,40 +66,35 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
 
   // Récupérer social tags, lexique et mentions from Firestore associations/{groupId}
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !(Boolean(auth?.currentUser?.uid) || isDemoMode())) return;
     const assocRef = doc(db, 'associations', groupId);
     const unsubscribe = onSnapshot(assocRef, (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
+        const universeDefaults = getStudioLexiqueDefaultsForUniverse(data.universeId || data.universe || 'maracatu');
 
         // 1. Si la configuration structurée studioLexiqueConfig existe
         if (data.studioLexiqueConfig) {
           const cfg = data.studioLexiqueConfig;
-          if (Array.isArray(cfg.mentions) && cfg.mentions.length > 0) {
-            setStudioMentions(cfg.mentions);
-          }
+          setStudioMentions(Array.isArray(cfg.mentions) && cfg.mentions.length > 0 ? cfg.mentions : universeDefaults.mentionsObjects);
           if (Array.isArray(cfg.equivalences) && cfg.equivalences.length > 0) {
             setStudioEquivalences(cfg.equivalences);
             const activeChips = cfg.equivalences
               .filter((eq) => eq.activeChip !== false)
               .map((eq) => eq.preferred || eq.recommande)
               .filter(Boolean);
-            if (activeChips.length > 0) {
-              setStudioLexique(activeChips);
-            }
+            setStudioLexique(activeChips.length > 0 ? activeChips : universeDefaults.lexique);
+          } else {
+            setStudioEquivalences(universeDefaults.equivalences);
+            setStudioLexique(universeDefaults.lexique);
           }
-          if (Array.isArray(cfg.hashtags) && cfg.hashtags.length > 0) {
-            setAvailableSocialTags(cfg.hashtags);
-          }
+          setAvailableSocialTags(Array.isArray(cfg.hashtags) && cfg.hashtags.length > 0 ? cfg.hashtags : universeDefaults.hashtags);
         } else {
-          // 2. Repli rétrocompatible sur les champs individuels
-          setAvailableSocialTags(data.studioSocialTags || []);
-          if (Array.isArray(data.studioLexique) && data.studioLexique.length > 0) {
-            setStudioLexique(data.studioLexique);
-          }
-          if (Array.isArray(data.studioMentions) && data.studioMentions.length > 0) {
-            setStudioMentions(data.studioMentions);
-          }
+          // 2. Repli rétrocompatible sur les champs individuels ou les presets d'univers
+          setAvailableSocialTags(Array.isArray(data.studioSocialTags) && data.studioSocialTags.length > 0 ? data.studioSocialTags : universeDefaults.hashtags);
+          setStudioLexique(Array.isArray(data.studioLexique) && data.studioLexique.length > 0 ? data.studioLexique : universeDefaults.lexique);
+          setStudioMentions(Array.isArray(data.studioMentions) && data.studioMentions.length > 0 ? data.studioMentions : universeDefaults.mentions);
+          setStudioEquivalences(universeDefaults.equivalences);
         }
       }
     }, (err) => {
@@ -103,7 +111,10 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
 
   // 1. Récupérer Events
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !(Boolean(auth?.currentUser?.uid) || isDemoMode())) {
+      setEvents([]);
+      return;
+    }
     const eventsRef = collection(db, 'events');
     const q = query(eventsRef, where('groupId', '==', groupId));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -157,7 +168,10 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
 
   // 2. Récupérer Varal Images (Tous les médias visuels du Varal et des galeries d'événements)
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !(Boolean(auth?.currentUser?.uid) || isDemoMode())) {
+      setVaralImages([]);
+      return;
+    }
     const docsRef = collection(db, 'documents');
     const q = query(docsRef, where('groupId', '==', groupId));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -280,7 +294,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
       }
     } catch (err) {
       console.error("StudioSocial - Erreur sauvegarde vidéo :", err);
-      alert(t('studio.communication.erreurLorsDeLEnregistrement'));
+      showToast(t('studio.communication.erreurLorsDeLEnregistrement'), 'error');
     } finally {
       setSavingVideoUrl(false);
     }
@@ -294,24 +308,20 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
       tag = '#' + tag;
     }
     if (tag.toLowerCase() === '#ogirador') {
-      alert(t('studio.communication.leTagOgiradorEstFixe'));
+      showToast(t('studio.communication.leTagOgiradorEstFixe'), 'info');
       return;
     }
     if (availableSocialTags.includes(tag)) {
-      alert(t('studio.communication.ceTagExisteDeja'));
+      showToast(t('studio.communication.ceTagExisteDeja'), 'info');
       return;
     }
     const updatedTags = [...availableSocialTags, tag];
     try {
-      const assocRef = doc(db, 'associations', groupId);
-      await updateDoc(assocRef, {
-        studioSocialTags: updatedTags,
-        'studioLexiqueConfig.hashtags': updatedTags
-      });
+      await persistStudioSocialTags({ groupId, hashtags: updatedTags, mentions: studioMentions, equivalences: studioEquivalences });
       setNewSocialTag('');
     } catch (err) {
       console.error("Erreur ajout tag social :", err);
-      alert(t('studio.communication.erreurLorsDeLAjout'));
+      showToast(t('studio.communication.erreurLorsDeLAjout'), 'error');
     }
   };
 
@@ -322,7 +332,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
       tag = '#' + tag;
     }
     if (tag.toLowerCase() === '#ogirador') {
-      alert(t('studio.communication.studioSocial_leTagOgiradorEstFixe'));
+      showToast(t('studio.communication.studioSocial_leTagOgiradorEstFixe'), 'info');
       return;
     }
     const tagMatches = availableSocialTags.some((tagItem, i) => {
@@ -330,37 +340,33 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
       return i !== idx && existing.toLowerCase() === tag.toLowerCase();
     });
     if (tagMatches) {
-      alert(t('studio.communication.ceTagExisteDeja'));
+      showToast(t('studio.communication.ceTagExisteDeja'), 'info');
       return;
     }
     const updatedTags = [...availableSocialTags];
     updatedTags[idx] = tag;
     try {
-      const assocRef = doc(db, 'associations', groupId);
-      await updateDoc(assocRef, {
-        studioSocialTags: updatedTags,
-        'studioLexiqueConfig.hashtags': updatedTags
-      });
+      await persistStudioSocialTags({ groupId, hashtags: updatedTags, mentions: studioMentions, equivalences: studioEquivalences });
       setEditingTagIdx(null);
       setEditingTagValue('');
     } catch (err) {
       console.error("Erreur modification tag social :", err);
-      alert(t('studio.communication.erreurLorsDeLaModification'));
+      showToast(t('studio.communication.erreurLorsDeLaModification'), 'error');
     }
   };
 
   const handleDeleteSocialTag = async (tagToDelete) => {
     const tagStr = typeof tagToDelete === 'string' ? tagToDelete : (tagToDelete?.tag || tagToDelete?.label || '');
     if (tagStr.toLowerCase() === '#ogirador') {
-      alert(t('studio.communication.leTagOgiradorEstFixe2'));
+      showToast(t('studio.communication.leTagOgiradorEstFixe2'), 'info');
       return;
     }
     const ok = await confirm({
-      title: "Supprimer le tag",
-      message: `Voulez-vous supprimer le tag ${tagStr} ?`,
-      confirmText: "Oui, supprimer",
-      cancelText: "Annuler",
-      variant: "danger"
+      title: t('studioVaralUi.deleteTagTitle'),
+      message: t('studioVaralUi.deleteTagConfirmMsg', { tag: tagStr }),
+      confirmText: t('studioVaralUi.confirmYesDelete'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
     });
     if (!ok) return;
     const updatedTags = availableSocialTags.filter((tagItem) => {
@@ -368,14 +374,10 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
       return current !== tagStr;
     });
     try {
-      const assocRef = doc(db, 'associations', groupId);
-      await updateDoc(assocRef, {
-        studioSocialTags: updatedTags,
-        'studioLexiqueConfig.hashtags': updatedTags
-      });
+      await persistStudioSocialTags({ groupId, hashtags: updatedTags, mentions: studioMentions, equivalences: studioEquivalences });
     } catch (err) {
       console.error("Erreur suppression tag social :", err);
-      alert(t('studio.communication.erreurLorsDeLaSuppression'));
+      showToast(t('studio.communication.erreurLorsDeLaSuppression'), 'error');
     }
   };
 
@@ -389,18 +391,17 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
       return label.toLowerCase() === term;
     });
     if (alreadyExists) {
-      alert(t('studio.communication.ceMotExisteDejaDans'));
+      showToast(t('studio.communication.ceMotExisteDejaDans'), 'info');
       return;
     }
     const updated = [...studioLexique, term];
     try {
-      const assocRef = doc(db, 'associations', groupId);
-      await updateDoc(assocRef, { studioLexique: updated });
+      await persistStudioSocialLexique({ groupId, studioLexique: updated });
       setStudioLexique(updated);
       setNewLexiqueTerm('');
     } catch (err) {
       console.error("Erreur ajout terme lexique :", err);
-      alert(t('studio.communication.studioSocial_erreurLorsDeLAjout'));
+      showToast(t('studio.communication.studioSocial_erreurLorsDeLAjout'), 'error');
     }
   };
 
@@ -414,8 +415,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
       return label !== targetLabel;
     });
     try {
-      const assocRef = doc(db, 'associations', groupId);
-      await updateDoc(assocRef, { studioLexique: updated });
+      await persistStudioSocialLexique({ groupId, studioLexique: updated });
       setStudioLexique(updated);
     } catch (err) {
       console.error("Erreur suppression terme lexique :", err);
@@ -435,7 +435,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
       return h?.toLowerCase() === mention.toLowerCase();
     });
     if (alreadyExists) {
-      alert(t('studio.communication.cetteMentionExisteDeja'));
+      showToast(t('studio.communication.cetteMentionExisteDeja'), 'info');
       return;
     }
 
@@ -446,16 +446,12 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
 
     const updated = [...studioMentions, newEntry];
     try {
-      const assocRef = doc(db, 'associations', groupId);
-      await updateDoc(assocRef, {
-        studioMentions: updated,
-        'studioLexiqueConfig.mentions': updated
-      });
+      await persistStudioSocialMentions({ groupId, mentions: updated, equivalences: studioEquivalences, hashtags: availableSocialTags });
       setStudioMentions(updated);
       setNewMention('');
     } catch (err) {
       console.error("Erreur ajout mention :", err);
-      alert(t('studio.communication.erreurLorsDeLAjout2'));
+      showToast(t('studio.communication.erreurLorsDeLAjout2'), 'error');
     }
   };
 
@@ -471,11 +467,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
     });
 
     try {
-      const assocRef = doc(db, 'associations', groupId);
-      await updateDoc(assocRef, {
-        studioMentions: updated,
-        'studioLexiqueConfig.mentions': updated
-      });
+      await persistStudioSocialMentions({ groupId, mentions: updated, equivalences: studioEquivalences, hashtags: availableSocialTags });
       setStudioMentions(updated);
     } catch (err) {
       console.error("Erreur suppression mention :", err);
@@ -500,7 +492,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
 
     const dateObj = new Date(selectedEvent.date);
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    let dateStr = dateObj.toLocaleDateString('fr-FR', options);
+    let dateStr = dateObj.toLocaleDateString(intlLocale, options);
     
     if (selectedEvent.horairesPassages) {
       dateStr += ` (${selectedEvent.horairesPassages})`;
@@ -508,7 +500,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
       const hours = String(dateObj.getHours()).padStart(2, '0');
       const minutes = String(dateObj.getMinutes()).padStart(2, '0');
       if (hours !== '00' || minutes !== '00') {
-        dateStr += ` à ${hours}h${minutes}`;
+        dateStr += ` ${t('studioVaralUi.atTimePrefix')} ${hours}h${minutes}`;
       }
     }
 
@@ -518,194 +510,30 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
       text += `📍 ${selectedEvent.lieu}\n`;
     }
     if (selectedEvent.lienSocial) {
-      text += `🔗 Événement : ${selectedEvent.lienSocial}\n`;
+      text += `🔗 ${t('studioVaralUi.eventLinkPrefix')} ${selectedEvent.lienSocial}\n`;
     }
     if (hashtags) {
       text += `\n${hashtags}`;
     }
     setPublicationText(text);
-  }, [selectedEvent, hashtags]);
+  }, [selectedEvent, hashtags, intlLocale, t]);
 
-  const loadImage = (src) => {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.src = src;
-      img.onload = () => resolve(img);
-      img.onerror = () => {
-        // Fallback without crossOrigin (image displays but taints canvas)
-        const fallbackImg = new Image();
-        fallbackImg.src = src;
-        fallbackImg.onload = () => {
-          setCanvasError(true);
-          resolve(fallbackImg);
-        };
-        fallbackImg.onerror = (err) => reject(err);
-      };
-    });
-  };
-
-  // 9. Text Wrapper utilitaire for Canvas
-  const wrapText = (ctx, text, maxWidth) => {
-    const words = text.split(' ');
-    const lines = [];
-    let currentLine = words[0] || '';
-
-    for (let i = 1; i < words.length; i++) {
-      const word = words[i];
-      const width = ctx.measureText(currentLine + " " + word).width;
-      if (width < maxWidth) {
-        currentLine += " " + word;
-      } else {
-        lines.push(currentLine);
-        currentLine = word;
-      }
-    }
-    if (currentLine) {
-      lines.push(currentLine);
-    }
-    return lines;
-  };
-
-  // 10. Draw Canvas Function
-  const drawCanvas = async () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    setCanvasError(false);
-
-    // Effacer Canvas
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // 1. Draw Background Image
-    let bgImg = null;
-    if (backgroundImageUrl) {
-      try {
-        bgImg = await loadImage(backgroundImageUrl);
-      } catch (err) {
-        console.error("Canvas - Erreur chargement image :", err);
-        setCanvasError(true);
-      }
-    }
-
-    if (bgImg) {
-      const canvasRatio = canvas.width / canvas.height;
-      const imgRatio = bgImg.width / bgImg.height;
-      let drawWidth, drawHeight, drawX, drawY;
-
-      if (imgRatio > canvasRatio) {
-        drawHeight = bgImg.height;
-        drawWidth = bgImg.height * canvasRatio;
-        drawX = (bgImg.width - drawWidth) / 2;
-        drawY = 0;
-      } else {
-        drawWidth = bgImg.width;
-        drawHeight = bgImg.width / canvasRatio;
-        drawX = 0;
-        drawY = (bgImg.height - drawHeight) / 2;
-      }
-      ctx.drawImage(bgImg, drawX, drawY, drawWidth, drawHeight, 0, 0, canvas.width, canvas.height);
-    } else {
-      // Woodcut/Paper style fallback background
-      ctx.fillStyle = '#f4ecd8';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      
-      // Asymmetric borders
-      ctx.strokeStyle = '#1a1a1a';
-      ctx.lineWidth = 15;
-      ctx.strokeRect(15, 15, canvas.width - 30, canvas.height - 30);
-    }
-
-    // 2. Draw Dark Overlay Gradient
-    const gradient = ctx.createLinearGradient(0, canvas.height * 0.4, 0, canvas.height);
-    gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    gradient.addColorStop(0.35, 'rgba(0, 0, 0, 0.7)');
-    gradient.addColorStop(1, 'rgba(0, 0, 0, 0.95)');
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, canvas.height * 0.4, canvas.width, canvas.height * 0.6);
-
-    // 3. Draw Association Logo
-    let logoImg = null;
-    if (branding?.logoUrl) {
-      try {
-        logoImg = await loadImage(branding.logoUrl);
-      } catch (err) {
-        console.error("Canvas - Erreur logo :", err);
-      }
-    }
-
-    if (logoImg) {
-      const logoSize = 130;
-      const x = canvas.width - logoSize - 50;
-      const y = 50;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(x + logoSize/2, y + logoSize/2, logoSize/2 + 6, 0, Math.PI * 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
-      ctx.strokeStyle = '#1a1a1a';
-      ctx.lineWidth = 4;
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(x + logoSize/2, y + logoSize/2, logoSize/2, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(logoImg, x, y, logoSize, logoSize);
-      ctx.restore();
-    }
-
-    // 4. Draw Event Details
-    if (selectedEvent) {
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'left';
-
-      // Type Badge
-      const typeText = (selectedEvent.type || 'Événement').toUpperCase();
-      ctx.font = '900 22px Roboto, system-ui, sans-serif';
-      ctx.fillStyle = '#d99f4d'; // Gold ocre
-      ctx.fillText(typeText, 60, canvas.height - 330);
-
-      // Title
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 56px Cactus, Georgia, serif';
-      const titleLines = wrapText(ctx, selectedEvent.titre || '', canvas.width - 120);
-      let textY = canvas.height - 250;
-
-      titleLines.forEach((line) => {
-        ctx.fillText(line, 60, textY);
-        textY += 70;
-      });
-
-      // Date & Place
-      ctx.font = '600 26px Roboto, system-ui, sans-serif';
-      ctx.fillStyle = '#e5e7eb';
-
-      const dateObj = new Date(selectedEvent.date);
-      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-      let dateString = `📅 ${dateObj.toLocaleDateString('fr-FR', options)}`;
-      
-      if (selectedEvent.horairesPassages) {
-        dateString += ` (${selectedEvent.horairesPassages})`;
-      } else {
-        const hours = String(dateObj.getHours()).padStart(2, '0');
-        const minutes = String(dateObj.getMinutes()).padStart(2, '0');
-        if (hours !== '00' || minutes !== '00') {
-          dateString += ` à ${hours}h${minutes}`;
-        }
-      }
-      ctx.fillText(dateString, 60, textY + 15);
-
-      if (selectedEvent.lieu) {
-        ctx.fillText(`📍 ${selectedEvent.lieu}`, 60, textY + 65);
-      }
-    }
-  };
+  // 10. Draw Canvas Function (délégué au moteur extrait)
+  const drawCanvas = () => renderStudioSocialCanvas({
+    canvas: canvasRef.current,
+    selectedEvent,
+    backgroundImageUrl,
+    logoUrl: branding?.logoUrl,
+    intlLocale,
+    defaultEventLabel: t('studioVaralUi.defaultEventLabel'),
+    atTimePrefix: t('studioVaralUi.atTimePrefix'),
+    onCanvasError: setCanvasError
+  });
 
   // 11. Redraw on options changes
   useEffect(() => {
     drawCanvas();
-  }, [selectedEvent, backgroundImageUrl, branding?.logoUrl, hashtags]);
+  }, [selectedEvent, backgroundImageUrl, branding?.logoUrl, hashtags, intlLocale]);
 
   // 12. Copy generated text to clipboard
   const handleCopyText = async () => {
@@ -732,7 +560,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
       link.click();
     } catch (err) {
       console.error("StudioSocial - Erreur téléchargement :", err);
-      alert(t('studio.communication.erreurDeTelechargementVousPouvez'));
+      showToast(t('studio.communication.erreurDeTelechargementVousPouvez'), 'error');
     }
   };
 
@@ -743,7 +571,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
 
     canvas.toBlob(async (blob) => {
       if (!blob) {
-        alert(t('studio.communication.generationDeLImageImpossible'));
+        showToast(t('studio.communication.generationDeLImageImpossible'), 'error');
         return;
       }
       
@@ -775,13 +603,13 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
     if (!canvas) return;
 
     if (!navigator.clipboard || !window.ClipboardItem) {
-      alert(t('studio.communication.votreNavigateurNePrendPas'));
+      showToast(t('studio.communication.votreNavigateurNePrendPas'), 'info');
       return;
     }
 
     canvas.toBlob(async (blob) => {
       if (!blob) {
-        alert(t('studio.communication.extractionDeLImageImpossible'));
+        showToast(t('studio.communication.extractionDeLImageImpossible'), 'error');
         return;
       }
       try {
@@ -795,7 +623,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
         setTimeout(() => setImageCopied(false), 2500);
       } catch (err) {
         console.error("StudioSocial - Erreur copie image :", err);
-        alert("Impossible de copier l'image dans le presse-papier : " + (err.message || err));
+        showToast(t('studioVaralUi.clipboardImageError', { error: err.message || err }), 'error');
       }
     }, 'image/png');
   };
@@ -805,7 +633,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
   // 16. Envoi pour validation collaborative vers le Forum (Porte-Voix)
   const handleSendForValidation = async () => {
     if (!selectedEvent && !publicationText) {
-      alert(t('studio.communication.veuillezSelectionnerUnEvenementOu'));
+      showToast(t('studio.communication.veuillezSelectionnerUnEvenementOu'), 'info');
       return;
     }
     setSendingValidation(true);
@@ -928,10 +756,10 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
         setSelectedEvent(prev => prev ? { ...prev, ...eventUpdate } : null);
       }
 
-      alert(t('studio.communication.propositionSoumisePourValidationLe'));
+      showToast(t('studio.communication.propositionSoumisePourValidationLe'), 'success');
     } catch (err) {
       console.error("StudioSocial - Erreur lors de l'envoi pour validation:", err);
-      alert("Erreur lors de l'envoi pour validation : " + (err.message || err));
+      showToast(t('studioVaralUi.validationSubmitError', { error: err.message || err }), 'error');
     } finally {
       setSendingValidation(false);
     }
@@ -946,6 +774,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
 
   return (
     <div className="flex flex-col gap-4 w-full max-w-none text-left font-sans py-3">
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
       {/* Header bar */}
       <div className="flex justify-between items-center border-b-2 border-dashed border-cordel-master-dark/30 pb-2 select-none">
         <CordelButton variant="default" onClick={handleBack} className="px-3 py-1 text-xs">
@@ -977,8 +806,8 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
                     {selectedEvent.statutPublication === 'approuve'
                       ? t('studio.communication.approuve')
                       : selectedEvent.statutPublication === 'en_attente'
-                      ? '⏳ En attente validation'
-                      : '📝 Brouillon'}
+                      ? t('studioVaralUi.statusPendingValidation')
+                      : t('studioVaralUi.statusDraft')}
                   </span>
                 )}
               </div>
@@ -993,7 +822,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
                 {events.map((ev) => {
                   const evDate = new Date(ev.date);
                   const isPast = evDate < new Date();
-                  const formattedDate = evDate.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                  const formattedDate = evDate.toLocaleDateString(intlLocale, { day: '2-digit', month: '2-digit', year: 'numeric' });
                   return (
                     <option key={ev.id} value={ev.id}>
                       {isPast ? `${t('studio.communication.passe')} ` : "📅 "} {ev.titre} - {formattedDate}
@@ -1091,7 +920,7 @@ export default function StudioSocial({ groupId, branding, onBack, role, isSystem
                       
                       <div className="flex gap-1.5 flex-wrap items-center">
                         <span className="bg-neutral-200 border border-encre-noire/30 px-2 py-0.5 rounded text-[11px] font-semibold text-neutral-600 select-none">
-                          #OGirador (Fixe)
+                          {t('studioVaralUi.fixedTagOgirador')}
                         </span>
                         {availableSocialTags.map((tag, idx) => {
                           const isEditing = editingTagIdx === idx;

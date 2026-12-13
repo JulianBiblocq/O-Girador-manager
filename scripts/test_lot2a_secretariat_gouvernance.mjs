@@ -89,7 +89,12 @@ console.log('  ✅ [PASS] Non-publication publique des Comptes-Rendus vérifiée
 // 3. Multi-tenant memberArchiveService.js & Storage paths conformes
 // ---------------------------------------------------------------------------
 const archiveSrc = fs.readFileSync('src/services/memberArchiveService.js', 'utf8');
-assert(archiveSrc.includes('buildScopedDependentsQuery'), 'memberArchiveService doit scoper les requêtes dépendants par groupId');
+const serverStatusSrc = fs.readFileSync('functions/helpers/memberLifecycleStatusManualHelper.js', 'utf8');
+assert(
+  archiveSrc.includes('buildScopedDependentsQuery') ||
+    (archiveSrc.includes('setMemberStatus') && serverStatusSrc.includes('normalizeGroupId(depDoc.data()?.groupId) === normalizeGroupId(target.groupId)')),
+  'memberArchiveService doit scoper les dépendants par groupId (client ou serveur)'
+);
 assert(!archiveSrc.includes("query(collection(db, 'users'), where('managedBy', '==', targetUserId))"), 'Aucune requête managedBy sans filtre groupId ne doit subsister');
 
 const reunionAgendaSrc = fs.readFileSync('src/components/ReunionAgendaManager.jsx', 'utf8');

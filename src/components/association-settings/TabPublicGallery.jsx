@@ -332,7 +332,7 @@ export default function TabPublicGallery({ formData, handleChange, groupId, savi
                       type="button"
                       onClick={() => handleMovePhoto(index, index - 1)}
                       disabled={isFirst || saving || uploading}
-                      title={isFirst ? "Première photo de la liste" : "Déplacer vers la gauche (Avancer le rang)"}
+                      title={isFirst ? t('vitrine.admin.gallery.tabPublicGallery.firstPhotoOfList') : t('vitrine.admin.gallery.tabPublicGallery.moveLeftHint')}
                       className={`px-2 py-0.5 rounded text-[11px] font-black transition-all flex items-center justify-center ${
                         isFirst
                           ? 'opacity-30 text-stone-400 cursor-not-allowed bg-stone-800'
@@ -351,7 +351,7 @@ export default function TabPublicGallery({ formData, handleChange, groupId, savi
                       type="button"
                       onClick={() => handleMovePhoto(index, index + 1)}
                       disabled={isLast || saving || uploading}
-                      title={isLast ? "Dernière photo de la liste" : "Déplacer vers la droite (Reculer le rang)"}
+                      title={isLast ? t('vitrine.admin.gallery.tabPublicGallery.lastPhotoOfList') : t('vitrine.admin.gallery.tabPublicGallery.moveRightHint')}
                       className={`px-2 py-0.5 rounded text-[11px] font-black transition-all flex items-center justify-center ${
                         isLast
                           ? 'opacity-30 text-stone-400 cursor-not-allowed bg-stone-800'

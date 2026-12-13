@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { isForbiddenMegaphone, stripForbiddenMegaphones } from '../../utils/sanitizeIcons';
+import { useTranslation } from '../LanguageContext';
 
 /** Liste des émoticônes d'accès rapide (sans mégaphone système interdit). */
 export const QUICK_EMOJIS = ['👍', '❤️', '👏', '😂', '🔥', '🎉', '🥁', '🎶', '✨', '🙏', '💪', '👋'].filter((e) => !isForbiddenMegaphone(e));
@@ -10,7 +11,7 @@ export const QUICK_EMOJIS = ['👍', '❤️', '👏', '😂', '🔥', '🎉', '
 export const EMOJI_CATEGORIES = [
   {
     id: 'smileys',
-    name: 'Émotions',
+    nameKey: 'commsUi.emojiCatSmileys',
     icon: '😀',
     emojis: [
       '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '😊', '😇',
@@ -20,7 +21,7 @@ export const EMOJI_CATEGORIES = [
   },
   {
     id: 'hands',
-    name: 'Gestes & Mains',
+    nameKey: 'commsUi.emojiCatHands',
     icon: '👍',
     emojis: [
       '👍', '👎', '👏', '🙏', '💪', '✌️', '🤝', '✋', '👊', '🤙',
@@ -29,7 +30,7 @@ export const EMOJI_CATEGORIES = [
   },
   {
     id: 'music',
-    name: 'Musique & Rythme',
+    nameKey: 'commsUi.emojiCatMusic',
     icon: '🥁',
     emojis: [
       '🥁', '🪘', '🎶', '🎵', '🎸', '🔔', '🎺', '🪗', '🎤', '🎧',
@@ -38,7 +39,7 @@ export const EMOJI_CATEGORIES = [
   },
   {
     id: 'symbols',
-    name: 'Cœurs & Symboles',
+    nameKey: 'commsUi.emojiCatSymbols',
     icon: '❤️',
     emojis: [
       '❤️', '💛', '💚', '🧡', '🤍', '🤎', '🖤', '💔', '💥', '🔥',
@@ -53,13 +54,14 @@ export const EMOJI_CATEGORIES = [
  * Permet d'insérer un émoji en 1 clic sans ouvrir de fenêtre supplémentaire.
  */
 export function EmojiQuickRow({ onSelectEmoji, onOpenFullPicker = null, className = '' }) {
+  const { t } = useTranslation();
   return (
     <div className={`flex items-center gap-1 overflow-x-auto py-1 px-1 select-none scrollbar-none ${className}`}>
       {QUICK_EMOJIS.map((emoji) => (
         <button
           key={emoji} type="button" onClick={() => onSelectEmoji(stripForbiddenMegaphones(emoji))}
           className="text-base p-1 hover:scale-125 transition-transform cursor-pointer rounded hover:bg-black/5 active:scale-95 leading-none shrink-0"
-          title={`Insérer ${emoji}`}
+          title={t('commsUi.emojiInsertTitle', { emoji })}
         >{emoji}</button>
       ))}
 
@@ -68,9 +70,9 @@ export function EmojiQuickRow({ onSelectEmoji, onOpenFullPicker = null, classNam
           type="button"
           onClick={onOpenFullPicker}
           className="text-xs px-1.5 py-0.5 font-black text-cordel-wood hover:text-encre-noire hover:underline cursor-pointer ml-1 shrink-0 whitespace-nowrap"
-          title="Ouvrir toutes les catégories d'émoticônes"
+          title={t('commsUi.emojiMoreTitle')}
         >
-          ➕ Plus
+          {t('commsUi.emojiMoreBtn')}
         </button>
       )}
     </div>
@@ -81,7 +83,8 @@ export function EmojiQuickRow({ onSelectEmoji, onOpenFullPicker = null, classNam
  * Sélecteur d'émoticônes léger sous forme de popover avec catégories.
  * Conçu dans le style visuel Cordel, sans aucune bibliothèque tierce lourde.
  */
-export default function EmojiPickerPopover({ onSelectEmoji, onClose, title = "Émoticônes" }) {
+export default function EmojiPickerPopover({ onSelectEmoji, onClose, title = null }) {
+  const { t } = useTranslation();
   const [activeCategory, setActiveCategory] = useState(EMOJI_CATEGORIES[0].id);
   const popoverRef = useRef(null);
 
@@ -117,13 +120,13 @@ export default function EmojiPickerPopover({ onSelectEmoji, onClose, title = "É
       {/* En-tête du sélecteur */}
       <div className="flex justify-between items-center pb-1 border-b border-dashed border-cordel-master-dark/20">
         <span className="text-[10px] font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1">
-          😀 {title}
+          😀 {title || t('commsUi.emojiPopoverTitle')}
         </span>
         <button
           type="button"
           onClick={onClose}
           className="text-xs font-bold text-encre-noire hover:text-red-700 cursor-pointer p-0.5 leading-none"
-          title="Fermer"
+          title={t('common.close')}
         >
           ✕
         </button>
@@ -143,7 +146,7 @@ export default function EmojiPickerPopover({ onSelectEmoji, onClose, title = "É
                   ? 'bg-cordel-wood text-white border-encre-noire shadow-xs font-bold'
                   : 'bg-white/60 hover:bg-white text-encre-noire border-transparent'
               }`}
-              title={cat.name}
+              title={t(cat.nameKey)}
             >
               <span>{cat.icon}</span>
             </button>
@@ -157,14 +160,14 @@ export default function EmojiPickerPopover({ onSelectEmoji, onClose, title = "É
           <button
             key={emoji} type="button" onClick={() => onSelectEmoji(stripForbiddenMegaphones(emoji))}
             className="text-lg p-1 rounded hover:scale-125 transition-transform cursor-pointer hover:bg-white active:scale-95 flex items-center justify-center"
-            title={`Insérer ${emoji}`}
+            title={t('commsUi.emojiInsertTitle', { emoji })}
           >{emoji}</button>
         ))}
       </div>
 
       {/* Raccourci clavier astuce (rappel bienveillant pour PC et Mac) */}
       <div className="pt-1 border-t border-dashed border-cordel-master-dark/15 text-[8.5px] font-semibold text-cordel-master-dark opacity-75 text-center leading-tight">
-        💡 Raccourci clavier : <kbd className="font-mono bg-white px-1 py-0.5 rounded border border-encre-noire/30">Win + .</kbd> (PC) ou <kbd className="font-mono bg-white px-1 py-0.5 rounded border border-encre-noire/30">Cmd + Ctrl + Espace</kbd> (Mac)
+        {t('commsUi.emojiShortcutHint', { win: 'Win + .', mac: t('commsUi.emojiShortcutMac') })}
       </div>
     </div>
   );

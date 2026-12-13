@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef } from 'react';
 import XiloAvatar from '../XiloAvatar';
 import { useTerminologie } from '../../hooks/useTerminologie';
 import useModalEscape from '../../hooks/useModalEscape';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Composant : NewDirectMessageModal
@@ -25,6 +26,7 @@ export default function NewDirectMessageModal({
   currentUserId,
   existingDirectUserIds = new Set()
 }) {
+  const { t } = useTranslation();
   const { tRole } = useTerminologie();
   const [searchTerm, setSearchTerm] = useState('');
   const [isOpening, setIsOpening] = useState(false);
@@ -95,18 +97,18 @@ export default function NewDirectMessageModal({
           <div className="flex justify-between items-start">
             <div>
               <span className="text-[9px] font-black uppercase text-cordel-wood tracking-widest block">
-                ✉️ Messagerie 1-à-1
+                {t('commsUi.directMsgKicker')}
               </span>
               <h3 className="font-heading font-black text-base text-encre-noire tracking-wider uppercase mt-0.5">
-                Nouveau message direct
+                {t('commsUi.newDirectMsgTitle')}
               </h3>
             </div>
             <button
               type="button"
               onClick={onClose}
               className="text-lg font-extrabold text-cordel-wood hover:text-red-700 cursor-pointer p-1 transition-colors shrink-0"
-              title="Fermer (Échap)"
-              aria-label="Fermer"
+              title={t('commsUi.closeEscTooltip')}
+              aria-label={t('common.close')}
             >
               ✕
             </button>
@@ -121,7 +123,7 @@ export default function NewDirectMessageModal({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Rechercher un membre par prénom, nom, surnom..."
+              placeholder={t('commsUi.searchMemberDirectPlaceholder')}
               className="w-full pl-8 pr-8 py-2 text-xs font-semibold bg-white/80 border border-cordel-master-dark/30 rounded-[4px_6px_3px_5px] focus:outline-hidden focus:border-cordel-wood shadow-inner"
               autoFocus
             />
@@ -130,7 +132,7 @@ export default function NewDirectMessageModal({
                 type="button"
                 onClick={() => setSearchTerm('')}
                 className="absolute right-2.5 text-xs text-cordel-master-dark/60 hover:text-cordel-wood font-bold cursor-pointer shrink-0"
-                title="Effacer la recherche"
+                title={t('commsUi.clearSearchTooltip')}
               >
                 ✕
               </button>
@@ -144,12 +146,12 @@ export default function NewDirectMessageModal({
             <div className="p-8 text-center bg-cordel-bg-light/60 rounded border border-dashed border-cordel-master-dark/20">
               <span className="text-2xl block mb-2">👤</span>
               <p className="text-xs font-bold text-cordel-master-dark">
-                Aucun membre actif ne correspond à cette recherche.
+                {t('commsUi.noActiveMembersMatch')}
               </p>
             </div>
           ) : (
             filteredMembers.map((member) => {
-              const fullName = `${member.prenom || ''} ${member.nom || ''}`.trim() || member.email || 'Membre';
+              const fullName = `${member.prenom || ''} ${member.nom || ''}`.trim() || member.email || t('commsUi.roleMember');
               const hasExistingChat = existingDirectUserIds && existingDirectUserIds.has(member.id);
 
               return (
@@ -181,7 +183,7 @@ export default function NewDirectMessageModal({
                   </div>
                   {hasExistingChat && (
                     <span className="text-[9px] font-black uppercase text-cordel-wood bg-white px-2 py-0.5 rounded border border-cordel-wood/30 shrink-0">
-                      Déjà ouvert
+                      {t('commsUi.alreadyOpenBadge')}
                     </span>
                   )}
                 </div>
@@ -193,14 +195,16 @@ export default function NewDirectMessageModal({
         {/* Pied de page informatif */}
         <div className="shrink-0 p-3 sm:p-4 border-t-2 border-dashed border-cordel-master-dark/20 bg-[var(--theme-bg)] flex items-center justify-between pb-[max(env(safe-area-inset-bottom),1rem)]">
           <span className="text-[10px] font-semibold text-cordel-master-dark/70">
-            {activeMembers.length} adhérent{activeMembers.length > 1 ? 's' : ''} disponible{activeMembers.length > 1 ? 's' : ''}
+            {activeMembers.length > 1
+              ? t('commsUi.availableMembersPlural', { count: activeMembers.length })
+              : t('commsUi.availableMembersSingular', { count: activeMembers.length })}
           </span>
           <button
             type="button"
             onClick={onClose}
             className="px-3 py-1.5 text-xs font-bold rounded border border-cordel-master-dark/30 hover:bg-stone-200 transition-colors cursor-pointer shrink-0"
           >
-            Annuler
+            {t('common.cancel')}
           </button>
         </div>
       </div>

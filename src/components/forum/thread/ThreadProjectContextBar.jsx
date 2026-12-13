@@ -2,18 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import DocumentViewerModal from '../../documents/DocumentViewerModal';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Barre d'accès rapide contextuelle (Tour de Contrôle & Livret Varal).
  * Affichée sous l'en-tête du fil de discussion dans le Porte-Voix lorsqu'il est
  * rattaché à une commission ou un projet d'événement.
- *
- * @param {Object} props
- * @param {Object} props.thread - Données du sujet de discussion
- * @param {Function} props.onNavigateToView - Callback de navigation transversale
- * @param {Function} props.onClose - Fermeture de la vue fil lors d'une navigation
  */
 export default function ThreadProjectContextBar({ thread, onNavigateToView, onClose }) {
+  const { t } = useTranslation();
   const eventId = thread?.eventId || null;
   const commissionId = thread?.commissionId || thread?.commissionSourceId || null;
 
@@ -101,7 +98,7 @@ export default function ThreadProjectContextBar({ thread, onNavigateToView, onCl
       <div className="shrink-0 z-10 bg-[#FAF5E6] dark:bg-[#1E1B16] border-b border-dashed border-cordel-master-dark/25 px-3 py-1.5 flex items-center justify-between gap-2 text-xs select-none shadow-2xs">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-[11px] font-black uppercase tracking-wider text-cordel-master-dark/80 truncate">
-            {thread?.channelName || (eventId ? `Projet : ${eventId}` : 'Commission')}
+            {thread?.channelName || (eventId ? t('commsUi.projectPrefix', { id: eventId }) : t('commsUi.commissionFallback'))}
           </span>
         </div>
 
@@ -112,10 +109,10 @@ export default function ThreadProjectContextBar({ thread, onNavigateToView, onCl
               type="button"
               onClick={handleOpenTourDeControle}
               className="px-2.5 py-1 text-[10px] sm:text-[11px] font-extrabold uppercase rounded border border-cordel-master-dark/40 bg-white hover:bg-cordel-bg text-encre-noire transition-all cursor-pointer shadow-2xs flex items-center gap-1 active:translate-y-px"
-              title="Ouvrir la Tour de Contrôle de l'événement"
+              title={t('commsUi.controlTowerTooltip')}
             >
               <span>🎪</span>
-              <span>Tour de Contrôle</span>
+              <span>{t('commsUi.controlTowerBtn')}</span>
             </button>
           )}
 
@@ -125,10 +122,10 @@ export default function ThreadProjectContextBar({ thread, onNavigateToView, onCl
               type="button"
               onClick={() => setShowViewerModal(true)}
               className="px-2.5 py-1 text-[10px] sm:text-[11px] font-extrabold uppercase rounded border border-[var(--color-cordel-vert,#2d6a4f)] bg-emerald-50 dark:bg-emerald-950/40 text-[var(--color-cordel-vert,#2d6a4f)] hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-all cursor-pointer shadow-2xs flex items-center gap-1 active:translate-y-px"
-              title="Consulter le livret Cordel officiel publié au Varal"
+              title={t('commsUi.varalBookletTooltip')}
             >
               <span>📜</span>
-              <span>Livret Varal</span>
+              <span>{t('commsUi.varalBookletBtn')}</span>
             </button>
           ) : (
             <button
@@ -136,12 +133,12 @@ export default function ThreadProjectContextBar({ thread, onNavigateToView, onCl
               disabled={true}
               onClick={handleNavigateToVaral}
               className="px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase rounded border border-stone-300 dark:border-stone-700 bg-stone-100 dark:bg-stone-800 text-stone-400 dark:text-stone-500 cursor-not-allowed flex items-center gap-1 opacity-70"
-              title={loadingDoc ? 'Recherche du livret...' : 'Aucun livret publié au Varal pour le moment'}
+              title={loadingDoc ? t('commsUi.varalBookletSearching') : t('commsUi.varalBookletEmpty')}
             >
               <span>📜</span>
-              <span>Livret Varal</span>
+              <span>{t('commsUi.varalBookletBtn')}</span>
               <span className="text-[9px] lowercase italic font-normal">
-                {loadingDoc ? '(...) ' : '(non publié)'}
+                {loadingDoc ? '(...)' : t('commsUi.notPublishedTag')}
               </span>
             </button>
           )}

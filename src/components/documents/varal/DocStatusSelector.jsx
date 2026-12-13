@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from '../../LanguageContext';
 
 /**
  * Sélecteur modulaire du statut d'un document sur le Varal.
@@ -19,6 +20,7 @@ export default function DocStatusSelector({
   isAuthorized = true,
   className = ''
 }) {
+  const { t } = useTranslation();
   const [loadingStatus, setLoadingStatus] = useState(null);
 
   if (!isAuthorized || !docItem) return null;
@@ -46,11 +48,11 @@ export default function DocStatusSelector({
       <div className="flex items-center justify-between gap-2 px-0.5">
         <span className="text-[9px] font-black uppercase tracking-wider text-cordel-master-dark opacity-75 flex items-center gap-1">
           <span>⚙️</span>
-          <span>Statut sur le Varal :</span>
+          <span>{t('studioVaralUi.docStatusHeading')}</span>
         </span>
         {loadingStatus && (
           <span className="text-[9px] font-bold text-[var(--color-cordel-ocre,#c05621)] animate-pulse">
-            Mise à jour en cours...
+            {t('studioVaralUi.docStatusUpdating')}
           </span>
         )}
       </div>
@@ -66,10 +68,10 @@ export default function DocStatusSelector({
               ? 'bg-[var(--color-cordel-vert,#2d6a4f)] text-white border-2 border-encre-noire shadow-[2px_2px_0px_0px_#181716] scale-[1.02]'
               : 'bg-white/80 dark:bg-neutral-800/80 text-cordel-master-dark dark:text-neutral-200 border border-encre-noire/20 hover:border-encre-noire/50 hover:bg-white active:scale-95'
           }`}
-          title="Visible pour tous les élèves et membres sur le Varal"
+          title={t('studioVaralUi.docStatusShowTitle')}
         >
           <span>👁️</span>
-          <span className="truncate">Afficher</span>
+          <span className="truncate">{t('studioVaralUi.docStatusShowBtn')}</span>
         </button>
 
         {/* Option 2 : Ne pas afficher (Masquer) */}
@@ -82,10 +84,10 @@ export default function DocStatusSelector({
               ? 'bg-[var(--color-cordel-ocre,#c05621)] text-white border-2 border-encre-noire shadow-[2px_2px_0px_0px_#181716] scale-[1.02]'
               : 'bg-white/80 dark:bg-neutral-800/80 text-cordel-master-dark dark:text-neutral-200 border border-encre-noire/20 hover:border-encre-noire/50 hover:bg-white active:scale-95'
           }`}
-          title="Masqué aux membres (Brouillon / En cours de préparation par les encadrants)"
+          title={t('studioVaralUi.docStatusHideTitle')}
         >
           <span>🙈</span>
-          <span className="truncate">Masquer</span>
+          <span className="truncate">{t('studioVaralUi.docStatusHideBtn')}</span>
         </button>
 
         {/* Option 3 : Archiver */}
@@ -98,10 +100,10 @@ export default function DocStatusSelector({
               ? 'bg-[var(--color-cordel-wood,#8b2a1a)] text-white border-2 border-encre-noire shadow-[2px_2px_0px_0px_#181716] scale-[1.02]'
               : 'bg-white/80 dark:bg-neutral-800/80 text-cordel-master-dark dark:text-neutral-200 border border-encre-noire/20 hover:border-encre-noire/50 hover:bg-white active:scale-95'
           }`}
-          title="Archivé (anciennes saisons ou répertoire passé)"
+          title={t('studioVaralUi.docStatusArchiveTitle')}
         >
           <span>📦</span>
-          <span className="truncate">Archiver</span>
+          <span className="truncate">{t('studioVaralUi.docStatusArchiveBtn')}</span>
         </button>
       </div>
     </div>

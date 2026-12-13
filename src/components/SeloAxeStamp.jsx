@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useTranslation } from './LanguageContext';
 
 const STAMPS = {
   // 1. Oxalá - Opaxorô (Staff)
@@ -126,6 +127,15 @@ const STAMPS = {
       <path d="M16 20v3" />
     </svg>
   ),
+  // 13. Nations et Mestres - Couronne royale & tambour cordel
+  'axe-nations-mestres': (props) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M3 10l2-5 4 3 3-5 3 5 4-3 2 5H3z" fill="currentColor" opacity="0.2" />
+      <path d="M3 10l2-5 4 3 3-5 3 5 4-3 2 5H3z" />
+      <path d="M5 13h14l-1 7c-4 1.5-8 1.5-12 0l-1-7z" />
+      <path d="M8 13l1 7M12 13v7M16 13l-1 7" strokeWidth="1" />
+    </svg>
+  ),
   // Default and generic fallback stamps
   'axe-default': (props) => (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" {...props}>
@@ -144,6 +154,7 @@ const SeloAxeStamp = ({
   className = '',
   title = ''
 }) => {
+  const { t } = useTranslation();
   // Aliases pour plus de robustesse
   const finalIcon = iconeStamp || stampKey || 'axe-default';
   const finalColor = hexSecondary || (couleurs && couleurs.length > 0 ? couleurs[0] : '#FFFFFF');
@@ -182,7 +193,7 @@ const SeloAxeStamp = ({
         // Bordures irrégulières style xylogravure / papier découpé
         borderRadius: '4px 12px 6px 14px / 10px 4px 12px 8px'
       }}
-      title={title || `Selo de Axé: ${finalIcon}`}
+      title={title || t('studioVaralUi.seloAxeStampTitle', { icon: finalIcon })}
     >
       {/* Texture de fond légère pour imiter le papier/grain d'encre */}
       <div 

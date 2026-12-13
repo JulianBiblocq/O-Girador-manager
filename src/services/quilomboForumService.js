@@ -9,6 +9,7 @@ import { db } from '../firebase';
 import { isUserModeratorOrAdmin } from '../utils/permissionUtils';
 import { sanitizeFirestoreObject } from '../utils/forumThreadSyncUtils';
 import { buildQuilomboChannelId, formatQuilomboTitle } from '../utils/quilomboUtils';
+import { resolveIntlLocale, translateStandalone } from '../utils/standaloneI18n';
 
 function escapeHtml(str) {
   return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -60,7 +61,7 @@ export async function publishRehearsalVideoToQuilombo({
   groupId, pupitreId = null, event = null, videoAttachment, profileData = null, user = null, memoThreadTitle = '📌 Mémos des répétitions'
 }) {
   const cleanGroupId = String(groupId || event?.groupId || profileData?.groupId || '').trim();
-  if (!cleanGroupId || !videoAttachment?.url) throw new Error("Impossible d'épingler la vidéo : association ou média manquant.");
+  if (!cleanGroupId || !videoAttachment?.url) throw new Error(translateStandalone('commsUi.errQuilomboMissingMedia'));
 
   const uid = user?.uid || profileData?.uid || profileData?.id || '';
   const authorName = `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || user?.email || 'Membre';
@@ -88,8 +89,10 @@ export async function publishRehearsalVideoToQuilombo({
 
   const nowIso = new Date().toISOString();
   const parsedDate = (event?.date || event?.dateDebut) ? new Date(event.date || event.dateDebut) : null;
-  const dateLabel = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
-  const eventTitle = String(event?.titre || event?.title || 'Répétition').trim();
+  const dateLabel = parsedDate && !Number.isNaN(parsedDate.getTime())
+    ? parsedDate.toLocaleDateString(resolveIntlLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' })
+    : '';
+  const eventTitle = String(event?.titre || event?.title || translateStandalone('commsUi.rehearsalFallback')).trim();
   const messageHtml = `<p>📅 <strong>${escapeHtml(eventTitle)}</strong>${dateLabel ? ` (${escapeHtml(dateLabel)})` : ''}</p>`;
 
   const cleanReply = sanitizeFirestoreObject({

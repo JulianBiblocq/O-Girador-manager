@@ -20,6 +20,7 @@ import { simulateDemoLogisticsLutherie } from './demoLogisticsLutherieSimulator.
 import { simulateDemoWardrobeDomain } from './demoWardrobeDomainSimulator.js';
 import { simulateDemoMemberLifecycle } from './demoMemberLifecycleSimulator.js';
 import { simulateDemoMestriaPedagogy } from './demoMestriaPedagogySimulator.js';
+import { simulateDemoCommsStudioVitrine } from './demoCommsStudioVitrineSimulator.js';
 
 export * from '@firebase/functions';
 
@@ -124,6 +125,9 @@ export function simulateDemoCallable(functionName, payload = {}) {
 
     case 'manageMestriaPedagogy':
       return simulateDemoMestriaPedagogy(payload);
+
+    case 'manageCommsStudioVitrine':
+      return simulateDemoCommsStudioVitrine(payload);
 
     case 'sendContractEmail':
     case 'syncNewsletterSubscribersToBrevo':

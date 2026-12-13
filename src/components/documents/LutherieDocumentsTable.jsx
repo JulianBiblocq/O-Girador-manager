@@ -26,38 +26,17 @@ export default function LutherieDocumentsTable({
   // Inclusion : categoryId === 'TutosFabrication' OU issu de instrument_models OU domaine === 'lutherie'
   // Exclusion : UNIQUEMENT les fiches explicitement marquées pour la couture (domaine === 'costumerie' ou theme === 'couture' ou type === 'patron_costume')
   const lutherieDocs = useMemo(() => {
+    const excludedCats = new Set(['Toadas', 'Culture', 'Administratif', 'ComptesRendus', 'PhotosPrestations', 'Costumerie', 'PatronsCostumes', 'TutosCostumes']);
+    const excludedTypes = new Set(['song', 'culture_fiche', 'reunion', 'reunion_pv', 'patron_costume']);
     return documents.filter((d) => {
-      // 1. Exclusion stricte couture uniquement
-      const isExplicitCostume = (
-        d.domaine === 'costumerie' ||
-        d.domain === 'costumerie' ||
-        d.theme === 'couture' ||
-        d.themeCulture === 'couture' ||
-        d.type === 'patron_costume' ||
-        d.typeDoc === 'patron_costume' ||
-        d.categoryId === 'Costumerie' ||
-        d.categoryId === 'PatronsCostumes' ||
-        d.categoryId === 'TutosCostumes'
-      );
-      if (isExplicitCostume) return false;
-
-      // Exclure les autres catégories explicites non-lutherie
-      if (['Toadas', 'Culture', 'Administratif', 'ComptesRendus', 'PhotosPrestations'].includes(d.categoryId)) {
-        return false;
-      }
-      if (d.type === 'song' || d.type === 'culture_fiche' || d.type === 'reunion' || d.type === 'reunion_pv') {
-        return false;
-      }
-
-      // 2. Critère d'inclusion
-      const isIncluded = (
+      if (d.domaine === 'costumerie' || d.domain === 'costumerie' || d.theme === 'couture' || d.themeCulture === 'couture') return false;
+      if (excludedCats.has(d.categoryId) || excludedTypes.has(d.type) || excludedTypes.has(d.typeDoc)) return false;
+      return (
         d.categoryId === 'TutosFabrication' ||
         d.categorie === 'Tutos Fabrication' ||
         d.categorie === 'TutosFabrication' ||
-        d.domaine === 'lutherie' ||
-        d.domain === 'lutherie' ||
-        d.domaine === 'artisanat' ||
-        d.domain === 'artisanat' ||
+        ['lutherie', 'artisanat'].includes(d.domaine) ||
+        ['lutherie', 'artisanat'].includes(d.domain) ||
         d.thematiqueFabrication === 'artisanat' ||
         d.isVirtualAtelier === true ||
         d.isWorkshopVirtual === true ||
@@ -65,8 +44,6 @@ export default function LutherieDocumentsTable({
         d.typeDoc === 'instrument_model' ||
         (typeof d.id === 'string' && d.id.startsWith('model_'))
       );
-
-      return isIncluded;
     });
   }, [documents]);
 
@@ -146,7 +123,7 @@ export default function LutherieDocumentsTable({
         <CordelCard variant="default" useExtremeBorder={false} className="p-4 flex flex-col gap-3">
           {lutherieDocs.length === 0 ? (
             <div className="text-center py-8 text-xs font-bold text-cordel-master-dark/60">
-              Aucune fiche ou tutoriel de lutherie enregistré pour le moment.
+              {t('studioVaralUi.lutherieEmptyTable')}
             </div>
           ) : (
             <div className="w-full overflow-x-auto">
@@ -225,7 +202,7 @@ export default function LutherieDocumentsTable({
                                 type="button"
                                 onClick={() => onDeleteDoc && onDeleteDoc(docItem)}
                                 className="px-2 py-0.5 text-[9px] font-black uppercase rounded bg-red-100 text-red-900 border border-red-900 shadow-2xs hover:bg-red-200 cursor-pointer"
-                                title="Supprimer la fiche"
+                                title={t('studioVaralUi.deleteSheetTitle')}
                               >
                                 🗑️
                               </button>

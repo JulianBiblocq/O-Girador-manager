@@ -1,11 +1,16 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { collection, query, where, onSnapshot, doc, updateDoc, getDocs, addDoc, deleteDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import useStudioFramaspaceProvision from '../../hooks/useStudioFramaspaceProvision';
 import { useTranslation } from '../LanguageContext';
 import StudioPhotoQrPrintModal from './StudioPhotoQrPrintModal';
 import StudioEventMediaAccordionRow from './StudioEventMediaAccordionRow';
 import useConfirm from '../../hooks/useConfirm';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
+import { resolveIntlLocale } from '../../utils/standaloneI18n';
+import { buildEventAlbumVaralDoc, mergeEventMediaRowStates } from '../../utils/studioEventAlbumVaralHelper';
 
 /**
  * Composant : StudioEventsMediaTable
@@ -19,8 +24,10 @@ import useConfirm from '../../hooks/useConfirm';
  * @param {boolean} canWrite Droit d'édition des métadonnées événements
  */
 export default function StudioEventsMediaTable({ groupId, canWrite = false, onSwitchToVaral }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const intlLocale = resolveIntlLocale(locale);
   const confirm = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast(4200);
 
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -51,22 +58,18 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
     });
   };
 
-  // 1. Écoute en temps réel des événements du groupe
+  // 1. Écoute en temps réel des événements du groupe (gardée par uid ou Mode Démo)
   useEffect(() => {
-    if (!groupId) {
+    const hasAuth = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuth) {
       setEvents([]);
       setLoading(false);
       return;
     }
 
-    const eventsRef = collection(db, 'events');
-    const q = query(eventsRef, where('groupId', '==', groupId));
-
+    const q = query(collection(db, 'events'), where('groupId', '==', groupId));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const list = [];
-      snapshot.forEach((d) => {
-        list.push({ id: d.id, ...d.data() });
-      });
+      const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
 
       // Tri par date décroissante (les plus récents d'abord)
       list.sort((a, b) => {
@@ -79,30 +82,7 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
       setLoading(false);
 
       // Initialiser / synchroniser les états de saisie locaux
-      setRowStates((prev) => {
-        const updated = { ...prev };
-        list.forEach((ev) => {
-          if (!updated[ev.id]) {
-            updated[ev.id] = {
-              lienDepotMedias: ev.lienDepotMedias || '',
-              albumPhotosUrl: ev.albumPhotosUrl || '',
-              savingDepot: false,
-              savingAlbum: false,
-              savedDepot: false,
-              savedAlbum: false
-            };
-          } else {
-            // Mettre à jour si pas en cours d'édition
-            if (!updated[ev.id].isEditingDepot) {
-              updated[ev.id].lienDepotMedias = ev.lienDepotMedias || '';
-            }
-            if (!updated[ev.id].isEditingAlbum) {
-              updated[ev.id].albumPhotosUrl = ev.albumPhotosUrl || '';
-            }
-          }
-        });
-        return updated;
-      });
+      setRowStates((prev) => mergeEventMediaRowStates(prev, list));
     }, (err) => {
       console.error("StudioEventsMediaTable - Erreur écoute events :", err);
       setLoading(false);
@@ -160,7 +140,7 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
       }, 2000);
     } catch (err) {
       console.error("Erreur sauvegarde lienDepotMedias :", err);
-      alert(t('studio.photos.erreurLorsDeLEnregistrement'));
+      showToast(t('studio.photos.erreurLorsDeLEnregistrement'), 'error');
     } finally {
       setRowStates((prev) => ({
         ...prev,
@@ -216,18 +196,7 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
             dateAjout: event.dateDebut || event.date || new Date().toISOString()
           });
         } else {
-          // Sinon créer un nouveau livret Cordel sur la corde PhotosPrestations
-          await addDoc(docsRef, {
-            groupId,
-            eventId,
-            titre: `[Album] ${event.titre || 'Événement'}`,
-            fileUrl: cleanUrl,
-            categorie: 'PhotosPrestations',
-            categoryId: 'PhotosPrestations',
-            type: 'dossier_externe',
-            dateAjout: event.dateDebut || event.date || new Date().toISOString(),
-            description: `Album photos officiel de l'événement "${event.titre || ''}" du ${new Date(event.dateDebut || event.date || Date.now()).toLocaleDateString('fr-FR')}.`
-          });
+          await addDoc(docsRef, buildEventAlbumVaralDoc({ groupId, event, fileUrl: cleanUrl, intlLocale, t }));
         }
       } else {
         // Si l'URL a été vidée ou si publierSurVaral est désactivé, supprimer le document associé s'il existait
@@ -256,7 +225,7 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
       }, 2000);
     } catch (err) {
       console.error("Erreur synchronisation albumPhotosUrl / documents :", err);
-      alert(t('studio.photos.erreurLorsDeLaSynchronisation'));
+      showToast(t('studio.photos.erreurLorsDeLaSynchronisation'), 'error');
     } finally {
       setRowStates((prev) => ({
         ...prev,
@@ -275,7 +244,7 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
     const currentState = rowStates[event.id];
     const depotUrl = (currentState?.lienDepotMedias || event.lienDepotMedias || '').trim();
     if (!depotUrl) {
-      alert(t('studio.photos.aucunLienDeDepotN'));
+      showToast(t('studio.photos.aucunLienDeDepotN'), 'info');
       return;
     }
 
@@ -319,23 +288,13 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
           );
           const existingSnap = await getDocs(qDoc);
           if (existingSnap.empty) {
-            await addDoc(docsRef, {
-              groupId,
-              eventId: ev.id,
-              titre: `[Album] ${ev.titre || 'Événement'}`,
-              fileUrl: targetUrl,
-              categorie: 'PhotosPrestations',
-              categoryId: 'PhotosPrestations',
-              type: 'dossier_externe',
-              dateAjout: ev.dateDebut || ev.date || new Date().toISOString(),
-              description: `Album photos officiel de l'événement "${ev.titre || ''}" du ${new Date(ev.dateDebut || ev.date || Date.now()).toLocaleDateString('fr-FR')}.`
-            });
+            await addDoc(docsRef, buildEventAlbumVaralDoc({ groupId, event: ev, fileUrl: targetUrl, intlLocale, t }));
           }
         }
       }
     } catch (err) {
       console.error(`Erreur mise à jour ${fieldName} pour l'événement ${ev.id} :`, err);
-      alert(`Erreur lors de la mise à jour : ${err.message}`);
+      showToast(t('studioVaralUi.updateErrorWithDetail', { error: err.message }), 'error');
     }
   }, [groupId, canWrite]);
 
@@ -343,11 +302,11 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
   const handleResetCloudMedia = useCallback(async (ev) => {
     if (!groupId || !canWrite || !ev?.id) return;
     const ok = await confirm({
-      title: "Délier les dossiers Cloud ?",
-      message: `Êtes-vous sûr de vouloir délier les dossiers Cloud et retirer "${ev.titre || 'cet événement'}" du Varal Photos ?`,
-      confirmLabel: "Délier et retirer",
-      cancelLabel: "Annuler",
-      variant: "danger"
+      title: t('studioVaralUi.unlinkCloudTitle'),
+      message: t('studioVaralUi.unlinkCloudMessage', { title: ev.titre || t('studioVaralUi.thisEventFallback') }),
+      confirmLabel: t('studioVaralUi.unlinkCloudConfirm'),
+      cancelLabel: t('common.cancel'),
+      variant: 'danger'
     });
     if (!ok) return;
 
@@ -387,7 +346,7 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
       }));
     } catch (err) {
       console.error("Erreur lors de la réinitialisation Cloud :", err);
-      alert("Erreur lors de la réinitialisation Cloud : " + err.message);
+      showToast(t('studioVaralUi.cloudResetError', { error: err.message }), 'error');
     }
   }, [groupId, canWrite]);
 
@@ -432,10 +391,8 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
   }, [events, searchQuery, filterType]);
 
   return (
-    <div 
-      data-tour="studio-events-media-table"
-      className="w-full flex flex-col gap-4 text-left select-none animate-fade-in"
-    >
+    <div data-tour="studio-events-media-table" className="w-full flex flex-col gap-4 text-left select-none animate-fade-in">
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
       {/* Barre de filtrage et recherche */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-cordel-card-bg text-encre-noire border-2 border-encre-noire rounded-[6px_10px_5px_8px] shadow-[2px_2px_0px_0px_#181716]">
         <div className="flex items-center gap-2 flex-1 max-w-md">
@@ -460,50 +417,25 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
 
         {/* Boutons de filtre rapide */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setFilterType('recolte_active')}
-            className={`px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-[3px_5px_4px_4px] border transition-all cursor-pointer ${
-              filterType === 'recolte_active'
-                ? 'bg-amber-300 text-encre-noire border-encre-noire shadow-none'
-                : 'bg-cordel-bg text-encre-noire/80 border-encre-noire/40 hover:border-encre-noire'
-            }`}
-          >
-            {t('studio.photos.prestationsRecoltesActives')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterType('varal')}
-            className={`px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-[3px_5px_4px_4px] border transition-all cursor-pointer ${
-              filterType === 'varal'
-                ? 'bg-amber-300 text-encre-noire border-encre-noire shadow-none'
-                : 'bg-cordel-bg text-encre-noire/80 border-encre-noire/40 hover:border-encre-noire'
-            }`}
-          >
-            {t('studio.photos.surLeVaral')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterType('future')}
-            className={`px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-[3px_5px_4px_4px] border transition-all cursor-pointer ${
-              filterType === 'future'
-                ? 'bg-amber-300 text-encre-noire border-encre-noire shadow-none'
-                : 'bg-cordel-bg text-encre-noire/80 border-encre-noire/40 hover:border-encre-noire'
-            }`}
-          >
-            {t('studio.photos.aVenir')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterType('all')}
-            className={`px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-[3px_5px_4px_4px] border transition-all cursor-pointer ${
-              filterType === 'all'
-                ? 'bg-amber-300 text-encre-noire border-encre-noire shadow-none'
-                : 'bg-cordel-bg text-encre-noire/80 border-encre-noire/40 hover:border-encre-noire'
-            }`}
-          >
-            {t('studio.photos.toutesLesDates')} ({events.length})
-          </button>
+          {[
+            { id: 'recolte_active', label: t('studio.photos.prestationsRecoltesActives') },
+            { id: 'varal', label: t('studio.photos.surLeVaral') },
+            { id: 'future', label: t('studio.photos.aVenir') },
+            { id: 'all', label: `${t('studio.photos.toutesLesDates')} (${events.length})` }
+          ].map((btn) => (
+            <button
+              key={btn.id}
+              type="button"
+              onClick={() => setFilterType(btn.id)}
+              className={`px-2.5 py-1 text-[9.5px] font-black uppercase tracking-wider rounded-[3px_5px_4px_4px] border transition-all cursor-pointer ${
+                filterType === btn.id
+                  ? 'bg-amber-300 text-encre-noire border-encre-noire shadow-none'
+                  : 'bg-cordel-bg text-encre-noire/80 border-encre-noire/40 hover:border-encre-noire'
+              }`}
+            >
+              {btn.label}
+            </button>
+          ))}
         </div>
       </div>
 

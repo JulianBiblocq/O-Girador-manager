@@ -31,7 +31,7 @@ export default function TreasuryFraisTab({
             onClick={() => setActiveSubTab('expenses')}
             className={`px-3.5 py-2 text-xs font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] cursor-pointer transition-all flex items-center gap-1.5 select-none ${
               activeSubTab === 'expenses'
-                ? 'bg-cordel-wood text-cordel-bg-light border-2 border-encre-noire shadow-[2px_2px_0px_0px_#181716]'
+                ? 'bg-cordel-wood text-cordel-bg-light border-2 border-encre-noire shadow-[2px_2px_0px_0px_var(--theme-border)]'
                 : 'bg-white/60 dark:bg-black/20 border border-dashed border-cordel-master-dark/35 text-encre-noire hover:bg-cordel-hover'
             }`}
           >
@@ -43,7 +43,7 @@ export default function TreasuryFraisTab({
             onClick={() => setActiveSubTab('km')}
             className={`px-3.5 py-2 text-xs font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] cursor-pointer transition-all flex items-center gap-1.5 select-none ${
               activeSubTab === 'km'
-                ? 'bg-cordel-wood text-cordel-bg-light border-2 border-encre-noire shadow-[2px_2px_0px_0px_#181716]'
+                ? 'bg-cordel-wood text-cordel-bg-light border-2 border-encre-noire shadow-[2px_2px_0px_0px_var(--theme-border)]'
                 : 'bg-white/60 dark:bg-black/20 border border-dashed border-cordel-master-dark/35 text-encre-noire hover:bg-cordel-hover'
             }`}
           >

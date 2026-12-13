@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import XiloAvatar from '../XiloAvatar';
+import { useTranslation } from '../LanguageContext';
 export { getMentionQueryAtCursor, filterUsersByMentionQuery, extractMentionedUserIds } from '../../utils/mentionUtils';
 
 
@@ -13,6 +14,7 @@ export function MentionDropdown({
   selectedIndex = 0,
   position = 'top' // 'top' ou 'bottom'
 }) {
+  const { t } = useTranslation();
   const dropdownRef = useRef(null);
 
   useEffect(() => {
@@ -36,14 +38,14 @@ export function MentionDropdown({
       }`}
     >
       <div className="p-1.5 bg-cordel-master-light/10 border-b border-dashed border-cordel-master-dark/20 text-[9px] font-black uppercase tracking-wider text-cordel-wood flex items-center justify-between">
-        <span>👥 Mentionner un membre</span>
-        <span className="opacity-60 text-[8px] font-normal">Entrée ou clic</span>
+        <span>{t('commsUi.mentionHeader')}</span>
+        <span className="opacity-60 text-[8px] font-normal">{t('commsUi.mentionHint')}</span>
       </div>
 
       <div className="max-h-48 overflow-y-auto divide-y divide-cordel-master-dark/10">
         {suggestions.map((user, idx) => {
           const isSelected = idx === selectedIndex;
-          const fullName = `${user.prenom || ''} ${user.nom || ''}`.trim() || user.email || 'Membre';
+          const fullName = `${user.prenom || ''} ${user.nom || ''}`.trim() || user.email || t('commsUi.roleMember');
           const subtitle = user.apelido ? `"${user.apelido}"` : user.role || '';
 
           return (

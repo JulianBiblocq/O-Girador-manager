@@ -45,9 +45,9 @@ export default function ToadaAudioWitnessField({
                 onClick={handleRemoveAudio}
                 disabled={isSubmitting}
                 className="text-[8.5px] uppercase font-black px-2 py-0.5 rounded bg-[var(--color-cordel-rouge,#8b2a1a)]/10 text-[var(--color-cordel-rouge,#8b2a1a)] border border-[var(--color-cordel-rouge,#8b2a1a)]/40 hover:bg-[var(--color-cordel-rouge,#8b2a1a)] hover:text-white transition-all cursor-pointer"
-                title="Retirer l'enregistrement audio de cette fiche"
+                title={t('studioVaralUi.removeAudioTitle')}
               >
-                🗑️ Retirer l&apos;audio
+                🗑️ {t('studioVaralUi.removeAudioBtn')}
               </button>
             )}
             <button
@@ -102,14 +102,14 @@ export default function ToadaAudioWitnessField({
               if (e.target.value) setWasAudioRemoved(false);
             }}
             disabled={isSubmitting}
-            placeholder="https://... (Lien direct vers fichier MP3 / WAV / OGG)"
+            placeholder={t('studioVaralUi.audioDirectUrlPlaceholder')}
             className="theme-input w-full text-xs font-semibold"
           />
         )}
 
         {wasAudioRemoved && !hasAudio && (
           <span className="text-[9px] font-bold text-[var(--color-cordel-rouge,#8b2a1a)]">
-            🗑️ Audio retiré — il sera effacé de la fiche lors de l&apos;enregistrement.
+            🗑️ {t('studioVaralUi.audioRemovedNotice')}
           </span>
         )}
       </div>
@@ -118,14 +118,14 @@ export default function ToadaAudioWitnessField({
       {setVideoUrl && (
         <div className="flex flex-col gap-1 p-3 bg-cordel-bg/60 border border-cordel-master-dark/15 rounded-md text-left">
           <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark flex items-center gap-1">
-            <span>🎬</span> Lien Vidéo YouTube (Optionnel — coexiste avec l&apos;audio)
+            <span>🎬</span> {t('studioVaralUi.youtubeOptionalCoexistsLabel')}
           </label>
           <input
             type="url"
             value={videoUrl}
             onChange={(e) => setVideoUrl(e.target.value)}
             disabled={isSubmitting}
-            placeholder="https://www.youtube.com/watch?v=... ou https://youtu.be/..."
+            placeholder="https://www.youtube.com/watch?v=... / https://youtu.be/..."
             className="theme-input w-full text-xs font-semibold"
           />
         </div>
@@ -142,7 +142,7 @@ export default function ToadaAudioWitnessField({
             className="w-4 h-4 accent-[var(--color-cordel-vert,#2d6a4f)] rounded cursor-pointer"
           />
           <span className="text-xs font-bold text-encre-noire">
-            ✅ Chant prêt et validé dans Cantador (afficher le bouton aux adhérents)
+            ✅ {t('studioVaralUi.cantadorValidatedLabel')}
           </span>
         </label>
       )}

@@ -104,7 +104,7 @@ export default function AssociationBankDetailsBox({
                   onClick={handleCopyIban}
                   className={`px-2.5 py-1 text-[9px] font-black uppercase tracking-wider rounded border transition-all cursor-pointer shrink-0 select-none ${
                     copiedIban
-                      ? 'bg-[var(--color-cordel-vert)] text-white border-[var(--color-cordel-vert)] shadow-sm'
+                      ? 'bg-[var(--finance-positive-badge-bg)] text-[var(--finance-positive-text)] border-[var(--finance-positive-border)] shadow-sm'
                       : 'bg-[var(--theme-primary)] text-white border-[var(--theme-border)] hover:brightness-110 shadow-[1px_1px_0px_0px_var(--theme-border)]'
                   }`}
                 >

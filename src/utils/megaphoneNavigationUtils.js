@@ -4,23 +4,36 @@
  */
 
 import { resolveTreasuryNavigationTarget } from './treasuryAccessUtils.js';
+import { translateStandalone } from './standaloneI18n.js';
 
 export const CUSTOM_EXTERNAL_LINK_VALUE = '__custom_external__';
+
+const MEGAPHONE_DESTINATION_SPECS = [
+  { value: '/profil', labelKey: 'commsUi.destProfile', poleId: 'mon-espace', tabId: 'profil' },
+  { value: '/agenda', labelKey: 'commsUi.destAgenda', poleId: 'mon-espace', tabId: 'agenda' },
+  { value: '/forum', labelKey: 'commsUi.destForum', poleId: 'mon-espace', tabId: 'forum' },
+  { value: '/varal', labelKey: 'commsUi.destVaral', poleId: 'mon-espace', tabId: 'varal' },
+  { value: '/trombinoscope', labelKey: 'commsUi.destTrombi', poleId: 'mon-espace', tabId: 'trombinoscope' },
+  { value: '/mon-parcours', labelKey: 'commsUi.destParcours', poleId: 'mon-espace', tabId: 'mon-parcours' },
+  { value: '/materiel', labelKey: 'commsUi.destMateriel', poleId: 'mon-espace', tabId: 'materiel' },
+  { value: '/vestiaire', labelKey: 'commsUi.destVestiaire', poleId: 'mon-espace', tabId: 'vestiaire' },
+  { value: '/treasury', labelKey: 'commsUi.destTreasury', poleId: 'tresorerie', tabId: 'dashboard-finance' }
+];
+
+/**
+ * Construit la liste bilingue des destinations internes du Mégaphone.
+ */
+export function getMegaphoneInternalDestinations(t = null) {
+  return MEGAPHONE_DESTINATION_SPECS.map((item) => ({
+    ...item,
+    label: typeof t === 'function' ? t(item.labelKey) : translateStandalone(item.labelKey)
+  }));
+}
 
 /**
  * Liste officielle des destinations internes proposées dans le formulaire Admin du Mégaphone.
  */
-export const MEGAPHONE_INTERNAL_DESTINATIONS = [
-  { value: '/profil', label: '👤 Mon Profil', poleId: 'mon-espace', tabId: 'profil' },
-  { value: '/agenda', label: '📅 Agenda', poleId: 'mon-espace', tabId: 'agenda' },
-  { value: '/forum', label: '🗣️ Porte-Voix / Forum', poleId: 'mon-espace', tabId: 'forum' },
-  { value: '/varal', label: '📜 Varal / Documents', poleId: 'mon-espace', tabId: 'varal' },
-  { value: '/trombinoscope', label: '👥 Trombinoscope', poleId: 'mon-espace', tabId: 'trombinoscope' },
-  { value: '/mon-parcours', label: '🎯 Défis', poleId: 'mon-espace', tabId: 'mon-parcours' },
-  { value: '/materiel', label: '🥁 Matériel / Instruments', poleId: 'mon-espace', tabId: 'materiel' },
-  { value: '/vestiaire', label: '👗 Vestiaire', poleId: 'mon-espace', tabId: 'vestiaire' },
-  { value: '/treasury', label: '💰 Trésorerie / Cotisations', poleId: 'tresorerie', tabId: 'dashboard-finance' }
-];
+export const MEGAPHONE_INTERNAL_DESTINATIONS = getMegaphoneInternalDestinations();
 
 /**
  * Préfixes de routes internes dans Organizador (ne doivent jamais être confondus avec une vitrine publique).

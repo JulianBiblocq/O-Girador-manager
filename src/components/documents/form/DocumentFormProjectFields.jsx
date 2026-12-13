@@ -1,15 +1,16 @@
 import React from 'react';
+import { useTranslation } from '../../LanguageContext';
 
 const PROJECT_TABS = [
-  { id: 'projet_presentation', label: '🌟 Présentation / Note illustrée' },
-  { id: 'file', label: '📄 Fichier (PDF ou Photo)' },
-  { id: 'dossier_externe', label: '📸 Album Photos / Dossier Cloud' }
+  { id: 'projet_presentation', labelKey: 'studioVaralUi.projectTabPresentation' },
+  { id: 'file', labelKey: 'studioVaralUi.projectTabFile' },
+  { id: 'dossier_externe', labelKey: 'studioVaralUi.projectTabAlbum' }
 ];
 
-const TITLE_PLACEHOLDERS = {
-  projet_presentation: 'Ex : Les 10 ans du groupe — Le Grand Projet',
-  file: 'Ex : Plan du site, Affiche officielle, Rétro-planning...',
-  dossier_externe: 'Ex : Photos repérage du site ou Archives 30 ans'
+const TITLE_PLACEHOLDER_KEYS = {
+  projet_presentation: 'studioVaralUi.projectPlaceholderPresentation',
+  file: 'studioVaralUi.projectPlaceholderFile',
+  dossier_externe: 'studioVaralUi.projectPlaceholderAlbum'
 };
 
 /**
@@ -27,6 +28,7 @@ export default function DocumentFormProjectFields({
   file = null, onFileChange, externalUrl = '', setExternalUrl,
   isEditMode = false, isSubmitting = false
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-4">
       {/* Sélecteur de format en 3 onglets Cordel */}
@@ -40,7 +42,7 @@ export default function DocumentFormProjectFields({
                 : 'bg-cordel-bg text-cordel-master-dark border-transparent hover:border-encre-noire/25'
             }`}
           >
-            {tab.label}
+            {t(tab.labelKey)}
           </button>
         ))}
       </div>
@@ -48,11 +50,11 @@ export default function DocumentFormProjectFields({
       {/* Champ Titre contextualisé selon l'onglet actif */}
       <div className="flex flex-col gap-1">
         <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-          Titre du livret sur la corde Projet
+          {t('studioVaralUi.projectBookletTitleLabel')}
         </label>
         <input
           type="text" value={title} onChange={(e) => setTitle(e.target.value)} required disabled={isSubmitting}
-          placeholder={TITLE_PLACEHOLDERS[projectMode] || TITLE_PLACEHOLDERS.projet_presentation}
+          placeholder={t(TITLE_PLACEHOLDER_KEYS[projectMode] || TITLE_PLACEHOLDER_KEYS.projet_presentation)}
           className="theme-input w-full disabled:opacity-50 font-bold text-xs"
         />
       </div>
@@ -62,11 +64,11 @@ export default function DocumentFormProjectFields({
         <div className="flex flex-col gap-3.5 p-3.5 bg-cordel-bg-light/70 border border-dashed border-encre-noire/25 rounded-[4px_8px_3px_6px]">
           <div className="flex flex-col gap-1">
             <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-              Texte de présentation globale (Objectifs, dates clés, liens cliquables)
+              {t('studioVaralUi.projectGlobalTextLabel')}
             </label>
             <textarea
               rows={7} value={projectText} onChange={(e) => setProjectText(e.target.value)} required disabled={isSubmitting}
-              placeholder="Rédigez la présentation générale du projet, les grandes échéances et ajoutez vos liens utiles (ex: https://... ou [Libellé](https://...))..."
+              placeholder={t('studioVaralUi.projectGlobalTextPlaceholder')}
               className="theme-input w-full disabled:opacity-50 text-xs leading-relaxed whitespace-pre-line"
             />
           </div>
@@ -75,7 +77,7 @@ export default function DocumentFormProjectFields({
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                Visuel d&apos;illustration en en-tête (Optionnel)
+                {t('studioVaralUi.projectHeaderVisualLabel')}
               </label>
               <div className="flex gap-1 text-[10px] font-bold">
                 <button
@@ -84,7 +86,7 @@ export default function DocumentFormProjectFields({
                     illustrationUploadType === 'file' ? 'bg-cordel-wood text-[#FEF9E7] border-encre-noire' : 'bg-cordel-bg text-cordel-master-dark border-encre-noire/20'
                   }`}
                 >
-                  📷 Image locale (compressée)
+                  📷 {t('studioVaralUi.projectLocalImageBtn')}
                 </button>
                 <button
                   type="button" onClick={() => setIllustrationUploadType('url')}
@@ -92,7 +94,7 @@ export default function DocumentFormProjectFields({
                     illustrationUploadType === 'url' ? 'bg-cordel-wood text-[#FEF9E7] border-encre-noire' : 'bg-cordel-bg text-cordel-master-dark border-encre-noire/20'
                   }`}
                 >
-                  🌐 URL externe
+                  🌐 {t('studioVaralUi.projectExternalUrlBtn')}
                 </button>
               </div>
             </div>
@@ -101,12 +103,12 @@ export default function DocumentFormProjectFields({
               <div className="flex flex-col gap-1.5">
                 {(illustrationFile || illustrationUrl) && (
                   <div className="text-xs font-bold text-cordel-wood bg-cordel-wood/10 px-2.5 py-1.5 rounded border border-cordel-wood/30 flex items-center justify-between gap-2">
-                    <span className="truncate">🖼️ {illustrationFile ? illustrationFile.name : 'Visuel actuel conservé'}</span>
+                    <span className="truncate">🖼️ {illustrationFile ? illustrationFile.name : t('studioVaralUi.projectCurrentVisualKept')}</span>
                     <button
                       type="button" onClick={() => { setIllustrationFile(null); setIllustrationUrl(''); }}
                       className="text-[10px] font-black uppercase text-[var(--color-cordel-rouge,#8b2a1a)] hover:underline cursor-pointer"
                     >
-                      Retirer
+                      {t('studioVaralUi.removeBtn')}
                     </button>
                   </div>
                 )}
@@ -119,7 +121,7 @@ export default function DocumentFormProjectFields({
             ) : (
               <input
                 type="url" value={illustrationUrl} onChange={(e) => setIllustrationUrl(e.target.value)} disabled={isSubmitting}
-                placeholder="https://... (Lien vers une affiche ou bannière)"
+                placeholder={t('studioVaralUi.projectBannerUrlPlaceholder')}
                 className="theme-input w-full disabled:opacity-50 text-xs font-semibold"
               />
             )}
@@ -133,7 +135,7 @@ export default function DocumentFormProjectFields({
               className="w-4 h-4 text-[var(--color-cordel-ocre,#c05621)] rounded cursor-pointer"
             />
             <label htmlFor="pinProjectPresentationFirst" className="text-xs font-extrabold text-cordel-master-dark cursor-pointer select-none">
-              📌 Épingler en tête de la corde (avant les commissions)
+              📌 {t('studioVaralUi.projectPinFirstLabel')}
             </label>
           </div>
         </div>
@@ -145,7 +147,7 @@ export default function DocumentFormProjectFields({
           {projectMode === 'file' ? (
             <div className="flex flex-col gap-1">
               <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                Fichier PDF ou Photo (Compression automatique si image)
+                {t('studioVaralUi.projectPdfOrPhotoLabel')}
               </label>
               {file && (
                 <div className="text-xs font-bold text-cordel-wood bg-cordel-wood/10 px-2.5 py-1.5 rounded border border-cordel-wood/30 flex items-center justify-between">
@@ -160,11 +162,11 @@ export default function DocumentFormProjectFields({
           ) : (
             <div className="flex flex-col gap-1">
               <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                URL externe de l&apos;album ou du dossier Cloud (Framaspace / Nextcloud / Drive)
+                {t('studioVaralUi.projectCloudAlbumUrlLabel')}
               </label>
               <input
                 type="url" value={externalUrl} onChange={(e) => setExternalUrl(e.target.value)} required disabled={isSubmitting}
-                placeholder="https://framaspace.org/s/... ou https://drive.google.com/drive/folders/..."
+                placeholder="https://framaspace.org/s/... / https://drive.google.com/drive/folders/..."
                 className="theme-input w-full disabled:opacity-50 text-xs font-semibold"
               />
             </div>
@@ -172,11 +174,11 @@ export default function DocumentFormProjectFields({
 
           <div className="flex flex-col gap-1">
             <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-              Notes courtes / légende (Optionnel)
+              {t('studioVaralUi.projectShortNotesLabel')}
             </label>
             <textarea
               rows={3} value={projectNotes} onChange={(e) => setProjectNotes(e.target.value)} disabled={isSubmitting}
-              placeholder="Précisions ou contexte rapide sur ce document ou dossier partagé..."
+              placeholder={t('studioVaralUi.projectShortNotesPlaceholder')}
               className="theme-input w-full disabled:opacity-50 text-xs"
             />
           </div>

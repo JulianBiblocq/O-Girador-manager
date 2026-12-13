@@ -5,39 +5,9 @@ import SeloAxeStamp from './SeloAxeStamp';
 import RepertoirePasserelleButton from './repertoire/RepertoirePasserelleButton';
 import { useTranslation } from './LanguageContext';
 import { recordVaralDocumentView } from '../utils/varalViewTracker';
-
-const renderHTMLorText = (content, extraClass = "") => {
-  if (!content) return null;
-  // Support des objets bilingues ou imbriqués { fr, pt } ou { text, description }
-  if (typeof content === 'object') {
-    if (content.fr || content.pt) {
-      return (
-        <div className={`flex flex-col gap-1 ${extraClass}`}>
-          {content.fr && <div>{content.fr}</div>}
-          {content.pt && <div className="italic text-stone-600 dark:text-stone-400">{content.pt}</div>}
-        </div>
-      );
-    }
-    content = content.text || content.texte || content.description || content.contenu || '';
-  }
-  const isHtml = typeof content === 'string' && /<[a-z][\s\S]*>/i.test(content);
-  if (isHtml) {
-    return <div className={`[&_p]:mb-2 [&_b]:font-black [&_strong]:font-black ${extraClass}`} dangerouslySetInnerHTML={{ __html: content }} />;
-  }
-  const safeContent = typeof content === 'string' || typeof content === 'number' ? content : String(content);
-  return <div className={`whitespace-pre-wrap ${extraClass}`}>{safeContent}</div>;
-};
-
-// Extraction sécurisée de couleur depuis une chaîne ou un tableau
-const extractThemeColor = (val, idx, defaultColor = null) => {
-  if (typeof val === 'string' && val.trim()) {
-    return idx === 0 ? val.trim() : defaultColor;
-  }
-  if (Array.isArray(val) && val[idx]) {
-    return val[idx];
-  }
-  return defaultColor;
-};
+import { getThemeBadgeLabel } from './pedagogy/cultureFichesTableUtils';
+import { isNationsMestresCategory } from './documents/varal/varalCultureThemes';
+import { renderCultureHtmlOrText as renderHTMLorText, extractCultureThemeColor as extractThemeColor } from './documents/varal/cultureCardHelpers';
 
 function CultureCard({
   culture,
@@ -72,7 +42,7 @@ function CultureCard({
 
   // Résolution tolérante de la gestuelle
   const gestureData = culture.danseData || (culture.postureDanse ? {
-    nomDuGeste: 'Posture & Danse',
+    nomDuGeste: t('pedagogy.cards.gestuelle'),
     descriptionGeste: culture.postureDanse
   } : null);
 
@@ -99,7 +69,7 @@ function CultureCard({
                   {culture.themeCulture && (
                     <SeloAxeStamp 
                       size="md" 
-                      iconeStamp={culture.iconeStamp || culture.stampKey || 'axe-default'} 
+                      iconeStamp={culture.iconeStamp || culture.stampKey || (isNationsMestresCategory(culture.categorieFiche, culture.themeCulture) ? 'axe-nations-mestres' : 'axe-default')} 
                       hexSecondary={secondaryColor}
                       className="print:scale-75"
                     />
@@ -109,7 +79,7 @@ function CultureCard({
                       className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded shadow-[1px_1px_0px_0px_#181716]"
                       style={{ backgroundColor: secondaryColor, color: '#1a1816' }}
                     >
-                      {culture.categorieFiche}
+                      {getThemeBadgeLabel(culture.categorieFiche, t)}
                     </span>
                   )}
                   {culture.epoque && (
@@ -170,7 +140,7 @@ function CultureCard({
                     <div className="border-4 border-double border-encre-noire/80 p-1 bg-white shadow-sm inline-block max-w-full">
                       <img 
                         src={mainImageUrl} 
-                        alt={culture.legendeImage || culture.titre || culture.name || 'Illustration culturelle'} 
+                        alt={culture.legendeImage || culture.titre || culture.name || t('studioVaralUi.cultureIllustrationAlt')} 
                         loading="lazy"
                         decoding="async"
                         className="max-h-[300px] w-auto max-w-full object-contain"
@@ -254,7 +224,7 @@ function CultureCard({
 
                     {gestureData.mediaGesteUrl && (
                       <div className="mt-2 flex flex-col items-center gap-2">
-                         <img src={gestureData.mediaGesteUrl} alt={gestureData.nomDuGeste || 'Geste'} className="max-h-[250px] object-contain border border-encre-noire/20 shadow-sm" />
+                         <img src={gestureData.mediaGesteUrl} alt={gestureData.nomDuGeste || t('pedagogy.cards.gestuelle')} className="max-h-[250px] object-contain border border-encre-noire/20 shadow-sm" />
                       </div>
                     )}
                   </div>

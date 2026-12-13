@@ -250,7 +250,7 @@ export default function AssociationSettings({
                 <CordelButton
                   variant="ocre"
                   useExtremeBorder={true}
-                  onClick={handleSave}
+                  onClick={() => handleSave(activeSettingsTab === 'public-theme' ? 'vitrine' : null)}
                   disabled={saving}
                   className="w-full py-3 font-bold uppercase tracking-widest text-xs"
                 >

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../LanguageContext';
-import { collection, query, where, getDocs, doc, setDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../firebase';
+import { saveStudioSettings } from '../../services/commsStudioVitrineService';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { XiloMegaphone } from '../XiloIcons';
@@ -17,7 +18,7 @@ import { extractYouTubeVideoId } from '../common/LiteYouTubeEmbed';
  * (Configuration de l'expéditeur & des e-mails SaaS, Export CSV des abonnés newsletter, Synchronisation Brevo & Vidéo à la une).
  */
 export default function TabCommunication({ formData, handleChange, groupId, saving, t: propT }) {
-  const { t: hookT } = useTranslation();
+  const { t: hookT, locale } = useTranslation();
   const t = typeof propT === 'function' ? propT : hookT;
   // État local pour le comptage, l'exportation et la synchronisation des abonnés newsletter
   const [subscriberCount, setSubscriberCount] = useState(null);
@@ -43,14 +44,12 @@ export default function TabCommunication({ formData, handleChange, groupId, savi
     setSavingVideo(true);
     setSavingVideoMsg('');
     try {
-      const assocRef = doc(db, 'associations', groupId);
-      await setDoc(assocRef, {
-        videoALaUne: {
-          url: (formData?.videoALaUne?.url || '').trim(),
-          titre: (formData?.videoALaUne?.titre || '').trim(),
-          active: Boolean(formData?.videoALaUne?.active)
-        }
-      }, { merge: true });
+      const videoALaUne = {
+        url: (formData?.videoALaUne?.url || '').trim(),
+        titre: (formData?.videoALaUne?.titre || '').trim(),
+        active: Boolean(formData?.videoALaUne?.active)
+      };
+      await saveStudioSettings({ groupId, assocPatch: { videoALaUne } });
       setSavingVideoMsg(t('studio.communication.videoEnregistreeEtSynchroniseeAvec'));
       setTimeout(() => setSavingVideoMsg(''), 4000);
     } catch (err) {
@@ -155,10 +154,10 @@ export default function TabCommunication({ formData, handleChange, groupId, savi
       // Tri décroissant par date d'inscription
       subscribers.sort((a, b) => new Date(b.dateInscription || 0) - new Date(a.dateInscription || 0));
 
-      const headers = ["E-mail", "Date d'inscription", "Source"];
+      const headers = [t('studioVaralUi.csvColEmail'), t('studioVaralUi.csvColSignupDate'), t('studioVaralUi.csvColSource')];
       const rows = subscribers.map(sub => [
         `"${(sub.email || '').replace(/"/g, '""')}"`,
-        `"${sub.dateInscription ? new Date(sub.dateInscription).toLocaleString('fr-FR') : (sub.createdAt?.toDate ? sub.createdAt.toDate().toLocaleString('fr-FR') : '')}"`,
+        `"${sub.dateInscription ? new Date(sub.dateInscription).toLocaleString(locale?.startsWith('pt') ? 'pt-BR' : 'fr-FR') : (sub.createdAt?.toDate ? sub.createdAt.toDate().toLocaleString(locale?.startsWith('pt') ? 'pt-BR' : 'fr-FR') : '')}"`,
         `"${(sub.source || 'vitrine').replace(/"/g, '""')}"`
       ].join(';'));
 
@@ -175,7 +174,7 @@ export default function TabCommunication({ formData, handleChange, groupId, savi
       link.click();
       document.body.removeChild(link);
 
-      setNewsletterStatusMsg(`✓ ${subscribers.length} abonné(s) exporté(s) avec succès !`);
+      setNewsletterStatusMsg(t('studio.newsletter.abonnesExportes', { count: subscribers.length }));
     } catch (err) {
       console.error("Erreur lors de l'exportation CSV des abonnés newsletter :", err);
       setNewsletterStatusMsg(t('studio.communication.erreurLorsDeLaGeneration'));
