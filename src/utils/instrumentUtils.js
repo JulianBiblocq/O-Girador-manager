@@ -20,12 +20,17 @@ export const getInstrumentIconPath = (instName) => {
     return '/icones/danse.svg';
   }
 
-  // 2. Pupitre Alfaias et sous-voix (Marcante, Meião, Repique)
+  // 2. Grosses caisses & basses multi-univers (Alfaias, Surdos, Zabumbas et sous-voix)
   if (
     name.includes('alfaia') ||
+    name.includes('surdo') ||
+    name.includes('zabumba') ||
     name.includes('marcante') ||
     name.includes('meião') ||
     name.includes('meiao') ||
+    name.includes('fundo') ||
+    name.includes('dobra') ||
+    name.includes('resposta') ||
     name.includes('repique')
   ) {
     return '/icones/alfaia.svg';
@@ -37,20 +42,33 @@ export const getInstrumentIconPath = (instName) => {
     name.includes('agbe') ||
     name.includes('sementes') ||
     name.includes('shekere') ||
-    name.includes('xequere')
+    name.includes('xequere') ||
+    name.includes('xequerê')
   ) {
     return '/icones/agbe.svg';
   }
 
-  // 4. Gonguê / Cloche
-  if (name.includes('gonguê') || name.includes('gongue') || name.includes('cloche')) {
+  // 4. Gonguê / Cloche / Agogô / Berimbau
+  if (
+    name.includes('gonguê') ||
+    name.includes('gongue') ||
+    name.includes('agogô') ||
+    name.includes('agogo') ||
+    name.includes('berimbau') ||
+    name.includes('cloche')
+  ) {
     return '/icones/gongue.svg';
   }
 
-  // 5. Caixas / Tarol
+  // 5. Caixas / Tarol / Repinique / Tamborim / Pandeiro / Cuíca
   if (
     name.includes('caixa') ||
     name.includes('tarol') ||
+    name.includes('repinique') ||
+    name.includes('tamborim') ||
+    name.includes('pandeiro') ||
+    name.includes('cuíca') ||
+    name.includes('cuica') ||
     name.includes('caisse') ||
     name.includes('snare')
   ) {
@@ -68,13 +86,25 @@ export const getInstrumentIconPath = (instName) => {
     return '/icones/micro.svg';
   }
 
-  // 7. Timbal
-  if (name.includes('timbal') || name.includes('timbau')) {
+  // 7. Timbal / Atabaque / Conga
+  if (
+    name.includes('timbal') ||
+    name.includes('timbau') ||
+    name.includes('atabaque') ||
+    name.includes('conga')
+  ) {
     return '/icones/timbal.svg';
   }
 
-  // 8. Mineiro / Ganza / Shaker
-  if (name.includes('mineiro') || name.includes('ganza') || name.includes('shaker')) {
+  // 8. Mineiro / Ganzá / Chocalho / Rocar / Shaker
+  if (
+    name.includes('mineiro') ||
+    name.includes('ganza') ||
+    name.includes('ganzá') ||
+    name.includes('chocalho') ||
+    name.includes('rocar') ||
+    name.includes('shaker')
+  ) {
     return '/icones/mineiro.svg';
   }
 

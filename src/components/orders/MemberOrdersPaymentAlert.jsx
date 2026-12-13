@@ -1,28 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot, doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import { useTranslation } from '../LanguageContext';
 import CordelCard from '../CordelCard';
 import AssociationBankDetailsBox from '../treasury/AssociationBankDetailsBox';
-import TreasuryFeedbackBanner from '../treasury/TreasuryFeedbackBanner';
-import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
 import { notifyMembersByTag } from '../../utils/inAppNotificationService';
-import { formatCurrencyAmount } from '../../utils/treasuryMathUtils';
 
 // Bloc d'alerte et suivi des paiements de commandes de matériel adhérent
-export default function MemberOrdersPaymentAlert({ groupId, currentUser, profileData, currency = 'EUR' }) {
+export default function MemberOrdersPaymentAlert({ groupId, currentUser, profileData, currency = null }) {
   const { t, locale } = useTranslation();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedRequestId, setExpandedRequestId] = useState(null);
   const [declaringPaymentId, setDeclaringPaymentId] = useState(null);
-  const { feedback, showFeedback, clearFeedback } = useFeedbackBanner(5000);
-
-  const fmtMoney = (val) => formatCurrencyAmount(val, { currency, locale });
+  const { toast, showToast, clearToast } = useAgendaToast(5000);
+  const { formatAmount: fmtMoney } = useAssociationCurrency(groupId, currency);
   const userId = currentUser?.uid || profileData?.uid || profileData?.id;
+  const canListen = Boolean(currentUser?.uid || auth?.currentUser?.uid) || isDemoMode();
 
   useEffect(() => {
-    if (!groupId || !userId) {
+    if (!groupId || !userId || !canListen) {
       setRequests([]);
       setLoading(false);
       return undefined;
@@ -36,7 +37,7 @@ export default function MemberOrdersPaymentAlert({ groupId, currentUser, profile
       setLoading(false);
     });
     return () => unsubscribe();
-  }, [groupId, userId]);
+  }, [groupId, userId, canListen]);
 
   if (loading) return null;
 
@@ -54,7 +55,7 @@ export default function MemberOrdersPaymentAlert({ groupId, currentUser, profile
 
   const handleDeclarePayment = async (req) => {
     setDeclaringPaymentId(req.id);
-    clearFeedback();
+    clearToast();
     try {
       await updateDoc(doc(db, 'campaignRequests', req.id), {
         virementDeclare: true,
@@ -70,7 +71,7 @@ export default function MemberOrdersPaymentAlert({ groupId, currentUser, profile
       }).catch((err) => console.warn('MemberOrdersPaymentAlert - Notif ignorée :', err));
     } catch (err) {
       console.error('MemberOrdersPaymentAlert - Erreur virement :', err);
-      showFeedback('error', t('logistics.errorDeclareTransfer'));
+      showToast(t('logistics.errorDeclareTransfer'), 'error');
     } finally {
       setDeclaringPaymentId(null);
     }
@@ -78,7 +79,7 @@ export default function MemberOrdersPaymentAlert({ groupId, currentUser, profile
 
   return (
     <div className="flex flex-col gap-3 text-left w-full animate-fadeIn">
-      <TreasuryFeedbackBanner feedback={feedback} onDismiss={clearFeedback} />
+      <AgendaToastBanner toast={toast} onClose={clearToast} />
 
       {pendingPaymentRequests.map((req) => {
         const montant = parseFloat(req.montantFacture) || 0;

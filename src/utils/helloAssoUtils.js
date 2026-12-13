@@ -107,3 +107,23 @@ export async function fetchScopedPendingPayment(dbInstance, { groupId, email }) 
   }
   return null;
 }
+
+/**
+ * Vérifie si le document `pending_payments/${email}` exigé par les règles Firestore
+ * (`canSelfAssignUserGroup`) existe et correspond exactement au `groupId` cible.
+ *
+ * @param {Object} dbInstance Instance Firestore client
+ * @param {Object} params Identifiants association et e-mail
+ * @returns {Promise<boolean>} true si l'auto-activation via `pending_payments/{email}` est autorisée
+ */
+export async function hasVerifiedDirectEmailPendingPayment(dbInstance, { groupId, email }) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanTarget = String(groupId || '').trim().toLowerCase();
+  if (!dbInstance || !cleanEmail || !cleanTarget) return false;
+
+  const directSnap = await getDoc(doc(dbInstance, 'pending_payments', cleanEmail));
+  if (!directSnap.exists()) return false;
+  const data = directSnap.data() || {};
+  const docGroup = String(data.groupId || '').trim().toLowerCase();
+  return !data.reconciled && docGroup === cleanTarget;
+}

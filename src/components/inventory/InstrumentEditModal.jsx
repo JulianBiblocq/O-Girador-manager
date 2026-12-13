@@ -3,8 +3,15 @@ import React from 'react';
 import CordelButton from '../CordelButton';
 import { XiloClose } from '../XiloIcons';
 import XiloAvatar from '../XiloAvatar';
-import { ETAT_OPTIONS, getAvailableInstrumentTypes } from './inventoryConstants';
+import {
+  ETAT_OPTIONS,
+  getAvailableInstrumentTypes,
+  getDefaultInstrumentType,
+  getInstrumentTypeLabel,
+  getEtatLabel
+} from './inventoryConstants';
 import InstrumentAttributionSection from './InstrumentAttributionSection';
+import InstrumentHistoryAndPartsSection from './InstrumentHistoryAndPartsSection';
 import { useTranslation } from '../LanguageContext';
 import useModalEscape from '../../hooks/useModalEscape';
 
@@ -34,6 +41,7 @@ import useModalEscape from '../../hooks/useModalEscape';
  * @param {Function} props.t Fonction de traduction
  */
 export default function InstrumentEditModal({
+  groupId,
   isOpen = false,
   onClose,
   editingId = null,
@@ -54,8 +62,9 @@ export default function InstrumentEditModal({
   universeId,
   t: propT
 }) {
-  const { t: hookT } = useTranslation();
+  const { t: hookT, locale } = useTranslation();
   const t = propT || hookT;
+  const dateLocale = locale === 'pt' ? 'pt-BR' : 'fr-FR';
 
   // Fermeture accessible avec touche Échap
   useModalEscape(isOpen, onClose, saving);
@@ -98,9 +107,7 @@ export default function InstrumentEditModal({
         <div className="shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/30 flex items-start justify-between gap-3 bg-cordel-bg-light">
           <div className="flex-1 min-w-0 pr-2">
             <h3 className="text-sm font-bold text-cordel-wood uppercase tracking-wider break-words">
-              {editingId 
-                ? (t && t('inventory.editTitle')) || "Modifier l'instrument" 
-                : (t && t('inventory.addTitle')) || "Ajouter un nouvel instrument"}
+              {editingId ? t('inventory.editTitle') : t('inventory.addTitle')}
             </h3>
           </div>
 
@@ -111,7 +118,7 @@ export default function InstrumentEditModal({
             disabled={saving}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-cordel-wood hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer shrink-0 select-none touch-manipulation disabled:opacity-50"
             title={t('logistics.closeFormTitle')}
-            aria-label={t('common.close', 'Fermer')}
+            aria-label={t('common.close')}
           >
             <XiloClose size={18} />
           </button>
@@ -124,7 +131,7 @@ export default function InstrumentEditModal({
             {/* Nom / Numéro d'inventaire */}
             <div className="flex flex-col gap-1">
               <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                {(t && t('inventory.instNameLabel')) || "Nom / Numéro d'inventaire"}
+                {t('inventory.instNameLabel')}
               </label>
               <input
                 type="text"
@@ -132,7 +139,9 @@ export default function InstrumentEditModal({
                 value={formData.nom || ''}
                 onChange={onInputChange}
                 required
-                placeholder={(t && t('inventory.instNamePlaceholder')) || "ex: Alfaia #01, Caixa 12\"..."}
+                placeholder={t('logisticsUi.instNamePlaceholder', {
+                  example: getDefaultInstrumentType(availableTypes) || t('logisticsUi.instrumentAlt')
+                })}
                 disabled={saving}
                 className="theme-input text-xs font-bold py-1.5"
               />
@@ -144,17 +153,17 @@ export default function InstrumentEditModal({
                 {/* Type de pupitre */}
                 <div className="flex flex-col gap-1">
                   <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    {(t && t('inventory.instTypeLabel')) || "Famille / Pupitre"}
+                    {t('inventory.instTypeLabel')}
                   </label>
                   <select
                     name="type"
-                    value={formData.type || availableTypes[0] || 'Alfaia'}
+                    value={formData.type || getDefaultInstrumentType(availableTypes) || ''}
                     onChange={onInputChange}
                     disabled={saving}
                     className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light"
                   >
                     {availableTypes.map((tOpt) => (
-                      <option key={tOpt} value={tOpt}>{tOpt}</option>
+                      <option key={tOpt} value={tOpt}>{getInstrumentTypeLabel(tOpt, t)}</option>
                     ))}
                   </select>
                 </div>
@@ -193,7 +202,7 @@ export default function InstrumentEditModal({
                     className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light"
                   >
                     {ETAT_OPTIONS.map((e) => (
-                      <option key={e} value={e}>{e}</option>
+                      <option key={e} value={e}>{getEtatLabel(e, t)}</option>
                     ))}
                   </select>
                 </div>
@@ -236,7 +245,7 @@ export default function InstrumentEditModal({
                               ? 'bg-cordel-master-light/20 border-cordel-master-dark/30 text-cordel-wood shadow-xs'
                               : 'bg-white dark:bg-stone-800 border-encre-noire/15 text-encre-noire/70 hover:bg-stone-50'
                           }`}
-                          title={supplyInfo ? `Stock disponible : ${stockCount}` : ''}
+                          title={supplyInfo ? t('logisticsUi.stockAvailableTitle', { count: stockCount }) : ''}
                         >
                           <input
                             type="checkbox"
@@ -345,6 +354,7 @@ export default function InstrumentEditModal({
 
             {/* Régime d'attribution et Gestion du Dépôt de garantie / Caution */}
             <InstrumentAttributionSection
+              groupId={groupId}
               formData={formData}
               setFormData={setFormData}
               saving={saving}
@@ -385,82 +395,16 @@ export default function InstrumentEditModal({
               </div>
             </div>
 
-            {/* Nomenclature (Pièces détachées assignées) */}
-            <div className="flex flex-col gap-1 border-t border-dashed border-cordel-master-dark/15 pt-2">
-              <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                {t('logistics.nomenclatureAssignedParts')}
-              </label>
-              <div className="max-h-32 overflow-y-auto border border-dashed border-encre-noire/25 rounded p-2 flex flex-col gap-1.5 bg-[#fdfaf2] dark:bg-[#201d1a]">
-                {(() => {
-                  const availableParts = (inventoryParts || []).filter(
-                    (p) => p.status === 'En stock' || (formData.nomenclature || []).includes(p.id)
-                  );
-                  if (availableParts.length === 0) {
-                    return <span className="text-[10px] opacity-60 font-semibold">{t('logistics.noPartAvailableInStock')}</span>;
-                  }
-                  return availableParts.map((part) => {
-                    const isSelected = (formData.nomenclature || []).includes(part.id);
-                    return (
-                      <label
-                        key={part.id}
-                        className={`flex items-center justify-between gap-2 p-1.5 rounded text-[10px] font-bold cursor-pointer transition-colors border ${
-                          isSelected
-                            ? 'bg-cordel-wood/10 border-cordel-wood text-cordel-wood'
-                            : 'bg-transparent border-transparent hover:bg-black/5 text-encre-noire'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={(e) => {
-                              const nom = formData.nomenclature || [];
-                              const newNom = e.target.checked
-                                ? [...nom, part.id]
-                                : nom.filter((id) => id !== part.id);
-                              if (setFormData) {
-                                setFormData((prev) => ({ ...prev, nomenclature: newNom }));
-                              }
-                            }}
-                            disabled={saving}
-                            className="w-3.5 h-3.5 text-cordel-wood rounded cursor-pointer"
-                          />
-                          <span>{part.nom}</span>
-                        </div>
-                        <span className="px-1.5 py-0.5 bg-white/50 dark:bg-stone-800/50 border border-encre-noire/20 rounded text-[8px] uppercase tracking-wider opacity-80">
-                          {part.typePiece}
-                        </span>
-                      </label>
-                    );
-                  });
-                })()}
-              </div>
-            </div>
-
-            {/* Historique des mouvements et prêts de l'instrument */}
-            {formData.historiqueMouvements && formData.historiqueMouvements.length > 0 && (
-              <div className="flex flex-col gap-1 border-t border-dashed border-cordel-master-dark/15 pt-2">
-                <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                  {t('logistics.movementHistoryPrefix', { count: formData.historiqueMouvements.length })}
-                </label>
-                <div className="max-h-28 overflow-y-auto border border-dashed border-encre-noire/25 rounded p-2 flex flex-col gap-1.5 bg-[#fdfaf2] dark:bg-[#201d1a]">
-                  {formData.historiqueMouvements.slice().reverse().map((mvt, mIdx) => {
-                    const fromUser = usersList.find(u => u.id === mvt.fromUserId);
-                    const toUser = usersList.find(u => u.id === mvt.toUserId);
-                    const dateStr = mvt.date ? new Date(mvt.date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
-                    return (
-                      <div key={mIdx} className="text-[9px] flex items-center justify-between gap-1 p-1 bg-white/70 dark:bg-stone-800 rounded border border-encre-noire/10">
-                        <span className="font-bold text-cordel-wood">{mvt.action || 'Mouvement'}</span>
-                        <span className="text-stone-600 truncate max-w-[200px]">
-                          {toUser ? `${toUser.prenom} ${toUser.nom}` : fromUser ? `De ${fromUser.prenom} ${fromUser.nom}` : ''}
-                        </span>
-                        <span className="text-[8px] text-stone-400 font-mono shrink-0">{dateStr}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            {/* Nomenclature et historique des mouvements */}
+            <InstrumentHistoryAndPartsSection
+              formData={formData}
+              setFormData={setFormData}
+              inventoryParts={inventoryParts}
+              usersList={usersList}
+              saving={saving}
+              dateLocale={dateLocale}
+              t={t}
+            />
 
           </div>
 
@@ -494,7 +438,7 @@ export default function InstrumentEditModal({
                 disabled={saving || !formData.nom?.trim()}
                 className="text-xs px-4 py-1.5 font-bold shrink-0"
               >
-                {saving ? "..." : (t('common.save') || "Enregistrer")}
+                {saving ? '...' : t('common.save')}
               </CordelButton>
             </div>
           </div>

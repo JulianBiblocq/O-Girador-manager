@@ -1,30 +1,70 @@
 import React, { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, doc, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import { useTranslation } from '../LanguageContext';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import useConfirm from '../../hooks/useConfirm';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
+import CostumeEditorModal from './CostumeEditorModal';
+import CostumeModelCard from './CostumeModelCard';
+import { canAccessLot6Costumerie } from '../../utils/wardrobePoleAccessUtils';
+import { getDefaultCostumeTargetCategory } from '../../utils/wardrobeDisplayUtils';
+import {
+  createCostumeModel,
+  updateCostumeModel,
+  deleteCostumeModel
+} from '../../services/wardrobeDomainService';
 
 /**
  * CostumesAdminManager Component
  * Admin tool for creating Costumes and adding/configuring Pièces (Obligatoire/Optionnelle)
  * and linking them to Atelier Couture tutorial notes or workshops.
  */
-export default function CostumesAdminManager({ groupId }) {
+export default function CostumesAdminManager({
+  user = null,
+  groupId,
+  role,
+  isSystemAdmin,
+  hasAccessCostumerie,
+  profileData = null,
+  permissionsMatrice = null,
+  effectiveUserTags = [],
+  tagsDisponibles = [],
+  breakGlassActive = false,
+  associationConfig = null,
+  onBack = null
+}) {
   const { t } = useTranslation();
   const { confirm } = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [costumes, setCostumes] = useState([]);
   const [workshops, setWorkshops] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  
-  // Costume Form State
+
+  const canListen = Boolean(user?.uid || auth?.currentUser?.uid) || isDemoMode();
+  const isAuthorized = canAccessLot6Costumerie({
+    profileData: profileData || { groupId, role, isSystemAdmin, hasAccessCostumerie },
+    permissionsMatrice,
+    effectiveUserTags,
+    tagsDisponibles,
+    breakGlassActive,
+    targetGroupId: groupId,
+    tabId: 'wardrobe-models',
+    hasAccessCostumerie
+  });
+
+  const defaultTargetCategory = getDefaultCostumeTargetCategory(associationConfig);
+
+  // État du formulaire de modèle de costume
   const [showCostumeModal, setShowCostumeModal] = useState(false);
   const [editingCostume, setEditingCostume] = useState(null);
   const [costumeForm, setCostumeForm] = useState({
     title: '',
-    targetCategory: 'Danse',
+    targetCategory: defaultTargetCategory,
     description: '',
     pieces: []
   });
@@ -41,13 +81,14 @@ export default function CostumesAdminManager({ groupId }) {
 
   // Récupérer costumes
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !canListen) {
+      setCostumes([]);
+      setLoading(false);
+      return undefined;
+    }
     const q = query(collection(db, 'costumes'), where('groupId', '==', groupId));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const fetched = [];
-      snapshot.forEach(docSnap => {
-        fetched.push({ id: docSnap.id, ...docSnap.data() });
-      });
+      const fetched = snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
       fetched.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
       setCostumes(fetched);
       setLoading(false);
@@ -56,30 +97,24 @@ export default function CostumesAdminManager({ groupId }) {
       setLoading(false);
     });
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   // Récupérer workshops for tutorial linking
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !canListen) {
+      setWorkshops([]);
+      return undefined;
+    }
     const q = query(collection(db, 'workshops'), where('groupId', '==', groupId));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const fetched = [];
-      snapshot.forEach(docSnap => {
-        fetched.push({ id: docSnap.id, ...docSnap.data() });
-      });
-      setWorkshops(fetched);
+      setWorkshops(snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
     }, (err) => console.error(err));
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   const handleOpenAddCostume = () => {
     setEditingCostume(null);
-    setCostumeForm({
-      title: '',
-      targetCategory: 'Danse',
-      description: '',
-      pieces: []
-    });
+    setCostumeForm({ title: '', targetCategory: defaultTargetCategory, description: '', pieces: [] });
     setPieceForm({ id: null, name: '', emplacement: 'torse', isMandatory: true, description: '', tutorialId: '' });
     setShowCostumeModal(true);
   };
@@ -88,7 +123,7 @@ export default function CostumesAdminManager({ groupId }) {
     setEditingCostume(costume);
     setCostumeForm({
       title: costume.title || '',
-      targetCategory: costume.targetCategory || 'Danse',
+      targetCategory: costume.targetCategory || defaultTargetCategory,
       description: costume.description || '',
       pieces: costume.pieces || []
     });
@@ -109,17 +144,9 @@ export default function CostumesAdminManager({ groupId }) {
 
     setCostumeForm(prev => {
       const safePieces = Array.isArray(prev.pieces) ? prev.pieces : [];
-      if (pieceForm.id) {
-        return {
-          ...prev,
-          pieces: safePieces.map(p => p.id === pieceForm.id ? newPiece : p)
-        };
-      } else {
-        return {
-          ...prev,
-          pieces: [...safePieces, newPiece]
-        };
-      }
+      return pieceForm.id
+        ? { ...prev, pieces: safePieces.map(p => p.id === pieceForm.id ? newPiece : p) }
+        : { ...prev, pieces: [...safePieces, newPiece] };
     });
 
     setPieceForm({ id: null, name: '', emplacement: 'torse', isMandatory: true, description: '', tutorialId: '' });
@@ -146,7 +173,7 @@ export default function CostumesAdminManager({ groupId }) {
   const handleSaveCostume = async (e) => {
     e.preventDefault();
     if (!costumeForm.title.trim()) {
-      alert(t('costumerie.veuillezSaisirUnTitrePour'));
+      showToast(t('costumerie.veuillezSaisirUnTitrePour'), 'error');
       return;
     }
 
@@ -157,21 +184,19 @@ export default function CostumesAdminManager({ groupId }) {
         title: costumeForm.title.trim(),
         targetCategory: costumeForm.targetCategory,
         description: costumeForm.description.trim(),
-        pieces: costumeForm.pieces,
-        updatedAt: new Date()
+        pieces: costumeForm.pieces
       };
 
       if (editingCostume) {
-        await updateDoc(doc(db, 'costumes', editingCostume.id), payload);
+        await updateCostumeModel({ groupId, costumeId: editingCostume.id, updates: payload });
       } else {
-        payload.createdAt = new Date();
-        await addDoc(collection(db, 'costumes'), payload);
+        await createCostumeModel({ groupId, costumeData: payload });
       }
 
       setShowCostumeModal(false);
     } catch (err) {
       console.error("Error saving costume:", err);
-      alert("Erreur lors de l'enregistrement du costume : " + (err.message || err));
+      showToast(t('wardrobeUi.saveCostumeError', { message: err?.message || String(err) }), 'error');
     } finally {
       setSaving(false);
     }
@@ -179,24 +204,37 @@ export default function CostumesAdminManager({ groupId }) {
 
   const handleDeleteCostume = async (costumeId) => {
     const isOk = await confirm({
-      title: "Supprimer le costume",
-      message: "Êtes-vous sûr de vouloir supprimer ce costume ?",
-      confirmText: "Oui, supprimer",
-      cancelText: "Annuler",
-      variant: "danger"
+      title: t('wardrobeUi.deleteCostumeTitle'),
+      message: t('wardrobeUi.deleteCostumeMessage'),
+      confirmText: t('wardrobeUi.confirmDeleteBtn'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
     });
     if (!isOk) return;
     try {
-      await deleteDoc(doc(db, 'costumes', costumeId));
+      await deleteCostumeModel({ groupId, costumeId });
     } catch (err) {
       console.error("Error deleting costume:", err);
-      alert("Erreur lors de la suppression : " + (err.message || err));
+      showToast(t('wardrobeUi.deleteCostumeError', { message: err?.message || String(err) }), 'error');
     }
   };
 
+  if (!isAuthorized) {
+    return (
+      <CordelCard variant="default" useExtremeBorder={true} className="p-8 max-w-3xl mx-auto mt-4 text-left">
+        <h2 className="text-sm font-black text-red-700 uppercase tracking-widest">{t('costumerie.accesRefuse')}</h2>
+        <p className="text-xs opacity-75 mt-3 leading-relaxed">{t('costumerie.vousNAvezPasAcces')}</p>
+        {onBack && (
+          <div className="mt-6 flex justify-center">
+            <CordelButton variant="default" onClick={onBack} className="text-xs">{t('costumerie.btnBackArrow')}</CordelButton>
+          </div>
+        )}
+      </CordelCard>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4 text-left select-none w-full">
-      {/* Top Controls */}
       <div className="flex justify-between items-center pb-2 border-b border-dashed border-cordel-master-dark/15">
         <div>
           <h3 className="font-heading font-black text-sm text-cordel-wood uppercase tracking-wider">
@@ -217,7 +255,6 @@ export default function CostumesAdminManager({ groupId }) {
         </CordelButton>
       </div>
 
-      {/* Costumes List */}
       {loading ? (
         <div className="py-8 text-center text-xs opacity-60 animate-pulse">{t('costumerie.chargementDesCostumes')}</div>
       ) : costumes.length === 0 ? (
@@ -228,300 +265,38 @@ export default function CostumesAdminManager({ groupId }) {
         </CordelCard>
       ) : (
         <div data-tour="costumerie-models-cards" className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {costumes.map(costume => (
-            <CordelCard key={costume.id} variant="default" useExtremeBorder={true} className="p-4 flex flex-col justify-between gap-3 bg-cordel-bg">
-              <div>
-                <div className="flex justify-between items-start gap-2 border-b border-dashed border-cordel-master-dark/15 pb-2">
-                  <div>
-                    <h4 className="font-black text-xs text-encre-noire uppercase tracking-wider">
-                      {costume.title}
-                    </h4>
-                    <span className="theme-stamp-badge theme-stamp-badge-wood text-[8px] uppercase mt-0.5 inline-block">
-                      {costume.targetCategory || 'Tous'}
-                    </span>
-                  </div>
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEditCostume(costume)}
-                      className="text-[9px] font-bold px-2 py-0.5 bg-cordel-bg-light border border-encre-noire rounded hover:bg-white cursor-pointer"
-                    >
-                      {t('costumerie.btnEditPencil')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteCostume(costume.id)}
-                      className="text-[9px] font-bold px-2 py-0.5 bg-red-100 text-red-700 border border-red-300 rounded hover:bg-red-200 cursor-pointer"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </div>
-
-                {costume.description && (
-                  <p className="text-[10px] italic text-cordel-master-dark opacity-75 mt-2">
-                    {costume.description}
-                  </p>
-                )}
-
-                {/* Pieces list */}
-                <div className="mt-3 flex flex-col gap-1.5">
-                  <span className="text-[9px] font-black uppercase text-cordel-master-dark opacity-70">
-                    {t('costumerie.piecesAssociees')}{costume.pieces?.length || 0}) :
-                  </span>
-                  {(!costume.pieces || costume.pieces.length === 0) ? (
-                    <span className="text-[9px] italic opacity-50">{t('costumerie.aucunePieceLiee')}</span>
-                  ) : (
-                    <div className="flex flex-wrap gap-1">
-                      {costume.pieces.map(p => (
-                        <span
-                          key={p.id}
-                          className={`text-[9px] px-2 py-0.5 rounded border border-dashed flex items-center gap-1 font-bold ${
-                            p.isMandatory !== false 
-                              ? 'bg-cordel-master-dark/10 text-encre-noire border-cordel-wood' 
-                              : 'bg-white/40 text-cordel-master-dark/80 border-cordel-master-dark/20'
-                          }`}
-                        >
-                          {p.name} {p.isMandatory !== false ? `(${t('costumerie.badgePieceMandatory')})` : `(${t('costumerie.badgePieceOptional')})`}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </CordelCard>
+          {costumes.map((costume) => (
+            <CostumeModelCard
+              key={costume.id}
+              costume={costume}
+              onEdit={handleOpenEditCostume}
+              onDelete={handleDeleteCostume}
+              t={t}
+            />
           ))}
         </div>
       )}
 
-      {/* Costume Form Modal */}
       {showCostumeModal && (
-        <div
-          tabIndex={-1}
-          onKeyDown={(e) => e.key === 'Escape' && !saving && setShowCostumeModal(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-encre-noire/70 backdrop-blur-xs select-none outline-none animate-fade-in"
-        >
-          <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col rounded-lg bg-cordel-bg shadow-2xl border-2 border-cordel-master-dark/40 overflow-hidden text-left">
-            {/* 1. Header (Fixe) */}
-            <div className="flex-shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/25 flex justify-between items-center bg-cordel-bg">
-              <h3 className="font-heading font-black text-base text-encre-noire tracking-wider uppercase">
-                {editingCostume ? '✏️ Modifier le Costume' : t('costumerie.modalNewCostumeTitle')}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowCostumeModal(false)}
-                className="text-base font-extrabold text-cordel-wood hover:text-red-600 cursor-pointer"
-                title={t('costumerie.fermerEchap')}
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Form Wrapper */}
-            <form onSubmit={handleSaveCostume} className="flex flex-col flex-1 overflow-hidden">
-              {/* 2. Body (Défilable verticalement) */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                {/* Title */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    {t('costumerie.titreDuCostume')}
-                  </label>
-                  <input
-                    type="text"
-                    value={costumeForm.title}
-                    onChange={(e) => setCostumeForm(prev => ({ ...prev, title: e.target.value }))}
-                    placeholder={t('costumerie.exCostumeBlancPercussion')}
-                    required
-                    disabled={saving}
-                    className="theme-input text-xs font-bold w-full"
-                  />
-                </div>
-
-                {/* Target Category */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    {t('costumerie.categorieCible')}
-                  </label>
-                  <select
-                    value={costumeForm.targetCategory}
-                    onChange={(e) => setCostumeForm(prev => ({ ...prev, targetCategory: e.target.value }))}
-                    disabled={saving}
-                    className="theme-input text-xs font-bold w-full bg-cordel-bg-light"
-                  >
-                    <option value="Danse">{t('costumerie.danse')}</option>
-                    <option value="Percussion">{t('costumerie.percussion')}</option>
-                    <option value="Tous">{t('costumerie.tousLesPupitres')}</option>
-                    <option value="Autre">Autre</option>
-                  </select>
-                </div>
-
-                {/* Description */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    {t('costumerie.descriptionFacultative')}
-                  </label>
-                  <textarea
-                    value={costumeForm.description}
-                    onChange={(e) => setCostumeForm(prev => ({ ...prev, description: e.target.value }))}
-                    placeholder={t('costumerie.descriptionDuCostumeEvenementsAssocies')}
-                    rows={2}
-                    disabled={saving}
-                    className="theme-input text-xs w-full resize-none"
-                  />
-                </div>
-
-                {/* Section Pièces du Costume */}
-                <div className="border-t border-dashed border-cordel-master-dark/20 pt-3 flex flex-col gap-3">
-                  <h4 className="font-extrabold text-xs text-cordel-wood uppercase tracking-wider">
-                    {t('costumerie.piecesComposantCeCostume')}{costumeForm.pieces.length})
-                  </h4>
-
-                  {/* List of existing pieces in form */}
-                  <div className="flex flex-col gap-2 max-h-48 overflow-y-auto pr-1">
-                    {(costumeForm.pieces || []).length === 0 ? (
-                      <span className="text-[10px] italic opacity-60">{t('costumerie.aucunePieceAjouteePourLe')}</span>
-                    ) : (
-                      (costumeForm.pieces || []).map((piece, index) => (
-                        <div key={piece.id || index} className="p-2.5 bg-white/40 border border-dashed border-cordel-master-dark/20 rounded flex justify-between items-center text-xs">
-                          <div className="flex flex-col">
-                            <span className="font-bold text-encre-noire">
-                              {piece.name}
-                            </span>
-                            <span className="text-[9px] text-cordel-master-dark opacity-75">
-                              {piece.isMandatory !== false ? `★ ${t('costumerie.badgePieceMandatory')}` : t('costumerie.badgePieceOptional')}
-                              {piece.tutorialNotes ? " • Tuto enregistré" : ""}
-                            </span>
-                          </div>
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleEditPiece(piece)}
-                              className="text-cordel-wood hover:text-cordel-master-dark font-extrabold text-xs cursor-pointer px-2 py-0.5"
-                            >
-                              {t('costumerie.btnEdit')}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleRemovePieceFromCostume(piece.id)}
-                              className="text-red-700 hover:text-red-900 font-extrabold text-xs cursor-pointer px-2 py-0.5"
-                            >
-                              {t('costumerie.supprimer')}
-                            </button>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-
-                  {/* Form to ajouter a piece */}
-                  <div className="p-3 bg-cordel-master-light/10 border border-cordel-master-dark/20 rounded flex flex-col gap-2 mt-1">
-                    <span className="text-[10px] font-black uppercase text-cordel-wood">
-                      {pieceForm.id ? "✏️ Modifier la pièce" : t('costumerie.btnAddPieceToCostume')}
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        placeholder={t('costumerie.nomDeLaPieceEx')}
-                        value={pieceForm.name}
-                        onChange={(e) => setPieceForm(prev => ({ ...prev, name: e.target.value }))}
-                        className="theme-input text-xs font-bold"
-                      />
-                      <select
-                        value={pieceForm.emplacement || 'torse'}
-                        onChange={(e) => setPieceForm(prev => ({ ...prev, emplacement: e.target.value }))}
-                        className="theme-input text-xs font-bold bg-cordel-bg-light"
-                      >
-                        <option value="tete">{t('costumerie.teteAccessoireHaut')}</option>
-                        <option value="torse">{t('costumerie.torseHaut')}</option>
-                        <option value="jambes">{t('costumerie.jambesBas')}</option>
-                        <option value="pieds">{t('costumerie.piedsChaussures')}</option>
-                        <option value="accessoire">{t('costumerie.accessoirePortatif')}</option>
-                      </select>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <label className="flex items-center gap-1.5 text-xs font-bold text-encre-noire cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={pieceForm.isMandatory !== false}
-                          onChange={(e) => setPieceForm(prev => ({ ...prev, isMandatory: e.target.checked }))}
-                          className="w-4 h-4 cursor-pointer"
-                        />
-                        <span>{t('costumerie.pieceObligatoirePourCeCostume')}</span>
-                      </label>
-                    </div>
-
-
-
-                    {/* Short Description / Materials */}
-                    <input
-                      type="text"
-                      placeholder={t('costumerie.descriptionMateriauxExFaitAvec')}
-                      value={pieceForm.description || ''}
-                      onChange={(e) => setPieceForm(prev => ({ ...prev, description: e.target.value }))}
-                      className="theme-input text-xs font-bold w-full"
-                    />
-
-                    {/* Tutorial dropdown selection */}
-                    <div className="flex flex-col gap-1">
-                      <label className="text-[9px] uppercase font-extrabold tracking-wider text-cordel-wood flex items-center gap-1">
-                        {t('costumerie.liaisonAvecUnTutorielDe')}
-                      </label>
-                      <select
-                        value={pieceForm.tutorialId || ''}
-                        onChange={(e) => setPieceForm(prev => ({ ...prev, tutorialId: e.target.value }))}
-                        className="theme-input text-xs font-bold bg-white"
-                      >
-                        <option value="">{t('costumerie.aucunTutorielLie')}</option>
-                        {workshops.map(ws => (
-                          <option key={ws.id} value={ws.id}>📖 {ws.titre}</option>
-                        ))}
-                      </select>
-                      <span className="text-[8px] text-cordel-master-dark opacity-70 italic">
-                        {t('costumerie.lierCettePieceAUn')}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-end mt-1">
-                      <CordelButton
-                        type="button"
-                        variant="default"
-                        onClick={handleAddPieceToCostume}
-                        disabled={!pieceForm.name.trim()}
-                        className="text-[9px] py-1 px-3 uppercase font-black"
-                      >
-                        {t('costumerie.validerCettePiece')}
-                      </CordelButton>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Submit button */}
-                <div className="flex justify-end gap-2 pt-3 border-t border-dashed border-cordel-master-dark/20">
-                  <CordelButton
-                    type="button"
-                    variant="default"
-                    onClick={() => setShowCostumeModal(false)}
-                    disabled={saving}
-                    className="py-2 px-4 text-xs font-bold uppercase"
-                  >
-                    {t('costumerie.annuler')}
-                  </CordelButton>
-                  <CordelButton
-                    type="submit"
-                    variant="ocre"
-                    useExtremeBorder={true}
-                    disabled={saving || costumeForm.pieces.length === 0}
-                    className="py-2 px-4 text-xs font-black uppercase tracking-wider"
-                  >
-                    {saving ? (t('common.saving') || "Enregistrement...") : t('costumerie.btnSaveCostume')}
-                  </CordelButton>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
+        <CostumeEditorModal
+          editingCostume={editingCostume}
+          costumeForm={costumeForm}
+          setCostumeForm={setCostumeForm}
+          pieceForm={pieceForm}
+          setPieceForm={setPieceForm}
+          workshops={workshops}
+          associationConfig={associationConfig}
+          saving={saving}
+          onAddPiece={handleAddPieceToCostume}
+          onEditPiece={handleEditPiece}
+          onRemovePiece={handleRemovePieceFromCostume}
+          onSave={handleSaveCostume}
+          onClose={() => setShowCostumeModal(false)}
+          t={t}
+        />
       )}
+
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

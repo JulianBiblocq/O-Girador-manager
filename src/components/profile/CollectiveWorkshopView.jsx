@@ -1,48 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { isBlockedByOnboardingSas } from '../../utils/wardrobePoleAccessUtils';
+import { recordCraftedCostumePiece } from '../../services/wardrobeDomainService';
 import { useTranslation } from '../LanguageContext';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import PieceTutorialModal from './PieceTutorialModal';
-
-/**
- * Fiches techniques et tutoriels par défaut si l'association n'a pas encore créé de fiches dans workshops.
- */
-const DEFAULT_COUTURE_TUTOS = [
-  {
-    id: 'tuto_bracelets',
-    titre: '🧵 Confection : Bracelets froncés et rubans',
-    description: 'Fabrication des bracelets en tissu avec élastique et rubans colorés.',
-    cost: 10,
-    materiel: 'Tissu coloré ou doré, bande élastique 2cm, rubans de satin, fil assorti.',
-    content: '1. Couper une bande de tissu de 40x8 cm.\n2. Coudre en tube endroit contre endroit puis retourner.\n3. Insérer un élastique de 18 cm et le coudre solidement.\n4. Coudre les rubans pendants et fermer le bracelet.'
-  },
-  {
-    id: 'tuto_chapeau',
-    titre: '🎩 Ornementation : Chapeau de paille & Varal de fitas',
-    description: 'Pose des miroirs, galons et rubans flottants sur chapeaux de paille.',
-    cost: 15,
-    materiel: 'Chapeau de paille, rubans colorés 40-50 cm, miroirs adhésifs/à coudre, colle forte tissu.',
-    content: '1. Poser un large ruban autour de la calotte.\n2. Fixer les miroirs décoratifs régulièrement espacés.\n3. Fixer le faisceau de rubans colorés à l\'arrière du chapeau.'
-  },
-  {
-    id: 'tuto_jupes',
-    titre: '👗 Jupe ample de Maracatu',
-    description: 'Patron et montage de la jupe traditionnelle à volant pour la danse.',
-    cost: 25,
-    materiel: '3m de tissu coton/satin, élastique large 4cm, fil résistant.',
-    content: '1. Assembler les laizes de tissu en cercle.\n2. Réaliser la coulisse de ceinture et glisser l\'élastique.\n3. Ourler le bas de jupe avec ou sans volant festonné.'
-  }
-];
+import CollectiveCraftCounterCard from './CollectiveCraftCounterCard';
+import CollectiveTutorialsGrid from './CollectiveTutorialsGrid';
+import { getDefaultCoutureTutos } from '../../utils/atelierCoutureUtils';
 
 /**
  * Vue adaptée pour le Vestiaire en mode 'collective_workshop' (Confection collective & Atelier).
- * Affiche :
- * 1. Le titre "Atelier Costumes" / "Mes Confections"
- * 2. Le récapitulatif déclaratif des pièces confectionnées par le membre pour l'association
- * 3. La progression du chantier collectif textile de la troupe (coutureProjects)
- * 4. Les boutons d'accès direct aux tutoriels et patrons (Varal / Atelier)
+ * Affiche le récapitulatif déclaratif des pièces confectionnées, le chantier collectif textile
+ * de la troupe (`coutureProjects`) et les fiches tutoriels multi-univers.
  */
 export default function CollectiveWorkshopView({
   userId,
@@ -55,41 +31,39 @@ export default function CollectiveWorkshopView({
   onBack
 }) {
   const { t } = useTranslation();
-  // Compteur déclaratif de pièces confectionnées par l'adhérent
+  const { toast, showToast, clearToast } = useAgendaToast();
+  const { formatAmount } = useAssociationCurrency(groupId);
+
   const initialCount = profileData?.piecesConfectionneesCount || 0;
   const [piecesCount, setPiecesCount] = useState(initialCount);
   const [updatingCount, setUpdatingCount] = useState(false);
   const [isEditingCount, setIsEditingCount] = useState(false);
   const [manualCountInput, setManualCountInput] = useState(String(initialCount));
 
-  // Projets de confection collective (coutureProjects)
   const [coutureProjects, setCoutureProjects] = useState([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
-
-  // Modale de tutoriel
   const [activeTutorial, setActiveTutorial] = useState(null);
 
-  // Synchronisation du compteur si profileData change
   useEffect(() => {
     const count = profileData?.piecesConfectionneesCount || 0;
     setPiecesCount(count);
     setManualCountInput(String(count));
   }, [profileData?.piecesConfectionneesCount]);
 
+  const canListen = Boolean(userId || auth?.currentUser?.uid) || isDemoMode();
+  const isSasBlocked = isBlockedByOnboardingSas(profileData);
+
   // Écoute en temps réel des projets de confection collective de la troupe
   useEffect(() => {
-    if (!groupId) {
+    if (!groupId || !canListen) {
+      setCoutureProjects([]);
       setLoadingProjects(false);
-      return;
+      return undefined;
     }
 
     const q = query(collection(db, 'coutureProjects'), where('groupId', '==', groupId));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const fetched = [];
-      snapshot.forEach((docSnap) => {
-        fetched.push({ id: docSnap.id, ...docSnap.data() });
-      });
-      // Trier : chantiers en cours d'abord
+      const fetched = snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
       fetched.sort((a, b) => {
         if (a.status === 'en_cours' && b.status !== 'en_cours') return -1;
         if (b.status === 'en_cours' && a.status !== 'en_cours') return 1;
@@ -103,38 +77,37 @@ export default function CollectiveWorkshopView({
     });
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
-  // Mise à jour du compteur déclaratif dans Firestore
+  // Mise à jour du compteur déclaratif via callable sécurisée
   const handleUpdatePiecesCount = async (newVal) => {
-    if (!userId) return;
+    if (!userId || isSasBlocked) return;
     const sanitizedVal = Math.max(0, parseInt(newVal, 10) || 0);
     setPiecesCount(sanitizedVal);
     setUpdatingCount(true);
 
     try {
-      const userRef = doc(db, 'users', userId);
-      await updateDoc(userRef, {
-        piecesConfectionneesCount: sanitizedVal,
-        piecesConfectionneesUpdatedAt: new Date().toISOString()
+      await recordCraftedCostumePiece({
+        groupId,
+        targetUserId: userId,
+        count: sanitizedVal
       });
     } catch (err) {
-      console.error("CollectiveWorkshopView - Erreur updateDoc piecesConfectionneesCount :", err);
-      // Rétablir l'ancienne valeur en cas d'erreur
+      console.error("CollectiveWorkshopView - Erreur recordCraftedCostumePiece :", err);
       setPiecesCount(profileData?.piecesConfectionneesCount || 0);
-      alert("Erreur lors de l'enregistrement de votre contribution : " + (err.message || err));
+      showToast(t('wardrobeUi.saveContributionError', { message: err?.message || String(err) }), 'error');
     } finally {
       setUpdatingCount(false);
       setIsEditingCount(false);
     }
   };
 
-  // Liste combinée des tutoriels (workshops Firestore + fiches par défaut)
-  const allTutorials = workshops && workshops.length > 0 ? workshops : DEFAULT_COUTURE_TUTOS;
+  // Liste combinée des tutoriels (workshops Firestore ou fiches génériques multi-univers)
+  const allTutorials = workshops && workshops.length > 0 ? workshops : getDefaultCoutureTutos(t);
 
   return (
     <div className="flex flex-col gap-4 text-left select-none w-full max-w-none">
-      {/* 1. En-tête Bar */}
+      {/* 1. En-tête */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b-2 border-dashed border-cordel-master-dark/30 gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -208,105 +181,16 @@ export default function CollectiveWorkshopView({
       </div>
 
       {/* 3. Compteur déclaratif : Pièces confectionnées par le membre */}
-      <CordelCard variant="default" useExtremeBorder={true} className="p-4 bg-cordel-bg">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-dashed border-cordel-master-dark/15 pb-3">
-          <div className="flex flex-col">
-            <span className="text-[9px] uppercase font-black tracking-widest text-cordel-wood">
-              {t('costumerie.mesConfectionsPourLaTroupe')}
-            </span>
-            <h3 className="text-sm font-heading font-black text-encre-noire uppercase tracking-wider mt-0.5">
-              {t('costumerie.piecesApporteesAuStockCommun')}
-            </h3>
-            <p className="text-[10px] text-cordel-master-dark/75 font-semibold mt-0.5">
-              {t('costumerie.declarezIciLeNombreDe')}
-            </p>
-          </div>
-
-          {/* Widget interactif de comptage */}
-          <div className="flex items-center gap-2 bg-white/70 p-2 rounded-[var(--theme-border-radius,6px_8px_5px_7px)] border border-cordel-master-dark/25 shadow-xs self-start sm:self-center">
-            {isEditingCount ? (
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="number"
-                  min="0"
-                  value={manualCountInput}
-                  onChange={(e) => setManualCountInput(e.target.value)}
-                  className="w-16 px-2 py-1 text-center font-black text-sm rounded border border-cordel-master-dark/40 bg-white"
-                  autoFocus
-                />
-                <button
-                  type="button"
-                  onClick={() => handleUpdatePiecesCount(manualCountInput)}
-                  disabled={updatingCount}
-                  className="px-2 py-1 text-[10px] font-black uppercase bg-emerald-800 text-white rounded hover:bg-emerald-900 cursor-pointer"
-                >
-                  {t('costumerie.ok')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsEditingCount(false);
-                    setManualCountInput(String(piecesCount));
-                  }}
-                  className="px-1.5 py-1 text-[10px] font-black text-stone-500 hover:text-stone-800 cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleUpdatePiecesCount(piecesCount - 1)}
-                  disabled={piecesCount <= 0 || updatingCount}
-                  title={t('costumerie.diminuer')}
-                  className="w-7 h-7 rounded border border-cordel-master-dark/30 bg-cordel-bg hover:bg-stone-200 disabled:opacity-30 disabled:cursor-not-allowed font-black text-sm flex items-center justify-center cursor-pointer transition-colors"
-                >
-                  −
-                </button>
-
-                <div
-                  onClick={() => setIsEditingCount(true)}
-                  title={t('costumerie.cliquerPourModifierDirectementLe')}
-                  className="px-3 py-1 flex items-baseline gap-1 cursor-pointer hover:bg-white/80 rounded transition-colors"
-                >
-                  <span className="text-xl font-heading font-black text-encre-noire">
-                    {piecesCount}
-                  </span>
-                  <span className="text-[10px] font-extrabold uppercase text-cordel-master-dark/80">
-                    {piecesCount > 1 ? 'pièces' : 'pièce'}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleUpdatePiecesCount(piecesCount + 1)}
-                  disabled={updatingCount}
-                  title={t('costumerie.ajouterUnePieceConfectionnee')}
-                  className="w-7 h-7 rounded border border-emerald-800 bg-emerald-800 text-white hover:bg-emerald-900 font-black text-sm flex items-center justify-center cursor-pointer transition-colors shadow-2xs"
-                >
-                  +
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Message valorisant selon le nombre de pièces */}
-        <div className="pt-2.5 flex items-center gap-2 text-[10px] font-semibold text-cordel-master-dark/85">
-          {piecesCount === 0 ? (
-            <span>{t('costumerie.vousNAvezPasEncore')}</span>
-          ) : piecesCount < 5 ? (
-            <span className="text-emerald-900 flex items-center gap-1">
-              <span>🌟</span> {t('costumerie.merciPourVotreContributionAu')}
-            </span>
-          ) : (
-            <span className="text-emerald-950 font-bold flex items-center gap-1">
-              <span>🏆</span> {t('costumerie.formidableInvestissementVousFaitesPartie')}
-            </span>
-          )}
-        </div>
-      </CordelCard>
+      <CollectiveCraftCounterCard
+        piecesCount={piecesCount}
+        isEditingCount={isEditingCount}
+        setIsEditingCount={setIsEditingCount}
+        manualCountInput={manualCountInput}
+        setManualCountInput={setManualCountInput}
+        updatingCount={updatingCount}
+        onUpdatePiecesCount={handleUpdatePiecesCount}
+        t={t}
+      />
 
       {/* 4. Progression du chantier collectif textile de la troupe */}
       <CordelCard variant="default" useExtremeBorder={false} className="p-4 bg-cordel-bg">
@@ -348,8 +232,8 @@ export default function CollectiveWorkshopView({
                     isEnCours
                       ? 'bg-white border-amber-600/40 shadow-xs'
                       : isTermine
-                      ? 'bg-emerald-50/50 border-emerald-600/30 opacity-80'
-                      : 'bg-white/40 border-stone-200'
+                        ? 'bg-emerald-50/50 border-emerald-600/30 opacity-80'
+                        : 'bg-white/40 border-stone-200'
                   }`}
                 >
                   <div>
@@ -362,11 +246,15 @@ export default function CollectiveWorkshopView({
                           isEnCours
                             ? 'bg-amber-700 text-white'
                             : isTermine
-                            ? 'bg-emerald-800 text-white'
-                            : 'bg-stone-300 text-stone-800'
+                              ? 'bg-emerald-800 text-white'
+                              : 'bg-stone-300 text-stone-800'
                         }`}
                       >
-                        {isEnCours ? '⚡ En cours' : isTermine ? '✓ Achevé' : 'À lancer'}
+                        {isEnCours
+                          ? t('wardrobeUi.projectBadgeInProgress')
+                          : isTermine
+                            ? t('wardrobeUi.projectBadgeDone')
+                            : t('wardrobeUi.projectBadgeToStart')}
                       </span>
                     </div>
 
@@ -380,7 +268,7 @@ export default function CollectiveWorkshopView({
                   {proj.cost > 0 && (
                     <div className="mt-2 pt-1.5 border-t border-dashed border-cordel-master-dark/15 text-[9px] font-bold text-cordel-wood flex justify-between items-center">
                       <span>{t('costumerie.budgetPrevu')}</span>
-                      <span>{proj.cost} €</span>
+                      <span>{formatAmount(proj.cost)}</span>
                     </div>
                   )}
                 </div>
@@ -391,66 +279,24 @@ export default function CollectiveWorkshopView({
       </CordelCard>
 
       {/* 5. Tutoriels de confection & Patrons disponibles */}
-      <CordelCard variant="default" useExtremeBorder={false} className="p-4 bg-cordel-bg">
-        <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-dashed border-cordel-master-dark/15">
-          <div className="flex items-center gap-1.5">
-            <span className="text-base">📖</span>
-            <h3 className="text-xs uppercase font-extrabold tracking-wider text-cordel-wood">
-              {t('costumerie.tutorielsFichesDeConfection')}
-            </h3>
-          </div>
-          <span className="text-[9px] uppercase font-bold text-cordel-master-dark/70">
-            {allTutorials.length} {t('costumerie.ficheS')}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-          {allTutorials.map((tuto) => (
-            <div
-              key={tuto.id}
-              className="p-3 rounded border border-cordel-master-dark/20 bg-white/60 hover:bg-white transition-all flex flex-col justify-between text-left shadow-2xs"
-            >
-              <div>
-                <h4 className="text-[11px] font-black uppercase text-encre-noire leading-snug line-clamp-2">
-                  {tuto.titre}
-                </h4>
-                {tuto.description && (
-                  <p className="text-[9px] text-cordel-master-dark/80 font-medium mt-1 line-clamp-3 leading-snug">
-                    {tuto.description}
-                  </p>
-                )}
-              </div>
-
-              <div className="mt-3 pt-2 border-t border-dashed border-cordel-master-dark/15 flex items-center justify-between gap-2">
-                {tuto.cost > 0 ? (
-                  <span className="text-[8.5px] font-black text-cordel-wood">
-                    ~{tuto.cost} €
-                  </span>
-                ) : (
-                  <span className="text-[8.5px] text-stone-400 font-medium">{t('costumerie.libre')}</span>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTutorial(tuto)}
-                  className="text-[9px] font-black uppercase px-2.5 py-1 rounded bg-cordel-wood text-white hover:bg-cordel-wood/90 cursor-pointer shadow-2xs"
-                >
-                  {t('costumerie.voirFiche')}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </CordelCard>
+      <CollectiveTutorialsGrid
+        tutorials={allTutorials}
+        formatAmount={formatAmount}
+        onSelectTutorial={setActiveTutorial}
+        t={t}
+      />
 
       {/* Modale de consultation d'un tutoriel */}
       {activeTutorial && (
         <PieceTutorialModal
+          groupId={groupId}
           piece={{ name: activeTutorial.titre, tutorialNotes: activeTutorial.content }}
           workshop={activeTutorial}
           onClose={() => setActiveTutorial(null)}
         />
       )}
+
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

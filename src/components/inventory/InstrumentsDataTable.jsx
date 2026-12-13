@@ -2,16 +2,17 @@ import React from 'react';
 import { XiloChisel } from '../XiloIcons';
 import XiloAvatar from '../XiloAvatar';
 import { useTranslation } from '../LanguageContext';
+import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
 import {
-  // INSTRUMENT_TYPES retiré
   ETAT_OPTIONS,
-  // INSTRUMENT_ICONS retiré
   getInstrumentIcon,
   getAvailableInstrumentTypes,
+  getInstrumentTypeLabel,
   getEtatLabel,
   getKitCompletionText,
   normalizeInstrumentAttribution
 } from './inventoryConstants';
+import InstrumentStatusBadgesCell from './InstrumentStatusBadgesCell';
 
 /**
  * Tableau interactif du parc d'instruments avec colonnes sticky,
@@ -36,6 +37,7 @@ import {
  * @param {Function} props.t Fonction de traduction
  */
 export default function InstrumentsDataTable({
+  groupId,
   instruments = [],
   usersList = [],
   usersMap: _usersMap = {},
@@ -56,6 +58,7 @@ export default function InstrumentsDataTable({
 }) {
   const { t: hookT } = useTranslation();
   const t = propT || hookT;
+  const { formatAmount } = useAssociationCurrency(groupId);
 
   const availableTypes = React.useMemo(() => {
     return Array.isArray(availableInstrumentTypes) && availableInstrumentTypes.length > 0
@@ -188,7 +191,7 @@ export default function InstrumentsDataTable({
                 {/* Colonne fixe 1 : Nom / Réf */}
                 <td className="p-2 border-r border-encre-noire/15 font-extrabold text-encre-noire sticky left-0 z-10 bg-cordel-bg shadow-[2px_0_5px_-2px_rgba(0,0,0,0.15)] min-w-[170px]">
                   <div className="flex items-center gap-2">
-                    <img src={iconPath} alt={inst.type || 'Instrument'} className="w-5 h-5 object-contain shrink-0" />
+                    <img src={iconPath} alt={inst.type || t('logisticsUi.instrumentAlt')} className="w-5 h-5 object-contain shrink-0" />
                     <input
                       type="text"
                       key={`${inst.id}_nom_${inst.nom}`}
@@ -213,14 +216,17 @@ export default function InstrumentsDataTable({
                 {/* Colonne 2 : Famille / Type */}
                 <td className="p-2 border-r border-encre-noire/10 min-w-[120px]">
                   <select
-                    value={inst.type || 'Alfaia'}
+                    value={inst.type || ''}
                     onClick={(e) => e.stopPropagation()}
                     onChange={(e) => onInlineFieldChange && onInlineFieldChange(inst.id, 'type', e.target.value)}
                     className="theme-input text-xs font-bold py-1 px-2 bg-cordel-bg-light/90 border-encre-noire/20 hover:border-encre-noire w-full rounded text-cordel-wood cursor-pointer"
                     title={t('logistics.editInstrumentFamilyTitle')}
                   >
+                    {inst.type && !availableTypes.includes(inst.type) && (
+                      <option value={inst.type}>{getInstrumentTypeLabel(inst.type, t)}</option>
+                    )}
                     {availableTypes.map((tVal) => (
-                      <option key={tVal} value={tVal}>{tVal}</option>
+                      <option key={tVal} value={tVal}>{getInstrumentTypeLabel(tVal, t)}</option>
                     ))}
                   </select>
                 </td>
@@ -284,7 +290,7 @@ export default function InstrumentsDataTable({
 
                 {/* Colonne 6 : Kit Accessoires */}
                 <td className="p-2 border-r border-encre-noire/10 min-w-[70px] text-center text-[10px] font-bold text-encre-noire/80">
-                  {getKitCompletionText(inst, logisticsKits)}
+                  {getKitCompletionText(inst, logisticsKits, t)}
                 </td>
 
                 {/* Colonne 7 : Statut / Emprunt */}
@@ -349,40 +355,7 @@ export default function InstrumentsDataTable({
                     )}
 
                     {/* Badges sobres régime d'attribution et caution */}
-                    <div className="flex flex-wrap items-center gap-1 mt-1">
-                      {attr.regimeMiseADisposition === 'pret_gratuit' && (
-                        <span className="text-[8px] font-bold text-[var(--color-cordel-vert)] bg-white/70 dark:bg-stone-800/70 px-1 py-0.5 rounded border border-[#2d6a4f]/25" title={t('logistics.pretGracieuxTitle')}>
-                          {t('logistics.pretGratuitBadge')}
-                        </span>
-                      )}
-                      {attr.regimeMiseADisposition === 'cotisation' && (
-                        <span className="text-[8px] font-bold text-[var(--color-cordel-ocre)] bg-white/70 dark:bg-stone-800/70 px-1 py-0.5 rounded border border-[#c05621]/25" title={t('logistics.misADispositionCotisationSimpleTitle')}>
-                          {t('logistics.cotisationBadge')}
-                        </span>
-                      )}
-                      {attr.regimeMiseADisposition === 'personnel' && (
-                        <span className="text-[8px] font-bold text-stone-600 dark:text-stone-300 bg-white/70 dark:bg-stone-800/70 px-1 py-0.5 rounded border border-stone-300" title={t('logistics.instrumentPersonnelMembreTitle')}>
-                          {t('logistics.personnelBadge')}
-                        </span>
-                      )}
-
-                      {attr.cautionRequise && (
-                        <span
-                          className={`text-[8px] font-black px-1 py-0.5 rounded border ${
-                            attr.caution.statut === 'recue'
-                              ? 'bg-[var(--color-cordel-vert)]/10 text-[var(--color-cordel-vert)] border-[#2d6a4f]/30'
-                              : attr.caution.statut === 'restituee'
-                                ? 'bg-stone-100 text-stone-600 border-stone-300'
-                                : 'bg-[var(--color-cordel-ocre)]/10 text-[var(--color-cordel-ocre)] border-[#c05621]/30'
-                          }`}
-                          title={attr.caution.referencePiece ? `Caution ${attr.caution.type} (${attr.caution.referencePiece})` : `Caution ${attr.caution.type}`}
-                        >
-                          {attr.caution.statut === 'recue' && `✓ ${attr.caution.montant}€`}
-                          {attr.caution.statut === 'en_attente' && `⏳ ${attr.caution.montant}€`}
-                          {attr.caution.statut === 'restituee' && `↩️ Restituée`}
-                        </span>
-                      )}
-                    </div>
+                    <InstrumentStatusBadgesCell attr={attr} formatAmount={formatAmount} t={t} />
                   </div>
                 </td>
 
@@ -411,7 +384,7 @@ export default function InstrumentsDataTable({
                                     onToggleAssignation(inst.id, uid);
                                   }}
                                   className="text-[9px] text-[var(--color-cordel-rouge)] hover:brightness-125 ml-0.5 font-black cursor-pointer leading-none px-0.5"
-                                  title={`Retirer l'assignation de ${fullName}`}
+                                  title={t('logisticsUi.removeAssignmentTitle', { name: fullName })}
                                 >
                                   ×
                                 </button>

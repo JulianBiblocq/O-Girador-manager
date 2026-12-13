@@ -1,16 +1,23 @@
 import { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../firebase';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import {
+  createInventoryProject,
+  updateInventoryProject,
+  deleteInventoryProject
+} from '../services/logisticsLutherieService';
 
 export function useInventoryProjects(groupId) {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
+  const canListen = Boolean(auth?.currentUser?.uid) || isDemoMode();
 
   useEffect(() => {
-    if (!groupId) {
+    if (!groupId || !canListen) {
       setProjects([]);
       setLoading(false);
-      return;
+      return undefined;
     }
 
     const q = query(
@@ -37,21 +44,22 @@ export function useInventoryProjects(groupId) {
     });
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   const addProject = async (projectData) => {
     try {
-      const docRef = await addDoc(collection(db, 'inventory_projects'), {
-        ...projectData,
+      const res = await createInventoryProject({
         groupId,
-        artisanId: projectData.artisanId || null,
-        artisanNom: projectData.artisanNom || null,
-        statut: 'En cours',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        piecesAssignees: projectData.piecesAssignees || [] // [{ modelPartId, inventoryPartId }]
+        projectData: {
+          ...projectData,
+          groupId,
+          artisanId: projectData.artisanId || null,
+          artisanNom: projectData.artisanNom || null,
+          statut: 'En cours',
+          piecesAssignees: projectData.piecesAssignees || []
+        }
       });
-      return docRef.id;
+      return res?.id || null;
     } catch (error) {
       console.error("Erreur lors de l'ajout du projet:", error);
       throw error;
@@ -60,11 +68,7 @@ export function useInventoryProjects(groupId) {
 
   const updateProject = async (projectId, projectData) => {
     try {
-      const docRef = doc(db, 'inventory_projects', projectId);
-      await updateDoc(docRef, {
-        ...projectData,
-        updatedAt: serverTimestamp()
-      });
+      await updateInventoryProject({ groupId, projectId, updates: projectData });
     } catch (error) {
       console.error("Erreur lors de la mise à jour du projet:", error);
       throw error;
@@ -73,7 +77,7 @@ export function useInventoryProjects(groupId) {
 
   const deleteProject = async (projectId) => {
     try {
-      await deleteDoc(doc(db, 'inventory_projects', projectId));
+      await deleteInventoryProject({ groupId, projectId });
     } catch (error) {
       console.error("Erreur lors de la suppression du projet:", error);
       throw error;

@@ -1,17 +1,20 @@
 import React, { useState, useMemo } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../../firebase';
 import { useTranslation } from '../../LanguageContext';
 import CordelCard from '../../CordelCard';
 import CordelButton from '../../CordelButton';
 import { XiloCaixa } from '../../XiloIcons';
 import useConfirm from '../../../hooks/useConfirm';
+import { useAgendaToast } from '../../../hooks/useAgendaToast';
+import AgendaToastBanner from '../../agenda/AgendaToastBanner';
+import ConfiguredKitsGrid from './ConfiguredKitsGrid';
 import { getUniverseDefaultInstruments } from '../../../constants/universeDefaults';
+import { updateAssociationLogisticsKits } from '../../../services/logisticsLutherieService';
 
 export default function AccessoriesKitsBlock({ formData = {}, handleChange, saving, t: propT, groupId, supplies = [] }) {
   const { t: hookT } = useTranslation();
   const t = propT || hookT;
   const confirm = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [newKitPupitre, setNewKitPupitre] = useState('');
   const [selectedSupplyIds, setSelectedSupplyIds] = useState([]);
   const [editingIndex, setEditingIndex] = useState(null);
@@ -73,10 +76,10 @@ export default function AccessoriesKitsBlock({ formData = {}, handleChange, savi
     if (!groupId) return;
     setIsSavingLocal(true);
     try {
-      await updateDoc(doc(db, 'associations', groupId), { logisticsKits: newKits });
+      await updateAssociationLogisticsKits({ groupId, logisticsKits: newKits });
     } catch (err) {
       console.error("Error auto-saving logisticsKits:", err);
-      alert(t('logistics.errorSaveKitAuto'));
+      showToast(t('logistics.errorSaveKitAuto'), 'error');
     } finally {
       setIsSavingLocal(false);
     }
@@ -86,9 +89,9 @@ export default function AccessoriesKitsBlock({ formData = {}, handleChange, savi
     if (!newKitPupitre.trim() || selectedSupplyIds.length === 0) return;
     
     // Convertir les identifiants en objets { supplyId, name } pour la sauvegarde
-    const accessoriesArray = selectedSupplyIds.map(id => {
-      const sup = supplies.find(s => s.id === id);
-      return { supplyId: id, name: sup ? sup.nom : 'Inconnu' };
+    const accessoriesArray = selectedSupplyIds.map((id) => {
+      const sup = supplies.find((s) => s.id === id);
+      return { supplyId: id, name: sup ? sup.nom : t('logisticsUi.unknownItem') };
     });
 
     const newKit = {
@@ -113,11 +116,11 @@ export default function AccessoriesKitsBlock({ formData = {}, handleChange, savi
 
   const handleRemoveKit = async (indexToRemove) => {
     const ok = await confirm({
-      title: "Supprimer le kit ?",
-      message: "Voulez-vous vraiment supprimer ce kit logistique ?",
-      confirmLabel: "Supprimer",
-      cancelLabel: "Annuler",
-      variant: "danger"
+      title: t('logisticsUi.deleteKitTitle'),
+      message: t('logisticsUi.deleteKitMessage'),
+      confirmLabel: t('common.delete'),
+      cancelLabel: t('common.cancel'),
+      variant: 'danger'
     });
     if (ok) {
       const newKits = kits.filter((_, idx) => idx !== indexToRemove);
@@ -164,6 +167,7 @@ export default function AccessoriesKitsBlock({ formData = {}, handleChange, savi
 
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="p-4 bg-cordel-bg text-left select-none">
+      <AgendaToastBanner toast={toast} onClose={clearToast} />
       <h3 className="text-sm font-extrabold tracking-wider text-cordel-wood uppercase flex items-center mb-1">
         <XiloCaixa size={16} className="inline mr-2" /> {t('logistics.accessoriesKitsTitle')}
         {isSavingLocal && <span className="ml-2 text-[9px] font-bold text-amber-600 animate-pulse bg-amber-100 px-2 py-0.5 rounded">{t('logistics.autoSavingBadge')}</span>}
@@ -173,51 +177,14 @@ export default function AccessoriesKitsBlock({ formData = {}, handleChange, savi
       </p>
 
       <div className="flex flex-col gap-3">
-        {kits.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {kits.map((kit, index) => (
-              <div key={index} className={`flex flex-col gap-2 p-3 border border-dashed rounded transition-colors ${editingIndex === index ? 'bg-cordel-wood/10 border-cordel-wood/50 shadow-xs' : 'bg-white/50 border-cordel-master-dark/30'}`}>
-                <div className="flex justify-between items-start">
-                  <span className="text-xs font-black text-cordel-wood">{kit.pupitre}</span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleEditKit(index)}
-                      disabled={isUIBusy}
-                      className="text-[10px] text-blue-700 hover:text-blue-900 font-bold cursor-pointer disabled:opacity-50 px-1"
-                      title={t('logistics.editThisKitTitle')}
-                    >
-                      ✏️
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveKit(index)}
-                      disabled={isUIBusy}
-                      className="text-[10px] text-red-600 hover:text-red-800 font-bold ml-1 cursor-pointer disabled:opacity-50 px-1"
-                      title={t('logistics.removeThisKitTitle')}
-                    >
-                      🗑️
-                    </button>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-1.5 mt-1">
-                  {kit.accessories.map((acc, accIdx) => {
-                    const nomAcc = typeof acc === 'object' ? acc.name : acc;
-                    return (
-                      <span key={accIdx} className="bg-cordel-bg-light px-2 py-0.5 rounded text-[9px] font-bold text-encre-noire border border-encre-noire/20 shadow-sm">
-                        {nomAcc}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center p-4 bg-cordel-bg-light/50 rounded border border-dashed border-cordel-master-dark/20 text-xs text-cordel-master-dark opacity-70 italic font-bold">
-            {t('logistics.noAccessoriesKitConfigured')}
-          </div>
-        )}
+        <ConfiguredKitsGrid
+          kits={kits}
+          editingIndex={editingIndex}
+          isUIBusy={isUIBusy}
+          onEditKit={handleEditKit}
+          onRemoveKit={handleRemoveKit}
+          t={t}
+        />
 
         <div className={`mt-2 pt-3 border-t border-dashed flex flex-col items-start gap-3 transition-colors ${editingIndex !== null ? 'border-cordel-wood/30 bg-cordel-wood/5 p-2 rounded' : 'border-cordel-master-dark/20'}`}>
           <div className="w-full sm:w-1/2 flex flex-col gap-1">
@@ -313,7 +280,7 @@ export default function AccessoriesKitsBlock({ formData = {}, handleChange, savi
               onClick={handleAddOrEditKit}
               className="text-[10px] font-black uppercase py-1.5 px-4 h-[30px]"
             >
-              {editingIndex !== null ? "✓ Enregistrer modification" : t('logistics.btnAddKit')}
+              {editingIndex !== null ? t('logisticsUi.btnSaveKitChanges') : t('logistics.btnAddKit')}
             </CordelButton>
           </div>
         </div>

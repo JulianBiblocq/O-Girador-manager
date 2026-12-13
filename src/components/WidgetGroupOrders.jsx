@@ -12,7 +12,7 @@ export default function WidgetGroupOrders({ campaign, children, footer }) {
   const campaignId = campaign?.id || 'default';
   const storageKey = `grouped_order_collapsed_${campaignId}`;
   const legacyStorageKey = `ogirador_order_collapsed_${campaignId}`;
-  const campaignTitle = campaign?.title || campaign?.titre || 'Matériel';
+  const campaignTitle = campaign?.title || campaign?.titre || t('ordersUi.defaultCampaignTitle');
 
   const readStoredCollapsed = (key, legacyKey) => {
     if (typeof window === 'undefined') return false;

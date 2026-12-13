@@ -29,9 +29,7 @@ const {
 } = require("./helpers/helloAssoSecurityHelper");
 
 // Initialisation de Firebase Admin SDK s'il n'est pas déjà initialisé
-if (!getApps().length) {
-  initializeApp();
-}
+if (!getApps().length) initializeApp();
 
 // Canal Push serveur unique (destinataires/jetons dédupliqués, tag déterministe, pastille Terracotta)
 const { sendPushToUsers, claimPushSend } = require("./pushDispatch");
@@ -64,20 +62,16 @@ exports.onAnnouncementCreated = onDocumentCreated(
 
     const db = getFirestore();
     if (!(await claimPushSend(db, snap.ref))) return null;
-    const cibles = Array.isArray(data.cibles) ? data.cibles : ["Tous"];
-    const targetUserIds = Array.isArray(data.targetUserIds) ? data.targetUserIds : [];
-    
-    const announcementId = event.params.announcementId;
     const actionUrl = data.actionLink && typeof data.actionLink === "string" && data.actionLink.trim()
       ? data.actionLink.trim()
       : "/app";
     await sendPushToUsers(db, {
       groupId: data.groupId,
-      cibles: cibles,
-      targetUserIds: targetUserIds,
+      cibles: Array.isArray(data.cibles) ? data.cibles : ["Tous"],
+      targetUserIds: Array.isArray(data.targetUserIds) ? data.targetUserIds : [],
       title: data.titre || "Nouvelle annonce",
       body: data.message || "",
-      dataPayload: { url: actionUrl, click_action: actionUrl, announcementId }
+      dataPayload: { url: actionUrl, click_action: actionUrl, announcementId: event.params.announcementId }
     });
     return null;
   }
@@ -356,6 +350,8 @@ exports.manageEventLogistics = require("./helpers/eventLogisticsActionHelper").c
 exports.saveEventStageLayout = require("./helpers/eventStageLayoutActionHelper").createSaveEventStageLayout();
 exports.manageEventPoll = require("./helpers/eventPollActionHelper").createManageEventPoll();
 exports.manageAgendaEvent = require("./helpers/agendaEventActionHelper").createManageAgendaEvent();
+exports.manageLogisticsLutherie = require("./helpers/logisticsLutherieCallableHelper").createManageLogisticsLutherie();
+exports.manageWardrobeDomain = require("./helpers/wardrobeDomainCallableHelper").createManageWardrobeDomain();
 
 /**
  * Cloud Function neutre pour l'export de newsletter.

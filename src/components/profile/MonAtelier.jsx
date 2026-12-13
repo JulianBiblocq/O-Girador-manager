@@ -12,16 +12,26 @@ import { useTranslation } from '../LanguageContext';
  * - 🧵 Vestiaire & Costumes : Confection et personnalisation des tenues, bracelets et chapeaux.
  * - 🎨 Artisanat : Reliure de carnets de toadas, pochoirs, travail du cuir et accessoires.
  */
-export default function MonAtelier({ user, profileData, onBack, initialSubTab = null, enabledModules = {} }) {
+export default function MonAtelier({
+  user,
+  profileData,
+  onBack,
+  initialSubTab = null,
+  enabledModules = {},
+  permissionsMatrice = null,
+  effectiveUserTags = [],
+  tagsDisponibles = [],
+  breakGlassActive = false
+}) {
   const { t } = useTranslation();
 
   const isLutherieActive = enabledModules?.lutherie !== false;
   const isCostumerieActive = enabledModules?.costumerie !== false && (enabledModules?.costumerie !== undefined || enabledModules?.vestiaire !== false);
 
   const subTabs = [
-    ...(isLutherieActive ? [{ id: 'instruments', label: t('workshopMember.tabInstruments'), icon: '🥁', description: 'Fabrication et assemblage' }] : []),
-    ...(isCostumerieActive ? [{ id: 'vestiaire', label: t('workshopMember.tabCostumes'), icon: '🧵', description: 'Couture et ornements' }] : []),
-    { id: 'artisanat', label: t('workshopMember.tabCrafts'), icon: '🎨', description: 'Reliure, pochoirs et accessoires' }
+    ...(isLutherieActive ? [{ id: 'instruments', label: t('workshopMember.tabInstruments'), icon: '🥁', description: t('lutherieUi.atelierTabInstrumentsDesc') }] : []),
+    ...(isCostumerieActive ? [{ id: 'vestiaire', label: t('workshopMember.tabCostumes'), icon: '🧵', description: t('lutherieUi.atelierTabCostumesDesc') }] : []),
+    { id: 'artisanat', label: t('workshopMember.tabCrafts'), icon: '🎨', description: t('lutherieUi.atelierTabCraftsDesc') }
   ];
 
   const defaultTab = (initialSubTab && subTabs.some(t => t.id === initialSubTab)) 
@@ -97,6 +107,12 @@ export default function MonAtelier({ user, profileData, onBack, initialSubTab = 
           <div className="flex flex-col gap-4">
             <AtelierCouture
               groupId={profileData?.groupId}
+              user={user}
+              profileData={profileData}
+              permissionsMatrice={permissionsMatrice}
+              effectiveUserTags={effectiveUserTags}
+              tagsDisponibles={tagsDisponibles}
+              breakGlassActive={breakGlassActive}
               onBack={() => setActiveSubTab(subTabs[0]?.id || 'artisanat')}
             />
           </div>

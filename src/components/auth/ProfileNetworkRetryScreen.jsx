@@ -32,6 +32,16 @@ export function markKnownCompletedProfile(uid) {
 }
 
 /**
+ * Supprime du localStorage le marqueur de profil complet connu (ex. après rollback Firestore).
+ */
+export function clearKnownCompletedProfile(uid) {
+  if (!uid || typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(`girador_known_profile_${uid}`);
+  } catch {}
+}
+
+/**
  * Évalue de manière souple si un profil existant est considéré comme complet.
  */
 export function checkIsProfileComplete(profileData, isPrivilegedUser = false, uid = null) {

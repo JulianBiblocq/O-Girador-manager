@@ -1,7 +1,14 @@
 import React from 'react';
 import CordelCard from '../CordelCard';
-import { normalizeInstrumentAttribution, getInstrumentIcon } from './inventoryConstants';
+import {
+  normalizeInstrumentAttribution,
+  getInstrumentIcon,
+  getInstrumentTypeLabel,
+  getEtatLabel,
+  getCautionTypeLabel
+} from './inventoryConstants';
 import { useTranslation } from '../LanguageContext';
+import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
 
 /**
  * Composant de présentation sous forme de carte individuelle pour un élément d'inventaire.
@@ -17,9 +24,10 @@ import { useTranslation } from '../LanguageContext';
  * @param {string} props.kitCompletionText Texte formaté du statut du kit
  * @param {Function} props.t Fonction de traduction
  */
-export default function InventoryItemCard({ item, usersMap, onEdit, onDelete, _onToggleBorrow, onDiagnose, inventoryParts, kitCompletionText, t: propT }) {
+export default function InventoryItemCard({ groupId, item, usersMap, onEdit, onDelete, _onToggleBorrow, onDiagnose, inventoryParts, kitCompletionText, t: propT }) {
   const { t: hookT } = useTranslation();
   const t = propT || hookT;
+  const { formatAmount } = useAssociationCurrency(groupId);
   const iconPath = getInstrumentIcon(item.type);
   const attr = normalizeInstrumentAttribution(item);
 
@@ -34,7 +42,13 @@ export default function InventoryItemCard({ item, usersMap, onEdit, onDelete, _o
   };
 
   const isBorrowed = item.status === 'Emprunté';
-  const borrowerName = item.borrowedBy ? usersMap[item.borrowedBy] || 'Emprunteur inconnu' : '';
+  const borrowerName = item.borrowedBy ? usersMap[item.borrowedBy] || t('logisticsUi.unknownBorrower') : '';
+  const ownerDisplay = item.proprietaire === 'Association'
+    ? t('inventory.ownerAssoc')
+    : (usersMap[item.proprietaire] || item.proprietaire);
+  const locationDisplay = item.localisationPhysique === 'Local'
+    ? t('inventory.locationLocal')
+    : (usersMap[item.localisationPhysique] || item.localisationPhysique);
 
   return (
     <CordelCard className="p-3.5 flex flex-col justify-between gap-3 text-left relative group">
@@ -50,20 +64,20 @@ export default function InventoryItemCard({ item, usersMap, onEdit, onDelete, _o
               {item.nom}
             </h4>
             <span className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${getEtatBadgeClass(item.etat)}`}>
-              {item.etat}
+              {getEtatLabel(item.etat, t)}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-cordel-wood">
             <span className="bg-cordel-bg-light px-2 py-0.5 rounded border border-cordel-master-dark/15">
-              🏷️ {item.type}
+              🏷️ {getInstrumentTypeLabel(item.type, t)}
             </span>
             <span className="bg-cordel-bg-light px-2 py-0.5 rounded border border-cordel-master-dark/15">
-              📦 {item.proprietaire}
+              📦 {ownerDisplay}
             </span>
             {item.localisationPhysique && (
               <span className="bg-cordel-bg-light px-2 py-0.5 rounded border border-cordel-master-dark/15">
-                📍 {item.localisationPhysique}
+                📍 {locationDisplay}
               </span>
             )}
             {kitCompletionText && kitCompletionText !== "-" && (
@@ -101,13 +115,13 @@ export default function InventoryItemCard({ item, usersMap, onEdit, onDelete, _o
                 }`}
                 title={
                   attr.caution.referencePiece
-                    ? `Caution ${attr.caution.type} (Réf: ${attr.caution.referencePiece})`
-                    : `Caution ${attr.caution.type}`
+                    ? t('logisticsUi.cautionTooltipRef', { type: getCautionTypeLabel(attr.caution.type, t), ref: attr.caution.referencePiece })
+                    : t('logisticsUi.cautionTooltip', { type: getCautionTypeLabel(attr.caution.type, t) })
                 }
               >
-                {attr.caution.statut === 'recue' && `✓ Caution reçue (${attr.caution.montant}€)`}
-                {attr.caution.statut === 'en_attente' && `⏳ Caution en attente (${attr.caution.montant}€)`}
-                {attr.caution.statut === 'restituee' && `↩️ Caution restituée`}
+                {attr.caution.statut === 'recue' && t('logisticsUi.cautionBadgeReceived', { amount: formatAmount(attr.caution.montant) })}
+                {attr.caution.statut === 'en_attente' && t('logisticsUi.cautionBadgePending', { amount: formatAmount(attr.caution.montant) })}
+                {attr.caution.statut === 'restituee' && t('logisticsUi.cautionBadgeReturnedFull')}
               </span>
             )}
           </div>

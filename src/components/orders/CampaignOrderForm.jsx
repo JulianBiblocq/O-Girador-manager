@@ -1,12 +1,18 @@
 import React, { useState } from 'react';
 import CordelButton from '../CordelButton';
+import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
+
+const FREE_REQUEST_VALUE = 'Hors catalogue / Demande libre';
+const SIZED_PERCUSSION_RE = /(?:peau|pele|housse|capa).*(?:\d+\s*"|pouces|polegadas)/i;
 
 /**
  * Formulaire interne d'une campagne de commande groupée.
- * Sur mobile (< 768px), affiche la miniature (64x64px / 80x80px) horizontalement à côté du sélecteur
- * d'article (cliquable pour agrandir), tout en conservant le grand aperçu sur PC/Tablette (>= 768px).
+ * Sur mobile (< 768px), affiche la miniature horizontalement à côté du sélecteur d'article
+ * (cliquable pour agrandir), tout en conservant le grand aperçu sur PC/Tablette (>= 768px).
  */
 export default function CampaignOrderForm({
+  groupId,
+  currency = null,
   catalog,
   article,
   setArticle,
@@ -26,23 +32,21 @@ export default function CampaignOrderForm({
   profileData,
   t
 }) {
+  const { formatAmount } = useAssociationCurrency(groupId, currency);
   const [zoomImageUrl, setZoomImageUrl] = useState(null);
-  const FREE_REQUEST_VALUE = 'Hors catalogue / Demande libre';
   const isFreeRequest = article === FREE_REQUEST_VALUE;
   const artObj = catalog.find((item) => item.nom === article);
   const isTshirtSelected = article === 'T-shirt Homme' || article === 'T-shirt Femme';
-  const isAlfaiaSkinSelected =
-    article === 'Peau d\'Alfaia (18", 20" ou 22")' ||
-    article === 'Housse de protection Alfaia (18", 20" ou 22")';
+  const isSizedPercussionArticle = SIZED_PERCUSSION_RE.test(article || '');
 
   return (
     <>
       <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
-        {/* Sélecteur d'article + miniature mobile (64x64px / 80x80px) alignée horizontalement */}
+        {/* Sélecteur d'article + miniature mobile alignée horizontalement */}
         <div className="flex items-end gap-2.5">
           <div className="flex flex-col gap-1 flex-1 min-w-0">
             <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
-              {t('widgetCommandes.articleLabel') || 'Article souhaité'}
+              {t('widgetCommandes.articleLabel')}
             </label>
             <select
               value={article}
@@ -52,11 +56,11 @@ export default function CampaignOrderForm({
             >
               {catalog.map((item) => (
                 <option key={item.nom} value={item.nom}>
-                  {getArticleLabel(item.nom)} {item.prix > 0 ? `(${item.prix}€)` : ''}
+                  {getArticleLabel(item.nom)} {item.prix > 0 ? `(${formatAmount(item.prix)})` : ''}
                 </option>
               ))}
-              <option value="Hors catalogue / Demande libre">
-                {t('widgetCommandes.freeRequestOption') || '✨ Demande libre / Hors catalogue'}
+              <option value={FREE_REQUEST_VALUE}>
+                {t('widgetCommandes.freeRequestOption')}
               </option>
             </select>
           </div>
@@ -66,7 +70,7 @@ export default function CampaignOrderForm({
               type="button"
               onClick={() => setZoomImageUrl(artObj.imageUrl)}
               className="md:hidden w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded border-2 border-encre-noire overflow-hidden bg-white shadow-[2px_2px_0px_0px_#181716] flex items-center justify-center relative cursor-pointer"
-              title="Touchez pour agrandir la photo"
+              title={t('ordersUi.tapToZoomPhoto')}
             >
               <img src={artObj.imageUrl} alt={artObj.nom} className="w-full h-full object-cover" />
               <span className="absolute bottom-0.5 right-0.5 bg-black/70 text-white text-[8px] px-1 rounded">🔍</span>
@@ -79,7 +83,7 @@ export default function CampaignOrderForm({
           <div
             onClick={() => setZoomImageUrl(artObj.imageUrl)}
             className="hidden md:flex mt-1 mb-0.5 w-full max-w-[180px] aspect-square rounded border-2 border-encre-noire overflow-hidden bg-white shadow-md mx-auto items-center justify-center cursor-pointer"
-            title="Cliquer pour agrandir"
+            title={t('ordersUi.clickToZoom')}
           >
             <img src={artObj.imageUrl} alt={artObj.nom} className="w-full h-full object-cover" />
           </div>
@@ -88,7 +92,9 @@ export default function CampaignOrderForm({
         {/* Déclinaisons / Tailles */}
         {artObj?.tailles?.length > 0 && (
           <div className="flex flex-col gap-1 text-left">
-            <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">Taille / Déclinaison</label>
+            <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
+              {t('ordersUi.sizeVariantLabel')}
+            </label>
             <select
               value={selectedTaille}
               onChange={(e) => setSelectedTaille(e.target.value)}
@@ -104,22 +110,22 @@ export default function CampaignOrderForm({
 
         {isTshirtSelected && !selectedTaille && (
           <div className="text-[9px] font-bold text-green-700 bg-white/50 p-1.5 rounded border border-dashed border-green-400/50">
-            {t('widgetCommandes.tshirtNotice')
-              ? t('widgetCommandes.tshirtNotice').replace('{{size}}', profileData?.tailleTshirt || 'M')
-              : `Taille T-shirt : ${profileData?.tailleTshirt || 'M'}`}
+            {t('widgetCommandes.tshirtNotice', { size: profileData?.tailleTshirt || 'M' })}
           </div>
         )}
 
-        {isAlfaiaSkinSelected && !selectedTaille && (
+        {isSizedPercussionArticle && !selectedTaille && (
           <div className="text-[9px] font-bold text-cordel-wood bg-white/50 p-1.5 rounded border border-dashed border-cordel-wood/40">
-            {t('widgetCommandes.alfaiaNotice') || 'Précisez la taille en pouces dans les notes.'}
+            {t('ordersUi.percussionSizeNotice')}
           </div>
         )}
 
         {/* Quantité & Notes */}
         <div className="grid grid-cols-3 gap-2">
           <div className="flex flex-col gap-1 col-span-1">
-            <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">{t('widgetCommandes.qtyLabel') || 'Quantité'}</label>
+            <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
+              {t('widgetCommandes.qtyLabel')}
+            </label>
             <input
               type="number"
               min="1"
@@ -131,13 +137,15 @@ export default function CampaignOrderForm({
             />
           </div>
           <div className="flex flex-col gap-1 col-span-2">
-            <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">{t('widgetCommandes.notesLabel') || 'Notes'}</label>
+            <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
+              {t('widgetCommandes.notesLabel')}
+            </label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               disabled={saving}
-              placeholder={isAlfaiaSkinSelected ? 'Ex : 22 pouces...' : 'Précisions...'}
+              placeholder={isSizedPercussionArticle ? t('ordersUi.notesSizePlaceholder') : t('ordersUi.notesPlaceholder')}
               className="theme-input text-xs py-1 px-2 font-semibold"
             />
           </div>
@@ -147,8 +155,8 @@ export default function CampaignOrderForm({
         <div className="flex flex-col gap-1">
           <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">
             {isFreeRequest
-              ? (t('widgetCommandes.freeRequestDescLabel') || "Description précise de l'article souhaité (Obligatoire) *")
-              : (t('widgetCommandes.suggestionLabel') || 'Suggérer un autre article ou demande spéciale (Optionnel)')}
+              ? t('widgetCommandes.freeRequestDescLabel')
+              : t('widgetCommandes.suggestionLabel')}
           </label>
           <textarea
             value={suggestion}
@@ -157,8 +165,8 @@ export default function CampaignOrderForm({
             disabled={saving}
             placeholder={
               isFreeRequest
-                ? (t('widgetCommandes.freeRequestPlaceholder') || "Décrivez précisément l'article hors catalogue souhaité (modèle, taille, référence, usage)...")
-                : "Ex : J'aimerais suggérer un autre article..."
+                ? t('widgetCommandes.freeRequestPlaceholder')
+                : t('ordersUi.suggestionPlaceholder')
             }
             className="theme-input text-xs py-1 px-2 min-h-[42px] resize-y font-semibold"
           />
@@ -176,13 +184,13 @@ export default function CampaignOrderForm({
               className="accent-cordel-wood scale-105 cursor-pointer"
             />
             <label htmlFor="isPersonalOrder" className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark cursor-pointer">
-              {t('widgetCommandes.personalOrderLabel') || 'Ceci est une commande personnelle'}
+              {t('widgetCommandes.personalOrderLabel')}
             </label>
           </div>
           <span className="text-[8px] font-bold text-cordel-master-dark/65 pl-5">
             {isPersonalOrder
-              ? (t('widgetCommandes.personalOrderDesc') || 'Achat à vos frais personnels.')
-              : (t('widgetCommandes.suggestionOrderDesc') || "Suggestion d'achat pour le parc de l'association.")}
+              ? t('widgetCommandes.personalOrderDesc')
+              : t('widgetCommandes.suggestionOrderDesc')}
           </span>
         </div>
 
@@ -193,7 +201,7 @@ export default function CampaignOrderForm({
           disabled={saving || !article || (isFreeRequest && !suggestion.trim())}
           className="w-full py-2 font-bold uppercase tracking-widest text-[10px] mt-0.5"
         >
-          {saving ? (t('widgetCommandes.adding') || 'Envoi...') : (t('widgetCommandes.addBtn') || 'Commander')}
+          {saving ? t('widgetCommandes.adding') : t('widgetCommandes.addBtn')}
         </CordelButton>
       </form>
 
@@ -210,7 +218,7 @@ export default function CampaignOrderForm({
               onClick={() => setZoomImageUrl(null)}
               className="mt-2 w-full py-1.5 text-xs font-black uppercase bg-cordel-wood text-white rounded border border-encre-noire cursor-pointer"
             >
-              Fermer ✕
+              {t('common.close')} ✕
             </button>
           </div>
         </div>
@@ -218,4 +226,3 @@ export default function CampaignOrderForm({
     </>
   );
 }
-

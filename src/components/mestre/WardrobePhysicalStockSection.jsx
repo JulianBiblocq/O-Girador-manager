@@ -2,6 +2,10 @@ import React from 'react';
 import CordelCard from '../CordelCard';
 import { isActiveMember } from '../../utils/memberUtils';
 import { exportWardrobeInventoryToCsv } from '../../utils/wardrobeCsvExportUtils';
+import {
+  translateWardrobePieceState,
+  translateWardrobePieceStatus
+} from '../../utils/wardrobeDisplayUtils';
 
 /**
  * Section de gestion du stock physique des tenues, prêts aux adhérents et export CSV.
@@ -12,6 +16,10 @@ export default function WardrobePhysicalStockSection({
   editingCostume, setEditingCostume, costumeForm, setCostumeForm,
   saving = false, handleCostumeSubmit, handleEditCostume, handleDeleteCostume, t
 }) {
+  const totalPiecesKey = costumes.length > 1
+    ? 'wardrobeUi.totalPiecesPlural'
+    : 'wardrobeUi.totalPiecesSingular';
+
   return (
     <div className="pt-4 border-t-2 border-dashed border-cordel-master-dark/20 flex flex-col gap-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -20,17 +28,17 @@ export default function WardrobePhysicalStockSection({
         </h3>
         <button
           type="button"
-          onClick={() => exportWardrobeInventoryToCsv(costumes)}
+          onClick={() => exportWardrobeInventoryToCsv(costumes, t)}
           disabled={costumes.length === 0}
           className="text-[10px] font-black uppercase tracking-wider px-3 py-1.5 rounded bg-cordel-bg hover:bg-white text-encre-noire border border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716] disabled:opacity-40 cursor-pointer self-start sm:self-auto"
         >
-          📥 {t('costumerie.exportCsvBtn') || 'Exporter CSV'}
+          📥 {t('costumerie.exportCsvBtn')}
         </button>
       </div>
 
       <div className="flex justify-between items-center bg-white/40 dark:bg-black/20 p-3 rounded border border-dashed border-encre-noire/15">
         <span className="text-xs font-bold text-cordel-master-dark">
-          {t('costumerie.total')} {costumes.length} {t('costumerie.piece')}{costumes.length > 1 ? 's' : ''} {t('costumerie.repertoriee')}{costumes.length > 1 ? 's' : ''}
+          {t(totalPiecesKey, { count: costumes.length })}
         </span>
         <button
           type="button"
@@ -41,14 +49,14 @@ export default function WardrobePhysicalStockSection({
           }}
           className="text-[10px] font-black uppercase bg-cordel-vert hover:bg-cordel-vert/90 text-encre-noire border border-encre-noire px-3 py-1.5 rounded shadow-[1.5px_1.5px_0px_0px_#181716] cursor-pointer"
         >
-          {showCostumeForm ? 'Fermer le formulaire' : t('costumerie.btnAddPiece')}
+          {showCostumeForm ? t('costumerie.btnCloseForm') : t('costumerie.btnAddPiece')}
         </button>
       </div>
 
       {showCostumeForm && (
         <form onSubmit={handleCostumeSubmit} className="flex flex-col gap-3.5 bg-white/40 dark:bg-black/20 p-4 rounded border border-dashed border-encre-noire/15 text-xs text-left">
           <span className="font-extrabold text-cordel-wood uppercase tracking-wider text-[10px] border-b border-dashed border-encre-noire/10 pb-1">
-            {editingCostume ? '📝 Modifier la pièce' : '➕ Enregistrer une pièce de costume'}
+            {editingCostume ? t('wardrobeUi.editPieceTitle') : t('wardrobeUi.createPieceTitle')}
           </span>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
             <div className="flex flex-col gap-1">
@@ -90,7 +98,7 @@ export default function WardrobePhysicalStockSection({
           </div>
           <div className="flex justify-end gap-2 mt-1">
             <button type="submit" disabled={saving} className="text-[10px] font-black uppercase bg-cordel-ocre text-encre-noire border border-encre-noire px-3 py-1.5 rounded shadow-[1.5px_1.5px_0px_0px_#181716] cursor-pointer">
-              {saving ? 'Enregistrement...' : 'Valider'}
+              {saving ? t('common.saving') : t('wardrobeUi.btnValidate')}
             </button>
           </div>
         </form>
@@ -102,9 +110,9 @@ export default function WardrobePhysicalStockSection({
             <thead>
               <tr className="bg-cordel-bg border-b border-encre-noire text-[9px] uppercase font-black text-cordel-master-dark tracking-wider select-none">
                 <th className="py-2 px-2 md:py-2.5 md:px-4">{t('common.type')}</th>
-                <th className="py-2 px-2 md:py-2.5 md:px-4 text-center">{t('onboarding.tshirtSize')}</th>
-                <th className="py-2 px-2 md:py-2.5 md:px-4 text-center">{t('common.status')}</th>
-                <th className="py-2 px-2 md:py-2.5 md:px-4">{t('common.status')}</th>
+                <th className="py-2 px-2 md:py-2.5 md:px-4 text-center">{t('costumerie.taille')}</th>
+                <th className="py-2 px-2 md:py-2.5 md:px-4 text-center">{t('costumerie.etat')}</th>
+                <th className="py-2 px-2 md:py-2.5 md:px-4">{t('costumerie.statut')}</th>
                 <th data-tour="costumerie-pieces-assign" className="py-2 px-2 md:py-2.5 md:px-4">{t('costumerie.emprunteur')}</th>
                 <th className="py-2 px-2 md:py-2.5 md:px-4 text-right">{t('common.actions')}</th>
               </tr>
@@ -117,8 +125,8 @@ export default function WardrobePhysicalStockSection({
                   <tr key={piece.id} className="hover:bg-white/20 transition-colors">
                     <td className="py-2 px-2 md:py-2.5 md:px-4 font-bold">{piece.type}</td>
                     <td className="py-2 px-2 md:py-2.5 md:px-4 text-center font-black"><span className="bg-amber-100 border border-amber-300 text-amber-900 px-1.5 py-0.5 rounded text-[10px]">{piece.taille}</span></td>
-                    <td className="py-2 px-2 md:py-2.5 md:px-4 text-center"><span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 border border-encre-noire/15">{piece.etat}</span></td>
-                    <td className="py-2 px-2 md:py-2.5 md:px-4 font-bold">{piece.statut === 'local' ? '🏠 Au local' : piece.statut === 'emprunte' ? '🎒 Emprunté' : '🛠️ En réparation'}</td>
+                    <td className="py-2 px-2 md:py-2.5 md:px-4 text-center"><span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 border border-encre-noire/15">{translateWardrobePieceState(piece.etat, t)}</span></td>
+                    <td className="py-2 px-2 md:py-2.5 md:px-4 font-bold">{translateWardrobePieceStatus(piece.statut, t, { withIcon: true })}</td>
                     <td className="py-2 px-2 md:py-2.5 md:px-4 italic text-cordel-wood/90">{piece.statut === 'emprunte' ? piece.emprunteurNom : '-'}</td>
                     <td className="py-2 px-2 md:py-2.5 md:px-4 text-right">
                       <div className="flex gap-2.5 justify-end">

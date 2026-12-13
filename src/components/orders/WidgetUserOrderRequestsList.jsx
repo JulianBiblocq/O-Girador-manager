@@ -22,7 +22,7 @@ export default function WidgetUserOrderRequestsList({
   return (
     <CordelCard variant="default" useExtremeBorder={false} className="py-3 px-4">
       <h5 className="text-[9px] font-extrabold tracking-wider text-cordel-wood uppercase border-b border-dashed border-cordel-master-dark/15 pb-1 mb-2 flex items-center gap-1">
-        <XiloBox size={12} /> {t('widgetCommandes.myRequests') || 'Ma commande'}
+        <XiloBox size={12} /> {t('widgetCommandes.myRequests')}
       </h5>
       <div className="flex flex-col gap-2 max-h-40 overflow-y-auto">
         {userRequests.map((req) => {
@@ -40,34 +40,34 @@ export default function WidgetUserOrderRequestsList({
                 )}
                 <div className="flex-1 min-w-0">
                   <span className="font-extrabold text-encre-noire flex items-center gap-1.5 flex-wrap">
-                    {req.quantite} {t('widgetCommandes.unit') || 'u'} {getArticleLabel(req.article)}
+                    {req.quantite} {t('widgetCommandes.unit')} {getArticleLabel(req.article)}
                     {req.isPersonalOrder ? (
                       <span className="theme-stamp-badge theme-stamp-badge-dark text-[7px] px-1 py-0.5 border-dashed">
-                        {t('widgetCommandes.personalBadge') || 'Personnel'}
+                        {t('widgetCommandes.personalBadge')}
                       </span>
                     ) : (
                       <span className="theme-stamp-badge theme-stamp-badge-wood text-[7px] px-1 py-0.5 border-dashed">
-                        {t('widgetCommandes.suggestionBadge') || 'Suggestion'}
+                        {t('widgetCommandes.suggestionBadge')}
                       </span>
                     )}
                     {req.status === 'validated' ? (
                       <span className="theme-stamp-badge border-green-600 text-green-600 dark:border-green-400 dark:text-green-400 text-[7px] px-1 py-0.5 border-dashed">
-                        {t('ordersManager.statusValidated') || 'Validé'}
+                        {t('ordersManager.statusValidated')}
                       </span>
                     ) : (
                       <span className="theme-stamp-badge theme-stamp-badge-wood opacity-75 text-[7px] px-1 py-0.5 border-dashed">
-                        {t('ordersManager.statusPending') || 'En attente'}
+                        {t('ordersManager.statusPending')}
                       </span>
                     )}
                   </span>
                   {req.notes && (
                     <p className="text-[9px] text-cordel-master-dark/70 font-semibold truncate">
-                      {t('widgetCommandes.notesLabel') || 'Note'} : {req.notes}
+                      {t('widgetCommandes.notesLabel')} : {req.notes}
                     </p>
                   )}
                   {req.suggestion && (
                     <p className="text-[9px] text-cordel-wood font-extrabold truncate">
-                      💡 Suggestion : {req.suggestion}
+                      {t('logistics.suggestionLabel')} {req.suggestion}
                     </p>
                   )}
                 </div>
@@ -76,7 +76,7 @@ export default function WidgetUserOrderRequestsList({
                 type="button"
                 onClick={() => onDeleteRequest(req.id)}
                 className="p-1 border border-dashed border-red-400 hover:border-red-600 text-red-500 rounded cursor-pointer shrink-0 ml-2 flex items-center justify-center"
-                title="Retirer"
+                title={t('ordersUi.removeRequestTitle')}
               >
                 <XiloClose size={8} />
               </button>
@@ -87,4 +87,3 @@ export default function WidgetUserOrderRequestsList({
     </CordelCard>
   );
 }
-

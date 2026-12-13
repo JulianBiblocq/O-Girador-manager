@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
-import { doc, addDoc, updateDoc, collection } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '../../firebase';
+import { storage } from '../../firebase';
+import { createWorkshopTutorial, updateWorkshopTutorial } from '../../services/wardrobeDomainService';
 import CordelButton from '../CordelButton';
 import { XiloClose } from '../XiloIcons';
 import { useTranslation } from '../LanguageContext';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
+import WorkshopMediaUploadSection from './WorkshopMediaUploadSection';
 
 /**
  * WorkshopEditorModal Component
@@ -15,6 +19,8 @@ import { useModalEscape } from '../../hooks/useModalEscape';
  */
 export default function WorkshopEditorModal({ groupId, workshop, onClose, onSaved }) {
   const { t } = useTranslation();
+  const { toast, showToast, clearToast } = useAgendaToast();
+  const { symbol: currencySymbol } = useAssociationCurrency(groupId);
 
   // Fermeture accessible avec la touche Échap
   useModalEscape(true, onClose);
@@ -48,7 +54,7 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      alert(t('mestre.repertoire.alertSelectImageFile'));
+      showToast(t('mestre.repertoire.alertSelectImageFile'), 'error');
       return;
     }
 
@@ -65,7 +71,7 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
       }));
     } catch (err) {
       console.error("WorkshopEditorModal - Image upload error:", err);
-      alert(t('mestre.repertoire.alertUploadImageError'));
+      showToast(t('mestre.repertoire.alertUploadImageError'), 'error');
     } finally {
       setUploadingImage(false);
       e.target.value = '';
@@ -84,7 +90,7 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      alert(t('mestre.repertoire.alertSelectPdfFile'));
+      showToast(t('mestre.repertoire.alertSelectPdfFile'), 'error');
       return;
     }
 
@@ -101,7 +107,7 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
       }));
     } catch (err) {
       console.error("WorkshopEditorModal - PDF upload error:", err);
-      alert(t('mestre.repertoire.alertUploadPdfError'));
+      showToast(t('mestre.repertoire.alertUploadPdfError'), 'error');
     } finally {
       setUploadingPdf(false);
       e.target.value = '';
@@ -118,7 +124,7 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.titre.trim()) {
-      setErrorMsg("Veuillez saisir un titre pour le tutoriel.");
+      setErrorMsg(t('wardrobeUi.workshopTitleRequired'));
       return;
     }
 
@@ -141,17 +147,16 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
       };
 
       if (workshop?.id) {
-        await updateDoc(doc(db, 'workshops', workshop.id), payload);
+        await updateWorkshopTutorial({ groupId, workshopId: workshop.id, updates: payload });
       } else {
-        payload.createdAt = new Date().toISOString();
-        await addDoc(collection(db, 'workshops'), payload);
+        await createWorkshopTutorial({ groupId, workshopData: { ...payload, createdAt: new Date().toISOString() } });
       }
 
       if (onSaved) onSaved();
       onClose();
     } catch (err) {
       console.error("WorkshopEditorModal - Submit error:", err);
-      setErrorMsg("Erreur d'enregistrement : " + (err.message || err));
+      setErrorMsg(t('wardrobeUi.workshopSaveError', { message: err?.message || String(err) }));
     } finally {
       setSaving(false);
     }
@@ -170,7 +175,7 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
               {t('mestre.repertoire.workshopEditorTitle')}
             </span>
             <h3 className="font-heading font-black text-lg text-encre-noire tracking-wide break-words">
-              {workshop ? "Modifier le Tutoriel" : "+ Créer un Tutoriel Multimédia"}
+              {workshop ? t('wardrobeUi.editWorkshopHeading') : t('wardrobeUi.createWorkshopHeading')}
             </h3>
           </div>
           <button
@@ -178,7 +183,7 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
             onClick={onClose}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-cordel-wood hover:text-red-600 hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer shrink-0 select-none touch-manipulation"
             title={t('mestre.repertoire.closeEscapeTitle')}
-            aria-label={t('common.close', 'Fermer')}
+            aria-label={t('common.close')}
           >
             <XiloClose size={20} />
           </button>
@@ -206,14 +211,14 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
                   value={formData.titre}
                   onChange={handleChange}
                   required
-                  placeholder={t('mestre.repertoire.workshopTitlePlaceholder')}
+                  placeholder={t('wardrobeUi.workshopTitlePlaceholder')}
                   className="theme-input font-bold text-xs"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
                 <label className="text-[10px] uppercase font-extrabold text-cordel-wood">
-                  {t('mestre.repertoire.estimatedCostLabel')}
+                  {t('wardrobeUi.costEstimatedWithCurrency', { symbol: currencySymbol })}
                 </label>
                 <input
                   type="number"
@@ -256,7 +261,7 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
                     onChange={handleChange}
                     className="w-4 h-4 accent-cordel-wood cursor-pointer"
                   />
-                  <span>{formData.isPublished ? "✅ Publié" : "🔒 Brouillon"}</span>
+                  <span>{formData.isPublished ? t('wardrobeUi.statusPublished') : t('wardrobeUi.statusDraft')}</span>
                 </label>
               </div>
             </div>
@@ -301,86 +306,22 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
                 name="videoUrl"
                 value={formData.videoUrl}
                 onChange={handleChange}
-                placeholder="https://www.youtube.com/watch?v=..."
+                placeholder={t('wardrobeUi.videoUrlPlaceholder')}
                 className="theme-input font-bold text-xs"
               />
             </div>
 
-            {/* Image Gallery Uploads */}
-            <div className="flex flex-col gap-2 p-3 bg-cordel-bg-light/60 border border-dashed border-cordel-master-dark/20 rounded">
-              <div className="flex justify-between items-center">
-                <label className="text-[10px] uppercase font-extrabold text-cordel-wood">
-                  {t('mestre.repertoire.galleryPhotosPrefix')}{formData.images.length})
-                </label>
-                <label className="cursor-pointer bg-cordel-wood text-white px-2.5 py-1 rounded text-[10px] font-bold hover:opacity-90">
-                  {uploadingImage ? "Envoi en cours..." : "+ Ajouter des images"}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleUploadImage}
-                    disabled={uploadingImage}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-
-              {formData.images.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
-                  {formData.images.map((img, idx) => (
-                    <div key={idx} className="relative group border border-cordel-master-dark/20 rounded overflow-hidden bg-white">
-                      <img src={img.url} alt={img.name} className="w-full h-20 object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveImage(idx)}
-                        className="absolute top-1 right-1 bg-red-600 text-white rounded-full w-5 h-5 text-xs font-extrabold flex items-center justify-center cursor-pointer shadow-xs hover:bg-red-800"
-                        title={t('mestre.repertoire.deletePhotoTitle')}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* PDF Patron / Document Uploads */}
-            <div className="flex flex-col gap-2 p-3 bg-cordel-bg-light/60 border border-dashed border-cordel-master-dark/20 rounded">
-              <div className="flex justify-between items-center">
-                <label className="text-[10px] uppercase font-extrabold text-cordel-wood">
-                  {t('mestre.repertoire.sewingPatternsPdfPrefix')}{formData.pdfFiles.length})
-                </label>
-                <label className="cursor-pointer bg-cordel-wood text-white px-2.5 py-1 rounded text-[10px] font-bold hover:opacity-90">
-                  {uploadingPdf ? "Envoi en cours..." : "+ Ajouter des PDF"}
-                  <input
-                    type="file"
-                    accept="application/pdf"
-                    onChange={handleUploadPdf}
-                    disabled={uploadingPdf}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-
-              {formData.pdfFiles.length > 0 && (
-                <div className="flex flex-col gap-1.5 pt-1">
-                  {formData.pdfFiles.map((pdf, idx) => (
-                    <div key={idx} className="flex items-center justify-between bg-white/60 p-2 rounded border border-dashed border-cordel-master-dark/20">
-                      <span className="text-xs font-bold text-encre-noire truncate flex items-center gap-1.5">
-                        📄 {pdf.name}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemovePdf(idx)}
-                        className="text-red-700 hover:text-red-900 font-extrabold text-xs px-1.5 py-0.5"
-                        title={t('mestre.repertoire.deleteDocumentTitle')}
-                      >
-                        {t('mestre.repertoire.btnDeleteWithIcon')}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <WorkshopMediaUploadSection
+              images={formData.images}
+              pdfFiles={formData.pdfFiles}
+              uploadingImage={uploadingImage}
+              uploadingPdf={uploadingPdf}
+              onUploadImage={handleUploadImage}
+              onRemoveImage={handleRemoveImage}
+              onUploadPdf={handleUploadPdf}
+              onRemovePdf={handleRemovePdf}
+              t={t}
+            />
           </div>
 
           {/* 3. Footer / Modal Actions (Fixe en bas) */}
@@ -401,11 +342,12 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
               disabled={saving}
               className="py-2 px-5 text-xs font-black uppercase tracking-wider shrink-0"
             >
-              {saving ? "Enregistrement..." : (workshop ? "Enregistrer les modifications" : "Publier le Tutoriel")}
+              {saving ? t('common.saving') : (workshop ? t('wardrobeUi.saveWorkshopChangesBtn') : t('wardrobeUi.publishWorkshopBtn'))}
             </CordelButton>
           </div>
         </form>
       </div>
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

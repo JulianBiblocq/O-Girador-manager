@@ -114,8 +114,9 @@ export function projectWorkshopBooklets(models = []) {
  *   label: string
  * }}
  */
-export function getStepSignal(stepIndex, currentStepIndex = 0, statutEtape = 'en_cours') {
+export function getStepSignal(stepIndex, currentStepIndex = 0, statutEtape = 'en_cours', t = null) {
   const cStep = typeof currentStepIndex === 'number' ? currentStepIndex : (parseInt(currentStepIndex, 10) || 0);
+  const tr = (key, fallback) => (typeof t === 'function' ? t(key) || fallback : fallback);
 
   // 1. Étape antérieure : validée
   if (stepIndex < cStep) {
@@ -124,7 +125,7 @@ export function getStepSignal(stepIndex, currentStepIndex = 0, statutEtape = 'en
       colorClass: 'bg-emerald-700 text-white border-emerald-800',
       badgeClass: 'bg-emerald-700/15 text-emerald-800 border-emerald-700/40 font-black',
       icon: '✓',
-      label: 'Validée'
+      label: tr('lutherieUi.stepStatusValidated', 'Validée')
     };
   }
 
@@ -136,7 +137,7 @@ export function getStepSignal(stepIndex, currentStepIndex = 0, statutEtape = 'en
         colorClass: 'bg-emerald-700 text-white border-emerald-800',
         badgeClass: 'bg-emerald-700/15 text-emerald-800 border-emerald-700/40 font-black',
         icon: '✓',
-        label: 'Validée'
+        label: tr('lutherieUi.stepStatusValidated', 'Validée')
       };
     }
     if (statutEtape === 'en_attente_controle') {
@@ -145,7 +146,7 @@ export function getStepSignal(stepIndex, currentStepIndex = 0, statutEtape = 'en
         colorClass: 'bg-amber-500 text-white border-amber-600 animate-pulse',
         badgeClass: 'bg-amber-100 text-amber-800 border-amber-400 font-black animate-pulse',
         icon: '⏳',
-        label: 'À contrôler'
+        label: tr('lutherieUi.stepStatusWaiting', 'À contrôler')
       };
     }
     // En cours actif
@@ -154,7 +155,7 @@ export function getStepSignal(stepIndex, currentStepIndex = 0, statutEtape = 'en
       colorClass: 'bg-amber-600 text-white border-amber-700',
       badgeClass: 'bg-amber-600/15 text-amber-800 border-amber-600/40 font-black',
       icon: '🛠️',
-      label: 'En cours'
+      label: tr('lutherieUi.stepStatusInProgress', 'En cours')
     };
   }
 
@@ -164,7 +165,7 @@ export function getStepSignal(stepIndex, currentStepIndex = 0, statutEtape = 'en
     colorClass: 'bg-stone-200 text-stone-500 border-stone-300',
     badgeClass: 'bg-stone-100 text-stone-600 border-stone-300',
     icon: String(stepIndex + 1),
-    label: 'À venir'
+    label: tr('lutherieUi.stepStatusUpcoming', 'À venir')
   };
 }
 
@@ -197,8 +198,11 @@ export function getCompletedStepsCount(totalSteps, currentStepIndex = 0, statutE
  * @param {string} statutEtape - 'en_cours' | 'en_attente_controle' | 'terminee'
  * @returns {string} Ratio textuel formaté
  */
-export function getStepProgressRatio(totalSteps, currentStepIndex = 0, statutEtape = 'en_cours') {
+export function getStepProgressRatio(totalSteps, currentStepIndex = 0, statutEtape = 'en_cours', t = null) {
   const completed = getCompletedStepsCount(totalSteps, currentStepIndex, statutEtape);
+  if (typeof t === 'function') {
+    return t('lutherieUi.stepProgressRatio', { completed, total: totalSteps }) || `${completed} / ${totalSteps}`;
+  }
   return `${completed} / ${totalSteps} terminées`;
 }
 

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { XiloTrombinoscope } from '../XiloIcons';
 import { computePupitresList } from '../../utils/tagUtils';
+import OnboardingReturningMemberBox from './OnboardingReturningMemberBox';
 
 /**
  * OnboardingPublicBlock - Bloc 1 : Ton Profil Public (Trombinoscope)
@@ -139,35 +140,13 @@ export default function OnboardingPublicBlock({
       </div>
 
       {/* Question d'ancienneté (Routage Ancien / Nouveau membre) */}
-      <div className="p-3 rounded bg-amber-100/80 border border-cordel-wood/30 flex flex-col gap-1.5 text-left">
-        <label className="text-[11px] font-black uppercase text-cordel-wood tracking-wider">
-          Est-ce une réinscription à {nomAssociation || "l'association"} ? <span className="text-red-500 font-bold">*</span>
-        </label>
-        <div className="flex items-center gap-5 text-xs font-bold mt-0.5">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="radio"
-              name="estAncienMembre"
-              checked={formData.estAncienMembre === true}
-              onChange={() => setFormData(prev => ({ ...prev, estAncienMembre: true }))}
-              disabled={submitting}
-              className="w-4 h-4 accent-cordel-wood cursor-pointer"
-            />
-            <span>Oui (Ancien membre)</span>
-          </label>
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="radio"
-              name="estAncienMembre"
-              checked={formData.estAncienMembre === false}
-              onChange={() => setFormData(prev => ({ ...prev, estAncienMembre: false }))}
-              disabled={submitting}
-              className="w-4 h-4 accent-cordel-wood cursor-pointer"
-            />
-            <span>Non (Nouveau membre)</span>
-          </label>
-        </div>
-      </div>
+      <OnboardingReturningMemberBox
+        estAncienMembre={formData.estAncienMembre}
+        onSelectAncien={(val) => setFormData(prev => ({ ...prev, estAncienMembre: val }))}
+        nomAssociation={nomAssociation}
+        submitting={submitting}
+        translate={translate}
+      />
 
       {/* Section Choix des Disciplines */}
       <div

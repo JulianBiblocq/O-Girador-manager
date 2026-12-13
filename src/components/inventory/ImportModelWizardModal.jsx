@@ -1,101 +1,62 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../LanguageContext';
-import JSZip from 'jszip';
-import { collection, doc, writeBatch } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db } from '../../firebase';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { XiloClose } from '../XiloIcons';
+import { importInstrumentModelBundle } from '../../services/logisticsLutherieService';
+import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
+import {
+  translateLutherieUnit,
+  getDefaultModelInstrumentType
+} from './lutherieDisplayUtils';
+import { parseModelBundleFile } from './importBundleParser';
 
-export default function ImportModelWizardModal({ groupId, file, suppliesList = [], toolsList = [], onClose, onSuccess }) {
+/**
+ * Assistant d'importation en 3 étapes pour un modèle d'instrument (Master Bundle ZIP ou JSON).
+ * Vérifie les fournitures et l'outillage associés et préserve le typage multi-univers.
+ */
+export default function ImportModelWizardModal({
+  groupId,
+  file,
+  suppliesList = [],
+  toolsList = [],
+  associationData = {},
+  universeId,
+  onClose,
+  onSuccess
+}) {
   const { t } = useTranslation();
+  const { formatAmount } = useAssociationCurrency(groupId);
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  
   const [manifest, setManifest] = useState(null);
   const [extractedImages, setExtractedImages] = useState(new Map());
-  
   const [suppliesToCreate, setSuppliesToCreate] = useState(new Set());
   const [toolsToCreate, setToolsToCreate] = useState(new Set());
-  
   const [uploadProgress, setUploadProgress] = useState('');
 
-  // 1. Lecture du fichier à l'ouverture
+  // Lecture initiale de l'archive sélectionnée
   useEffect(() => {
+    let active = true;
     const readFile = async () => {
       try {
-        if (file.name.endsWith('.zip')) {
-          const zip = await JSZip.loadAsync(file);
-          
-          // Lecture du manifest
-          const manifestFile = zip.file('manifest.json');
-          if (!manifestFile) throw new Error("Fichier manifest.json introuvable dans l'archive ZIP.");
-          
-          const manifestContent = await manifestFile.async('text');
-          const parsedManifest = JSON.parse(manifestContent);
-          setManifest(parsedManifest);
-          
-          // Extraction des images du dossier medias
-          const imagesMap = new Map();
-          zip.folder('medias').forEach((relativePath, fileNode) => {
-            if (!fileNode.dir) {
-              imagesMap.set(`medias/${relativePath}`, fileNode);
-            }
-          });
-          
-          // Convertir les JSZip objects en Blobs
-          const blobsMap = new Map();
-          for (const [path, node] of imagesMap.entries()) {
-            const blob = await node.async('blob');
-            blobsMap.set(path, blob);
-          }
-          setExtractedImages(blobsMap);
-          
-        } else if (file.name.endsWith('.json')) {
-          // Fallback pour les anciens JSON bruts
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            try {
-              const parsed = JSON.parse(e.target.result);
-              
-              if (parsed.version && parsed.model) {
-                // Le fichier est déjà au bon format v1.1 avec manifest
-                setManifest(parsed);
-              } else {
-                // Fallback pour les anciens JSON bruts
-                setManifest({
-                  version: "legacy",
-                  model: parsed,
-                  suppliesManifest: {},
-                  toolsManifest: {}
-                });
-              }
-              setLoading(false);
-            } catch {
-              setError("Fichier JSON invalide.");
-              setLoading(false);
-            }
-          };
-          reader.readAsText(file);
-          return; // Sortie anticipée car asynchrone par event
-        } else {
-          throw new Error("Format de fichier non supporté. Attendu : .zip ou .json");
-        }
-        
-        setLoading(false);
+        const parsed = await parseModelBundleFile(file, t);
+        if (!active) return;
+        setManifest(parsed.manifest);
+        setExtractedImages(parsed.extractedImages);
       } catch (err) {
         console.error("Erreur lors de la lecture de l'archive :", err);
-        setError(err.message || "Erreur de lecture du fichier.");
-        setLoading(false);
+        if (active) setError(err.message || t('lutherieUi.importErrorReadFile'));
+      } finally {
+        if (active) setLoading(false);
       }
     };
-    
     readFile();
-  }, [file]);
+    return () => { active = false; };
+  }, [file, t]);
 
-  // Handlers pour les cases à cocher
   const toggleSupply = (supplyKey) => {
     const nextSet = new Set(suppliesToCreate);
     if (nextSet.has(supplyKey)) nextSet.delete(supplyKey);
@@ -110,19 +71,20 @@ export default function ImportModelWizardModal({ groupId, file, suppliesList = [
     setToolsToCreate(nextSet);
   };
 
-  // 2. Finalisation de l'import (Upload + Firestore Batch)
+  // Finalisation de l'import : upload médias + enregistrement via callable Lutherie
   const handleFinalizeImport = async () => {
     if (!manifest || !manifest.model) return;
-    
     setLoading(true);
-    setUploadProgress("Initialisation...");
-    
+    setUploadProgress(t('lutherieUi.importProgressInit'));
+
     try {
       const storage = getStorage();
       const model = JSON.parse(JSON.stringify(manifest.model));
+      if (!model.type) {
+        model.type = getDefaultModelInstrumentType({ association: associationData, universeId });
+      }
       const safeModelName = (model.nom || 'modele').replace(/\s+/g, '_').toLowerCase();
-      
-      // Upload des images et remplacement des URLs
+
       if (model.parts && Array.isArray(model.parts)) {
         for (const part of model.parts) {
           if (part.chapitres && Array.isArray(part.chapitres)) {
@@ -130,13 +92,12 @@ export default function ImportModelWizardModal({ groupId, file, suppliesList = [
               if (chap.photoUrl && chap.photoUrl.startsWith('medias/')) {
                 const blob = extractedImages.get(chap.photoUrl);
                 if (blob) {
-                  setUploadProgress(`Upload de l'image ${chap.photoUrl.split('/').pop()}...`);
-                  // Ex: documents/{groupId}/models/alfaia/part_1_chap_1.jpg
-                  const storagePath = `documents/${groupId}/models/${safeModelName}/${chap.photoUrl.split('/').pop()}`;
+                  const fileName = chap.photoUrl.split('/').pop();
+                  setUploadProgress(t('lutherieUi.importProgressUploadingImage', { file: fileName }));
+                  const storagePath = `documents/${groupId}/models/${safeModelName}/${fileName}`;
                   const storageRef = ref(storage, storagePath);
                   await uploadBytes(storageRef, blob);
-                  const downloadUrl = await getDownloadURL(storageRef);
-                  chap.photoUrl = downloadUrl; // Remplacement par l'URL publique
+                  chap.photoUrl = await getDownloadURL(storageRef);
                 }
               }
             }
@@ -144,75 +105,64 @@ export default function ImportModelWizardModal({ groupId, file, suppliesList = [
         }
       }
 
-      setUploadProgress("Sauvegarde en base de données...");
-      const batch = writeBatch(db);
-      
-      // A. Document Modèle d'instrument
-      const modelRef = doc(collection(db, 'instrument_models'));
-      const finalModel = {
-        ...model,
+      setUploadProgress(t('lutherieUi.importProgressSavingDb'));
+      const suppliesPayload = Array.from(suppliesToCreate)
+        .map((supplyKey) => manifest.suppliesManifest[supplyKey])
+        .filter(Boolean)
+        .map((supData) => ({
+          nom: supData.nom,
+          domaine: 'lutherie',
+          unite: supData.unite || 'unité',
+          quantiteStock: 0,
+          seuilCritique: supData.seuilCritique || 5,
+          conditionnementAchat: supData.conditionnementAchat || ''
+        }));
+
+      const toolsPayload = Array.from(toolsToCreate)
+        .map((toolKey) => manifest.toolsManifest[toolKey])
+        .filter(Boolean)
+        .map((toolData) => ({
+          nom: toolData.nom,
+          domaine: 'lutherie',
+          isResident: typeof toolData.isResident !== 'undefined' ? toolData.isResident : true
+        }));
+
+      await importInstrumentModelBundle({
         groupId,
-        importedAt: new Date().toISOString()
-      };
-      batch.set(modelRef, finalModel);
+        modelData: model,
+        supplies: suppliesPayload,
+        tools: toolsPayload
+      });
 
-      // B. Création des Fournitures
-      for (const supplyKey of suppliesToCreate) {
-        const supData = manifest.suppliesManifest[supplyKey];
-        if (supData) {
-          const supRef = doc(collection(db, 'inventory_supplies'));
-          batch.set(supRef, {
-            groupId,
-            nom: supData.nom,
-            domaine: supData.domaine || 'lutherie',
-            unite: supData.unite || 'unité',
-            quantiteStock: 0,
-            seuilCritique: supData.seuilCritique || 5,
-            conditionnementAchat: supData.conditionnementAchat || ''
-          });
-        }
-      }
-
-      // C. Création des Outils
-      for (const toolKey of toolsToCreate) {
-        const toolData = manifest.toolsManifest[toolKey];
-        if (toolData) {
-          const toolRef = doc(collection(db, 'workshop_tools'));
-          batch.set(toolRef, {
-            groupId,
-            nom: toolData.nom,
-            domaine: toolData.domaine || 'lutherie',
-            isResident: typeof toolData.isResident !== 'undefined' ? toolData.isResident : true
-          });
-        }
-      }
-
-      await batch.commit();
-      
       onSuccess(model.nom);
     } catch (err) {
       console.error("Erreur lors de l'import final :", err);
-      setError("Erreur lors de l'enregistrement ou de l'upload des médias.");
+      setError(t('lutherieUi.importErrorFinalSave'));
     } finally {
       setLoading(false);
       setUploadProgress('');
     }
   };
 
-  // Vues de chaque étape
   const renderStep1 = () => (
     <div className="flex flex-col gap-3 text-left">
       <div className="p-3 bg-cordel-master-dark/5 border border-cordel-wood/20 rounded">
         <h4 className="text-sm font-black text-cordel-wood">📜 {manifest.model?.nom}</h4>
         <p className="text-[10px] text-stone-600 font-bold uppercase tracking-wider">{manifest.model?.type}</p>
-        
         <ul className="mt-3 space-y-1.5 text-[11px] text-encre-noire font-medium">
           <li>• <strong className="text-cordel-ocre">{manifest.model?.parts?.length || 0}</strong> {t('lutherie.partsListedSuffix')}</li>
           <li>• <strong className="text-cordel-vert">{extractedImages.size}</strong> {t('lutherie.embeddedImagesInArchive')}</li>
-          <li>{t('lutherie.detectedFormatPrefix')} <span className="uppercase text-stone-500">{manifest.version === 'legacy' ? 'JSON Simple' : 'Master Bundle ZIP'}</span></li>
+          <li>
+            {t('lutherie.detectedFormatPrefix')}{' '}
+            <span className="uppercase text-stone-500">
+              {manifest.version === 'legacy' ? t('lutherieUi.formatSimpleJson') : t('lutherieUi.formatMasterBundleZip')}
+            </span>
+          </li>
+          {Number(manifest.model?.budgetEstime) > 0 && (
+            <li>• {t('lutherieUi.estimatedBudgetInline', { amount: formatAmount(manifest.model.budgetEstime) })}</li>
+          )}
         </ul>
       </div>
-      
       <div className="flex justify-end mt-2">
         <CordelButton variant="vert" onClick={() => setStep(2)}>{t('lutherie.btnNext')}</CordelButton>
       </div>
@@ -223,34 +173,27 @@ export default function ImportModelWizardModal({ groupId, file, suppliesList = [
     const suppliesEntries = Object.entries(manifest.suppliesManifest || {});
     return (
       <div className="flex flex-col gap-3 text-left">
-        <p className="text-[10px] text-stone-600 italic">
-          {t('lutherie.suppliesRequirementDesc')}
-        </p>
-        
+        <p className="text-[10px] text-stone-600 italic">{t('lutherie.suppliesRequirementDesc')}</p>
         <div className="max-h-48 overflow-y-auto border border-dashed border-cordel-wood/30 rounded p-2 flex flex-col gap-2">
           {suppliesEntries.length === 0 ? (
             <span className="text-[10px] italic opacity-50">{t('lutherie.noSuppliesDeclaredOrLegacy')}</span>
           ) : (
             suppliesEntries.map(([key, data]) => {
-              const alreadyExists = suppliesList.some(s => s.nom.trim().toLowerCase() === key);
+              const alreadyExists = suppliesList.some((s) => s.nom.trim().toLowerCase() === key);
               return (
                 <div key={key} className="flex items-center justify-between bg-white p-2 rounded shadow-sm text-[11px]">
                   <div className="flex flex-col">
                     <strong className="text-encre-noire">{data.nom}</strong>
-                    <span className="text-[9px] text-stone-500">{data.unite}</span>
+                    <span className="text-[9px] text-stone-500">
+                      {translateLutherieUnit(data.unite, t)}
+                      {Number(data.prixUnitaire) > 0 ? ` • ${formatAmount(data.prixUnitaire)}` : ''}
+                    </span>
                   </div>
                   {alreadyExists ? (
-                    <span className="text-green-600 font-bold text-[9px] flex items-center gap-1">
-                      {t('lutherie.inStockBadge')}
-                    </span>
+                    <span className="text-green-600 font-bold text-[9px] flex items-center gap-1">{t('lutherie.inStockBadge')}</span>
                   ) : (
                     <label className="flex items-center gap-1.5 cursor-pointer text-cordel-wood font-bold text-[9px]">
-                      <input 
-                        type="checkbox" 
-                        checked={suppliesToCreate.has(key)}
-                        onChange={() => toggleSupply(key)}
-                        className="text-cordel-ocre focus:ring-cordel-ocre"
-                      />
+                      <input type="checkbox" checked={suppliesToCreate.has(key)} onChange={() => toggleSupply(key)} className="text-cordel-ocre focus:ring-cordel-ocre" />
                       {t('lutherie.createSupplySheetLabel')}
                     </label>
                   )}
@@ -259,7 +202,6 @@ export default function ImportModelWizardModal({ groupId, file, suppliesList = [
             })
           )}
         </div>
-
         <div className="flex justify-between mt-2">
           <CordelButton variant="default" onClick={() => setStep(1)}>{t('lutherie.btnBack')}</CordelButton>
           <CordelButton variant="vert" onClick={() => setStep(3)}>{t('lutherie.btnNext')}</CordelButton>
@@ -272,34 +214,26 @@ export default function ImportModelWizardModal({ groupId, file, suppliesList = [
     const toolsEntries = Object.entries(manifest.toolsManifest || {});
     return (
       <div className="flex flex-col gap-3 text-left">
-        <p className="text-[10px] text-stone-600 italic">
-          {t('lutherie.toolsRequirementDesc')}
-        </p>
-        
+        <p className="text-[10px] text-stone-600 italic">{t('lutherie.toolsRequirementDesc')}</p>
         <div className="max-h-48 overflow-y-auto border border-dashed border-cordel-wood/30 rounded p-2 flex flex-col gap-2">
           {toolsEntries.length === 0 ? (
             <span className="text-[10px] italic opacity-50">{t('lutherie.noToolsDeclaredOrLegacy')}</span>
           ) : (
             toolsEntries.map(([key, data]) => {
-              const alreadyExists = toolsList.some(t => t.nom.trim().toLowerCase() === key);
+              const alreadyExists = toolsList.some((toolItem) => toolItem.nom.trim().toLowerCase() === key);
               return (
                 <div key={key} className="flex items-center justify-between bg-white p-2 rounded shadow-sm text-[11px]">
                   <div className="flex flex-col">
                     <strong className="text-encre-noire">{data.nom}</strong>
-                    <span className="text-[9px] text-stone-500">{data.isResident ? 'Résident local' : 'Mobile'}</span>
+                    <span className="text-[9px] text-stone-500">
+                      {data.isResident ? t('lutherieUi.toolResidentLabel') : t('lutherieUi.toolMobileBadge')}
+                    </span>
                   </div>
                   {alreadyExists ? (
-                    <span className="text-green-600 font-bold text-[9px] flex items-center gap-1">
-                      {t('lutherie.availableBadge')}
-                    </span>
+                    <span className="text-green-600 font-bold text-[9px] flex items-center gap-1">{t('lutherie.availableBadge')}</span>
                   ) : (
                     <label className="flex items-center gap-1.5 cursor-pointer text-cordel-wood font-bold text-[9px]">
-                      <input 
-                        type="checkbox" 
-                        checked={toolsToCreate.has(key)}
-                        onChange={() => toggleTool(key)}
-                        className="text-cordel-ocre focus:ring-cordel-ocre"
-                      />
+                      <input type="checkbox" checked={toolsToCreate.has(key)} onChange={() => toggleTool(key)} className="text-cordel-ocre focus:ring-cordel-ocre" />
                       {t('lutherie.createToolLabel')}
                     </label>
                   )}
@@ -308,7 +242,6 @@ export default function ImportModelWizardModal({ groupId, file, suppliesList = [
             })
           )}
         </div>
-
         <div className="flex justify-between mt-2 pt-2 border-t border-dashed border-cordel-master-dark/20">
           <CordelButton variant="default" onClick={() => setStep(2)}>{t('lutherie.btnBack')}</CordelButton>
           <CordelButton variant="vert" useExtremeBorder={true} onClick={handleFinalizeImport} disabled={loading}>
@@ -323,14 +256,13 @@ export default function ImportModelWizardModal({ groupId, file, suppliesList = [
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
       <div className="w-full max-w-md">
         <CordelCard variant="default" className="p-5 flex flex-col gap-4 relative mt-2 sm:mt-0">
-          
-          <button 
+          <button
             type="button"
-            onClick={onClose} 
+            onClick={onClose}
             disabled={loading && uploadProgress !== ''}
             className="absolute top-2 right-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-700 hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer select-none touch-manipulation disabled:opacity-30 z-10"
-            title={t('common.close', 'Fermer')}
-            aria-label={t('common.close', 'Fermer')}
+            title={t('common.close')}
+            aria-label={t('common.close')}
           >
             <XiloClose size={18} />
           </button>
@@ -339,7 +271,6 @@ export default function ImportModelWizardModal({ groupId, file, suppliesList = [
             {t('lutherie.importWizardTitle')}
           </h3>
 
-          {/* Stepper */}
           {manifest && !error && (
             <div className="flex justify-center items-center gap-2 text-[10px] font-bold text-stone-400 mb-2">
               <span className={step >= 1 ? 'text-cordel-wood' : ''}>{t('lutherie.stepInspection')}</span>

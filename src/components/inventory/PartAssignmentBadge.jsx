@@ -17,7 +17,10 @@ export default function PartAssignmentBadge({ assignment }) {
     case 'projet':
       return (
         <div className="flex flex-col gap-0.5">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-black uppercase tracking-wider bg-[var(--color-cordel-ocre)]/15 text-[var(--color-cordel-ocre)] border border-[var(--color-cordel-ocre)]/40 shadow-sm cursor-help" title={`Affectée au projet : ${assignment.projectName}`}>
+          <span
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-black uppercase tracking-wider bg-[var(--color-cordel-ocre)]/15 text-[var(--color-cordel-ocre)] border border-[var(--color-cordel-ocre)]/40 shadow-sm cursor-help"
+            title={t('lutherieUi.assignedToProjectTooltip', { name: assignment.projectName })}
+          >
             <span>🟠</span>
             <span>{t('lutherie.badgeInProject')}</span>
           </span>
@@ -30,7 +33,10 @@ export default function PartAssignmentBadge({ assignment }) {
     case 'instrument':
       return (
         <div className="flex flex-col gap-0.5">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-300 shadow-sm cursor-help" title={`Montée sur l'instrument : ${assignment.instrumentName}`}>
+          <span
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-black uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-300 shadow-sm cursor-help"
+            title={t('lutherieUi.mountedOnInstrumentTooltip', { name: assignment.instrumentName })}
+          >
             <span>🔵</span>
             <span>{t('lutherie.badgeMounted')}</span>
           </span>

@@ -57,9 +57,13 @@ assert.ok(
   "Les règles Firestore doivent inclure 'sujetsProposes' dans affectedKeys de events"
 );
 
-// Commentaires événements souples
+// Commentaires événements souples (héritage groupId parent ou groupId absent à la création)
 assert.ok(
-  rulesContent.includes("!resource.data.keys().hasAny(['groupId'])"),
+  rulesContent.includes("!resource.data.keys().hasAny(['groupId'])") ||
+  (
+    rulesContent.includes("isMemberOfParentEventGroup(event)") &&
+    rulesContent.includes("safeLower(request.resource.data.get('groupId', '')) == ''")
+  ),
   "Les règles Firestore pour comments doivent tolérer l'absence de groupId"
 );
 
@@ -73,10 +77,11 @@ assert.ok(
   "Les règles Firestore doivent autoriser l'état 'à réparer' pour les signalements de casse"
 );
 
-// Onboarding tolérance paiement et normalisation groupId
+// Onboarding tolérance paiement sécurisée et normalisation groupId
 assert.ok(
-  rulesContent.includes("paymentStatus in ['unpaid', 'paid']"),
-  "Les règles Firestore doivent autoriser paymentStatus in ['unpaid', 'paid'] lors de l'onboarding"
+  rulesContent.includes("paymentStatus in ['unpaid', 'paid']") ||
+  rulesContent.includes("d.get('paymentStatus', 'unpaid') in ['unpaid', 'pending', '', null]"),
+  "Les règles Firestore doivent encadrer paymentStatus lors de l'onboarding"
 );
 assert.ok(
   rulesContent.includes("resource.data.get('groupId', '').lower() == u.get('groupId', '').lower()") ||

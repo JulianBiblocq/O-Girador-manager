@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from '../LanguageContext';
 import CordelCard from '../CordelCard';
 import { XiloClose } from '../XiloIcons';
-import { INSTRUMENT_ICONS } from './inventoryConstants';
+import { getInstrumentIcon } from './inventoryConstants';
 
 /**
  * Encart Cordel d'alerte pour les mouvements de matériel en attente de confirmation
@@ -34,19 +34,19 @@ export default function InventoryMovementsBanner({
         {pendingMovements.map((inst) => {
           const movement = inst.pendingMovement || {};
           const { type, fromUserId, toUserId, note } = movement;
-          const fromName = usersMap[fromUserId] || 'Un membre';
-          const toName = toUserId ? (usersMap[toUserId] || 'un membre') : '';
+          const fromName = usersMap[fromUserId] || t('logisticsUi.aMember');
+          const toName = toUserId ? (usersMap[toUserId] || t('logisticsUi.aMember')) : '';
 
           let message = '';
           if (type === 'return_to_local') {
-            message = `${fromName} déclare avoir rendu l'instrument au local.`;
+            message = t('logisticsUi.movementDeclaredReturn', { name: fromName });
           } else if (type === 'transfer') {
-            message = `${fromName} déclare avoir transmis l'instrument à ${toName}.`;
+            message = t('logisticsUi.movementDeclaredTransfer', { from: fromName, to: toName });
           } else {
-            message = `${fromName} signale un mouvement sur cet instrument.`;
+            message = t('logisticsUi.movementDeclaredGeneric', { name: fromName });
           }
 
-          const iconSrc = INSTRUMENT_ICONS[inst.type] || INSTRUMENT_ICONS.Autre;
+          const iconSrc = getInstrumentIcon(inst.type);
 
           return (
             <div 
@@ -57,7 +57,7 @@ export default function InventoryMovementsBanner({
                 <div className="text-xs font-bold text-encre-noire flex items-center gap-1.5">
                   <img 
                     src={iconSrc} 
-                    alt={inst.type || 'Instrument'} 
+                    alt={inst.type || t('logisticsUi.instrumentAlt')} 
                     className="w-4 h-4 object-contain opacity-70" 
                   />
                   <span>{inst.nom}</span>

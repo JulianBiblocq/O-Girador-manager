@@ -92,10 +92,10 @@ export default function AssemblySlotItem({
                 ? 'bg-[var(--color-cordel-wood)] text-white border-[var(--color-cordel-wood)] shadow-sm' 
                 : 'bg-white text-stone-700 border-stone-300 hover:border-[var(--color-cordel-wood)] hover:text-[var(--color-cordel-wood)] hover:bg-stone-50 shadow-xs'
             }`}
-            title={isSessionSelected ? "Retirer de la mallette de séance" : "Ajouter tous les outils et matériaux de cette phase à la mallette de séance"}
+            title={isSessionSelected ? t('lutherieUi.removeFromSessionBagTitle') : t('lutherieUi.addToSessionBagTitle')}
           >
             <span className="text-xs">🧰</span>
-            <span>{isSessionSelected ? 'Dans la mallette ✓' : '+ Mallette séance'}</span>
+            <span>{isSessionSelected ? t('lutherieUi.inSessionBagBadge') : t('lutherieUi.addSessionBagShort')}</span>
           </button>
 
           {/* Nom et statut du composant */}
@@ -118,8 +118,8 @@ export default function AssemblySlotItem({
                   }`}
                 >
                   {isAssigned 
-                    ? getStepProgressRatio(totalSteps, currentStep, statutEtape) 
-                    : `0 / ${totalSteps} terminées`}
+                    ? getStepProgressRatio(totalSteps, currentStep, statutEtape, t) 
+                    : t('lutherie.zeroCompletedSteps', { total: totalSteps })}
                 </span>
               )}
 
@@ -127,8 +127,8 @@ export default function AssemblySlotItem({
               {isAssigned && !isCompleted && totalSteps > 0 && (
                 <span className={`text-[10px] font-bold ${isWaitingControl ? 'text-amber-700 font-black animate-pulse' : 'text-[var(--color-cordel-ocre)]'}`}>
                   {isWaitingControl
-                    ? '• À CONTRÔLER'
-                    : `• Étape ${Math.min(currentStep + 1, totalSteps)} : ${slot.chapitres[currentStep]?.titre || 'En cours'}`}
+                    ? `• ${t('lutherieUi.toReviewBadgeUpper')}`
+                    : `• ${t('lutherieUi.stepWithTitle', { step: Math.min(currentStep + 1, totalSteps), title: slot.chapitres[currentStep]?.titre || t('lutherieUi.statusInProgress') })}`}
                 </span>
               )}
             </div>
@@ -138,14 +138,14 @@ export default function AssemblySlotItem({
               <div className="flex items-center gap-1 mt-1.5 flex-wrap">
                 {slot.chapitres.map((chap, stepIdx) => {
                   const signal = isAssigned
-                    ? getStepSignal(stepIdx, currentStep, statutEtape)
-                    : { colorClass: 'bg-stone-200 text-stone-500 border-stone-300', icon: String(stepIdx + 1), label: 'À faire' };
+                    ? getStepSignal(stepIdx, currentStep, statutEtape, t)
+                    : { colorClass: 'bg-stone-200 text-stone-500 border-stone-300', icon: String(stepIdx + 1), label: t('lutherieUi.stepStatusTodo') };
 
                   return (
                     <span
                       key={stepIdx}
                       className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-black border shadow-xs transition-all select-none ${signal.colorClass}`}
-                      title={`Étape ${stepIdx + 1} : ${chap.titre || ''} (${signal.label})`}
+                      title={t('lutherieUi.stepTooltipWithStatus', { step: stepIdx + 1, title: chap.titre || '', status: signal.label })}
                     >
                       {signal.icon}
                     </span>
@@ -205,7 +205,7 @@ export default function AssemblySlotItem({
                   type="button"
                   onClick={() => onAssignPart(slot.slotId, defaultProjectPiece.id)}
                   className="text-[9.5px] bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] hover:bg-[var(--color-cordel-vert)]/25 border border-[var(--color-cordel-vert)] px-2 py-1 rounded font-black flex items-center gap-1 cursor-pointer transition-all shadow-xs"
-                  title={`Continuer avec la pièce "${defaultProjectPiece.nom}" déjà utilisée dans le projet`}
+                  title={t('lutherieUi.continueWithProjectPieceTitle', { name: defaultProjectPiece.nom })}
                 >
                   <span>⭐</span>
                   <span>{t('lutherie.btnContinuePiece', { name: defaultProjectPiece.nom })}</span>
@@ -236,7 +236,7 @@ export default function AssemblySlotItem({
                   type="button"
                   onClick={() => onAssignPart(slot.slotId, defaultProjectPiece.id)}
                   className="text-[9.5px] bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] hover:bg-[var(--color-cordel-vert)]/25 border border-[var(--color-cordel-vert)] px-2 py-1 rounded font-black flex items-center gap-1 cursor-pointer transition-all shadow-xs"
-                  title={`Continuer avec la pièce "${defaultProjectPiece.nom}" déjà utilisée dans le projet`}
+                  title={t('lutherieUi.continueWithProjectPieceTitle', { name: defaultProjectPiece.nom })}
                 >
                   <span>⭐</span>
                   <span>{t('lutherie.btnContinuePiece', { name: defaultProjectPiece.nom })}</span>
@@ -257,7 +257,7 @@ export default function AssemblySlotItem({
                 setIsExpanded((prev) => !prev);
               }}
               className="p-1 text-cordel-master-dark hover:text-black hover:bg-black/5 rounded transition-transform cursor-pointer"
-              title={isExpanded ? "Replier les étapes" : "Déplier le détail des étapes"}
+              title={isExpanded ? t('lutherieUi.collapseStepsTitle') : t('lutherieUi.expandStepsTitle')}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -286,7 +286,7 @@ export default function AssemblySlotItem({
           <div className="flex items-center justify-between text-[10px] font-bold text-stone-600 mb-1">
             <span>{t('lutherie.manufacturingProgress')}</span>
             <span className="font-black text-black">
-              {isAssigned ? getStepProgressRatio(totalSteps, currentStep, statutEtape) : t('lutherie.zeroCompletedSteps', { total: totalSteps })}
+              {isAssigned ? getStepProgressRatio(totalSteps, currentStep, statutEtape, t) : t('lutherie.zeroCompletedSteps', { total: totalSteps })}
             </span>
           </div>
           <div className="w-full bg-stone-200 h-1.5 rounded-full overflow-hidden mb-2">
@@ -300,8 +300,8 @@ export default function AssemblySlotItem({
           <div className="flex flex-col gap-1.5">
             {slot.chapitres.map((chap, stepIdx) => {
               const signal = isAssigned
-                ? getStepSignal(stepIdx, currentStep, statutEtape)
-                : { colorClass: 'bg-stone-200 text-stone-500 border-stone-300', badgeClass: 'bg-stone-100 text-stone-600 border-stone-300', icon: String(stepIdx + 1), label: 'À faire', status: 'upcoming' };
+                ? getStepSignal(stepIdx, currentStep, statutEtape, t)
+                : { colorClass: 'bg-stone-200 text-stone-500 border-stone-300', badgeClass: 'bg-stone-100 text-stone-600 border-stone-300', icon: String(stepIdx + 1), label: t('lutherieUi.stepStatusTodo'), status: 'upcoming' };
 
               return (
                 <div
@@ -321,7 +321,7 @@ export default function AssemblySlotItem({
                       <span className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[9px] font-black border shadow-xs ${signal.colorClass}`}>
                         {signal.icon}
                       </span>
-                      <span>{chap.titre || `Étape ${stepIdx + 1}`}</span>
+                      <span>{chap.titre || t('lutherie.stepLabelWithIndex', { step: stepIdx + 1 })}</span>
                     </span>
 
                     <span className={`text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded border flex items-center gap-1 ${signal.badgeClass}`}>

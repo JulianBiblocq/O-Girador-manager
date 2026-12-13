@@ -66,13 +66,13 @@ export default function PartWorkflowModal({
       if (onUpdateSlotWorkflow) {
         await onUpdateSlotWorkflow(slot.slotId, { statutEtape: 'en_attente_controle' }, false);
       } else if (invPart?.id && updatePartWorkflow) {
-        await updatePartWorkflow(invPart.id, { statutEtape: 'en_attente_controle' });
+        await updatePartWorkflow(invPart.id, { statutEtape: 'en_attente_controle' }, { projectId: project?.id, slotId: slot?.slotId });
       }
 
       const fb = {
         type: 'submitted',
-        title: "Étape soumise au contrôle !",
-        message: "Votre étape a été soumise au contrôle du Mestre avec succès. Fermeture..."
+        title: t('lutherieUi.feedbackStepSubmittedTitle'),
+        message: t('lutherieUi.feedbackStepSubmittedMsg')
       };
       setFeedback(fb);
       onFeedback?.(fb);
@@ -110,10 +110,10 @@ export default function PartWorkflowModal({
 
       const fb = {
         type: 'validated',
-        title: isNowFinished ? "🏆 Bravo ! Phase terminée !" : `🎉 Bravo ! Étape ${currentStep + 1} validée !`,
-        message: isNowFinished 
-          ? "Toutes les étapes de cette phase sont validées. Passage à la suite..." 
-          : `L'étape ${currentStep + 1} a été validée avec succès. Fermeture...`
+        title: isNowFinished ? t('lutherieUi.feedbackPhaseFinishedTitle') : t('lutherieUi.feedbackStepValidatedTitle', { step: currentStep + 1 }),
+        message: isNowFinished
+          ? t('lutherieUi.feedbackPhaseFinishedMsg')
+          : t('lutherieUi.feedbackStepValidatedMsg', { step: currentStep + 1 })
       };
       setFeedback(fb);
       onFeedback?.(fb);
@@ -152,8 +152,8 @@ export default function PartWorkflowModal({
 
       const fb = {
         type: 'retouche',
-        title: "Demande de retouche envoyée !",
-        message: "La consigne de retouche a été enregistrée dans l'atelier. Fermeture..."
+        title: t('lutherieUi.feedbackReworkSentTitle'),
+        message: t('lutherieUi.feedbackReworkSentMsg')
       };
       setFeedback(fb);
       onFeedback?.(fb);
@@ -175,8 +175,8 @@ export default function PartWorkflowModal({
           type="button"
           onClick={handleClose} 
           className="absolute top-2 right-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-encre-noire hover:text-cordel-rouge hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer select-none touch-manipulation z-10"
-          title={t('common.close', 'Fermer')}
-          aria-label={t('common.close', 'Fermer')}
+          title={t('common.close')}
+          aria-label={t('common.close')}
         >
           <XiloClose size={22} />
         </button>
@@ -190,7 +190,7 @@ export default function PartWorkflowModal({
               </span>
               {totalSteps > 0 && !isCompleted && (
                 <span className="text-xs font-bold text-white bg-cordel-wood px-2 py-1 rounded shadow">
-                  {t('lutherie.stepProgressBadge', { current: Math.min(currentStep + 1, totalSteps), total: totalSteps, ratio: getStepProgressRatio(totalSteps, currentStep, statutEtape) })}
+                  {t('lutherie.stepProgressBadge', { current: Math.min(currentStep + 1, totalSteps), total: totalSteps, ratio: getStepProgressRatio(totalSteps, currentStep, statutEtape, t) })}
                 </span>
               )}
               {isCompleted && (
@@ -204,11 +204,11 @@ export default function PartWorkflowModal({
             {totalSteps > 0 && (
               <div className="flex items-center gap-1.5 mt-3 flex-wrap">
                 {slot.chapitres?.map((chap, stepIdx) => {
-                  const signal = getStepSignal(stepIdx, currentStep, statutEtape);
+                  const signal = getStepSignal(stepIdx, currentStep, statutEtape, t);
                   return (
                     <div
                       key={stepIdx}
-                      title={`Étape ${stepIdx + 1} : ${chap.titre || ''} (${signal.label})`}
+                      title={t('lutherieUi.stepTooltipWithStatus', { step: stepIdx + 1, title: chap.titre || '', status: signal.label })}
                       className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-black border shadow-xs select-none transition-all ${signal.colorClass}`}
                     >
                       <span>{signal.icon}</span>
@@ -224,7 +224,7 @@ export default function PartWorkflowModal({
             <div className="flex flex-col gap-4">
               <div className="bg-white p-4 border border-encre-noire/10 rounded">
                 <div className="flex justify-between items-start gap-2 mb-2">
-                  <h3 className="text-md font-bold text-encre-noire">{stepData.titre || 'Étape sans titre'}</h3>
+                  <h3 className="text-md font-bold text-encre-noire">{stepData.titre || t('lutherieUi.untitledStep')}</h3>
                   <button
                     type="button"
                     onClick={() => setShowStepQuiz(true)}
@@ -240,7 +240,7 @@ export default function PartWorkflowModal({
                   <div className="w-full mb-3 overflow-hidden rounded border border-encre-noire/20 bg-stone-100 flex items-center justify-center">
                     <img 
                       src={stepData.photoUrl} 
-                      alt={stepData.titre || 'Illustration de l\'étape'} 
+                      alt={stepData.titre || t('lutherieUi.stepIllustrationAlt')} 
                       className="w-full max-h-56 object-contain"
                     />
                   </div>
@@ -309,7 +309,7 @@ export default function PartWorkflowModal({
                         disabled={loading}
                         className="w-full justify-center text-sm py-3 font-black"
                       >
-                        {loading ? "Soumission en cours..." : "🔨 Étape terminée — Soumettre au contrôle"}
+                        {loading ? t('lutherieUi.submittingStep') : t('lutherieUi.btnSubmitStepReview')}
                       </CordelButton>
                     )}
 
@@ -322,7 +322,7 @@ export default function PartWorkflowModal({
                             <span className="text-[10px] uppercase font-bold text-stone-500">{t('lutherie.mestreValidatorSpaceTitle')}</span>
                             <div className="grid grid-cols-2 gap-2">
                               <CordelButton variant="vert" onClick={handleValider} disabled={loading} className="justify-center font-bold">
-                                {loading ? "Validation..." : "✅ Valider"}
+                                {loading ? t('lutherieUi.validatingStep') : t('lutherieUi.btnValidateStep')}
                               </CordelButton>
                               <CordelButton variant="danger" onClick={() => setShowRetoucheInput(!showRetoucheInput)} disabled={loading} className="justify-center font-bold">
                                 {t('lutherie.btnRework')}
@@ -342,7 +342,7 @@ export default function PartWorkflowModal({
                                   disabled={loading || !retoucheNote.trim()}
                                   className="bg-cordel-rouge text-white text-xs font-bold py-1.5 rounded disabled:opacity-50 cursor-pointer"
                                 >
-                                  {loading ? "Envoi..." : "Envoyer la demande"}
+                                  {loading ? t('lutherieUi.sendingRework') : t('lutherieUi.btnSendReworkRequest')}
                                 </button>
                               </div>
                             )}

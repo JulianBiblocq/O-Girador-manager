@@ -42,28 +42,44 @@ function triggerCsvDownload(headers, rows, filenamePrefix) {
   URL.revokeObjectURL(url);
 }
 
+import {
+  translateWardrobePieceState,
+  translateWardrobePieceStatus
+} from './wardrobeDisplayUtils.js';
+
+/** Résout une clé de traduction avec repli sûr si `t` n'est pas fourni. */
+function tr(t, key, fallback) {
+  return typeof t === 'function' ? t(key) || fallback : fallback;
+}
+
 /**
  * Exporte le tableau des tailles et mensurations des membres filtrés en CSV.
- * Colonnes : Nom ; Prénom ; Pupitre ; Taille T-shirt ; Taille Pantalon ; Pointure / Mensurations déclarées
  *
  * @param {Array<Object>} members Liste des membres filtrés
+ * @param {Function} [t] Fonction de traduction active
  */
-export function exportCostumeSizesToCsv(members = []) {
+export function exportCostumeSizesToCsv(members = [], t) {
   const headers = [
-    'Nom',
-    'Prénom',
-    'Pupitre',
-    'Taille T-shirt',
-    'Taille Pantalon',
-    'Pointure / Mensurations déclarées'
+    tr(t, 'wardrobeUi.csvHeaderLastName', 'Nom'),
+    tr(t, 'wardrobeUi.csvHeaderFirstName', 'Prénom'),
+    tr(t, 'wardrobeUi.csvHeaderSection', 'Pupitre'),
+    tr(t, 'wardrobeUi.csvHeaderTshirtSize', 'Taille T-shirt'),
+    tr(t, 'wardrobeUi.csvHeaderPantsSize', 'Taille Pantalon'),
+    tr(t, 'wardrobeUi.csvHeaderMeasurements', 'Pointure / Mensurations déclarées')
   ];
+
+  const unspecified = tr(t, 'wardrobeUi.notSpecifiedLabel', 'Non renseigné');
+  const otherSection = tr(t, 'wardrobeUi.otherSection', 'Autre');
+  const shoeLabel = tr(t, 'wardrobeUi.csvShoeSizePrefix', 'Pointure');
+  const waistLabel = tr(t, 'wardrobeUi.csvWaistPrefix', 'Tour de taille');
+  const heightLabel = tr(t, 'wardrobeUi.csvHeightPrefix', 'Stature');
 
   const rows = (members || []).map((u) => {
     const extraMeasures = [
-      u.pointure ? `Pointure: ${u.pointure}` : '',
+      u.pointure ? `${shoeLabel}: ${u.pointure}` : '',
       u.mensurations ? String(u.mensurations) : '',
-      u.tourDeTaille ? `Tour de taille: ${u.tourDeTaille}` : '',
-      u.stature ? `Stature: ${u.stature}` : ''
+      u.tourDeTaille ? `${waistLabel}: ${u.tourDeTaille}` : '',
+      u.stature ? `${heightLabel}: ${u.stature}` : ''
     ]
       .filter(Boolean)
       .join(' | ');
@@ -71,52 +87,46 @@ export function exportCostumeSizesToCsv(members = []) {
     return [
       u.nom || '',
       u.prenom || '',
-      u.instrumentPrincipal || u.instrument || 'Autre',
-      u.tailleTshirt || 'Non renseigné',
-      u.taillePantalon || 'Non renseigné',
+      u.instrumentPrincipal || u.instrument || otherSection,
+      u.tailleTshirt || unspecified,
+      u.taillePantalon || unspecified,
       extraMeasures || '-'
     ];
   });
 
-  triggerCsvDownload(headers, rows, 'mensurations_vestiaire');
+  triggerCsvDownload(headers, rows, tr(t, 'wardrobeUi.csvSizesFilenamePrefix', 'mensurations_vestiaire'));
 }
 
 /**
  * Exporte l'inventaire des pièces physiques et prêts du vestiaire en CSV.
- * Colonnes : Nom/Type de pièce ; Emplacement ; Taille ; État ; Statut ; Nom de l'emprunteur
  *
  * @param {Array<Object>} costumes Liste des pièces du vestiaire
+ * @param {Function} [t] Fonction de traduction active
  */
-export function exportWardrobeInventoryToCsv(costumes = []) {
+export function exportWardrobeInventoryToCsv(costumes = [], t) {
   const headers = [
-    'Nom/Type de pièce',
-    'Emplacement',
-    'Taille',
-    'État',
-    'Statut',
-    "Nom de l'emprunteur"
+    tr(t, 'wardrobeUi.csvHeaderPieceType', 'Nom/Type de pièce'),
+    tr(t, 'wardrobeUi.csvHeaderLocation', 'Emplacement'),
+    tr(t, 'wardrobeUi.csvHeaderSize', 'Taille'),
+    tr(t, 'wardrobeUi.csvHeaderCondition', 'État'),
+    tr(t, 'wardrobeUi.csvHeaderStatus', 'Statut'),
+    tr(t, 'wardrobeUi.csvHeaderBorrower', "Nom de l'emprunteur")
   ];
 
   const rows = (costumes || []).map((piece) => {
-    const statutLabel =
-      piece.statut === 'local'
-        ? 'Au local'
-        : piece.statut === 'emprunte'
-        ? 'Emprunté'
-        : piece.statut === 'reparation'
-        ? 'En réparation'
-        : piece.statut || '-';
+    const statutLabel = translateWardrobePieceStatus(piece.statut, t);
+    const stateLabel = translateWardrobePieceState(piece.etat, t);
 
     return [
       piece.type || piece.name || '-',
       piece.emplacement || '-',
       piece.taille || '-',
-      piece.etat || '-',
+      stateLabel,
       statutLabel,
       piece.statut === 'emprunte' ? piece.emprunteurNom || '-' : '-'
     ];
   });
 
-  triggerCsvDownload(headers, rows, 'inventaire_vestiaire');
+  triggerCsvDownload(headers, rows, tr(t, 'wardrobeUi.csvInventoryFilenamePrefix', 'inventaire_vestiaire'));
 }
 

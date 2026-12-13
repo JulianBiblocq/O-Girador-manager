@@ -4,18 +4,34 @@ import CordelCard from '../CordelCard';
 import XiloAvatar from '../XiloAvatar';
 import { isActiveMember } from '../../utils/memberUtils';
 import { exportCostumeSizesToCsv } from '../../utils/wardrobeCsvExportUtils';
+import { canAccessLot6Costumerie } from '../../utils/wardrobePoleAccessUtils';
+import {
+  UNSPECIFIED_SIZE_KEY,
+  computeMemberSizeStats
+} from '../../utils/wardrobeDisplayUtils';
 
-export default function CostumeSizesTable({ allUsers = [], profileData = {} }) {
+export default function CostumeSizesTable({
+  allUsers = [],
+  profileData = {},
+  permissionsMatrice = null,
+  effectiveUserTags = [],
+  tagsDisponibles = [],
+  breakGlassActive = false
+}) {
   const { t } = useTranslation();
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Access vérifier: only admins, mestres, super-admins, or logistics/wardrobe managers can view sizes
-  const isAuthorized = 
-    profileData?.role === 'mestre' || 
-    profileData?.role === 'super-admin' || 
-    profileData?.isSystemAdmin === true || 
-    profileData?.hasAccessLogistique === true || 
-    profileData?.hasAccessVestiaire === true;
+  // Vérification cloisonnée Costumerie (`wardrobe-sizes` / repli legacy `hasAccessVestiaire` hors matrice)
+  const isAuthorized = canAccessLot6Costumerie({
+    profileData,
+    permissionsMatrice,
+    effectiveUserTags,
+    tagsDisponibles,
+    breakGlassActive,
+    targetGroupId: profileData?.groupId,
+    tabId: 'wardrobe-sizes',
+    allowLegacyVestiaireFlag: true
+  });
 
   if (!isAuthorized) {
     return (
@@ -33,27 +49,15 @@ export default function CostumeSizesTable({ allUsers = [], profileData = {} }) {
   }
 
   // Filtrer les membres actifs de l'association (exclure les archivés)
-  const associationUsers = allUsers.filter(u => u.groupId === profileData.groupId && isActiveMember(u));
+  const associationUsers = allUsers.filter(
+    (u) => (u.groupId || '').toLowerCase() === (profileData?.groupId || '').toLowerCase() && isActiveMember(u)
+  );
 
-  // Compute summary stats
-  const tshirtsCounts = { S: 0, M: 0, L: 0, XL: 0, XXL: 0, "Non renseigné": 0 };
-  const pantsCounts = { XS: 0, S: 0, M: 0, L: 0, XL: 0, XXL: 0, "Non renseigné": 0 };
-
-  associationUsers.forEach(u => {
-    const tshirt = u.tailleTshirt;
-    if (tshirt && tshirtsCounts[tshirt] !== undefined) {
-      tshirtsCounts[tshirt]++;
-    } else {
-      tshirtsCounts["Non renseigné"]++;
-    }
-
-    const pant = u.taillePantalon;
-    if (pant && pantsCounts[pant] !== undefined) {
-      pantsCounts[pant]++;
-    } else {
-      pantsCounts["Non renseigné"]++;
-    }
-  });
+  // Synthèse des tailles de hauts et de bas
+  const { tshirtsCounts, pantsCounts } = computeMemberSizeStats(associationUsers);
+  const totalMembersKey = associationUsers.length > 1
+    ? 'wardrobeUi.totalMembersPlural'
+    : 'wardrobeUi.totalMembersSingular';
 
   // Filtrer list by search term
   const filteredUsers = associationUsers.filter(u => {
@@ -73,14 +77,14 @@ export default function CostumeSizesTable({ allUsers = [], profileData = {} }) {
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={() => exportCostumeSizesToCsv(filteredUsers)}
+            onClick={() => exportCostumeSizesToCsv(filteredUsers, t)}
             disabled={filteredUsers.length === 0}
             className="text-[10px] uppercase font-black text-encre-noire bg-cordel-bg hover:bg-white border border-encre-noire px-2.5 py-1 rounded shadow-[1.5px_1.5px_0px_0px_#181716] disabled:opacity-40 cursor-pointer"
           >
-            📥 {t('costumerie.exportCsvBtn') || 'Exporter CSV'}
+            📥 {t('costumerie.exportCsvBtn')}
           </button>
           <span className="text-[10px] uppercase font-black text-cordel-master-dark bg-cordel-bg border border-encre-noire px-2 py-0.5 rounded">
-            {associationUsers.length} {t('costumerie.membre')}{associationUsers.length > 1 ? 's' : ''} {t('costumerie.auTotal')}
+            {t(totalMembersKey, { count: associationUsers.length })}
           </span>
         </div>
       </div>
@@ -96,7 +100,7 @@ export default function CostumeSizesTable({ allUsers = [], profileData = {} }) {
             {Object.entries(tshirtsCounts).map(([size, count]) => (
               count > 0 && (
                 <div key={size} className="bg-amber-50/50 border border-encre-noire/10 px-2 py-1 rounded flex gap-1.5 items-center">
-                  {size === "Non renseigné" ? (
+                  {size === UNSPECIFIED_SIZE_KEY ? (
                     <span className="font-extrabold text-cordel-wood">
                       {t('costumerie.notSpecifiedCount', { count })}
                     </span>
@@ -121,7 +125,7 @@ export default function CostumeSizesTable({ allUsers = [], profileData = {} }) {
             {Object.entries(pantsCounts).map(([size, count]) => (
               count > 0 && (
                 <div key={size} className="bg-amber-50/50 border border-encre-noire/10 px-2 py-1 rounded flex gap-1.5 items-center">
-                  {size === "Non renseigné" ? (
+                  {size === UNSPECIFIED_SIZE_KEY ? (
                     <span className="font-extrabold text-cordel-wood">
                       {t('costumerie.notSpecifiedCount', { count })}
                     </span>
@@ -175,14 +179,16 @@ export default function CostumeSizesTable({ allUsers = [], profileData = {} }) {
                       <XiloAvatar src={u.photoURL} name={`${u.prenom} ${u.nom}`} size={24} className="border border-encre-noire/10" />
                       <span>{u.prenom} {u.nom}</span>
                     </td>
-                    <td className="py-2 px-2 md:py-2.5 md:px-4 italic text-cordel-wood/80">{u.instrument || "Autre"}</td>
+                    <td className="py-2 px-2 md:py-2.5 md:px-4 italic text-cordel-wood/80">
+                      {u.instrument || t('wardrobeUi.otherSection')}
+                    </td>
                     <td className="py-2 px-2 md:py-2.5 md:px-4 text-center font-black">
                       {u.tailleTshirt ? (
                         <span className="bg-amber-100/50 border border-amber-300 text-amber-900 px-2 py-0.5 rounded text-[10px]">
                           {u.tailleTshirt}
                         </span>
                       ) : (
-                        <span className="text-[10px] opacity-40 font-normal italic">N/A</span>
+                        <span className="text-[10px] opacity-40 font-normal italic">{t('wardrobeUi.notAvailableShort')}</span>
                       )}
                     </td>
                     <td className="py-2 px-2 md:py-2.5 md:px-4 text-center font-black">
@@ -191,7 +197,7 @@ export default function CostumeSizesTable({ allUsers = [], profileData = {} }) {
                           {u.taillePantalon}
                         </span>
                       ) : (
-                        <span className="text-[10px] opacity-40 font-normal italic">N/A</span>
+                        <span className="text-[10px] opacity-40 font-normal italic">{t('wardrobeUi.notAvailableShort')}</span>
                       )}
                     </td>
                   </tr>

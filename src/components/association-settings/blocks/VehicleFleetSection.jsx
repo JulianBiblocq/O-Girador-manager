@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { db } from '../../../firebase';
+import { db, auth } from '../../../firebase';
+import { isDemoMode } from '../../../demo/demoManager';
 import { useTranslation } from '../../LanguageContext';
 import { getCarpoolBulkyTerminology } from '../../../utils/carpoolCascadeUtils';
 import {
@@ -18,18 +19,20 @@ import {
  * @param {Object} props Propriétés du composant
  * @param {string} props.groupId Identifiant de l'association
  */
-export default function VehicleFleetSection({ groupId, universeId = 'maracatu' }) {
+export default function VehicleFleetSection({ groupId, universeId = 'maracatu', user = null }) {
   const { t, locale } = useTranslation();
   const bulkyTerm = getCarpoolBulkyTerminology(universeId, locale);
   const [vehiclesList, setVehiclesList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterQuery, setFilterQuery] = useState('');
+  const canListen = Boolean(user?.uid || auth?.currentUser?.uid) || isDemoMode();
 
   // Écoute en temps réel des utilisateurs motorisés du groupe
   useEffect(() => {
-    if (!groupId) {
+    if (!groupId || !canListen) {
+      setVehiclesList([]);
       setLoading(false);
-      return;
+      return undefined;
     }
 
     const q = query(
@@ -57,7 +60,7 @@ export default function VehicleFleetSection({ groupId, universeId = 'maracatu' }
     );
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   // Calcul des métriques globales de la flotte
   const totalVehicules = vehiclesList.length;
@@ -164,7 +167,7 @@ export default function VehicleFleetSection({ groupId, universeId = 'maracatu' }
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {filteredVehicles.map((member) => {
-            const fullName = `${member.prenom || ''} ${member.nom || ''}`.trim() || 'Adhérent';
+            const fullName = `${member.prenom || ''} ${member.nom || ''}`.trim() || t('fleetUi.defaultMember');
             const memberTrunkCap = readProfileTrunkBulkyCapacity(member, 1);
             return (
               <div
@@ -177,7 +180,7 @@ export default function VehicleFleetSection({ groupId, universeId = 'maracatu' }
                       👤 {fullName} {member.surnom ? <span className="opacity-75 font-normal">("{member.surnom}")</span> : null}
                     </span>
                     <span className="text-[9px] font-black uppercase tracking-wider bg-cordel-bg px-2 py-0.5 rounded border border-encre-noire/15 shrink-0">
-                      {member.vehicleType === 'Break / Ludospace' ? t('logistics.vehicleTypeLudospace') : (member.vehicleType || 'Berline')}
+                      {member.vehicleType === 'Break / Ludospace' ? t('logistics.vehicleTypeLudospace') : (member.vehicleType || t('fleetUi.vehicleTypeSedan'))}
                     </span>
                   </div>
 

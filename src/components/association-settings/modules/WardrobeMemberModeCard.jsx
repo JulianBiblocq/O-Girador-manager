@@ -72,7 +72,7 @@ export default function WardrobeMemberModeCard({ formData = {}, handleChange, sa
           </p>
         </div>
         <span className="text-[9px] uppercase font-black px-2 py-0.5 rounded bg-[var(--theme-card-bg)] border border-cordel-master-dark/30 text-cordel-master-dark self-start sm:self-center">
-          {t('costumerie.actuel')} {currentModeObj ? (t(currentModeObj.labelKey) || currentModeObj.label) : (t('settings.modules.wardrobeMemberModeCard.personnel') || 'Personnel')}
+          {t('costumerie.actuel')} {currentModeObj ? t(currentModeObj.labelKey) : t('settings.modules.wardrobeMemberModeCard.personnel')}
         </span>
       </div>
 

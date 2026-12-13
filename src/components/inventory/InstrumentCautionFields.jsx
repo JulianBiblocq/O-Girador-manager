@@ -1,25 +1,27 @@
 import React from 'react';
 import { useTranslation } from '../LanguageContext';
-import { CAUTION_STATUS_OPTIONS, CAUTION_TYPES } from './inventoryConstants';
+import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
+import {
+  CAUTION_STATUS_OPTIONS,
+  CAUTION_TYPES,
+  getCautionStatusLabel,
+  getCautionTypeLabel
+} from './inventoryConstants';
 
 /**
  * Sous-composant pour les champs détaillés d'une caution (montant, statut, type, référence).
- *
- * @param {Object} props
- * @param {Object} props.caution Données de caution
- * @param {Function} props.onChange Gestionnaire de modification
- * @param {boolean} props.saving État de sauvegarde
- * @param {Function} props.t Fonction de traduction
  */
-export default function InstrumentCautionFields({ caution, onChange, saving = false, t: propT }) {
+export default function InstrumentCautionFields({ groupId, caution, onChange, saving = false, t: propT }) {
   const { t: hookT } = useTranslation();
   const t = propT || hookT;
+  const { symbol } = useAssociationCurrency(groupId);
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-dashed border-cordel-master-dark/15 animate-fadeIn">
       {/* Montant de la caution */}
       <div className="flex flex-col gap-0.5">
         <label className="text-[8px] uppercase font-bold text-cordel-master-dark">
-          {(t && t('inventory.cautionMontantLabel')) || "Montant (€)"}
+          {t('logisticsUi.cautionAmountLabel', { symbol })}
         </label>
         <input
           type="number"
@@ -36,7 +38,7 @@ export default function InstrumentCautionFields({ caution, onChange, saving = fa
       {/* Statut de la caution */}
       <div className="flex flex-col gap-0.5">
         <label className="text-[8px] uppercase font-bold text-cordel-master-dark">
-          {(t && t('inventory.cautionStatutLabel')) || "Statut caution"}
+          {t('inventory.cautionStatutLabel')}
         </label>
         <select
           value={caution.statut && caution.statut !== 'non_requise' ? caution.statut : 'en_attente'}
@@ -52,10 +54,7 @@ export default function InstrumentCautionFields({ caution, onChange, saving = fa
         >
           {CAUTION_STATUS_OPTIONS.filter((s) => s.id !== 'non_requise').map((sOpt) => (
             <option key={sOpt.id} value={sOpt.id}>
-              {sOpt.id === 'en_attente' ? (t && t('inventory.cautionStatusEnAttente')) || sOpt.label :
-               sOpt.id === 'recue' ? (t && t('inventory.cautionStatusRecue')) || sOpt.label :
-               sOpt.id === 'restituee' ? (t && t('inventory.cautionStatusRestituee')) || sOpt.label :
-               sOpt.id === 'non_requise' ? (t && t('lutherie.cautionNotRequired')) || sOpt.label : sOpt.label}
+              {getCautionStatusLabel(sOpt.id, t)}
             </option>
           ))}
         </select>
@@ -64,7 +63,7 @@ export default function InstrumentCautionFields({ caution, onChange, saving = fa
       {/* Type de garantie */}
       <div className="flex flex-col gap-0.5">
         <label className="text-[8px] uppercase font-bold text-cordel-master-dark">
-          {(t && t('inventory.cautionTypeLabel')) || "Type de garantie"}
+          {t('inventory.cautionTypeLabel')}
         </label>
         <select
           value={caution.type || caution.typeGarantie || 'cheque'}
@@ -74,9 +73,7 @@ export default function InstrumentCautionFields({ caution, onChange, saving = fa
         >
           {CAUTION_TYPES.map((tOpt) => (
             <option key={tOpt.id} value={tOpt.id}>
-              {tOpt.id === 'cheque' ? (t && t('inventory.cautionTypeCheque')) || tOpt.label :
-               tOpt.id === 'especes' ? (t && t('inventory.cautionTypeEspeces')) || tOpt.label :
-               tOpt.id === 'virement' ? (t && t('inventory.cautionTypeVirement')) || tOpt.label : tOpt.label}
+              {getCautionTypeLabel(tOpt.id, t)}
             </option>
           ))}
         </select>
@@ -85,7 +82,7 @@ export default function InstrumentCautionFields({ caution, onChange, saving = fa
       {/* Référence / N° de chèque */}
       <div className="flex flex-col gap-0.5">
         <label className="text-[8px] uppercase font-bold text-cordel-master-dark">
-          {(t && t('inventory.cautionRefLabel')) || "Réf. / N° Chèque"}
+          {t('inventory.cautionRefLabel')}
         </label>
         <input
           type="text"

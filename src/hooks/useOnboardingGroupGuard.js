@@ -23,6 +23,8 @@ export function useOnboardingGroupGuard({ profileData, branding, defaultFieldsCo
   });
 
   const [verifiedGroupId, setVerifiedGroupId] = useState('');
+  const [assocExists, setAssocExists] = useState(true);
+  const [assocOwnerUid, setAssocOwnerUid] = useState('');
   const [isResolvingGroup, setIsResolvingGroup] = useState(() => Boolean(candidateGroupId));
   const [groupError, setGroupError] = useState('');
 
@@ -59,6 +61,8 @@ export function useOnboardingGroupGuard({ profileData, branding, defaultFieldsCo
         if (res.exists && res.canonicalId) {
           const data = res.data || {};
           setVerifiedGroupId(res.canonicalId);
+          setAssocExists(true);
+          setAssocOwnerUid(String(data.ownerUid || '').trim());
           setStoredGroupId(res.canonicalId);
           saveLastKnownTenantId(res.canonicalId);
           if (data.nomAssociation || data.nom || data.name) {
@@ -78,9 +82,13 @@ export function useOnboardingGroupGuard({ profileData, branding, defaultFieldsCo
         } else if (res.networkError) {
           const fallbackCanonical = canonicalizeGroupId(candidateGroupId);
           setVerifiedGroupId(fallbackCanonical);
+          setAssocExists(true);
+          setAssocOwnerUid('');
           setFieldsConfig(defaultFieldsConfig);
         } else {
           setVerifiedGroupId('');
+          setAssocExists(false);
+          setAssocOwnerUid('');
           setStoredGroupId(null);
           setGroupError("Aucune association trouvée avec ce code. Vérifiez l'orthographe ou demandez le lien d'invitation à votre Bureau.");
           setFieldsConfig(defaultFieldsConfig);
@@ -102,6 +110,8 @@ export function useOnboardingGroupGuard({ profileData, branding, defaultFieldsCo
 
   return {
     verifiedGroupId,
+    assocExists,
+    assocOwnerUid,
     isResolvingGroup,
     groupError,
     selectManualGroup,

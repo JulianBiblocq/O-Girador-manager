@@ -72,21 +72,21 @@ function GoogleMapsPreview({ address }) {
                 if (status === 'OK' && results[0]) {
                   handleMapInit(results[0].geometry.location);
                 } else {
-                  setMapError(`Impossible de localiser cette adresse sur la carte (${status})`);
+                  setMapError(t('fleetUi.mapGeocodeError', { status }));
                 }
               });
             }
           } catch {
-            setMapError("Erreur d'initialisation de la carte");
+            setMapError(t('fleetUi.mapInitError'));
           }
         })
-        .catch(() => setMapError("Erreur de chargement Google Maps"));
+        .catch(() => setMapError(t('fleetUi.mapLoadError')));
     } catch {
-      setMapError("Erreur inattendue");
+      setMapError(t('fleetUi.mapUnexpectedError'));
     }
 
     return () => { active = false; };
-  }, [address]);
+  }, [address, t]);
 
   if (!address || address.trim() === '') {
     return (

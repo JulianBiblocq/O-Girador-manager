@@ -1,16 +1,23 @@
 import { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../firebase';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import {
+  createInstrumentModel,
+  updateInstrumentModel,
+  deleteInstrumentModel
+} from '../services/logisticsLutherieService';
 
 export function useInstrumentModels(groupId) {
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(true);
+  const canListen = Boolean(auth?.currentUser?.uid) || isDemoMode();
 
   useEffect(() => {
-    if (!groupId) {
+    if (!groupId || !canListen) {
       setModels([]);
       setLoading(false);
-      return;
+      return undefined;
     }
 
     const q = query(
@@ -33,18 +40,15 @@ export function useInstrumentModels(groupId) {
     });
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   const addModel = async (modelData) => {
     try {
-      const docRef = await addDoc(collection(db, 'instrument_models'), {
-        ...modelData,
+      const res = await createInstrumentModel({
         groupId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        parts: modelData.parts || []
+        modelData: { ...modelData, groupId, parts: modelData.parts || [] }
       });
-      return docRef.id;
+      return res?.id || null;
     } catch (error) {
       console.error("Erreur lors de l'ajout du modèle:", error);
       throw error;
@@ -53,11 +57,7 @@ export function useInstrumentModels(groupId) {
 
   const updateModel = async (modelId, modelData) => {
     try {
-      const docRef = doc(db, 'instrument_models', modelId);
-      await updateDoc(docRef, {
-        ...modelData,
-        updatedAt: serverTimestamp()
-      });
+      await updateInstrumentModel({ groupId, modelId, updates: modelData });
     } catch (error) {
       console.error("Erreur lors de la mise à jour du modèle:", error);
       throw error;
@@ -66,7 +66,7 @@ export function useInstrumentModels(groupId) {
 
   const deleteModel = async (modelId) => {
     try {
-      await deleteDoc(doc(db, 'instrument_models', modelId));
+      await deleteInstrumentModel({ groupId, modelId });
     } catch (error) {
       console.error("Erreur lors de la suppression du modèle:", error);
       throw error;

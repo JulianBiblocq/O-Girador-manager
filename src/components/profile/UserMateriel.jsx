@@ -5,17 +5,24 @@ import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { XiloClose } from '../XiloIcons';
 import useHardwareBack from '../../hooks/useHardwareBack';
-import { doc, updateDoc, collection, query, where, getDocs, addDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import { notifyMembersByTag } from '../../utils/inAppNotificationService';
 import UserMaterielAccordionCards from './UserMaterielAccordionCards';
+import UserMaterielMovementModal from './UserMaterielMovementModal';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import { isBlockedByOnboardingSas } from '../../utils/lot6PoleAccessUtils';
+import { declareMemberInstrumentMovement, reportMemberMaterialDamage } from '../../services/logisticsLutherieService';
 
 /**
- * UserMateriel Component
- * Displays member's personal instruments, borrowed association gear, and local assigned instruments.
+ * Composant UserMateriel : affiche les instruments personnels, empruntés
+ * et assignés au local de l'adhérent, avec déclarations de mouvement et d'avarie.
  */
 export default function UserMateriel({ user, profileData }) {
   const { t } = useTranslation();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const { myInstruments, loadingInst } = useUserProfile(user, profileData, t);
 
   const personal = myInstruments.filter(inst => inst.proprietaire === user?.uid);
@@ -48,40 +55,35 @@ export default function UserMateriel({ user, profileData }) {
   useHardwareBack(!!movementModalInst, () => setMovementModalInst(null));
   useHardwareBack(!!reportInstrumentModal, () => setReportInstrumentModal(null));
 
-  // Fetch all inventory parts once
+  const effectiveGroupId = String(profileData?.groupId || '').trim();
+  const isSasBlocked = isBlockedByOnboardingSas(profileData);
+  const canListen = Boolean(user?.uid || auth?.currentUser?.uid) || isDemoMode();
+
+  // Fetch all inventory parts once (collection canonique `inventory_parts`)
   useEffect(() => {
-    if (profileData?.groupId) {
+    if (effectiveGroupId && canListen) {
       const fetchParts = async () => {
         try {
-          const q = query(collection(db, 'inventoryParts'), where('groupId', '==', profileData.groupId));
-          const snapshot = await getDocs(q);
-          const parts = [];
-          snapshot.forEach(docSnap => {
-            parts.push({ id: docSnap.id, ...docSnap.data() });
-          });
-          setAllInventoryParts(parts);
-
-          const qModels = query(collection(db, 'instrument_models'), where('groupId', '==', profileData.groupId));
-          const snapModels = await getDocs(qModels);
-          const models = [];
-          snapModels.forEach(docSnap => {
-            models.push({ id: docSnap.id, ...docSnap.data() });
-          });
-          setInstrumentModels(models);
+          const [snapParts, snapModels] = await Promise.all([
+            getDocs(query(collection(db, 'inventory_parts'), where('groupId', '==', effectiveGroupId))),
+            getDocs(query(collection(db, 'instrument_models'), where('groupId', '==', effectiveGroupId)))
+          ]);
+          setAllInventoryParts(snapParts.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
+          setInstrumentModels(snapModels.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
         } catch (err) {
           console.error("UserMateriel - Erreur fetch parts :", err);
         }
       };
       fetchParts();
     }
-  }, [profileData?.groupId]);
+  }, [effectiveGroupId, canListen]);
 
   useEffect(() => {
-    if (movementModalInst && usersList.length === 0 && profileData?.groupId) {
+    if (movementModalInst && usersList.length === 0 && effectiveGroupId && canListen) {
       const fetchUsers = async () => {
         setLoadingUsers(true);
         try {
-          const q = query(collection(db, 'users'), where('groupId', '==', profileData.groupId));
+          const q = query(collection(db, 'users'), where('groupId', '==', effectiveGroupId));
           const snapshot = await getDocs(q);
           const users = [];
           snapshot.forEach(docSnap => {
@@ -100,53 +102,50 @@ export default function UserMateriel({ user, profileData }) {
       };
       fetchUsers();
     }
-  }, [movementModalInst, profileData?.groupId, usersList.length, user.uid]);
+  }, [movementModalInst, effectiveGroupId, usersList.length, user?.uid, canListen]);
 
   const handleSubmitMovement = async (e) => {
     e.preventDefault();
-    if (!movementModalInst) return;
+    if (!movementModalInst || !effectiveGroupId || isSasBlocked) return;
     if (movementType === 'transfer' && !movementToUser) {
-      alert(t('logistics.pleaseSelectMemberForTransfer'));
+      showToast(t('logistics.pleaseSelectMemberForTransfer'), 'error');
       return;
     }
 
     setSubmittingMovement(true);
     try {
-      const payload = {
-        type: movementType,
-        fromUserId: user.uid,
+      await declareMemberInstrumentMovement({
+        groupId: effectiveGroupId,
+        instrumentId: movementModalInst.id,
+        movementType,
         toUserId: movementType === 'transfer' ? movementToUser : null,
-        date: new Date().toISOString(),
-        note: movementNote.trim(),
-        status: 'pending'
-      };
-      await updateDoc(doc(db, 'inventory', movementModalInst.id), {
-        pendingMovement: payload
+        note: movementNote.trim()
       });
 
       // Notification interne pour le pôle Logistique & Matériel
       try {
-        const userName = `${profileData?.prenom || user?.prenom || ''} ${profileData?.nom || user?.nom || ''}`.trim() || 'Un adhérent';
-        const nomInstrument = movementModalInst?.nom || 'un instrument';
+        const userName = `${profileData?.prenom || user?.prenom || ''} ${profileData?.nom || user?.nom || ''}`.trim() || t('materielUi.aMember');
+        const nomInstrument = movementModalInst?.nom || t('materielUi.anInstrument');
         notifyMembersByTag({
-          groupId: profileData?.groupId || 'o-girador',
+          groupId: effectiveGroupId,
           tags: ['Logistique', 'logistique', 'Matériel', 'materiel'],
-          title: "📦 Mouvement d'instrument à valider",
-          message: `${userName} déclare un retour ou prêt pour ${nomInstrument}`,
-          targetUrl: "/app/logistics?tab=inventaire",
-          icon: "📦"
-        }).catch((err) => console.warn("UserMateriel - Notification mouvement ignorée :", err));
+          title: t('materielUi.notifMovementTitle'),
+          message: t('materielUi.notifMovementBody', { member: userName, instrument: nomInstrument }),
+          targetUrl: '/app/logistics?tab=inventaire',
+          icon: '📦'
+        }).catch((err) => console.warn('UserMateriel - Notification mouvement ignorée :', err));
       } catch (notifErr) {
-        console.warn("UserMateriel - Erreur notification mouvement :", notifErr);
+        console.warn('UserMateriel - Erreur notification mouvement :', notifErr);
       }
 
       setMovementModalInst(null);
       setMovementType('return_to_local');
       setMovementToUser('');
       setMovementNote('');
+      showToast(t('materielUi.toastMovementSent'), 'success');
     } catch (err) {
-      console.error("UserMateriel - Erreur lors de la déclaration :", err);
-      alert(t('logistics.errorSendingDeclaration'));
+      console.error('UserMateriel - Erreur lors de la déclaration :', err);
+      showToast(t('logistics.errorSendingDeclaration'), 'error');
     } finally {
       setSubmittingMovement(false);
     }
@@ -154,70 +153,59 @@ export default function UserMateriel({ user, profileData }) {
 
   const handleSubmitReport = async (e) => {
     e.preventDefault();
-    if (!reportInstrumentModal) return;
+    if (!reportInstrumentModal || !effectiveGroupId || isSasBlocked) return;
     
     setSubmittingReport(true);
     try {
       const inst = reportInstrumentModal;
-      let partName = "l'instrument entier";
-      
+      let partName = t('materielUi.wholeInstrument');
+      let matchedPartId = null;
+
       if (reportTargetPartId !== 'ALL') {
-        const isInventoryPart = allInventoryParts.find(p => p.id === reportTargetPartId);
+        const isInventoryPart = allInventoryParts.find((p) => p.id === reportTargetPartId);
         if (isInventoryPart) {
-          partName = `la pièce "${isInventoryPart.nom}"`;
-          // 1. Passer la pièce en 'À réparer'
-          await updateDoc(doc(db, 'inventoryParts', isInventoryPart.id), {
-            status: 'À réparer',
-            notes: (isInventoryPart.notes ? isInventoryPart.notes + '\n' : '') + `[Casse signalée par ${user.nom}] ${reportDescription}`
-          });
+          partName = t('materielUi.partQuoted', { name: isInventoryPart.nom });
+          matchedPartId = isInventoryPart.id;
         } else {
-          const model = instrumentModels.find(m => m.id === inst.modelId);
-          const modelPart = model?.parts?.find(p => p.id === reportTargetPartId);
-          if (modelPart) {
-             partName = `la pièce "${modelPart.nom}" (modèle)`;
-          }
+          const model = instrumentModels.find((m) => m.id === inst.modelId);
+          const modelPart = model?.parts?.find((p) => p.id === reportTargetPartId);
+          if (modelPart) partName = t('materielUi.modelPartQuoted', { name: modelPart.nom });
         }
       }
 
-      // 2. Passer l'instrument parent en 'À réparer'
-      await updateDoc(doc(db, 'inventory', inst.id), {
-        etat: 'À réparer',
-        notes: (inst.notes ? inst.notes + '\n' : '') + `[Casse signalée par ${user.nom} - ${partName}] ${reportDescription}`
-      });
-
-      // 3. Créer une notification pour l'atelier (déclenchera le push)
-      await addDoc(collection(db, 'notifications_queue'), {
-        groupId: profileData.groupId,
-        type: 'repair_needed',
-        title: 'Signalement de casse',
-        body: `${user.prenom || user.nom} a signalé une casse sur ${partName} de l'instrument "${inst.nom}".`,
-        link: '/app/logistics?tab=inventaire',
-        createdAt: serverTimestamp(),
-        targetRoles: ['mestre', 'admin', 'logisticien'] // Destinataires
+      await reportMemberMaterialDamage({
+        groupId: effectiveGroupId,
+        targetType: matchedPartId ? 'part' : 'instrument',
+        instrumentId: inst.id,
+        partId: matchedPartId,
+        partLabel: partName,
+        description: reportDescription,
+        enqueueNotification: true
       });
 
       // Notification interne pour le pôle Logistique, Matériel et Lutherie
       try {
-        const userName = `${profileData?.prenom || user?.prenom || ''} ${profileData?.nom || user?.nom || ''}`.trim() || 'Un adhérent';
-        const nomInstrument = inst?.nom || 'un instrument';
+        const userName = `${profileData?.prenom || user?.prenom || ''} ${profileData?.nom || user?.nom || ''}`.trim() || t('materielUi.aMember');
+        const nomInstrument = inst?.nom || t('materielUi.anInstrument');
         notifyMembersByTag({
-          groupId: profileData?.groupId || 'o-girador',
+          groupId: effectiveGroupId,
           tags: ['Logistique', 'logistique', 'Matériel', 'materiel', 'Lutherie'],
-          title: "⚠️ Signalement matériel",
-          message: `${userName} a signalé une anomalie sur ${nomInstrument}`,
-          targetUrl: "/app/logistics?tab=inventaire",
-          icon: "⚠️"
-        }).catch((err) => console.warn("UserMateriel - Notification casse ignorée :", err));
+          title: t('materielUi.notifBreakageTitle'),
+          message: t('materielUi.notifBreakageBody', { member: userName, instrument: nomInstrument }),
+          targetUrl: '/app/logistics?tab=inventaire',
+          icon: '⚠️'
+        }).catch((err) => console.warn('UserMateriel - Notification casse ignorée :', err));
       } catch (notifErr) {
-        console.warn("UserMateriel - Erreur notification casse :", notifErr);
+        console.warn('UserMateriel - Erreur notification casse :', notifErr);
       }
 
       setReportInstrumentModal(null);
       setReportDescription('');
       setReportTargetPartId('ALL');
+      showToast(t('materielUi.toastBreakageSent'), 'success');
     } catch (err) {
-      console.error("Erreur lors du signalement :", err);
-      alert(t('logistics.errorReportingBreakage'));
+      console.error('Erreur lors du signalement :', err);
+      showToast(t('logistics.errorReportingBreakage'), 'error');
     } finally {
       setSubmittingReport(false);
     }
@@ -251,100 +239,30 @@ export default function UserMateriel({ user, profileData }) {
         />
       )}
 
-      {/* MODAL DE DECLARATION DE MOUVEMENT */}
-      {movementModalInst && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
-            <CordelCard variant="default" useExtremeBorder={true} className="p-5 flex flex-col gap-4 relative">
-              <button 
-                onClick={() => setMovementModalInst(null)}
-                className="absolute top-3 right-3 text-cordel-master-dark hover:text-cordel-wood"
-              >
-                <XiloClose size={14} />
-              </button>
+      {/* Modale de déclaration de mouvement */}
+      <UserMaterielMovementModal
+        instrument={movementModalInst}
+        movementType={movementType}
+        setMovementType={setMovementType}
+        movementToUser={movementToUser}
+        setMovementToUser={setMovementToUser}
+        movementNote={movementNote}
+        setMovementNote={setMovementNote}
+        usersList={usersList}
+        loadingUsers={loadingUsers}
+        submitting={submittingMovement}
+        onSubmit={handleSubmitMovement}
+        onClose={() => setMovementModalInst(null)}
+        t={t}
+      />
 
-              <h3 className="text-sm font-extrabold text-cordel-wood uppercase tracking-wider flex items-center gap-2 border-b border-dashed border-cordel-wood/20 pb-2">
-                {t('logistics.declareMovementTitle')}
-              </h3>
-
-              <div className="text-xs font-bold text-encre-noire">
-                {t('logistics.instrumentLabel')} {movementModalInst.nom}
-              </div>
-
-              {movementModalInst.kit && (
-                <div className="bg-cordel-ocre/10 border border-cordel-ocre/30 rounded p-2 text-[10px] text-cordel-wood leading-relaxed">
-                  <span className="font-black">{t('logistics.warningLabel')}</span> {t('logistics.transferFullKitWarning')} <span className="font-bold">{movementModalInst.kit}</span>.
-                </div>
-              )}
-
-              <form onSubmit={handleSubmitMovement} className="flex flex-col gap-3 mt-2">
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-cordel-master-dark">
-                    {t('logistics.movementTypeField')}
-                  </label>
-                  <select 
-                    value={movementType} 
-                    onChange={(e) => setMovementType(e.target.value)}
-                    className="theme-input text-xs font-bold py-1.5"
-                    disabled={submittingMovement}
-                  >
-                    <option value="return_to_local">{t('logistics.returnedInstrumentToLocal')}</option>
-                    <option value="transfer">{t('logistics.transferredToAnotherMember')}</option>
-                  </select>
-                </div>
-
-                {movementType === 'transfer' && (
-                  <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-cordel-master-dark">
-                      {t('logistics.targetMemberField')}
-                    </label>
-                    <select 
-                      value={movementToUser} 
-                      onChange={(e) => setMovementToUser(e.target.value)}
-                      className="theme-input text-xs font-bold py-1.5"
-                      required
-                      disabled={submittingMovement || loadingUsers}
-                    >
-                      <option value="">{t('logistics.chooseMemberPrompt')}</option>
-                      {usersList.map(u => (
-                        <option key={u.id} value={u.id}>{u.prenom} {u.nom}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-cordel-master-dark">
-                    {t('logistics.observationsOptionalField')}
-                  </label>
-                  <textarea 
-                    value={movementNote} 
-                    onChange={(e) => setMovementNote(e.target.value)}
-                    placeholder={t('logistics.observationsPlaceholder')}
-                    className="theme-input text-xs font-bold py-1.5 resize-none h-16"
-                    disabled={submittingMovement}
-                  />
-                </div>
-
-                <div className="flex justify-end gap-2 mt-2 pt-3 border-t border-dashed border-cordel-master-dark/15">
-                  <CordelButton type="button" variant="default" onClick={() => setMovementModalInst(null)} disabled={submittingMovement} className="text-xs px-3 py-1.5">
-                    {t('logistics.btnCancel')}
-                  </CordelButton>
-                  <CordelButton type="submit" variant="ocre" disabled={submittingMovement || (movementType === 'transfer' && !movementToUser)} className="text-xs px-4 py-1.5 font-bold">
-                    {submittingMovement ? 'Envoi...' : 'Envoyer la déclaration'}
-                  </CordelButton>
-                </div>
-              </form>
-            </CordelCard>
-          </div>
-        </div>
-      )}
-      {/* Report Instrument Modal */}
+      {/* Modale de signalement d'avarie */}
       {reportInstrumentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <CordelCard variant="default" className="w-full max-w-sm p-5 flex flex-col gap-4 relative bg-cordel-bg shadow-2xl">
             <button 
               type="button" 
+              aria-label={t('common.close')}
               onClick={() => {
                 setReportInstrumentModal(null);
                 setReportTargetPartId('ALL');
@@ -435,12 +353,14 @@ export default function UserMateriel({ user, profileData }) {
                 disabled={submittingReport || !reportDescription.trim()}
                 className="w-full text-xs font-bold"
               >
-                {submittingReport ? 'Envoi...' : 'Envoyer le signalement'}
+                {submittingReport ? t('materielUi.sending') : t('materielUi.btnSendReport')}
               </CordelButton>
             </form>
           </CordelCard>
         </div>
       )}
+
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

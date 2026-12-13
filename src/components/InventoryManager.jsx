@@ -25,58 +25,47 @@ import AccessoriesKitsBlock from './association-settings/blocks/AccessoriesKitsB
 import CarpoolBlock from './association-settings/blocks/CarpoolBlock';
 import { HorizontalRibbonContainer } from './navigation/HorizontalTabRibbon';
 import CollectiveKitsManager from './logistics/CollectiveKitsManager';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
 
-import { getKitCompletionRatio, getKitCompletionText, getAvailableInstrumentTypes } from './inventory/inventoryConstants';
+import {
+  getKitCompletionText,
+  getAvailableInstrumentTypes,
+  getDefaultInstrumentType
+} from './inventory/inventoryConstants';
+import { filterAndSortInstruments } from './inventory/inventorySortUtils';
+import { canEditInventoryManagerTab } from '../utils/lot6PoleAccessUtils';
 
 /**
  * Gestionnaire et routeur d'onglets pour le parc d'instruments, les kits,
  * les pièces détachées, l'atelier et les matières premières.
  */
-export default function InventoryManager({ 
-  groupId, 
-  onBack, 
-  role, 
-  isSystemAdmin, 
-  hasAccessLogistique, 
-  hasAccessLutherie,
-  profileData,
-  activeTabProp,
-  hideSubTabs = false,
-  onNavigateToView
+export default function InventoryManager({
+  groupId, onBack, role, isSystemAdmin, hasAccessLogistique, hasAccessLutherie,
+  profileData, activeTabProp, hideSubTabs = false, onNavigateToView,
+  permissionsMatrice, tagsDisponibles, breakGlassActive = false
 }) {
   const { t } = useTranslation();
   const shouldShowSubTabs = !hideSubTabs && !activeTabProp;
+  const [activeTab, setActiveTab] = useState(activeTabProp || 'instruments');
+  useEffect(() => {
+    if (activeTabProp) setActiveTab(activeTabProp);
+  }, [activeTabProp]);
 
-  // Contrôle RBAC : Mestre, Super-Admin, Admin, Bureau, Admin Système, Accès Logistique ou Accès Lutherie
-  const isAuthorized = role === 'mestre' || role === 'super-admin' || role === 'admin' || role === 'bureau' || isSystemAdmin === true || hasAccessLogistique === true || hasAccessLutherie === true;
+  const { formData: settings = {}, saving: savingSettings, handleSave: handleSaveSettings, handleChange: handleUpdateSetting } =
+    useAssociationSettings(groupId, Boolean(groupId), onBack, t);
 
-  const { 
-    formData: settings = {}, 
-    saving: savingSettings, 
-    handleSave: handleSaveSettings, 
-    handleChange: handleUpdateSetting 
-  } = useAssociationSettings(groupId, isAuthorized, onBack, t);
+  // Contrôle RBAC cloisonné par onglet actif (Logistique vs Lutherie)
+  const isAuthorized = canEditInventoryManagerTab({
+    activeTab, profileData, role, isSystemAdmin, groupId, hasAccessLogistique, hasAccessLutherie,
+    permissionsMatrice: permissionsMatrice || settings?.permissionsMatrice || null,
+    tagsDisponibles: tagsDisponibles || settings?.tagsDisponibles || [],
+    breakGlassActive
+  });
 
   const {
-    supplies, 
-    tools, 
-    loading: suppliesLoading,
-    addSupply, 
-    updateSupply, 
-    deleteSupply, 
-    adjustSupplyStock,
-    addTool, 
-    updateTool, 
-    deleteTool
+    supplies, tools, loading: suppliesLoading,
+    addSupply, updateSupply, deleteSupply, adjustSupplyStock, addTool, updateTool, deleteTool
   } = useSuppliesData(groupId, 'lutherie');
-
-  const [activeTab, setActiveTab] = useState(activeTabProp || 'instruments');
-
-  useEffect(() => {
-    if (activeTabProp) {
-      setActiveTab(activeTabProp);
-    }
-  }, [activeTabProp]);
 
   const [diagnosticInstrument, setDiagnosticInstrument] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -90,8 +79,15 @@ export default function InventoryManager({
     return getAvailableInstrumentTypes(settings, currentUniverse);
   }, [settings, currentUniverse]);
 
+  const defaultInstrumentType = useMemo(
+    () => getDefaultInstrumentType(availableInstrumentTypes),
+    [availableInstrumentTypes]
+  );
+
   // Hook centralisé de données d'inventaire
   const {
+    toast,
+    clearToast,
     instruments,
     instrumentModels,
     usersList,
@@ -127,7 +123,7 @@ export default function InventoryManager({
     handleSavePart,
     handleDeletePart,
     handleSplitPart
-  } = useInventoryData(groupId, isAuthorized, t);
+  } = useInventoryData(groupId, isAuthorized, t, { defaultInstrumentType });
 
   // Mouvements d'emprunt/restitution en attente de confirmation
   const pendingMovements = useMemo(
@@ -135,82 +131,19 @@ export default function InventoryManager({
     [instruments]
   );
 
-  // Filtrage des instruments selon la recherche et la catégorie
-  const filteredInstruments = useMemo(() => {
-    return instruments.filter((inst) => {
-      // Filtre catégorie
-      if (filter === 'association' && inst.proprietaire !== 'Association') return false;
-      if (filter === 'personal' && inst.proprietaire === 'Association') return false;
-      if (filter === 'repair' && inst.etat !== 'À réparer' && inst.etat !== 'Para consertar') return false;
-
-      // Filtre recherche textuelle
-      if (searchQuery && searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const nom = (inst.nom || '').toLowerCase();
-        const type = (inst.type || '').toLowerCase();
-        const prop = (inst.proprietaire !== 'Association' ? usersMap[inst.proprietaire] || '' : 'association').toLowerCase();
-        const emprunteur = (inst.borrowedBy ? usersMap[inst.borrowedBy] || '' : '').toLowerCase();
-        return nom.includes(q) || type.includes(q) || prop.includes(q) || emprunteur.includes(q);
-      }
-      return true;
-    });
-  }, [instruments, filter, searchQuery, usersMap]);
-
-  // Tri dynamique des instruments filtrés
-  const sortedInstruments = useMemo(() => {
-    const list = [...filteredInstruments];
-    if (!sortConfig.key) return list;
-
-    return list.sort((a, b) => {
-      let valA = '';
-      let valB = '';
-
-      switch (sortConfig.key) {
-        case 'nom':
-          valA = a.nom || '';
-          valB = b.nom || '';
-          break;
-        case 'type':
-          valA = a.type || '';
-          valB = b.type || '';
-          break;
-        case 'proprietaire':
-          valA = a.proprietaire !== 'Association' ? (usersMap[a.proprietaire] || '') : 'Association';
-          valB = b.proprietaire !== 'Association' ? (usersMap[b.proprietaire] || '') : 'Association';
-          break;
-        case 'localisation':
-          valA = a.localisationPhysique !== 'Local' ? (usersMap[a.localisationPhysique] || 'Chez un membre') : 'Local';
-          valB = b.localisationPhysique !== 'Local' ? (usersMap[b.localisationPhysique] || 'Chez un membre') : 'Local';
-          break;
-        case 'etat':
-          valA = a.etat || '';
-          valB = b.etat || '';
-          break;
-        case 'status':
-          valA = a.status || 'En stock';
-          valB = b.status || 'En stock';
-          break;
-        case 'assignations':
-          valA = (a.assignations || []).length;
-          valB = (b.assignations || []).length;
-          break;
-        case 'kit':
-          valA = getKitCompletionRatio(a, settings?.logisticsKits);
-          valB = getKitCompletionRatio(b, settings?.logisticsKits);
-          break;
-        default:
-          valA = a[sortConfig.key] || '';
-          valB = b[sortConfig.key] || '';
-      }
-
-      if (typeof valA === 'number' && typeof valB === 'number') {
-        return sortConfig.direction === 'asc' ? valA - valB : valB - valA;
-      }
-
-      const comp = String(valA).localeCompare(String(valB), undefined, { numeric: true, sensitivity: 'base' });
-      return sortConfig.direction === 'asc' ? comp : -comp;
-    });
-  }, [filteredInstruments, sortConfig, usersMap, settings?.logisticsKits]);
+  // Filtrage et tri dynamique des instruments
+  const sortedInstruments = useMemo(
+    () => filterAndSortInstruments({
+      instruments,
+      filter,
+      searchQuery,
+      sortConfig,
+      usersMap,
+      logisticsKits: settings?.logisticsKits,
+      t
+    }),
+    [instruments, filter, searchQuery, sortConfig, usersMap, settings?.logisticsKits, t]
+  );
 
   const handleSortHeaderClick = (key) => {
     setSortConfig((prev) => {
@@ -244,13 +177,13 @@ export default function InventoryManager({
     return (
       <div className="text-center py-12 select-none">
         <CordelCard variant="default" useExtremeBorder={true} className="p-8">
-          <h2 className="text-xl font-bold text-cordel-wood">🚨 {(t && t('layoutEditor.accessDenied')) || "Accès réservé"}</h2>
+          <h2 className="text-xl font-bold text-cordel-wood">🚨 {t('layoutEditor.accessDenied')}</h2>
           <p className="text-xs opacity-75 mt-3 leading-relaxed">
-            {(t && t('inventory.accessDeniedDesc')) || "Vous n'avez pas les droits nécessaires pour accéder à l'inventaire logistique."}
+            {t('inventory.accessDeniedDesc')}
           </p>
           <div className="mt-6 flex justify-center">
             <CordelButton variant="default" onClick={onBack} className="text-xs">
-              ← {(t && t('common.back')) || "Retour"}
+              ← {t('common.back')}
             </CordelButton>
           </div>
         </CordelCard>
@@ -268,26 +201,26 @@ export default function InventoryManager({
           disabled={saving}
           className="text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-1 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer disabled:opacity-50 flex items-center justify-center"
         >
-          ← {(t && t('common.back')) || "Retour"}
+          ← {t('common.back')}
         </button>
         
         <h2 className="text-sm font-extrabold tracking-widest text-cordel-wood uppercase flex items-center gap-1">
           {activeTab === 'pupitres' ? (
-            <><XiloCaixa size={14} /> {(t && t('poles.tabLogisticsPupitres')) || "Pupitres"}</>
+            <><XiloCaixa size={14} /> {t('poles.tabLogisticsPupitres')}</>
           ) : activeTab === 'kits' ? (
-            <>🎒 {(t && t('poles.tabLogisticsKits')) || "Accessoires & Kits"}</>
+            <>🎒 {t('poles.tabLogisticsKits')}</>
           ) : activeTab === 'carpool' ? (
-            <>🚗 {(t && t('poles.tabLogisticsCarpool')) || "Covoiturage & Convois"}</>
+            <>🚗 {t('poles.tabLogisticsCarpool')}</>
           ) : activeTab === 'projects' ? (
-            <><XiloChisel size={14} /> {(t && t('poles.tabInventoryProjects')) || "Établi & Chantiers"}</>
+            <><XiloChisel size={14} /> {t('poles.tabInventoryProjects')}</>
           ) : activeTab === 'parts' ? (
-            <><XiloChisel size={14} /> {(t && t('poles.tabInventoryParts')) || "Pièces Détachées"}</>
+            <><XiloChisel size={14} /> {t('poles.tabInventoryParts')}</>
           ) : activeTab === 'supplies' ? (
-            <><XiloChisel size={14} /> {(t && t('poles.tabInventorySupplies')) || "Matières Premières"}</>
+            <><XiloChisel size={14} /> {t('poles.tabInventorySupplies')}</>
           ) : activeTab === 'tools' ? (
-            <><XiloChisel size={14} /> {(t && t('poles.tabWorkshopTools')) || "Outillage"}</>
+            <><XiloChisel size={14} /> {t('poles.tabWorkshopTools')}</>
           ) : (
-            <><XiloCaixa size={14} /> {(t && (t('poles.tabInventory') || t('inventory.title'))) || "Instruments"}</>
+            <><XiloCaixa size={14} /> {t('poles.tabInventory') || t('inventory.title')}</>
           )}
         </h2>
       </div>
@@ -355,11 +288,12 @@ export default function InventoryManager({
           ) : sortedInstruments.length === 0 ? (
             <CordelCard variant="default" useExtremeBorder={false} className="p-8 text-center bg-cordel-bg">
               <p className="text-xs font-bold opacity-75">
-                {(t && t('inventory.noInstrumentsFilter')) || "Aucun instrument trouvé pour ce filtre."}
+                {t('inventory.noInstrumentsFilter')}
               </p>
             </CordelCard>
           ) : viewMode === 'table' ? (
             <InstrumentsDataTable 
+              groupId={groupId}
               instruments={sortedInstruments}
               usersList={usersList}
               usersMap={usersMap}
@@ -383,6 +317,7 @@ export default function InventoryManager({
               {sortedInstruments.map((inst) => (
                 <InventoryItemCard
                   key={inst.id}
+                  groupId={groupId}
                   item={inst}
                   usersMap={usersMap}
                   onEdit={handleOpenEdit}
@@ -390,7 +325,7 @@ export default function InventoryManager({
                   onToggleBorrow={handleInlineFieldChange}
                   onDiagnose={setDiagnosticInstrument}
                   inventoryParts={inventoryParts}
-                  kitCompletionText={getKitCompletionText(inst, settings?.logisticsKits)}
+                  kitCompletionText={getKitCompletionText(inst, settings?.logisticsKits, t)}
                   t={t}
                 />
               ))}
@@ -401,6 +336,7 @@ export default function InventoryManager({
 
       {/* MODALE D'ÉDITION COMPLETE DE L'INSTRUMENT */}
       <InstrumentEditModal 
+        groupId={groupId}
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
         editingId={editingId}
@@ -539,7 +475,7 @@ export default function InventoryManager({
                 disabled={savingSettings}
                 className="px-6 py-2 uppercase font-black tracking-wider text-xs shadow-[2px_2px_0px_0px_#181716]"
               >
-                {savingSettings ? "Enregistrement..." : "💾 Enregistrer les Pupitres"}
+                {savingSettings ? t('common.saving') : `💾 ${t('logisticsUi.btnSavePupitres')}`}
               </CordelButton>
             </div>
           </form>
@@ -583,7 +519,7 @@ export default function InventoryManager({
                   disabled={savingSettings}
                   className="px-6 py-2 uppercase font-black tracking-wider text-xs shadow-[2px_2px_0px_0px_#181716]"
                 >
-                  {savingSettings ? (t('common.saving') || "Enregistrement...") : `💾 ${t('logistics.btnSavePupitreKits')}`}
+                  {savingSettings ? t('common.saving') : `💾 ${t('logistics.btnSavePupitreKits')}`}
                 </CordelButton>
               </div>
             </form>
@@ -617,12 +553,14 @@ export default function InventoryManager({
                 disabled={savingSettings}
                 className="px-6 py-2 uppercase font-black tracking-wider text-xs shadow-[2px_2px_0px_0px_#181716]"
               >
-                {savingSettings ? (t('common.saving') || "Enregistrement...") : `💾 ${t('logistics.btnSaveCarpoolSettings')}`}
+                {savingSettings ? t('common.saving') : `💾 ${t('logistics.btnSaveCarpoolSettings')}`}
               </CordelButton>
             </div>
           </form>
         </div>
       )}
+
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

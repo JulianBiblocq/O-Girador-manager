@@ -1,23 +1,21 @@
 import React from 'react';
-import { REGIME_ATTRIBUTION_OPTIONS } from './inventoryConstants';
+import { REGIME_ATTRIBUTION_OPTIONS, getRegimeLabel } from './inventoryConstants';
 import InstrumentCautionFields from './InstrumentCautionFields';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Sous-composant dédié au régime d'attribution de l'instrument et à la gestion du dépôt de garantie (caution).
  * Respecte scrupuleusement la règle anti-monolithe (< 200 lignes) et les variables sémantiques Cordel.
- *
- * @param {Object} props
- * @param {Object} props.formData - Données courantes du formulaire instrument
- * @param {Function} props.setFormData - Setter pour modifier les champs du formulaire
- * @param {boolean} [props.saving] - État de sauvegarde en cours
- * @param {Function} [props.t] - Fonction de traduction
  */
 export default function InstrumentAttributionSection({
+  groupId,
   formData = {},
   setFormData,
   saving = false,
-  t
+  t: propT
 }) {
+  const { t: hookT } = useTranslation();
+  const t = propT || hookT;
   const regime = formData.regimeMiseADisposition || 'pret_gratuit';
   const cautionRequise = Boolean(formData.cautionRequise);
   const caution = formData.caution || {
@@ -74,11 +72,11 @@ export default function InstrumentAttributionSection({
       {/* 1. Sélecteur du régime d'attribution */}
       <div className="flex flex-col gap-1">
         <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark flex items-center justify-between">
-          <span>{(t && t('inventory.regimeMiseADispositionLabel')) || "Régime d'attribution & Prêt"}</span>
+          <span>{t('inventory.regimeMiseADispositionLabel')}</span>
           <span className="text-[7.5px] font-semibold text-stone-500 italic">
-            {regime === 'pret_gratuit' && "Gracieux (aucune cotisation)"}
-            {regime === 'cotisation' && "Cotisation matériel applicable"}
-            {regime === 'personnel' && "Propriété du membre"}
+            {regime === 'pret_gratuit' && t('logisticsUi.regimeFreeHint')}
+            {regime === 'cotisation' && t('logisticsUi.regimeFeeHint')}
+            {regime === 'personnel' && t('logisticsUi.regimePersonalHint')}
           </span>
         </label>
 
@@ -91,7 +89,7 @@ export default function InstrumentAttributionSection({
         >
           {REGIME_ATTRIBUTION_OPTIONS.map((opt) => (
             <option key={opt.id} value={opt.id}>
-              {opt.label}
+              {getRegimeLabel(opt.id, t)}
             </option>
           ))}
         </select>
@@ -109,7 +107,7 @@ export default function InstrumentAttributionSection({
               className="w-4 h-4 text-cordel-wood rounded cursor-pointer accent-[var(--color-cordel-ocre)]"
             />
             <span className="text-[10px] font-black uppercase tracking-wider text-encre-noire">
-              {(t && t('inventory.cautionRequiseLabel')) || "🛡️ Caution / Dépôt de garantie exigé"}
+              {t('inventory.cautionRequiseLabel')}
             </span>
           </div>
 
@@ -120,13 +118,14 @@ export default function InstrumentAttributionSection({
                 : 'bg-stone-200/60 text-stone-500 border-stone-300'
             }`}
           >
-            {cautionRequise ? ((t && t('inventory.cautionRequiredBadge')) || "Exigée") : ((t && t('lutherie.cautionNotRequired')) || "Non requise")}
+            {cautionRequise ? t('inventory.cautionRequiredBadge') : t('lutherie.cautionNotRequired')}
           </span>
         </label>
 
         {/* 3. Champs conditionnels si caution requise */}
         {cautionRequise && (
           <InstrumentCautionFields
+            groupId={groupId}
             caution={caution}
             onChange={handleCautionFieldChange}
             saving={saving}

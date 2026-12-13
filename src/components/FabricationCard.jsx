@@ -5,6 +5,9 @@ import { useTranslation } from './LanguageContext';
 import CordelButton from './CordelButton';
 import { XiloClose } from './XiloIcons';
 import { getInstrumentStamp } from './InstrumentStampSVG';
+import { useAssociationCurrency } from '../hooks/useAssociationCurrency';
+import { formatWorkshopCost } from './inventory/lutherieDisplayUtils';
+import AlfaiaSizesMemoTable from './inventory/AlfaiaSizesMemoTable';
 
 /**
  * Rendu sécurisé d'un contenu pouvant comporter du HTML riche (ex: généré par TipTap).
@@ -46,6 +49,7 @@ function renderRichContent(content, className = '') {
  */
 export default function FabricationCard({ fabrication, onClose }) {
   const { t } = useTranslation();
+  const { formatAmount } = useAssociationCurrency();
 
   const renderMedia = (url) => {
     if (!url) return null;
@@ -149,7 +153,7 @@ export default function FabricationCard({ fabrication, onClose }) {
                   {fabrication.instrumentConcerne || (isArtisanat ? t('lutherie.filterCategoryArtisanat') : isCostumerie ? t('lutherie.craftDomainCostumerie') : t('lutherie.filterCategoryLutherie'))}
                 </span>
                 <div className="w-5 h-5 text-[var(--color-cordel-wood)] flex-shrink-0 opacity-90">
-                  {getInstrumentStamp(isArtisanat ? "artisanat" : (isCostumerie ? "couture" : (fabrication.instrumentConcerne || "Alfaia")), "currentColor")}
+                  {getInstrumentStamp(isArtisanat ? 'artisanat' : (isCostumerie ? 'couture' : (fabrication.instrumentConcerne || 'instrument')), 'currentColor')}
                 </div>
               </div>
             )}
@@ -158,8 +162,8 @@ export default function FabricationCard({ fabrication, onClose }) {
             type="button"
             onClick={onClose}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-[var(--color-cordel-wood,#8b2a1a)] hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer shrink-0 select-none touch-manipulation"
-            title={t('common.close', 'Fermer')}
-            aria-label={t('common.close', 'Fermer')}
+            title={t('common.close')}
+            aria-label={t('common.close')}
           >
             <XiloClose size={24} />
           </button>
@@ -278,7 +282,7 @@ export default function FabricationCard({ fabrication, onClose }) {
                 )}
                 {(fabrication.cout || fabrication.cost) && (
                   <span className="theme-stamp-badge theme-stamp-badge-ocre text-[9px] uppercase px-2 py-0.5">
-                    {t('workshop.estimatedCost')} : {fabrication.cout || fabrication.cost}
+                    {t('workshop.estimatedCost')} : {formatWorkshopCost(fabrication.cout || fabrication.cost, formatAmount)}
                   </span>
                 )}
                 {(fabrication.temps || fabrication.estimatedTime || fabrication.duree) && (
@@ -313,44 +317,7 @@ export default function FabricationCard({ fabrication, onClose }) {
 
             {/* Matrice Multi-tailles pour Alfaia */}
             {fabrication.instrumentConcerne && fabrication.instrumentConcerne.toLowerCase().includes('alfaia') && (
-              <div className="bg-cordel-master-dark/5 p-4 rounded-md border-[var(--theme-border-width)] border-[var(--theme-border-style)] border-[var(--color-cordel-wood)]/50 shadow-sm">
-                <h4 className="font-heading font-black text-xl text-[var(--color-cordel-wood)] mb-3 text-center">
-                  {t('workshop.memoAlfaiaSizes')}
-                </h4>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-left border-collapse">
-                    <thead>
-                      <tr className="bg-[var(--color-cordel-wood)] text-white">
-                        <th className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 font-bold uppercase tracking-wider text-xs">{t('workshop.sizeInches')}</th>
-                        <th className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 font-bold uppercase tracking-wider text-xs">{t('workshop.diameterTemplate')}</th>
-                        <th className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 font-bold uppercase tracking-wider text-xs">{t('workshop.ropeLength')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr className="bg-white/60">
-                        <td className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 font-bold text-black">16"</td>
-                        <td className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 text-stone-700">~ 40,6 cm</td>
-                        <td className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 text-stone-700">~ 13 m</td>
-                      </tr>
-                      <tr className="bg-black/5">
-                        <td className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 font-bold text-black">18"</td>
-                        <td className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 text-stone-700">~ 45,7 cm</td>
-                        <td className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 text-stone-700">~ 15 m</td>
-                      </tr>
-                      <tr className="bg-white/60">
-                        <td className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 font-bold text-black">20"</td>
-                        <td className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 text-stone-700">~ 50,8 cm</td>
-                        <td className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 text-stone-700">~ 18 m</td>
-                      </tr>
-                      <tr className="bg-black/5">
-                        <td className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 font-bold text-black">22"</td>
-                        <td className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 text-stone-700">~ 55,9 cm</td>
-                        <td className="px-4 py-2 border border-[var(--color-cordel-wood)]/20 text-stone-700">~ 20 m</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <AlfaiaSizesMemoTable />
             )}
 
             {/* Étapes pas à pas */}

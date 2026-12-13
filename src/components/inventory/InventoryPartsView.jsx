@@ -4,8 +4,10 @@ import CordelButton from '../CordelButton';
 import { XiloClose, XiloChisel } from '../XiloIcons';
 import { useInventoryProjects } from '../../hooks/useInventoryProjects';
 import PartAssignmentBadge from './PartAssignmentBadge';
-import { getStepSignal, getStepProgressRatio } from '../../utils/workshopProjectionUtils';
+import PartStepProgressCell from './PartStepProgressCell';
+import { getStepProgressRatio } from '../../utils/workshopProjectionUtils';
 import { useTranslation } from '../LanguageContext';
+import { translateLutherieStatus } from './lutherieDisplayUtils';
 
 const ETAT_OPTIONS = ['Neuf', 'Bon', 'Usé', 'À réparer', 'Au rebut'];
 const STATUS_OPTIONS = ['En stock', 'Assemblé'];
@@ -168,7 +170,7 @@ export default function InventoryPartsView({
           </button>
 
           <h3 className="panel-title text-sm font-bold text-cordel-wood mb-4">
-            {editingPartId ? (t('lutherie.titleEditPart') || "Modifier une pièce") : (t('lutherie.btnAddPart') || "Ajouter une pièce détachée")}
+            {editingPartId ? t('lutherie.titleEditPart') : t('lutherie.btnAddPart')}
           </h3>
 
           {editingPartId && (
@@ -221,7 +223,7 @@ export default function InventoryPartsView({
                 value={partFormData.nom}
                 onChange={handlePartInputChange}
                 required
-                placeholder={t('lutherie.partNamePlaceholder')}
+                placeholder={t('lutherieUi.partNamePlaceholderGeneric')}
                 disabled={saving}
                 className="theme-input text-xs font-bold py-1.5"
               />
@@ -265,7 +267,7 @@ export default function InventoryPartsView({
                       <option value="">{t('lutherie.optSelectModelPartPrompt')}</option>
                       {modelParts.map(p => (
                         <option key={p.id} value={p.id}>
-                          {p.nom} {p.chapitres?.length > 0 ? `(${p.chapitres.length} étapes)` : ''}
+                          {p.nom} {p.chapitres?.length > 0 ? `(${t('lutherieUi.stepsCountInline', { count: p.chapitres.length })})` : ''}
                         </option>
                       ))}
                       <option value="__autre__">{t('lutherie.optCustomEntry')}</option>
@@ -275,7 +277,7 @@ export default function InventoryPartsView({
                   <>
                     <div className="flex justify-between items-center">
                       <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                        {t('lutherie.partCategoryTypeLabel')} {isCustomType && hasModelParts ? '(Personnalisée)' : ''}
+                        {t('lutherie.partCategoryTypeLabel')} {isCustomType && hasModelParts ? `(${t('lutherieUi.customTag')})` : ''}
                       </label>
                       {hasModelParts && isCustomType && (
                         <button
@@ -300,7 +302,7 @@ export default function InventoryPartsView({
                       value={partFormData.typePiece || ''}
                       onChange={handlePartInputChange}
                       disabled={saving}
-                      placeholder={selectedModel ? "Ex: Pièce spéciale, renfort..." : "Ex: Fût, Calebasse, Filet de perles, Peau..."}
+                      placeholder={selectedModel ? t('lutherieUi.partTypeSpecialPlaceholder') : t('lutherieUi.partTypeGenericPlaceholder')}
                       className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light"
                     />
                   </>
@@ -320,14 +322,14 @@ export default function InventoryPartsView({
                   disabled={saving}
                   className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light"
                 >
-                  {ETAT_OPTIONS.map(e => <option key={e} value={e}>{e}</option>)}
+                  {ETAT_OPTIONS.map(e => <option key={e} value={e}>{translateLutherieStatus(e, t)}</option>)}
                 </select>
               </div>
 
               <div className="flex flex-col gap-1">
                 <div className="flex justify-between items-center">
                   <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    {t('lutherie.quantityLabel')} {editingPartId ? "unitaire" : "à créer (pièces indépendantes)"}
+                    {t('lutherie.quantityLabel')} {editingPartId ? t('lutherieUi.quantityUnitSuffix') : t('lutherieUi.quantityBatchSuffix')}
                   </label>
                   {!editingPartId && (parseInt(partFormData.quantite, 10) || 1) > 1 && (
                     <span className="text-[8px] font-black text-[var(--color-cordel-vert)]">
@@ -358,13 +360,13 @@ export default function InventoryPartsView({
               <div className="flex flex-col gap-1">
                 <div className="flex justify-between items-center">
                   <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    {t('lutherie.manufacturingStepLabel')} {currentPartSteps.length > 0 ? `(${currentPartSteps.length} étapes définies)` : ''}
+                    {t('lutherie.manufacturingStepLabel')} {currentPartSteps.length > 0 ? `(${t('lutherieUi.definedStepsCount', { count: currentPartSteps.length })})` : ''}
                   </label>
                   {currentPartSteps.length > 0 && (
                     <span className="text-[8px] font-bold text-cordel-wood">
                       {partFormData.statutEtape === 'terminee'
-                        ? '✅ Terminée' 
-                        : `${t('lutherie.stepLabelWithIndex', { step: (parseInt(partFormData.currentStepIndex, 10) || 0) + 1 })} / ${currentPartSteps.length} • ${getStepProgressRatio(currentPartSteps.length, partFormData.currentStepIndex, partFormData.statutEtape)}`}
+                        ? `✅ ${t('lutherieUi.statusFinished')}`
+                        : `${t('lutherie.stepLabelWithIndex', { step: (parseInt(partFormData.currentStepIndex, 10) || 0) + 1 })} / ${currentPartSteps.length} • ${getStepProgressRatio(currentPartSteps.length, partFormData.currentStepIndex, partFormData.statutEtape, t)}`}
                     </span>
                   )}
                 </div>
@@ -380,7 +382,7 @@ export default function InventoryPartsView({
                     >
                       {currentPartSteps.map((step, idx) => (
                         <option key={step.id || idx} value={idx}>
-                          {t('lutherie.optStepNumber', { num: idx + 1, nom: step.titre || `Étape ${idx + 1}` })}
+                          {t('lutherie.optStepNumber', { num: idx + 1, nom: step.titre || t('lutherie.stepLabelWithIndex', { step: idx + 1 }) })}
                         </option>
                       ))}
                       <option value={currentPartSteps.length}>
@@ -392,7 +394,7 @@ export default function InventoryPartsView({
                     {currentPartSteps[partFormData.currentStepIndex] && (
                       <div className="bg-amber-50/80 border border-amber-200 p-2 rounded text-left mt-0.5 flex flex-col gap-1">
                         <span className="text-[9px] font-black text-cordel-wood flex items-center gap-1">
-                          <span>📌</span> {t('lutherie.stepLabelWithIndex', { step: (parseInt(partFormData.currentStepIndex, 10) || 0) + 1 })} : {currentPartSteps[partFormData.currentStepIndex].titre || 'Consigne'}
+                          <span>📌</span> {t('lutherie.stepLabelWithIndex', { step: (parseInt(partFormData.currentStepIndex, 10) || 0) + 1 })} : {currentPartSteps[partFormData.currentStepIndex].titre || t('lutherieUi.stepInstructionDefault')}
                         </span>
                         {currentPartSteps[partFormData.currentStepIndex].texte && (
                           <p className="text-[9px] text-stone-700 leading-snug line-clamp-2 whitespace-pre-line">
@@ -437,7 +439,7 @@ export default function InventoryPartsView({
                   disabled={saving}
                   className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light"
                 >
-                  {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                  {STATUS_OPTIONS.map(s => <option key={s} value={s}>{translateLutherieStatus(s, t)}</option>)}
                 </select>
               </div>
             </div>
@@ -476,7 +478,7 @@ export default function InventoryPartsView({
                   onClick={() => setIsPartFormOpen(false)}
                   className="text-xs px-3 py-1.5"
                 >
-                  {t('common.cancel') || "Annuler"}
+                  {t('common.cancel')}
                 </CordelButton>
                 <CordelButton
                   type="submit"
@@ -485,7 +487,7 @@ export default function InventoryPartsView({
                   disabled={saving || !partFormData.nom.trim()}
                   className="text-xs px-4 py-1.5 font-bold"
                 >
-                  {saving ? "..." : (t('common.save') || "Enregistrer")}
+                  {saving ? '...' : t('common.save')}
                 </CordelButton>
               </div>
             </div>
@@ -529,7 +531,7 @@ export default function InventoryPartsView({
               <thead className="bg-cordel-bg-light border-b-2 border-encre-noire text-[10px] uppercase tracking-wider text-cordel-wood font-black select-none sticky top-0 z-20">
                 <tr>
                   <th className="p-3 border-r border-encre-noire/15 sticky top-0 left-0 bg-cordel-bg-light z-30">{t('lutherie.thNomRef')}</th>
-                  <th className="p-3 border-r border-encre-noire/15 sticky top-0 z-20">{t('common.type') || "Type"}</th>
+                  <th className="p-3 border-r border-encre-noire/15 sticky top-0 z-20">{t('common.type')}</th>
                   <th className="p-3 border-r border-encre-noire/15 sticky top-0 z-20">{t('lutherie.thAssignment')}</th>
                   <th className="p-3 border-r border-encre-noire/15 sticky top-0 z-20">{t('lutherie.thState')}</th>
                   <th className="p-3 border-r border-encre-noire/15 sticky top-0 z-20">{t('lutherie.thStatus')}</th>
@@ -546,14 +548,9 @@ export default function InventoryPartsView({
                   </tr>
                 ) : (
                   filteredParts.map(part => {
-                    // Résolution du modèle et calcul de l'étape courante / total d'étapes
+                    // Résolution du modèle et de la pièce de nomenclature associée
                     const model = instrumentModels.find(m => m.id === part.modelId);
                     const modelPart = model?.parts?.find(p => p.id === part.partId || (part.typePiece && p.nom.toLowerCase() === part.typePiece.toLowerCase()));
-                    const totalEtapes = modelPart?.chapitres?.length || 0;
-                    const currentStep = part.currentStepIndex || 0;
-                    const statutEtape = part.statutEtape || 'en_cours';
-                    const isTerminee = statutEtape === 'terminee';
-                    const isWaiting = statutEtape === 'en_attente_controle';
 
                     return (
                       <tr key={part.id} className="border-b border-dashed border-encre-noire/20 hover:bg-black/5 transition-colors">
@@ -568,7 +565,7 @@ export default function InventoryPartsView({
                           </div>
                           {part.modelId && (
                             <div className="text-[9px] text-cordel-master-dark opacity-80 mt-0.5">
-                              {t('lutherie.modelLabel')} {model?.nom || 'Inconnu'}
+                              {t('lutherie.modelLabel')} {model?.nom || t('lutherieUi.unknownLabel')}
                             </div>
                           )}
                         </td>
@@ -585,7 +582,7 @@ export default function InventoryPartsView({
                             part.etat === 'Usé' ? 'bg-[var(--color-cordel-ocre)]/10 text-[var(--color-cordel-ocre)] border-[var(--color-cordel-ocre)]/30' :
                             'bg-[var(--color-cordel-rouge)]/10 text-[var(--color-cordel-rouge)] border-[var(--color-cordel-rouge)]/30'
                           }`}>
-                            {part.etat === 'Neuf' ? t('lutherie.stateNew') : part.etat}
+                            {translateLutherieStatus(part.etat, t)}
                           </span>
                         </td>
                         <td className="p-2 border-r border-encre-noire/10">
@@ -593,65 +590,11 @@ export default function InventoryPartsView({
                             part.status === 'En stock' ? 'bg-green-100 text-green-800 border-green-300' :
                             'bg-gray-100 text-gray-600 border-gray-300'
                           }`}>
-                            {part.status === 'En stock' ? t('lutherie.statusInStock') : part.status}
+                            {translateLutherieStatus(part.status, t)}
                           </span>
                         </td>
                         <td className="p-2 border-r border-encre-noire/10">
-                          {totalEtapes > 0 ? (
-                            isTerminee ? (
-                              <div className="flex flex-col gap-1">
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]/40">
-                                  <span>✅</span> {t('lutherie.completedEtapesRatio', { count: totalEtapes, total: totalEtapes })}
-                                </span>
-                                <div className="flex items-center gap-0.5">
-                                  {Array.from({ length: totalEtapes }, (_, idx) => (
-                                    <span
-                                      key={idx}
-                                      className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[7px] font-black bg-emerald-700 text-white border border-emerald-800"
-                                      title={`Étape ${idx + 1} (Validée)`}
-                                    >
-                                      ✓
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="flex flex-col gap-1">
-                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border ${
-                                  isWaiting
-                                    ? 'bg-amber-100 text-amber-800 border-amber-400 animate-pulse'
-                                    : 'bg-[var(--color-cordel-ocre)]/15 text-[var(--color-cordel-ocre)] border-[var(--color-cordel-ocre)]/40'
-                                }`}>
-                                  <span>{isWaiting ? '⏳' : '🛠️'}</span>
-                                  <span>{t('lutherie.stepLabelWithIndex', { step: Math.min(currentStep + 1, totalEtapes) })} / {totalEtapes} • {getStepProgressRatio(totalEtapes, currentStep, statutEtape)}</span>
-                                </span>
-                                {/* Mini pastilles colorées pour chaque étape */}
-                                <div className="flex items-center gap-0.5">
-                                  {Array.from({ length: totalEtapes }, (_, idx) => {
-                                    const sig = getStepSignal(idx, currentStep, statutEtape);
-                                    return (
-                                      <span
-                                        key={idx}
-                                        className={`w-3.5 h-3.5 rounded-full flex items-center justify-center text-[7px] font-black border ${sig.colorClass}`}
-                                        title={`Étape ${idx + 1} (${sig.label})`}
-                                      >
-                                        {sig.icon}
-                                      </span>
-                                    );
-                                  })}
-                                </div>
-                                {modelPart?.chapitres?.[currentStep]?.titre && (
-                                  <span className="text-[8px] text-stone-500 font-semibold truncate max-w-[130px]" title={modelPart.chapitres[currentStep].titre}>
-                                    {modelPart.chapitres[currentStep].titre}
-                                  </span>
-                                )}
-                              </div>
-                            )
-                          ) : (
-                            <span className="text-[9px] text-stone-400 italic">
-                              {part.modelId ? 'Sans étape' : '—'}
-                            </span>
-                          )}
+                          <PartStepProgressCell part={part} modelPart={modelPart} />
                         </td>
                         <td className="p-2 text-right">
                           <div className="flex justify-end items-center gap-1.5">
@@ -660,7 +603,7 @@ export default function InventoryPartsView({
                                 type="button"
                                 onClick={() => handleSplitPart && handleSplitPart(part)}
                                 className="px-2 py-1 border border-amber-600 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded shadow-[1px_1px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none cursor-pointer text-[9px] font-black uppercase flex items-center gap-1 shrink-0"
-                                title={`Cette référence regroupe ${part.quantite} unités. Cliquer pour scinder en ${part.quantite} pièces distinctes.`}
+                                title={t('lutherieUi.splitBatchTooltip', { count: part.quantite })}
                               >
                                 <span>⚡</span>
                                 <span className="hidden sm:inline">{t('lutherie.btnSplit')}</span>

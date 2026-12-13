@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { XiloChisel } from '../XiloIcons';
@@ -15,11 +16,17 @@ import AssemblySlotItem from './AssemblySlotItem';
 import InstrumentVisualizer from './InstrumentVisualizer';
 import InstrumentBaptismModal from './InstrumentBaptismModal';
 import { canValidateWorkshop } from '../../utils/permissionUtils';
-import { doc, writeBatch } from 'firebase/firestore';
 import useConfirm from '../../hooks/useConfirm';
 import { useTranslation } from '../LanguageContext';
+import { baptizeProjectInstrument } from '../../services/logisticsLutherieService';
+import { computeNextProjectSlotState, persistProjectSlotWorkflow } from '../../utils/workshopSlotWorkflowHelper';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
+import ProjectListCards from './ProjectListCards';
+import { getAvailableInstrumentTypes, getDefaultInstrumentType } from './inventoryConstants';
+import { translateLutherieUnit } from './lutherieDisplayUtils';
 
-export default function InventoryProjectsView({ groupId, isAuthorized, profileData, _t, inventoryParts, _onCreateInstrument, onNavigateToView }) {
+export default function InventoryProjectsView({ user = null, groupId, isAuthorized, profileData, _t, inventoryParts, _onCreateInstrument, onNavigateToView }) {
   const { t: hookT } = useTranslation();
   const t = typeof _t === 'function' ? _t : hookT;
   const confirm = useConfirm();
@@ -35,32 +42,30 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
   const [selectedSessionSlots, setSelectedSessionSlots] = useState([]);
   const [selectedWorkflowSlot, setSelectedWorkflowSlot] = useState(null);
   const [selectedVaralTutorial, setSelectedVaralTutorial] = useState(null);
-  const [workflowToast, setWorkflowToast] = useState(null);
+  const { toast, showToast, clearToast } = useAgendaToast();
+  const handleWorkflowFeedback = (fb) => {
+    if (!fb) return;
+    showToast(`${fb.title} ${fb.message || ''}`.trim(), fb.type === 'retouche' ? 'info' : 'success');
+  };
   const [membersList, setMembersList] = useState([]);
   const [viewMode, setViewMode] = useState('schema'); // 'schema' | 'list'
+  const canListen = Boolean(user?.uid || profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
   const [showBaptismModal, setShowBaptismModal] = useState(false);
-
-  // Auto-fermeture du toast d'atelier
-  useEffect(() => {
-    if (!workflowToast) return;
-    const timer = setTimeout(() => setWorkflowToast(null), 4000);
-    return () => clearTimeout(timer);
-  }, [workflowToast]);
 
   // Synchronisation de la liste des membres pour assignation d'artisan/élève
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId || !canListen) { setMembersList([]); return undefined; }
     const q = query(collection(db, 'users'), where('groupId', '==', groupId));
     const unsub = onSnapshot(q, (snap) => {
-      const list = [];
-      snap.forEach(docSnap => {
+      const list = snap.docs.map((docSnap) => {
+
         const d = docSnap.data();
-        list.push({
+        return {
           id: docSnap.id,
           nom: d.nom || '',
           prenom: d.prenom || '',
           instrument: d.instrument || ''
-        });
+        };
       });
       list.sort((a, b) => (a.prenom || '').localeCompare(b.prenom || ''));
       setMembersList(list);
@@ -68,7 +73,7 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
       console.warn("InventoryProjectsView - Erreur lecture membres :", err);
     });
     return () => unsub();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   /**
    * Adaptateur de données pour convertir les chapitres/matériaux du modèle
@@ -78,7 +83,7 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
     if (!slot) return;
     const etapes = (slot.chapitres || []).map((chap, idx) => ({
       id: chap.id || idx,
-      sousTitre: chap.titre || `Étape ${idx + 1}`,
+      sousTitre: chap.titre || t('lutherie.stepLabelWithIndex', { step: idx + 1 }),
       description: chap.texte || '',
       imageUrl: chap.photoUrl || '',
       materiaux: Array.isArray(chap.materiaux) ? chap.materiaux : [],
@@ -87,11 +92,11 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
 
     const cardPayload = {
       id: slot.id || slot.slotId,
-      titre: `${model?.nom || 'Instrument'} - ${slot.nom || slot.slotLabel}`,
+      titre: `${model?.nom || t('lutherieUi.defaultInstrumentLabel')} - ${slot.nom || slot.slotLabel}`,
       instrumentConcerne: model?.type || model?.nom || '',
       materielRequis: Array.isArray(slot.materiels) ? slot.materiels : [],
       outilsNecessaires: Array.isArray(slot.outils) ? slot.outils : [],
-      contenuFabrication: slot.description || `Fiche de fabrication et montage pour la pièce "${slot.nom || slot.slotLabel}". Suivez les étapes pour usiner et préparer cette pièce.`,
+      contenuFabrication: slot.description || t('lutherieUi.partFabricationDefaultDesc', { part: slot.nom || slot.slotLabel }),
       visuelAnimeUrl: slot.visuelAnimeUrl || '',
       etapesFabrication: etapes,
       notesLexique: slot.notesLexique || []
@@ -101,7 +106,7 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
   };
 
   const isWorkshopValidator = useMemo(() => {
-    return canValidateWorkshop(profileData, settingsData?.permissionsMatrice, profileData?.tags);
+    return canValidateWorkshop(profileData, settingsData?.permissionsMatrice, profileData?.tags, false, settingsData?.tagsDisponibles);
   }, [profileData, settingsData]);
 
   const toggleSessionSlot = (slotId) => {
@@ -110,9 +115,9 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
     );
   };
 
-  const availableStock = useMemo(() => {
-    return inventoryParts.filter(p => p.status === 'En stock');
-  }, [inventoryParts]);
+  const availableStock = useMemo(() => inventoryParts.filter(p => p.status === 'En stock'), [inventoryParts]);
+
+
 
   const handleCreateProject = async (e) => {
     e.preventDefault();
@@ -136,11 +141,11 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
 
   const handleDeleteProject = async (id, nom) => {
     const ok = await confirm({
-      title: "Supprimer le projet ?",
-      message: `Voulez-vous vraiment supprimer le projet "${nom}" ?`,
-      confirmLabel: "Supprimer",
-      cancelLabel: "Annuler",
-      variant: "danger"
+      title: t('lutherieUi.deleteProjectTitle'),
+      message: t('lutherieUi.deleteProjectMsg', { name: nom }),
+      confirmLabel: t('common.delete'),
+      cancelLabel: t('common.cancel'),
+      variant: 'danger'
     });
     if (ok) {
       await deleteProject(id);
@@ -177,95 +182,19 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
     }
   };
 
-  const handleOpenBaptismModal = (_project, _model) => {
-    setShowBaptismModal(true);
-  };
-
   const handleUpdateSlotWorkflow = async (slotId, workflowUpdates, isSlotFinished) => {
     const currentProject = projects.find(p => p.id === editingProject?.id) || editingProject;
     if (!currentProject) return;
 
     try {
-      const currentSlotsWf = currentProject.slotsWorkflow || {};
-      const newSlotsWf = {
-        ...currentSlotsWf,
-        [slotId]: {
-          ...(currentSlotsWf[slotId] || {}),
-          ...workflowUpdates
-        }
-      };
-
-      let updatedAssignees = [...(currentProject.piecesAssignees || [])];
-
-      // Identifier la pièce physique unitaire assignée à ce slot
-      const assignedMap = updatedAssignees.reduce((acc, curr) => {
-        acc[curr.modelPartId] = curr.inventoryPartId;
-        return acc;
-      }, {});
-      const assignedInvPartId = assignedMap[slotId] || (selectedWorkflowSlot?.slot?.slotId === slotId ? selectedWorkflowSlot?.invPart?.id : null);
-
-      // Double synchronisation Projet ➔ Stock unitaire (inventory_parts)
-      if (assignedInvPartId && updatePartWorkflow) {
-        try {
-          // Nettoyer les valeurs undefined pour garantir une écriture Firestore saine
-          const cleanUpdates = Object.entries(workflowUpdates || {}).reduce((acc, [k, v]) => {
-            if (v !== undefined) acc[k] = v;
-            return acc;
-          }, {});
-
-          if (Object.keys(cleanUpdates).length > 0) {
-            await updatePartWorkflow(assignedInvPartId, cleanUpdates);
-          }
-        } catch (syncErr) {
-          console.error("InventoryProjectsView - Erreur synchronisation unitaire inventory_parts :", syncErr);
-        }
-      }
-      
-      // Si la phase est terminée, propager automatiquement la pièce à la phase suivante si elle n'est pas assignée !
-      if (isSlotFinished) {
-        const model = models.find(m => m.id === currentProject.modelId);
-        const allSlots = (model?.parts || []).flatMap(p => {
-          const qty = parseInt(p.quantiteRequise, 10) || 1;
-          return Array.from({length: qty}, (_, i) => ({
-            ...p,
-            slotId: qty > 1 ? `${p.id}_${i}` : p.id,
-            slotLabel: qty > 1 ? `${p.nom} (${i + 1}/${qty})` : p.nom,
-            originalPartId: p.id
-          }));
-        });
-
-        const currentSlotIdx = allSlots.findIndex(s => s.slotId === slotId);
-        const assignedMap = updatedAssignees.reduce((acc, curr) => {
-          acc[curr.modelPartId] = curr.inventoryPartId;
-          return acc;
-        }, {});
-        const currentAssignedId = assignedMap[slotId];
-
-        if (currentSlotIdx >= 0 && currentSlotIdx < allSlots.length - 1 && currentAssignedId) {
-          const nextSlot = allSlots[currentSlotIdx + 1];
-          const nextAssigned = updatedAssignees.find(a => a.modelPartId === nextSlot.slotId);
-          if (!nextAssigned) {
-            updatedAssignees.push({
-              modelPartId: nextSlot.slotId,
-              inventoryPartId: currentAssignedId
-            });
-          }
-          // Initialiser la phase suivante à l'étape 0
-          if (!newSlotsWf[nextSlot.slotId]) {
-            newSlotsWf[nextSlot.slotId] = {
-              currentStepIndex: 0,
-              statutEtape: 'en_cours',
-              historiqueControles: []
-            };
-          }
-        }
-      }
-
-      await updateProject(currentProject.id, {
-        slotsWorkflow: newSlotsWf,
-        piecesAssignees: updatedAssignees
+      const { newSlotsWf, updatedAssignees, assignedInvPartId } = computeNextProjectSlotState({
+        currentProject, slotId, workflowUpdates, isSlotFinished, models, selectedWorkflowSlot
       });
-
+      await persistProjectSlotWorkflow({
+        groupId, currentProject, slotId, workflowUpdates,
+        newSlotsWf, updatedAssignees, assignedInvPartId,
+        updatePartWorkflow, updateProject
+      });
       setEditingProject(prev => prev ? ({
         ...prev,
         slotsWorkflow: newSlotsWf,
@@ -279,62 +208,36 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
 
   const handleValidateBaptism = async (project, model, formData) => {
     try {
-      const batch = writeBatch(db);
-      const inventoryRef = collection(db, 'inventory');
-      const newInstrumentRef = doc(inventoryRef);
-      
       const assignedPartsIds = (project.piecesAssignees || []).map(a => a.inventoryPartId).filter(Boolean);
-
-      const kitChecklist = formData.kitAccessoires 
+      const kitChecklist = formData.kitAccessoires
         ? formData.kitAccessoires.split(',').map(s => s.trim()).filter(Boolean).map((nom, idx) => ({ id: Date.now() + idx, nom, checked: true }))
         : [];
 
-      // 1. Création de l'instrument
       const instrumentData = {
         groupId,
         nom: formData.nom,
-        type: model.type || model.nom,
+        type: model.type || getDefaultInstrumentType(getAvailableInstrumentTypes(settingsData || {}, settingsData?.universeId || settingsData?.universe)) || model.nom,
         etat: 'Neuf',
         proprietaire: formData.proprietaire || 'Association',
         localisationPhysique: formData.localisationPhysique || 'Local',
         status: 'En stock',
         assignations: [],
-        kitChecklist,
-        nomenclature: assignedPartsIds,
-        createdAt: new Date().toISOString()
+        kitChecklist
       };
-      batch.set(newInstrumentRef, instrumentData);
 
-      // 2. Mise à jour des pièces détachées
-      assignedPartsIds.forEach(partId => {
-        const partRef = doc(db, 'inventory_parts', partId);
-        batch.update(partRef, {
-          status: 'Assemble',
-          instrumentAssocie_id: newInstrumentRef.id
-        });
+      await baptizeProjectInstrument({
+        groupId,
+        projectId: project.id,
+        instrumentData,
+        assignedPartsIds
       });
-
-      // 3. Marquer le projet comme terminé
-      const projectRef = doc(db, 'inventory_projects', project.id);
-      batch.update(projectRef, {
-        status: 'termine',
-        statut: 'Terminé',
-        statutProjet: 'termine',
-        updatedAt: new Date().toISOString()
-      });
-
-      await batch.commit();
       
       setShowBaptismModal(false);
       setEditingProject(null);
-      setWorkflowToast({
-        type: 'validated',
-        title: "🎉 Instrument baptisé avec succès !",
-        message: `L'instrument "${formData.nom}" a été intégré au parc officiel de l'association.`
-      });
+      showToast(`${t('lutherieUi.baptismSuccessTitle')} ${t('lutherieUi.baptismSuccessMsg', { name: formData.nom })}`, 'success');
     } catch (err) {
       console.error("Erreur lors de la clôture du chantier :", err);
-      alert(t('lutherie.alertCloseError'));
+      showToast(t('lutherie.alertCloseError'), 'error');
     }
   };
 
@@ -422,7 +325,7 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
         inventoryPartId: invPartId || null,
         nomPiece: slot.nom || slot.slotLabel,
         etapeCibleIndex: currentStepIdx,
-        titreEtape: currentChapitre?.titre || `Étape ${currentStepIdx + 1}`,
+        titreEtape: currentChapitre?.titre || t('lutherie.stepLabelWithIndex', { step: currentStepIdx + 1 }),
         totalEtapes: (slot.chapitres || []).length || 1,
         consigneEtape: currentChapitre?.texte || '',
         modelNom: model.nom,
@@ -433,19 +336,19 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
     }).filter(Boolean);
 
     const prefilledEvent = {
-      titre: `Atelier Lutherie — ${project.nom}`,
+      titre: t('lutherieUi.agendaEventTitle', { name: project.nom }),
       type: 'atelier',
       specialiteAtelier: 'fabrication',
       includesPercussion: true,
       includesDance: false,
       enableCarpool: true,
       isPublic: false,
-      description: `Session d'atelier de lutherie pour ${project.nom}. Chantiers prévus : ${piecesCibles.map(p => p.nomPiece).join(', ')}.`,
+      description: t('lutherieUi.agendaEventDesc', { name: project.nom, parts: piecesCibles.map(p => p.nomPiece).join(', ') }),
       programmeFabrication: {
         piecesCibles,
         outilsRequis: Array.from(sessionOutils),
         materiauxRequis: Array.from(sessionMateriaux),
-        consignesSecurite: "Prévoir vêtements d'atelier et vos équipements de protection (EPI)."
+        consignesSecurite: t('lutherieUi.agendaEventSafetyNotice')
       }
     };
 
@@ -534,7 +437,7 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
                 <div className="flex items-center gap-2">
                   <span>{t('lutherie.piecesAndPhasesRequired')}</span>
                   <span className="text-[10px] bg-cordel-wood text-white px-2 py-0.5 rounded-full font-black">
-                    {finishedSlotsCount} / {allSlots.length} {t('lutherie.validatedBadge')}{allSlots.length > 1 ? 's' : ''}
+                    {t('lutherieUi.validatedPhasesRatio', { done: finishedSlotsCount, total: allSlots.length })}
                   </span>
                 </div>
                 <div className="flex gap-1 bg-cordel-master-dark/10 p-0.5 rounded">
@@ -594,13 +497,13 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
               {isComplete && (
                 <div className="mt-6 p-4 bg-cordel-vert/20 border border-cordel-vert rounded text-center flex flex-col gap-3">
                   <span className="text-sm font-black text-cordel-vert uppercase tracking-wider">
-                    🎉 {allSlotsFinished ? "Toutes les phases de fabrication sont validées !" : "Toutes les pièces sont assemblées !"}
+                    🎉 {allSlotsFinished ? t('lutherieUi.allPhasesValidated') : t('lutherieUi.allPartsAssembled')}
                   </span>
                   <CordelButton 
                     data-tour="lutherie-finalize-btn"
                     variant="vert" 
                     useExtremeBorder={true}
-                    onClick={() => handleOpenBaptismModal(project, model)}
+                    onClick={() => setShowBaptismModal(true)}
                     className="self-center shadow-lg"
                   >
                     {t('lutherie.btnFinishAssemblyAndBaptize')}
@@ -655,7 +558,7 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
                                       ? 'bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)]' 
                                       : 'bg-amber-100 text-amber-900 border border-amber-300'
                                   }`}>
-                                    {found.isResident ? '🏠 Au local' : '🚗 Mobile'}
+                                    {found.isResident ? `🏠 ${t('lutherieUi.toolAtLocalBadge')}` : `🚗 ${t('lutherieUi.toolMobileBadge')}`}
                                   </span>
                                   {found.emplacement && (
                                     <span className="bg-stone-100 text-stone-800 px-1.5 py-0.5 rounded border border-stone-200 font-bold" title={t('lutherie.titleToolLocation')}>
@@ -701,7 +604,7 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
                                     ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
                                     : 'bg-red-50 text-red-800 border-red-300'
                                 }`}>
-                                  {hasStock ? `Stock : ${found.quantiteStock} ${found.unite || ''}` : 'Rupture'}
+                                  {hasStock ? t('lutherieUi.stockQtyInline', { qty: found.quantiteStock, unit: translateLutherieUnit(found.unite, t) }) : t('lutherieUi.outOfStockBadge')}
                                 </span>
                               ) : (
                                 <span className="text-[9px] text-stone-400 italic shrink-0">
@@ -769,7 +672,7 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
                                   ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
                                   : 'bg-red-50 text-red-800 border-red-300'
                               }`}>
-                                {hasStock ? `En stock : ${found.quantiteStock} ${found.unite || ''}` : 'Rupture'}
+                                {hasStock ? t('lutherieUi.inStockQtyInline', { qty: found.quantiteStock, unit: translateLutherieUnit(found.unite, t) }) : t('lutherieUi.outOfStockBadge')}
                               </span>
                             ) : (
                               <span className="text-[9px] text-stone-400 italic">
@@ -799,7 +702,7 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
                                 <span className={`px-1.5 py-0.5 rounded font-black uppercase ${
                                   found.isResident ? 'bg-cordel-vert/15 text-cordel-vert' : 'bg-cordel-ocre/15 text-cordel-ocre'
                                 }`}>
-                                  {found.isResident ? '🏠 Au local' : '🚗 Mobile'}
+                                  {found.isResident ? `🏠 ${t('lutherieUi.toolAtLocalBadge')}` : `🚗 ${t('lutherieUi.toolMobileBadge')}`}
                                 </span>
                                 {found.emplacement && (
                                   <span className="bg-stone-100 text-stone-800 px-1.5 py-0.5 rounded border border-stone-200 font-bold" title={t('lutherie.titleToolLocation')}>
@@ -834,8 +737,8 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
           onUpdateSlotWorkflow={handleUpdateSlotWorkflow}
           updatePartWorkflow={updatePartWorkflow}
           isValidator={isWorkshopValidator}
-          validatorName={profileData?.prenom || profileData?.nom_complet || 'Admin'}
-          onFeedback={(fb) => setWorkflowToast(fb)}
+          validatorName={profileData?.prenom || profileData?.nom_complet || t('lutherieUi.defaultValidatorAdmin')}
+          onFeedback={handleWorkflowFeedback}
         />
 
         {showBaptismModal && (
@@ -854,154 +757,28 @@ export default function InventoryProjectsView({ groupId, isAuthorized, profileDa
           />
         )}
 
-        {/* Notification flottante de validation ou soumission */}
-        {workflowToast && (
-          <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-lg border-2 border-encre-noire shadow-2xl bg-white animate-fade-in">
-            <span className="text-3xl">
-              {workflowToast.type === 'submitted' ? '📨' : workflowToast.type === 'validated' ? '🎉' : '🔄'}
-            </span>
-            <div className="text-left">
-              <h5 className="text-xs font-black uppercase tracking-wider text-encre-noire">{workflowToast.title}</h5>
-              <p className="text-[11px] text-stone-600 font-bold">{workflowToast.message}</p>
-            </div>
-            <button 
-              onClick={() => setWorkflowToast(null)} 
-              className="ml-2 text-stone-400 hover:text-stone-700 font-bold text-xs cursor-pointer"
-            >
-              ✕
-            </button>
-          </div>
-        )}
+        <AgendaToastBanner toast={toast} onClose={clearToast} floating />
       </div>
     );
   }
 
   // VUE LISTE : Projets d'atelier
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex justify-between items-center border-b border-dashed border-cordel-master-dark/30 pb-2">
-        <div className="flex flex-col">
-          <h3 className="text-sm font-extrabold tracking-widest text-cordel-wood uppercase flex items-center gap-2">
-            {t('lutherie.workshopProjectsTitle')}
-          </h3>
-          <p className="text-[10px] text-stone-500 mt-1">{t('lutherie.workshopProjectsDesc')}</p>
-        </div>
-        {isAuthorized && (
-          <CordelButton 
-            data-tour="lutherie-new-project-btn"
-            variant="vert" 
-            onClick={() => setIsAdding(true)}
-            className="text-xs shadow-md"
-          >
-            {t('lutherie.btnStartProject')}
-          </CordelButton>
-        )}
-      </div>
-
-      {isAdding && (
-        <CordelCard variant="default" className="p-4 bg-cordel-vert/5 border-cordel-vert/30 mb-4">
-          <h4 className="text-xs font-bold text-encre-noire uppercase mb-3">{t('lutherie.newAssemblyProjectTitle')}</h4>
-          <form onSubmit={handleCreateProject} className="flex flex-col sm:flex-row gap-3 flex-wrap">
-            <input
-              type="text"
-              placeholder={t('lutherie.instrumentNamePlaceholder')}
-              value={newProjectData.nom}
-              onChange={e => setNewProjectData(prev => ({ ...prev, nom: e.target.value }))}
-              required
-              className="theme-input text-xs py-1.5 flex-1 min-w-[200px]"
-            />
-            <select
-              value={newProjectData.modelId}
-              onChange={e => setNewProjectData(prev => ({ ...prev, modelId: e.target.value }))}
-              required
-              className="theme-input text-xs py-1.5 flex-1 min-w-[180px] bg-white"
-            >
-              <option value="">{t('lutherie.chooseVaralModelOpt')}</option>
-              {models.map(m => (
-                <option key={m.id} value={m.id}>{m.nom} ({m.type})</option>
-              ))}
-            </select>
-            <select
-              value={newProjectData.artisanId || ''}
-              onChange={e => setNewProjectData(prev => ({ ...prev, artisanId: e.target.value }))}
-              className="theme-input text-xs py-1.5 flex-1 min-w-[180px] bg-white"
-            >
-              <option value="">{t('lutherie.artisanCollectiveProjectOpt')}</option>
-              {membersList.map(m => (
-                <option key={m.id} value={m.id}>
-                  👤 {m.prenom} {m.nom} {m.instrument ? `(${m.instrument})` : ''}
-                </option>
-              ))}
-            </select>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setIsAdding(false)} className="text-[10px] font-bold px-3 border rounded hover:bg-stone-100 cursor-pointer">{t('lutherie.btnCancel')}</button>
-              <button type="submit" className="text-[10px] font-bold px-3 bg-cordel-vert text-white rounded cursor-pointer">{t('lutherie.btnCreate')}</button>
-            </div>
-          </form>
-        </CordelCard>
-      )}
-
-      {projects.length === 0 && !isAdding ? (
-        <div className="text-center py-10 bg-white/40 border border-dashed border-cordel-master-dark/30 rounded">
-          <span className="text-xs text-stone-500 font-bold">{t('lutherie.noProjectsInWorkshop')}</span>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {projects.map(proj => {
-            const model = models.find(m => m.id === proj.modelId);
-            const totalParts = model?.parts?.length || 0;
-            const assignedParts = proj.piecesAssignees?.length || 0;
-            const progress = totalParts > 0 ? Math.round((assignedParts / totalParts) * 100) : 0;
-
-            return (
-              <CordelCard key={proj.id} variant="default" useExtremeBorder={true} className="p-4 flex flex-col gap-3">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h4 className="text-sm font-bold text-encre-noire">{proj.nom}</h4>
-                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                      <span className="text-[9px] text-cordel-wood uppercase font-bold tracking-wider">{t('lutherie.modelSummary', { nom: model?.nom || 'Inconnu' })}</span>
-                      <span className="text-[9px] px-1.5 py-0.2 rounded font-semibold bg-stone-100 border border-stone-200 text-stone-700">
-                        {proj.artisanNom ? `👤 ${proj.artisanNom}` : "🏛️ Projet d'atelier"}
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-[9px] bg-cordel-master-dark/10 px-2 py-0.5 rounded text-encre-noire uppercase font-bold">
-                    {proj.statut}
-                  </span>
-                </div>
-
-                <div className="flex flex-col gap-1 mt-2">
-                  <div className="flex justify-between text-[10px] font-bold">
-                    <span>{t('lutherie.assemblyProgress')}</span>
-                    <span>{t('lutherie.piecesCountRatio', { assigned: assignedParts, total: totalParts })}</span>
-                  </div>
-                  <div className="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
-                    <div 
-                      className={`h-full ${progress === 100 ? 'bg-cordel-vert' : 'bg-cordel-ocre'} transition-all`}
-                      style={{ width: `${progress}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-3 mt-2 pt-2 border-t border-dashed border-cordel-master-dark/20">
-                  <button 
-                    onClick={() => setEditingProject(proj)}
-                    className="text-[10px] font-bold text-cordel-wood hover:underline"
-                  >
-                    {t('lutherie.btnOpenWorkbench')}
-                  </button>
-                  <button 
-                    onClick={() => handleDeleteProject(proj.id, proj.nom)}
-                    className="text-[10px] font-bold text-red-500 hover:underline"
-                  >
-                    {t('lutherie.btnCancel')}
-                  </button>
-                </div>
-              </CordelCard>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    <>
+      <ProjectListCards
+        projects={projects}
+        models={models}
+        membersList={membersList}
+        isAuthorized={isAuthorized}
+        isAdding={isAdding}
+        setIsAdding={setIsAdding}
+        newProjectData={newProjectData}
+        setNewProjectData={setNewProjectData}
+        onCreateProject={handleCreateProject}
+        onOpenProject={setEditingProject}
+        onDeleteProject={handleDeleteProject}
+      />
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
+    </>
   );
 }

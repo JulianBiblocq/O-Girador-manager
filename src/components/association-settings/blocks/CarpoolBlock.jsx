@@ -9,7 +9,7 @@ import { resolveBulkyUniverseId } from '../../../utils/carpoolBulkyUtils';
  * Bloc de gestion des convois et de la flotte de véhicules
  * - Démarrage direct sur la flotte de véhicules (conducteur, places, capacité coffre, attelage)
  * - Carte GPS et point de départ repliés dans un accordéon compact fermé par défaut
- * - Les barèmes financiers (€/km) sont gérés au niveau de la Trésorerie
+ * - Les barèmes financiers (indemnité kilométrique) sont gérés au niveau de la Trésorerie
  */
 export default function CarpoolBlock({ formData = {}, handleChange, saving = false, groupId, universeId }) {
   const { t } = useTranslation();

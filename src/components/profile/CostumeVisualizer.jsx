@@ -152,7 +152,7 @@ export default function CostumeVisualizer({ costume, checklist = {}, onSelectPie
                         ? 'bg-emerald-700 text-white border-2 border-emerald-950 shadow-[1.5px_1.5px_0px_0px_#064e3b]'
                         : 'bg-cordel-bg-light text-encre-noire border-2 border-dashed border-cordel-wood animate-pulse hover:bg-white'
                     }`}
-                    title={`Cliquer pour voir/valider ${piece.name}`}
+                    title={t('wardrobeUi.clickPieceMarkerTitle', { name: piece.name })}
                   >
                     <span>{isChecked ? '✓' : '○'}</span>
                     <span className="truncate max-w-[110px]">{piece.name}</span>

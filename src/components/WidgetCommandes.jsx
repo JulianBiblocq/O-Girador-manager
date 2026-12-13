@@ -1,39 +1,43 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { collection, query, where, onSnapshot, addDoc, doc, deleteDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import EmptyState from './EmptyState';
 import { XiloBox } from './XiloIcons';
 import { useTerminologie } from '../hooks/useTerminologie';
 import { useTranslation } from './LanguageContext';
-import { fr } from '../locales/fr';
+import { useAssociationCurrency } from '../hooks/useAssociationCurrency';
+import { useAgendaToast } from '../hooks/useAgendaToast';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
 import MemberOrdersPaymentAlert from './orders/MemberOrdersPaymentAlert';
 import WidgetUserOrderRequestsList from './orders/WidgetUserOrderRequestsList';
 import CampaignOrderForm from './orders/CampaignOrderForm';
 import WidgetGroupOrders from './WidgetGroupOrders';
+import { isBlockedByOnboardingSas } from '../utils/lot6PoleAccessUtils';
+import {
+  FREE_REQUEST_VALUE,
+  resolveOrderArticleLabel,
+  buildOrderRequestPayload
+} from './orders/orderRequestUtils';
 
+/**
+ * Widget « Commande Groupée » du tableau de bord adhérent.
+ */
 export default function WidgetCommandes({ groupId, user, profileData }) {
   const { t } = useTranslation();
   const { tRole } = useTerminologie();
+  const { currency } = useAssociationCurrency(groupId);
+  const { toast, showToast, clearToast } = useAgendaToast();
 
-  const getArticleLabel = (articleKey) => {
-    const trans = t(`widgetCommandes.articles.${articleKey}`);
-    if (trans && trans !== `widgetCommandes.articles.${articleKey}`) {
-      return trans;
-    }
-    const frArticles = fr.widgetCommandes?.articles || {};
-    const matchingKey = Object.keys(frArticles).find(k => frArticles[k] === articleKey);
-    if (matchingKey) {
-      return t(`widgetCommandes.articles.${matchingKey}`);
-    }
-    return articleKey;
-  };
+  const getArticleLabel = useCallback((articleKey) => resolveOrderArticleLabel(articleKey, t), [t]);
+  const canListen = Boolean(user?.uid || auth?.currentUser?.uid) || isDemoMode();
+  const isSasBlocked = isBlockedByOnboardingSas(profileData);
 
   const [openCampaign, setOpenCampaign] = useState(null);
   const [userRequests, setUserRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  // États du formulaire de commande
   const catalog = useMemo(() => openCampaign?.articles || [], [openCampaign?.articles]);
   const [suggestion, setSuggestion] = useState('');
   const [article, setArticle] = useState('');
@@ -42,11 +46,10 @@ export default function WidgetCommandes({ groupId, user, profileData }) {
   const [notes, setNotes] = useState('');
   const [isPersonalOrder, setIsPersonalOrder] = useState(false);
 
-  // Initialiser l'article sélectionné au chargement du catalogue tout en autorisant l'option hors catalogue
+  // Initialiser l'article sélectionné au chargement du catalogue
   useEffect(() => {
-    const FREE_REQUEST_VALUE = 'Hors catalogue / Demande libre';
     if (article === FREE_REQUEST_VALUE) return;
-    if (catalog.length > 0 && !catalog.some(c => c.nom === article)) {
+    if (catalog.length > 0 && !catalog.some((c) => c.nom === article)) {
       setArticle(catalog[0].nom);
     } else if (catalog.length === 0 && !article) {
       setArticle(FREE_REQUEST_VALUE);
@@ -55,32 +58,23 @@ export default function WidgetCommandes({ groupId, user, profileData }) {
 
   // Réinitialiser la taille sélectionnée au changement d'article
   useEffect(() => {
-    const artObj = catalog.find(item => item.nom === article);
-    if (artObj && artObj.tailles && artObj.tailles.length > 0) {
-      setSelectedTaille(artObj.tailles[0]);
-    } else {
-      setSelectedTaille('');
-    }
+    const artObj = catalog.find((item) => item.nom === article);
+    setSelectedTaille(artObj?.tailles?.length > 0 ? artObj.tailles[0] : '');
   }, [article, catalog]);
 
   // Synchronisation des campagnes ouvertes
   useEffect(() => {
-    if (!groupId) {
+    if (!groupId || !canListen) {
       setOpenCampaign(null);
       setLoading(false);
-      return;
+      return undefined;
     }
 
     setLoading(true);
-    const campaignsRef = collection(db, 'campaigns');
-    const q = query(campaignsRef, where('groupId', '==', groupId), where('status', '==', 'open'));
-
+    const q = query(collection(db, 'campaigns'), where('groupId', '==', groupId), where('status', '==', 'open'));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       if (!querySnapshot.empty) {
-        const list = [];
-        querySnapshot.forEach((docSnap) => {
-          list.push({ id: docSnap.id, ...docSnap.data() });
-        });
+        const list = querySnapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
         list.sort((a, b) => new Date(b.dateCreation) - new Date(a.dateCreation));
         setOpenCampaign(list[0]);
       } else {
@@ -88,99 +82,75 @@ export default function WidgetCommandes({ groupId, user, profileData }) {
       }
       setLoading(false);
     }, (error) => {
-      console.error("WidgetCommandes - Erreur onSnapshot campaigns :", error);
+      console.error('WidgetCommandes - Erreur onSnapshot campaigns :', error);
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   // Synchronisation des commandes de l'utilisateur pour la campagne ouverte
   useEffect(() => {
-    if (!openCampaign || !user?.uid) {
+    if (!openCampaign || !user?.uid || !canListen) {
       setUserRequests([]);
-      return;
+      return undefined;
     }
 
-    const requestsRef = collection(db, 'campaignRequests');
     const q = query(
-      requestsRef,
+      collection(db, 'campaignRequests'),
       where('campaignId', '==', openCampaign.id),
       where('userId', '==', user.uid)
     );
-
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const fetched = [];
-      querySnapshot.forEach((docSnap) => {
-        fetched.push({
-          id: docSnap.id,
-          ...docSnap.data()
-        });
-      });
-      setUserRequests(fetched);
+      setUserRequests(querySnapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
     }, (error) => {
-      console.error("WidgetCommandes - Erreur onSnapshot requests :", error);
+      console.error('WidgetCommandes - Erreur onSnapshot requests :', error);
     });
 
     return () => unsubscribe();
-  }, [openCampaign, user?.uid]);
+  }, [openCampaign, user?.uid, canListen]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!openCampaign || !user?.uid || !article) return;
+    if (!openCampaign || !user?.uid || !article || isSasBlocked) return;
 
     setSaving(true);
     try {
-      let finalNotes = notes.trim();
-      const artObj = catalog.find(item => item.nom === article);
-
-      if (selectedTaille) {
-        if (finalNotes) {
-          finalNotes = `Taille : ${selectedTaille} - ${finalNotes}`;
-        } else {
-          finalNotes = `Taille : ${selectedTaille}`;
-        }
-      } else if ((article === "T-shirt Homme" || article === "T-shirt Femme") && !finalNotes) {
-        finalNotes = `Taille : ${profileData?.tailleTshirt || 'M'}`;
-      }
-
-      const payload = {
-        campaignId: openCampaign.id,
+      const payload = buildOrderRequestPayload({
+        openCampaign,
         groupId,
-        userId: user.uid,
-        userName: `${profileData?.prenom || tRole('batuqueiro', profileData?.genre)} ${profileData?.nom || ''}`,
+        user,
+        profileData,
+        catalog,
         article,
-        quantite: parseInt(quantite, 10) || 1,
-        notes: finalNotes,
-        suggestion: suggestion.trim() || '',
-        isPersonalOrder: isPersonalOrder,
-        status: 'pending',
-        userRole: profileData?.role || 'batuqueiro',
-        isSuggestion: !isPersonalOrder,
-        prix: artObj ? (parseFloat(artObj.prix) || 0) : 0,
-        taille: selectedTaille || null
-      };
-
+        selectedTaille,
+        quantite,
+        notes,
+        suggestion,
+        isPersonalOrder,
+        t,
+        tRole
+      });
       await addDoc(collection(db, 'campaignRequests'), payload);
-
       setQuantite(1);
       setNotes('');
       setSuggestion('');
       setIsPersonalOrder(false);
     } catch (err) {
       console.error("WidgetCommandes - Erreur d'ajout :", err);
-      alert("Erreur lors de l'enregistrement de votre demande.");
+      showToast(t('ordersUi.errorSaveRequest'), 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteRequest = async (requestId) => {
+    if (isSasBlocked) return;
     try {
       await deleteDoc(doc(db, 'campaignRequests', requestId));
     } catch (err) {
-      console.error("WidgetCommandes - Erreur de suppression :", err);
-      alert("Erreur lors de la suppression de votre demande de commande.");
+      console.error('WidgetCommandes - Erreur de suppression :', err);
+      showToast(t('ordersUi.errorDeleteRequest'), 'error');
     }
   };
 
@@ -192,10 +162,11 @@ export default function WidgetCommandes({ groupId, user, profileData }) {
 
   return (
     <div className="flex flex-col gap-3 text-left select-none">
-      {/* Titre affiché uniquement hors campagne active (chargement ou état vide admin) */}
+      <AgendaToastBanner toast={toast} onClose={clearToast} />
+
       {!openCampaign && (
         <h3 className="text-xs font-extrabold tracking-wider text-cordel-master-dark opacity-75 uppercase pl-1 flex items-center gap-1">
-          <XiloBox size={14} /> {t('widgetCommandes.title') || "Commande Groupée"}
+          <XiloBox size={14} /> {t('widgetCommandes.title')}
         </h3>
       )}
 
@@ -205,16 +176,14 @@ export default function WidgetCommandes({ groupId, user, profileData }) {
         </div>
       )}
 
-      {/* Aucune campagne ouverte */}
       {!loading && !openCampaign && (
         <EmptyState
           icon="🛍️"
-          title="Aucune campagne active"
-          description="Aucune commande groupée n'est ouverte pour le moment. Revenez bientôt ou contactez l'équipe logistique."
+          title={t('ordersUi.noActiveCampaignTitle')}
+          description={t('ordersUi.noActiveCampaignDesc')}
         />
       )}
 
-      {/* Accordéon repliable / dépliable de la campagne ouverte fusionné dans une seule CordelCard */}
       {!loading && openCampaign && (
         <WidgetGroupOrders
           campaign={openCampaign}
@@ -224,6 +193,7 @@ export default function WidgetCommandes({ groupId, user, profileData }) {
                 groupId={groupId}
                 currentUser={user}
                 profileData={profileData}
+                currency={currency}
               />
               <WidgetUserOrderRequestsList
                 userRequests={userRequests}
@@ -235,6 +205,8 @@ export default function WidgetCommandes({ groupId, user, profileData }) {
           }
         >
           <CampaignOrderForm
+            groupId={groupId}
+            currency={currency}
             catalog={catalog}
             article={article}
             setArticle={setArticle}

@@ -50,7 +50,7 @@ export default function WardrobeBlock({ formData = {}, handleChange, saving }) {
                 <div key={dc.id} className="flex justify-between items-center bg-white/40 dark:bg-black/25 p-2.5 rounded border border-dashed border-cordel-master-dark/15 text-xs font-bold">
                   <div className="flex flex-col gap-0.5">
                     <span className="text-cordel-wood font-extrabold uppercase text-[10px]">{dc.name}</span>
-                    <span className="text-[10px] opacity-75 font-semibold">{t('costumerie.pieces')} {dc.included || "Aucune spécifiée"}</span>
+                    <span className="text-[10px] opacity-75 font-semibold">{t('costumerie.pieces')} {dc.included || t('wardrobeUi.noneSpecified')}</span>
                   </div>
                   <button
                     type="button"

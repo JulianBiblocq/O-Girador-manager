@@ -3,25 +3,26 @@ import {
   collection,
   query,
   where,
-  onSnapshot,
-  doc,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  serverTimestamp
+  onSnapshot
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
 import { isDemoMode } from '../demo/demoManager';
-import { calculateKitStatus, DEFAULT_REGIE_KITS } from '../utils/kitUtils';
+import { calculateKitStatus, DEFAULT_REGIE_KITS, buildDefaultRegieKits } from '../utils/kitUtils';
+import {
+  addCollectiveKitRemote,
+  updateCollectiveKitRemote,
+  deleteCollectiveKitRemote
+} from '../services/logisticsLutherieService';
 
-export { calculateKitStatus, DEFAULT_REGIE_KITS };
+export { calculateKitStatus, DEFAULT_REGIE_KITS, buildDefaultRegieKits };
 
 /**
  * Hook de synchronisation temps réel des mallettes et trousses collectives régie.
  *
- * @param {string} groupId - Identifiant de l'association
+ * @param {string} groupId Identifiant de l'association
+ * @param {Function|null} [t=null] Fonction de traduction optionnelle
  */
-export function useCollectiveKits(groupId) {
+export function useCollectiveKits(groupId, t = null) {
   const [kits, setKits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -36,7 +37,13 @@ export function useCollectiveKits(groupId) {
     }
 
     if (isDemoMode()) {
-      setKits(DEFAULT_REGIE_KITS.map((k, idx) => ({ ...k, id: `demo-kit-${idx + 1}`, groupId: cleanGroupId })));
+      const defaults = buildDefaultRegieKits(t);
+      setKits(defaults.map((k, idx) => ({ ...k, id: `demo-kit-${idx + 1}`, groupId: cleanGroupId })));
+      setLoading(false);
+      return;
+    }
+    if (!auth?.currentUser?.uid) {
+      setKits([]);
       setLoading(false);
       return;
     }
@@ -62,35 +69,32 @@ export function useCollectiveKits(groupId) {
     );
 
     return () => unsubscribe();
-  }, [cleanGroupId]);
+  }, [cleanGroupId, t]);
 
   const addKit = async (kitData) => {
     if (!cleanGroupId) return null;
-    const colRef = collection(db, 'collective_kits');
     const docData = {
       ...kitData,
       groupId: cleanGroupId,
-      createdAt: serverTimestamp(),
       derniereVerification: new Date().toISOString()
     };
-    return await addDoc(colRef, docData);
+    return await addCollectiveKitRemote({ groupId: cleanGroupId, kitData: docData });
   };
 
   const updateKit = async (kitId, updateData) => {
     if (!kitId) return;
-    const docRef = doc(db, 'collective_kits', kitId);
-    return await updateDoc(docRef, { ...updateData, updatedAt: serverTimestamp() });
+    return await updateCollectiveKitRemote({ groupId: cleanGroupId, kitId, updates: updateData });
   };
 
   const deleteKit = async (kitId) => {
     if (!kitId) return;
-    const docRef = doc(db, 'collective_kits', kitId);
-    return await deleteDoc(docRef);
+    return await deleteCollectiveKitRemote({ groupId: cleanGroupId, kitId });
   };
 
   const initDefaultKits = async () => {
     if (!cleanGroupId) return;
-    for (const kit of DEFAULT_REGIE_KITS) {
+    const defaults = buildDefaultRegieKits(t);
+    for (const kit of defaults) {
       await addKit(kit);
     }
   };

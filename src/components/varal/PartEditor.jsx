@@ -2,8 +2,14 @@ import React, { useState, useMemo } from 'react';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { XiloClose } from '../XiloIcons';
+import { useTranslation } from '../LanguageContext';
+import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
+import { translateLutherieUnit } from '../inventory/lutherieDisplayUtils';
+import PartChaptersEditor from './PartChaptersEditor';
 
 export default function PartEditor({ part, existingTools = [], existingSupplies = [], onSave, onCancel }) {
+  const { t } = useTranslation();
+  const { formatAmount } = useAssociationCurrency();
   const [formData, setFormData] = useState({
     id: part?.id || `part_${Date.now()}`,
     nom: part?.nom || '',
@@ -108,25 +114,25 @@ export default function PartEditor({ part, existingTools = [], existingSupplies 
       </button>
 
       <h4 className="text-sm font-bold text-cordel-wood mb-4">
-        {part ? `Éditer la pièce : ${part.nom}` : "Nouvelle pièce (Nomenclature)"}
+        {part ? t('lutherieUi.editPartTitle', { name: part.nom }) : t('lutherieUi.newPartNomenclatureTitle')}
       </h4>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] uppercase font-bold text-cordel-master-dark">Nom de la pièce</label>
+            <label className="text-[10px] uppercase font-bold text-cordel-master-dark">{t('lutherieUi.partNameLabel')}</label>
             <input 
               type="text" 
               name="nom" 
               value={formData.nom} 
               onChange={handleChange} 
               className="theme-input text-xs py-1.5"
-              placeholder="Ex: Cerclage 18 pouces"
+              placeholder={t('lutherieUi.partEditorNamePlaceholder')}
               required
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] uppercase font-bold text-cordel-master-dark">Quantité requise (Nomenclature)</label>
+            <label className="text-[10px] uppercase font-bold text-cordel-master-dark">{t('lutherieUi.partRequiredQtyLabel')}</label>
             <input 
               type="number"
               name="quantiteRequise"
@@ -142,8 +148,8 @@ export default function PartEditor({ part, existingTools = [], existingSupplies 
           {/* Matériel */}
           <div className="flex flex-col gap-2 p-2.5 border border-dashed border-cordel-master-dark/30 rounded bg-white/40">
             <label className="text-[10px] uppercase font-bold text-cordel-master-dark flex items-center justify-between">
-              <span>Matériaux requis</span>
-              <span className="text-[8.5px] font-normal text-stone-500">Connecté au stock physique</span>
+              <span>{t('lutherieUi.requiredMaterialsLabel')}</span>
+              <span className="text-[8.5px] font-normal text-stone-500">{t('lutherieUi.connectedToPhysicalStock')}</span>
             </label>
             <div className="flex gap-1">
               <input 
@@ -153,14 +159,16 @@ export default function PartEditor({ part, existingTools = [], existingSupplies 
                 onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addMat())}
                 list="part-editor-supplies-datalist"
                 className="theme-input text-xs py-1 flex-1"
-                placeholder="Ex: Bois de frêne 2m"
+                placeholder={t('lutherieUi.materialInputPlaceholder')}
               />
               <button type="button" onClick={addMat} className="bg-cordel-wood text-white px-2.5 rounded font-bold hover:bg-stone-800 transition-colors">+</button>
               
               <datalist id="part-editor-supplies-datalist">
                 {(existingSupplies || []).map(s => (
                   <option key={s.id || s.nom} value={s.nom}>
-                    {s.stockActuel !== undefined ? `(Stock : ${s.stockActuel} ${s.unite || 'u.'})` : ''}
+                    {s.stockActuel !== undefined
+                      ? `(${t('lutherieUi.stockQtyInline', { qty: s.stockActuel, unit: translateLutherieUnit(s.unite || 'u.', t) })})`
+                      : ''}
                   </option>
                 ))}
               </datalist>
@@ -169,14 +177,14 @@ export default function PartEditor({ part, existingTools = [], existingSupplies 
             {/* Suggestions rapides issues du stock */}
             {unselectedStockSupplies.length > 0 && (
               <div className="flex flex-wrap items-center gap-1 mt-0.5">
-                <span className="text-[8.5px] font-bold text-stone-500 uppercase">Du stock :</span>
+                <span className="text-[8.5px] font-bold text-stone-500 uppercase">{t('lutherieUi.fromStockPrefix')}</span>
                 {unselectedStockSupplies.slice(0, 6).map(s => (
                   <button
                     key={s.id || s.nom}
                     type="button"
                     onClick={() => setFormData(prev => ({ ...prev, materiels: [...prev.materiels, s.nom] }))}
                     className="text-[9px] bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded px-1.5 py-0.5 transition-colors font-medium flex items-center gap-1"
-                    title={`Stock : ${s.stockActuel || 0} ${s.unite || 'u.'}`}
+                    title={t('lutherieUi.stockQtyInline', { qty: s.stockActuel || s.quantiteStock || 0, unit: translateLutherieUnit(s.unite || 'u.', t) })}
                   >
                     <span>+</span> {s.nom}
                   </button>
@@ -192,7 +200,8 @@ export default function PartEditor({ part, existingTools = [], existingSupplies 
                     <span className="font-semibold text-stone-800">{m}</span>
                     {matched && (
                       <span className="text-[8px] bg-emerald-100 text-emerald-800 border border-emerald-300 rounded px-1 font-bold">
-                        Stock : {matched.stockActuel} {matched.unite || 'u.'}
+                        {t('lutherieUi.stockQtyInline', { qty: matched.stockActuel ?? matched.quantiteStock ?? 0, unit: translateLutherieUnit(matched.unite || 'u.', t) })}
+                        {Number(matched.prixUnitaire) > 0 ? ` • ${formatAmount(matched.prixUnitaire)}` : ''}
                       </span>
                     )}
                     <button type="button" onClick={() => removeMat(i)} className="text-red-500 hover:text-red-700 font-bold ml-0.5">×</button>
@@ -205,8 +214,8 @@ export default function PartEditor({ part, existingTools = [], existingSupplies 
           {/* Outils */}
           <div className="flex flex-col gap-2 p-2.5 border border-dashed border-cordel-master-dark/30 rounded bg-white/40">
             <label className="text-[10px] uppercase font-bold text-cordel-master-dark flex items-center justify-between">
-              <span>Outils nécessaires</span>
-              <span className="text-[8.5px] font-normal text-stone-500">Connecté à l'inventaire</span>
+              <span>{t('lutherieUi.requiredToolsLabel')}</span>
+              <span className="text-[8.5px] font-normal text-stone-500">{t('lutherieUi.connectedToInventory')}</span>
             </label>
             <div className="flex gap-1">
               <input 
@@ -216,14 +225,14 @@ export default function PartEditor({ part, existingTools = [], existingSupplies 
                 onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addOutil())}
                 list="part-editor-tools-datalist"
                 className="theme-input text-xs py-1 flex-1"
-                placeholder="Ex: Scie fine, Vrille..."
+                placeholder={t('lutherieUi.toolInputPlaceholder')}
               />
               <button type="button" onClick={addOutil} className="bg-cordel-wood text-white px-2.5 rounded font-bold hover:bg-stone-800 transition-colors">+</button>
               
               <datalist id="part-editor-tools-datalist">
-                {(existingTools || []).map(t => (
-                  <option key={t.id || t.nom} value={t.nom}>
-                    {t.emplacement ? `(Emplacement : ${t.emplacement})` : ''}
+                {(existingTools || []).map(toolItem => (
+                  <option key={toolItem.id || toolItem.nom} value={toolItem.nom}>
+                    {toolItem.emplacement ? `(${t('lutherieUi.locationInline', { loc: toolItem.emplacement })})` : ''}
                   </option>
                 ))}
               </datalist>
@@ -232,17 +241,17 @@ export default function PartEditor({ part, existingTools = [], existingSupplies 
             {/* Suggestions rapides issues de l'inventaire physique */}
             {unselectedStockTools.length > 0 && (
               <div className="flex flex-wrap items-center gap-1 mt-0.5">
-                <span className="text-[8.5px] font-bold text-stone-500 uppercase">De l'inventaire :</span>
-                {unselectedStockTools.slice(0, 6).map(t => (
+                <span className="text-[8.5px] font-bold text-stone-500 uppercase">{t('lutherieUi.fromInventoryPrefix')}</span>
+                {unselectedStockTools.slice(0, 6).map(toolItem => (
                   <button
-                    key={t.id || t.nom}
+                    key={toolItem.id || toolItem.nom}
                     type="button"
-                    onClick={() => setFormData(prev => ({ ...prev, outils: [...prev.outils, t.nom] }))}
+                    onClick={() => setFormData(prev => ({ ...prev, outils: [...prev.outils, toolItem.nom] }))}
                     className="text-[9px] bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 rounded px-1.5 py-0.5 transition-colors font-medium flex items-center gap-1"
-                    title={`Emplacement : ${t.emplacement || 'Non renseigné'}`}
+                    title={t('lutherieUi.locationInline', { loc: toolItem.emplacement || t('lutherieUi.locationUndefined') })}
                   >
-                    <span>+</span> {t.nom}
-                    {t.emplacement && <span className="opacity-60 text-[8px]">({t.emplacement})</span>}
+                    <span>+</span> {toolItem.nom}
+                    {toolItem.emplacement && <span className="opacity-60 text-[8px]">({toolItem.emplacement})</span>}
                   </button>
                 ))}
               </div>
@@ -250,7 +259,7 @@ export default function PartEditor({ part, existingTools = [], existingSupplies 
 
             <ul className="flex flex-wrap gap-1 mt-1">
               {formData.outils.map((o, i) => {
-                const matched = (existingTools || []).find(t => t.nom?.toLowerCase().trim() === o.toLowerCase().trim());
+                const matched = (existingTools || []).find(toolItem => toolItem.nom?.toLowerCase().trim() === o.toLowerCase().trim());
                 return (
                   <li key={i} className="text-[9px] bg-white border border-cordel-master-dark/20 px-2 py-0.5 rounded flex items-center gap-1.5 shadow-sm">
                     <span className="font-semibold text-stone-800">🛠 {o}</span>
@@ -268,90 +277,20 @@ export default function PartEditor({ part, existingTools = [], existingSupplies 
         </div>
 
         {/* Chapitres (Tutoriel) */}
-        <div className="flex flex-col gap-2 p-2 border border-dashed border-cordel-master-dark/30 rounded mt-2">
-          <div className="flex justify-between items-center">
-            <label className="text-[10px] uppercase font-bold text-cordel-master-dark">Tutoriel de fabrication (Étapes)</label>
-            <button type="button" onClick={addChapitre} className="text-[10px] bg-cordel-master-dark/10 hover:bg-cordel-master-dark/20 px-2 py-1 rounded font-bold">+ Ajouter une étape</button>
-          </div>
-          
-          {formData.chapitres.length === 0 && (
-            <p className="text-[10px] italic text-stone-500 text-center py-2">Aucune étape de fabrication ajoutée.</p>
-          )}
-
-          {formData.chapitres.map((chap, idx) => (
-            <div key={chap.id} className="relative flex flex-col gap-2 p-2 bg-white/50 border border-encre-noire/10 rounded mb-2">
-              <button type="button" onClick={() => removeChapitre(idx)} className="absolute top-1 right-1 text-red-500 font-bold hover:bg-red-50 px-1 rounded">X</button>
-              
-              <input 
-                type="text" 
-                value={chap.titre} 
-                onChange={e => updateChapitre(idx, 'titre', e.target.value)}
-                className="theme-input text-[11px] font-bold py-1 w-11/12 bg-transparent border-b border-dashed border-cordel-master-dark/30"
-                placeholder={`Étape ${idx + 1} : Titre`}
-              />
-              <textarea 
-                value={chap.texte} 
-                onChange={e => updateChapitre(idx, 'texte', e.target.value)}
-                className="theme-input text-[10px] py-1 min-h-[60px]"
-                placeholder="Description des instructions..."
-              />
-              <input 
-                type="url" 
-                value={chap.photoUrl} 
-                onChange={e => updateChapitre(idx, 'photoUrl', e.target.value)}
-                className="theme-input text-[9px] py-1 text-blue-600"
-                placeholder="URL d'une image (optionnel)"
-              />
-              
-              {/* Assignation Outils/Matériaux */}
-              {(formData.materiels.length > 0 || formData.outils.length > 0) && (
-                <div className="flex flex-col gap-1 mt-2 p-2 bg-black/5 rounded">
-                  <span className="text-[9px] uppercase font-bold text-cordel-master-dark mb-1">Assigner Outils & Matériaux à cette étape</span>
-                  <div className="flex flex-wrap gap-1">
-                    {formData.materiels.map(mat => {
-                      const isSelected = (chap.materiaux || []).includes(mat);
-                      return (
-                        <button
-                          key={mat}
-                          type="button"
-                          onClick={() => toggleChapitreMat(idx, mat)}
-                          className={`text-[9px] px-2 py-0.5 rounded border transition-colors ${
-                            isSelected 
-                              ? 'bg-cordel-wood text-white border-cordel-wood font-bold' 
-                              : 'bg-white text-encre-noire border-encre-noire/20'
-                          }`}
-                        >
-                          {mat}
-                        </button>
-                      );
-                    })}
-                    {formData.outils.map(outil => {
-                      const isSelected = (chap.outils || []).includes(outil);
-                      return (
-                        <button
-                          key={outil}
-                          type="button"
-                          onClick={() => toggleChapitreOutil(idx, outil)}
-                          className={`text-[9px] px-2 py-0.5 rounded border transition-colors ${
-                            isSelected 
-                              ? 'bg-cordel-wood text-white border-cordel-wood font-bold' 
-                              : 'bg-white text-encre-noire border-encre-noire/20'
-                          }`}
-                        >
-                          🛠 {outil}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+        <PartChaptersEditor
+          chapitres={formData.chapitres}
+          materiels={formData.materiels}
+          outils={formData.outils}
+          onAddChapitre={addChapitre}
+          onUpdateChapitre={updateChapitre}
+          onRemoveChapitre={removeChapitre}
+          onToggleChapitreMat={toggleChapitreMat}
+          onToggleChapitreOutil={toggleChapitreOutil}
+        />
 
         <div className="flex justify-end gap-2 mt-2">
-          <CordelButton type="button" variant="default" onClick={onCancel}>Annuler</CordelButton>
-          <CordelButton type="submit" variant="vert" useExtremeBorder={true}>💾 Valider la pièce</CordelButton>
+          <CordelButton type="button" variant="default" onClick={onCancel}>{t('common.cancel')}</CordelButton>
+          <CordelButton type="submit" variant="vert" useExtremeBorder={true}>💾 {t('lutherieUi.btnValidatePart')}</CordelButton>
         </div>
       </form>
     </CordelCard>

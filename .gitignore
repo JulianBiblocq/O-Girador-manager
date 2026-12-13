@@ -36,5 +36,6 @@ dist-ssr
 # Scratch & temporary scripts
 scratch/
 scripts/scratch_*
+repomix-*
 *.test.*
 public/brandings/test-*

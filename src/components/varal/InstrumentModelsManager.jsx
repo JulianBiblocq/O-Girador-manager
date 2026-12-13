@@ -5,22 +5,27 @@ import CordelButton from '../CordelButton';
 import { useInstrumentModels } from '../../hooks/useInstrumentModels';
 import InstrumentModelEditor from './InstrumentModelEditor';
 import { XiloChisel } from '../XiloIcons';
-import { doc, getDoc, updateDoc, increment } from 'firebase/firestore';
-import { db } from '../../firebase';
 import { exportInstrumentMasterBundle } from '../../utils/bundleExportService';
 import ImportModelWizardModal from '../inventory/ImportModelWizardModal';
 import { useSuppliesData } from '../../hooks/useSuppliesData';
+import { useAssociationSettings } from '../../hooks/useAssociationSettings';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 import useConfirm from '../../hooks/useConfirm';
+import { toggleInstrumentModelPublic } from '../../services/logisticsLutherieService';
 
 export default function InstrumentModelsManager({ groupId, isAuthorized, varalCategories }) {
   const { t } = useTranslation();
   const confirm = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
+  const { formData: settingsData = {} } = useAssociationSettings(groupId);
   const { models, loading, addModel, updateModel, deleteModel } = useInstrumentModels(groupId);
   const [editingModel, setEditingModel] = useState(null);
   const [importFile, setImportFile] = useState(null);
   const [isExporting, setIsExporting] = useState(false);
 
   const { supplies, tools } = useSuppliesData(groupId, 'lutherie');
+  const currentUniverse = settingsData?.universeId || settingsData?.universe;
 
   const handleSaveModel = async (modelData) => {
     try {
@@ -31,57 +36,36 @@ export default function InstrumentModelsManager({ groupId, isAuthorized, varalCa
       }
       setEditingModel(null);
     } catch {
-      alert(t('lutherie.alertSaveModelError'));
+      showToast(t('lutherie.alertSaveModelError'), 'error');
     }
   };
 
   const handleDeleteModel = async (modelId, nom) => {
     const ok = await confirm({
-      title: "Supprimer le modèle ?",
-      message: `Êtes-vous sûr de vouloir supprimer le modèle "${nom}" ?\nAttention, ceci supprimera aussi les tutoriels associés.`,
-      confirmLabel: "Supprimer",
-      cancelLabel: "Annuler",
-      variant: "danger"
+      title: t('lutherieUi.deleteModelTitle'),
+      message: t('lutherieUi.deleteModelMsg', { name: nom }),
+      confirmLabel: t('common.delete'),
+      cancelLabel: t('common.cancel'),
+      variant: 'danger'
     });
     if (ok) {
       try {
         await deleteModel(modelId);
       } catch {
-        alert(t('lutherie.alertDeleteModelError'));
+        showToast(t('lutherie.alertDeleteModelError'), 'error');
       }
     }
   };
 
   const handleTogglePublic = async (model) => {
     try {
-      const isCurrentlyPublic = model.isPublic === true;
-      let updates = {
-        isPublic: !isCurrentlyPublic
-      };
-
-      if (!isCurrentlyPublic) {
-        updates.authorGroupId = groupId;
-        
-        const assocRef = doc(db, 'associations', groupId);
-        const assocSnap = await getDoc(assocRef);
-        if (assocSnap.exists()) {
-          const assocData = assocSnap.data();
-          updates.authorName = assocData.name || assocData.nom || 'Association';
-        }
-
-        if (!model.rewardClaimed) {
-          updates.rewardClaimed = true;
-          await updateDoc(assocRef, {
-            contributionPoints: increment(25)
-          });
-          alert(t('lutherie.alertShareAxePointsSuccess'));
-        }
+      const res = await toggleInstrumentModelPublic({ groupId, modelId: model.id });
+      if (res?.rewardAwarded) {
+        showToast(t('lutherie.alertShareAxePointsSuccess'), 'success');
       }
-
-      await updateModel(model.id, updates);
     } catch (err) {
       console.error("Error toggling public state:", err);
-      alert(t('lutherie.alertTogglePublicError'));
+      showToast(t('lutherie.alertTogglePublicError'), 'error');
     }
   };
 
@@ -91,7 +75,7 @@ export default function InstrumentModelsManager({ groupId, isAuthorized, varalCa
       await exportInstrumentMasterBundle(model, supplies, tools);
     } catch (err) {
       console.error("Erreur lors de l'export :", err);
-      alert(t('lutherie.alertCreateBundleError'));
+      showToast(t('lutherie.alertCreateBundleError'), 'error');
     } finally {
       setIsExporting(false);
     }
@@ -101,11 +85,11 @@ export default function InstrumentModelsManager({ groupId, isAuthorized, varalCa
     const file = event.target.files[0];
     if (!file) return;
     setImportFile(file);
-    event.target.value = null; // Reset input pour permettre de resélectionner le même fichier
+    event.target.value = null;
   };
 
   const handleImportSuccess = (nomModel) => {
-    alert(`Bundle "${nomModel}" importé avec succès !`);
+    showToast(t('lutherieUi.bundleImportSuccessToast', { name: nomModel }), 'success');
     setImportFile(null);
   };
 
@@ -119,15 +103,20 @@ export default function InstrumentModelsManager({ groupId, isAuthorized, varalCa
 
   if (editingModel) {
     return (
-      <InstrumentModelEditor 
-        model={editingModel.id === 'new' ? null : editingModel}
-        existingModels={models}
-        varalCategories={varalCategories}
-        tools={tools}
-        supplies={supplies}
-        onSave={handleSaveModel}
-        onCancel={() => setEditingModel(null)}
-      />
+      <>
+        <InstrumentModelEditor
+          model={editingModel.id === 'new' ? null : editingModel}
+          existingModels={models}
+          varalCategories={varalCategories}
+          associationData={settingsData}
+          universeId={currentUniverse}
+          tools={tools}
+          supplies={supplies}
+          onSave={handleSaveModel}
+          onCancel={() => setEditingModel(null)}
+        />
+        <AgendaToastBanner toast={toast} onClose={clearToast} floating />
+      </>
     );
   }
 
@@ -174,7 +163,7 @@ export default function InstrumentModelsManager({ groupId, isAuthorized, varalCa
               </div>
               
               <p className="text-[10px] text-stone-600 line-clamp-2 italic h-8">
-                {model.description || "Aucune description"}
+                {model.description || t('lutherieUi.noDescription')}
               </p>
 
               <div data-tour="lutherie-model-blueprint" className="text-[10px] text-encre-noire font-bold bg-white/50 border border-dashed border-cordel-master-dark/20 rounded p-1.5 mt-auto">
@@ -187,7 +176,7 @@ export default function InstrumentModelsManager({ groupId, isAuthorized, varalCa
                     onClick={() => handleTogglePublic(model)}
                     className={`text-[10px] font-bold ${model.isPublic ? 'text-cordel-vert' : 'text-cordel-ocre'} hover:underline flex items-center gap-1`}
                   >
-                    {model.isPublic ? '🔓 Dépublier' : '🔒 Publier Terreiro'}
+                    {model.isPublic ? `🔓 ${t('lutherieUi.btnUnpublishModel')}` : `🔒 ${t('lutherieUi.btnPublishTerreiro')}`}
                   </button>
                   <button 
                     onClick={() => setEditingModel(model)}
@@ -208,7 +197,7 @@ export default function InstrumentModelsManager({ groupId, isAuthorized, varalCa
                   onClick={() => handleExportModel(model)}
                   disabled={isExporting}
                 >
-                  {isExporting ? "Export..." : `📦 ${t('lutherie.btnExportBundle')}`}
+                  {isExporting ? t('lutherieUi.exportingInProgress') : `📦 ${t('lutherie.btnExportBundle')}`}
                 </CordelButton>
               </div>
             </CordelCard>
@@ -223,10 +212,14 @@ export default function InstrumentModelsManager({ groupId, isAuthorized, varalCa
           file={importFile}
           suppliesList={supplies}
           toolsList={tools}
+          associationData={settingsData}
+          universeId={currentUniverse}
           onClose={() => setImportFile(null)}
           onSuccess={handleImportSuccess}
         />
       )}
+
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </div>
   );
 }

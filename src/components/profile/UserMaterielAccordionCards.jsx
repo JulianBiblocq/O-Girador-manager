@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import CordelCard from '../CordelCard';
 import { getInstrumentIconPath } from '../../utils/instrumentUtils';
+import { getEtatLabel, getInstrumentTypeLabel } from '../inventory/inventoryConstants';
 
 /**
  * Sous-composant des 3 cartes d'instruments de l'adhérent (Personnels, Empruntés, Assignés au local).
@@ -57,7 +58,7 @@ export default function UserMaterielAccordionCards({
           </div>
         </div>
         <span className={`theme-stamp-badge ${inst.etat === 'À réparer' ? 'border-red-600 text-red-600' : 'theme-stamp-badge-wood'} text-[7px] shrink-0`}>
-          {inst.etat}
+          {getEtatLabel(inst.etat, t)}
         </span>
       </div>
       {renderNomenclature(inst)}
@@ -78,7 +79,7 @@ export default function UserMaterielAccordionCards({
         {openCards.personal && (
           <div className="pt-2 border-t border-dashed border-cordel-master-dark/15">
             {personal.length === 0 ? <p className="text-xs italic text-cordel-master-dark/60 py-1">{t('userProfile.noPersonal')}</p> : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{personal.map((inst) => renderSimpleItem(inst, inst.type))}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{personal.map((inst) => renderSimpleItem(inst, getInstrumentTypeLabel(inst.type, t)))}</div>
             )}
           </div>
         )}
@@ -107,7 +108,7 @@ export default function UserMaterielAccordionCards({
                           <span className="text-[9px] opacity-70 text-cordel-master-dark truncate">{t('logistics.stockAssociation')}</span>
                         </div>
                       </div>
-                      <span className={`theme-stamp-badge ${inst.etat === 'À réparer' ? 'border-red-600 text-red-600' : 'theme-stamp-badge-dark'} text-[7px] shrink-0`}>{inst.etat}</span>
+                      <span className={`theme-stamp-badge ${inst.etat === 'À réparer' ? 'border-red-600 text-red-600' : 'theme-stamp-badge-dark'} text-[7px] shrink-0`}>{getEtatLabel(inst.etat, t)}</span>
                     </div>
                     {inst.kit && <div className="text-[9px] italic text-cordel-wood bg-cordel-wood/5 p-1.5 rounded border-l-2 border-cordel-wood"><strong>{t('logistics.kitColon')}</strong> {inst.kit}</div>}
                     {renderNomenclature(inst)}

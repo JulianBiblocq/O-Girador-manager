@@ -422,7 +422,7 @@ export const POLE_ALLOWED_KEYWORDS = {
   secretariat: ['secrétaire', 'secretaire', 'secrétariat', 'secretariat', 'bureau', 'direction', 'admin', 'président', 'présidente'],
   gouvernance: ['gouvernance', 'ca', 'conseil', 'bureau', 'direction', 'admin', 'président', 'présidente', 'secrétaire', 'trésorier', 'trésorière'],
   logistique: ['logistique', 'matériel', 'inventaire', 'instruments', 'commandes', 'trésorier', 'trésorière', 'admin', 'bureau', 'direction'],
-  lutherie: ['lutherie', 'atelier', 'artisan', 'fabrication', 'matériel', 'admin', 'bureau', 'direction', 'logistique'],
+  lutherie: ['lutherie', 'luthier', 'atelier', 'artisan', 'fabrication', 'admin', 'bureau', 'direction'],
   costumerie: ['costume', 'costumes', 'costumière', 'couture', 'couturier', 'tailleur', 'habillage', 'vestiaire', 'admin', 'bureau', 'direction'],
   studio: ['studio', 'communication', 'porte-voix', 'newsletter', 'admin', 'bureau', 'direction', 'président', 'présidente'],
   mestre: ['mestre', 'mestria', 'direction', 'artistique', 'scène', 'scene', 'chef de pupitre'],
@@ -958,7 +958,7 @@ export function canUserReadForumChannel(
  * @param {boolean} breakGlassActive Mode intervention d'urgence actif
  * @returns {boolean} true si l'utilisateur est autorisé à valider les étapes d'atelier
  */
-export function canValidateWorkshop(profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false) {
+export function canValidateWorkshop(profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false, tagsDisponibles = []) {
   if (!profileData) return false;
 
   if (breakGlassActive && isSuperAdminProfile(profileData)) {
@@ -970,7 +970,7 @@ export function canValidateWorkshop(profileData, permissionsMatrice = null, effe
     return true;
   }
 
-  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
+  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags, tagsDisponibles);
 
   if (permissionsMatrice && typeof permissionsMatrice === 'object') {
     const configuredTags = (permissionsMatrice.canValidateWorkshopSteps || []).map(t =>

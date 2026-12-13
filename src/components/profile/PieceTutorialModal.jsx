@@ -4,6 +4,7 @@ import { useTranslation } from '../LanguageContext';
 import CordelButton from '../CordelButton';
 import { getEmbedVideoUrl } from './AtelierCouture';
 import { XiloClose } from '../XiloIcons';
+import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
 
 /**
  * Rendu sécurisé d'un contenu pouvant comporter du HTML riche.
@@ -30,15 +31,16 @@ function renderRichContent(content, className = '') {
  * PieceTutorialModal Component
  * Displays the full multimedia booklet format when a member opens a costume element tutorial.
  */
-export default function PieceTutorialModal({ piece, workshop, onClose }) {
+export default function PieceTutorialModal({ groupId = null, piece, workshop, onClose }) {
   const { t } = useTranslation();
+  const { formatAmount } = useAssociationCurrency(groupId);
   if (!piece) return null;
 
-  const title = workshop?.titre || piece.name || "Tutoriel Couture";
-  const description = workshop?.description || "";
+  const title = workshop?.titre || piece.name || t('wardrobeUi.defaultTutorialTitle');
+  const description = workshop?.description || '';
   const cost = workshop?.cost;
-  const materiel = workshop?.materiel || "";
-  const content = workshop?.content || piece.tutorialNotes || "Aucune instruction spécifique enregistrée pour cette pièce.";
+  const materiel = workshop?.materiel || '';
+  const content = workshop?.content || piece.tutorialNotes || t('wardrobeUi.noTutorialInstructions');
   const embedVideo = getEmbedVideoUrl(workshop?.videoUrl);
   const images = workshop?.images || [];
   const pdfFiles = workshop?.pdfFiles || [];
@@ -60,7 +62,7 @@ export default function PieceTutorialModal({ piece, workshop, onClose }) {
               {title}
               {cost > 0 && (
                 <span className="theme-stamp-badge theme-stamp-badge-wood text-[9px] font-black uppercase">
-                  {t('pedagogy.student.cout')} {cost} €
+                  {t('pedagogy.student.cout')} {formatAmount(cost)}
                 </span>
               )}
             </h3>
@@ -165,7 +167,7 @@ export default function PieceTutorialModal({ piece, workshop, onClose }) {
                     rel="noopener noreferrer"
                     className="relative group border border-cordel-master-dark/20 rounded overflow-hidden bg-white shadow-xs block"
                   >
-                    <img src={img.url} alt={img.name || 'Patron'} className="w-full h-24 object-cover group-hover:scale-105 transition-transform" />
+                    <img src={img.url} alt={img.name || t('wardrobeUi.patternImageAlt')} className="w-full h-24 object-cover group-hover:scale-105 transition-transform" />
                     <div className="absolute inset-0 bg-encre-noire/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-[9px] font-black uppercase">
                       {t('pedagogy.student.voirLImage')}
                     </div>

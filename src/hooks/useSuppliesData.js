@@ -1,6 +1,25 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { collection, query, where, onSnapshot, doc, addDoc, updateDoc, deleteDoc, increment } from 'firebase/firestore';
-import { db } from '../firebase';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import {
+  createLutherieSupply,
+  updateLutherieSupply,
+  deleteLutherieSupply,
+  adjustLutherieSupplyStock,
+  createLutherieTool,
+  updateLutherieTool,
+  deleteLutherieTool
+} from '../services/logisticsLutherieService';
+import {
+  createWardrobeSupply,
+  updateWardrobeSupply,
+  deleteWardrobeSupply,
+  adjustWardrobeSupplyStock,
+  createWardrobeTool,
+  updateWardrobeTool,
+  deleteWardrobeTool
+} from '../services/wardrobeDomainService';
 
 /**
  * Hook personnalisé pour piloter l'inventaire des fournitures (matières premières) et de l'outillage.
@@ -14,12 +33,14 @@ export function useSuppliesData(groupId, domainFilter = null) {
   const [tools, setTools] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const canListen = Boolean(auth?.currentUser?.uid) || isDemoMode();
+
   // Écoute temps réel de la collection 'inventory_supplies'
   useEffect(() => {
-    if (!groupId) {
+    if (!groupId || !canListen) {
       setSupplies([]);
       setLoading(false);
-      return;
+      return undefined;
     }
 
     setLoading(true);
@@ -41,13 +62,13 @@ export function useSuppliesData(groupId, domainFilter = null) {
     });
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   // Écoute temps réel de la collection 'workshop_tools'
   useEffect(() => {
-    if (!groupId) {
+    if (!groupId || !canListen) {
       setTools([]);
-      return;
+      return undefined;
     }
 
     const q = query(
@@ -66,7 +87,7 @@ export function useSuppliesData(groupId, domainFilter = null) {
     });
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   // Filtrage local par domaine (avec repli sur 'lutherie' pour les données historiques)
   const filteredSupplies = useMemo(() => {
@@ -79,92 +100,113 @@ export function useSuppliesData(groupId, domainFilter = null) {
     return tools.filter(t => (t.domaine || 'lutherie') === domainFilter);
   }, [tools, domainFilter]);
 
-  // Actions CRUD pour Fournitures
+  const isWardrobeScope = domainFilter === 'costumerie' || domainFilter === 'artisanat';
+
+  // Actions CRUD pour Fournitures (Lutherie vs Costumerie/Artisanat via callables dédiées)
   const addSupply = useCallback(async (data) => {
     try {
-      await addDoc(collection(db, 'inventory_supplies'), {
-        ...data,
-        domaine: data.domaine || domainFilter || 'lutherie',
-        groupId,
-        quantiteStock: Number(data.quantiteStock) || 0,
-        seuilCritique: Number(data.seuilCritique) || 0,
-      });
+      const targetDomaine = isWardrobeScope
+        ? (domainFilter === 'artisanat' || data?.domaine === 'artisanat' ? 'artisanat' : 'costumerie')
+        : (data?.domaine || domainFilter || 'lutherie');
+      if (isWardrobeScope) {
+        await createWardrobeSupply({ groupId, supplyData: { ...data, domaine: targetDomaine } });
+      } else {
+        await createLutherieSupply({ groupId, supplyData: { ...data, domaine: targetDomaine } });
+      }
       return true;
     } catch (error) {
       console.error("Erreur lors de l'ajout d'une fourniture :", error);
       return false;
     }
-  }, [groupId, domainFilter]);
+  }, [groupId, domainFilter, isWardrobeScope]);
 
   const updateSupply = useCallback(async (id, data) => {
     try {
-      const docRef = doc(db, 'inventory_supplies', id);
-      await updateDoc(docRef, data);
+      if (isWardrobeScope) {
+        await updateWardrobeSupply({ groupId, supplyId: id, updates: data });
+      } else {
+        await updateLutherieSupply({ groupId, supplyId: id, updates: data });
+      }
       return true;
     } catch (error) {
       console.error("Erreur lors de la modification d'une fourniture :", error);
       return false;
     }
-  }, []);
+  }, [groupId, isWardrobeScope]);
 
   const deleteSupply = useCallback(async (id) => {
     try {
-      await deleteDoc(doc(db, 'inventory_supplies', id));
+      if (isWardrobeScope) {
+        await deleteWardrobeSupply({ groupId, supplyId: id });
+      } else {
+        await deleteLutherieSupply({ groupId, supplyId: id });
+      }
       return true;
     } catch (error) {
       console.error("Erreur lors de la suppression d'une fourniture :", error);
       return false;
     }
-  }, []);
+  }, [groupId, isWardrobeScope]);
 
   const adjustSupplyStock = useCallback(async (id, amount) => {
     try {
-      const docRef = doc(db, 'inventory_supplies', id);
-      await updateDoc(docRef, {
-        quantiteStock: increment(amount)
-      });
+      if (isWardrobeScope) {
+        await adjustWardrobeSupplyStock({ groupId, supplyId: id, amount });
+      } else {
+        await adjustLutherieSupplyStock({ groupId, supplyId: id, amount });
+      }
       return true;
     } catch (error) {
       console.error("Erreur lors de l'ajustement du stock :", error);
       return false;
     }
-  }, []);
+  }, [groupId, isWardrobeScope]);
 
-  // Actions CRUD pour Outils
+  // Actions CRUD pour Outils (Lutherie vs Costumerie/Artisanat via callables dédiées)
   const addTool = useCallback(async (data) => {
     try {
-      await addDoc(collection(db, 'workshop_tools'), {
-        ...data,
-        domaine: data.domaine || domainFilter || 'lutherie',
-        groupId,
-      });
+      const targetDomaine = isWardrobeScope
+        ? (domainFilter === 'artisanat' || data?.domaine === 'artisanat' ? 'artisanat' : 'costumerie')
+        : (data?.domaine || domainFilter || 'lutherie');
+      if (isWardrobeScope) {
+        await createWardrobeTool({ groupId, toolData: { ...data, domaine: targetDomaine } });
+      } else {
+        await createLutherieTool({ groupId, toolData: { ...data, domaine: targetDomaine } });
+      }
       return true;
     } catch (error) {
       console.error("Erreur lors de l'ajout d'un outil :", error);
       return false;
     }
-  }, [groupId, domainFilter]);
+  }, [groupId, domainFilter, isWardrobeScope]);
 
   const updateTool = useCallback(async (id, data) => {
     try {
-      const docRef = doc(db, 'workshop_tools', id);
-      await updateDoc(docRef, data);
+      if (isWardrobeScope) {
+        await updateWardrobeTool({ groupId, toolId: id, updates: data });
+      } else {
+        await updateLutherieTool({ groupId, toolId: id, updates: data });
+      }
       return true;
     } catch (error) {
       console.error("Erreur lors de la modification d'un outil :", error);
       return false;
     }
-  }, []);
+  }, [groupId, isWardrobeScope]);
 
   const deleteTool = useCallback(async (id) => {
     try {
-      await deleteDoc(doc(db, 'workshop_tools', id));
+      if (isWardrobeScope) {
+        await deleteWardrobeTool({ groupId, toolId: id });
+      } else {
+        await deleteLutherieTool({ groupId, toolId: id });
+      }
       return true;
     } catch (error) {
       console.error("Erreur lors de la suppression d'un outil :", error);
       return false;
     }
-  }, []);
+  }, [groupId, isWardrobeScope]);
 
   return {
     supplies: filteredSupplies,

@@ -1,56 +1,20 @@
 import React, { useState } from 'react';
-import { doc, updateDoc, addDoc, collection } from 'firebase/firestore';
-import { db } from '../../firebase';
 import { useTranslation } from '../LanguageContext';
-import { createInAppNotification } from '../../utils/inAppNotificationService';
 import useConfirm from '../../hooks/useConfirm';
-import { markOrderRequestPaidTransaction } from '../../utils/treasuryAtomicWrites';
-import { formatCurrencyAmount, getCurrencySymbol } from '../../utils/treasuryMathUtils';
-import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
-import TreasuryFeedbackBanner from '../treasury/TreasuryFeedbackBanner';
-
-/**
- * Envoie conjointement la notification push FCM et la notification in-app au membre concerné.
- */
-async function dispatchOrderMemberNotification({ userId, groupId, title, body, type, createdAt }) {
-  if (!userId) return;
-  try {
-    await addDoc(collection(db, 'notifications_queue'), {
-      groupId,
-      recipientId: userId,
-      userId,
-      title,
-      body,
-      url: '/app/profil',
-      type,
-      createdAt
-    });
-  } catch (pushErr) {
-    console.warn('OrderPaymentControls - Erreur push FCM :', pushErr);
-  }
-  try {
-    await createInAppNotification({
-      userId,
-      groupId,
-      type: 'expense_status',
-      titre: title,
-      message: body,
-      targetUrl: '/app/profil'
-    });
-  } catch (notifErr) {
-    console.warn('OrderPaymentControls - Erreur notification in-app :', notifErr);
-  }
-}
+import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
+import { dispatchOrderMemberNotification } from './orderNotificationHelper';
+import { notifyOrderPayment, markOrderRequestPaidRemote } from '../../services/logisticsLutherieService';
 
 /**
  * Contrôles financiers pour une commande de matériel nominative dans OrdersManager.
  */
-export default function OrderPaymentControls({ request, groupId, currency = 'EUR' }) {
+export default function OrderPaymentControls({ request, groupId, currency = null }) {
   const { t, locale } = useTranslation();
   const confirm = useConfirm();
-  const { feedback, showFeedback, clearFeedback } = useFeedbackBanner(3500);
-  const currencySymbol = getCurrencySymbol(currency);
-  const fmtMoney = (val) => formatCurrencyAmount(val, { currency, locale });
+  const { toast, showToast, clearToast } = useAgendaToast(3500);
+  const { symbol: currencySymbol, formatAmount: fmtMoney } = useAssociationCurrency(request.groupId || groupId, currency);
 
   const initialAmount = request.montantFacture !== undefined
     ? String(request.montantFacture)
@@ -61,23 +25,23 @@ export default function OrderPaymentControls({ request, groupId, currency = 'EUR
 
   const currentStatus = request.statutPaiement || 'non_facture';
   const isPaid = currentStatus === 'paye';
-
   const parseMontant = (val) => parseFloat(String(val).replace(',', '.'));
 
   const handleNotifyMember = async () => {
     const cleanMontant = parseMontant(montantInput);
     if (isNaN(cleanMontant) || cleanMontant <= 0) {
-      showFeedback('error', t('logistics.pleaseEnterValidAmount'));
+      showToast(t('logistics.pleaseEnterValidAmount'), 'error');
       return;
     }
 
     setProcessing(true);
-    clearFeedback();
+    clearToast();
     try {
       const nowIso = new Date().toISOString();
-      await updateDoc(doc(db, 'campaignRequests', request.id), {
+      await notifyOrderPayment({
+        groupId: request.groupId || groupId,
+        requestId: request.id,
         montantFacture: cleanMontant,
-        statutPaiement: 'en_attente',
         notifiedAt: nowIso
       });
 
@@ -94,10 +58,10 @@ export default function OrderPaymentControls({ request, groupId, currency = 'EUR
         createdAt: nowIso
       });
 
-      showFeedback('success', t('treasury.ordersMemberNotified'));
+      showToast(t('treasury.ordersMemberNotified'), 'success');
     } catch (err) {
       console.error('OrderPaymentControls - Erreur notification :', err);
-      showFeedback('error', t('treasury.ordersNotifyError', { error: err.message || err }));
+      showToast(t('treasury.ordersNotifyError', { error: err.message || err }), 'error');
     } finally {
       setProcessing(false);
     }
@@ -108,7 +72,7 @@ export default function OrderPaymentControls({ request, groupId, currency = 'EUR
 
     const cleanMontant = parseMontant(montantInput || request.montantFacture);
     if (isNaN(cleanMontant) || cleanMontant <= 0) {
-      showFeedback('error', t('logistics.pleaseEnterValidAmountBeforePayment'));
+      showToast(t('logistics.pleaseEnterValidAmountBeforePayment'), 'error');
       return;
     }
 
@@ -125,16 +89,19 @@ export default function OrderPaymentControls({ request, groupId, currency = 'EUR
     if (!confirmPayment) return;
 
     setProcessing(true);
-    clearFeedback();
+    clearToast();
     try {
       const effectiveGroupId = request.groupId || groupId;
-      const result = await markOrderRequestPaidTransaction(db, {
-        request,
+      const result = await markOrderRequestPaidRemote({
         groupId: effectiveGroupId,
-        amountEur: cleanMontant
+        requestId: request.id,
+        amountEur: cleanMontant,
+        article: request.article || '',
+        userName: request.userName || '',
+        campaignId: request.campaignId || null
       });
       if (result.alreadyPaid) {
-        showFeedback('info', t('treasury.ordersAlreadyPaidNotice'));
+        showToast(t('treasury.ordersAlreadyPaidNotice'), 'info');
         return;
       }
 
@@ -150,10 +117,10 @@ export default function OrderPaymentControls({ request, groupId, currency = 'EUR
         createdAt: result.nowIso
       });
 
-      showFeedback('success', t('treasury.ordersPaymentSuccessNotice'));
+      showToast(t('treasury.ordersPaymentSuccessNotice'), 'success');
     } catch (err) {
       console.error('OrderPaymentControls - Erreur enregistrement paiement :', err);
-      showFeedback('error', t('treasury.ordersPaymentError', { error: err.message || err }));
+      showToast(t('treasury.ordersPaymentError', { error: err.message || err }), 'error');
     } finally {
       setProcessing(false);
     }
@@ -230,7 +197,7 @@ export default function OrderPaymentControls({ request, groupId, currency = 'EUR
         )}
       </div>
 
-      <TreasuryFeedbackBanner feedback={feedback} onDismiss={clearFeedback} />
+      <AgendaToastBanner toast={toast} onClose={clearToast} />
     </div>
   );
 }

@@ -28,24 +28,25 @@ import LoadingSeal from './components/common/LoadingSeal';
 import ShareTargetModal from './components/share/ShareTargetModal';
 import { lazyWithRetry } from './utils/pwaUtils';
 import { resolveEffectiveUserTags } from './utils/tagUtils';
-import { getMigratedRoleAndTags } from './utils/roleMigration';
+import { buildNormalizedProfileFromSnapshot, evaluateProfileSnapshotAction, runProfileSnapshotMigrations } from './utils/profileSnapshotUtils';
 import { canAccessPole, canAccessTabPermission, canAccessMestre, canPublishAnnonces } from './utils/permissionUtils';
 import PendingValidationScreen from './components/auth/PendingValidationScreen';
 import ArchivedAccountScreen from './components/auth/ArchivedAccountScreen';
-import ProfileNetworkRetryScreen, { hasKnownCompletedProfile, markKnownCompletedProfile, checkIsProfileComplete } from './components/auth/ProfileNetworkRetryScreen';
+import ProfileNetworkRetryScreen, { hasKnownCompletedProfile, markKnownCompletedProfile, clearKnownCompletedProfile, checkIsProfileComplete } from './components/auth/ProfileNetworkRetryScreen';
 import { ensureDualCombinedSealsIfMissing } from './utils/sealStorageSync';
 import { isMemberArchived } from './utils/memberUtils';
 import { useTenantContext } from './context/TenantContext';
 import DemoTopBanner from './components/demo/DemoTopBanner';
 import { canonicalizeGroupId, isSameGroupCaseInsensitive, isCustomDomainHost, registerCanonicalGroupId, saveLastKnownTenantId, getLastKnownTenantId, getCachedDomainGroupId, resolveCanonicalGroupFromFirestore } from './utils/tenantUtils';
 import { isLockedVitrineHost, sanitizeLockedVitrinePathname, resolveIsVitrineMode, isPublicVolunteerRoute } from './utils/vitrineLockUtils';
-import { buildFounderEmergencyProfile, resolveAdminFallbackGroupId, isSystemSuperAdminIdentity, isEmergencyFounderIdentity } from './utils/founderFallbackUtils';
+import { buildFounderEmergencyProfile, isSystemSuperAdminIdentity, isEmergencyFounderIdentity } from './utils/founderFallbackUtils';
 import { reconcilePreExistingMember } from './services/memberService';
 import { isDemoMode, initDemoSession, getDemoAuthUser, getDemoProfileData } from './demo/demoManager';
 import { resolveInternalDestination, extractDeepLinkTarget, INTERNAL_APP_ROUTE_PREFIXES, isExternalActionLink } from './utils/megaphoneNavigationUtils';
 import { DEFAULT_VARAL_CATEGORIES } from './hooks/useAssociationSettings';
 import { isPoleEnabled as checkPoleEnabled, isModuleEnabled as checkModuleEnabled, LEGACY_VIEW_TO_CANONICAL } from './utils/moduleAccessUtils';
 import { TREASURY_SUB_TABS } from './utils/treasuryAccessUtils';
+import { WARDROBE_TAB_TO_PROP } from './utils/wardrobePoleAccessUtils';
 
 const Onboarding = lazyWithRetry(() => import('./components/Onboarding'));
 const OnboardingWizard = lazyWithRetry(() => import('./components/onboarding/OnboardingWizard'));
@@ -938,90 +939,79 @@ export default function App() {
           setCheckingProfile(true);
           setProfileExists(prev => (prev === true ? true : null));
           const profileRef = doc(db, 'users', currentUser.uid);
-          unsubscribeProfile = onSnapshot(profileRef, (docSnap) => {
+          let hasServerConfirmedProfile = false;
+          let sawOptimisticPendingWrite = false;
+          let hasCheckedMissingOnServer = false;
+
+          const finishProfileCheck = (existsFlag, networkWaitingFlag = false) => {
+            setProfileExists(existsFlag);
+            setProfileNetworkWaiting(networkWaitingFlag);
+            setCheckingProfile(false);
+            setLoading(false);
+          };
+
+          unsubscribeProfile = onSnapshot(profileRef, { includeMetadataChanges: true }, (docSnap) => {
             if (!isMounted || currentGen !== profileFetchGen) return;
             try {
+              const snapAction = evaluateProfileSnapshotAction({
+                docExists: docSnap.exists(),
+                metadata: docSnap.metadata,
+                hasServerConfirmedProfile,
+                sawOptimisticPendingWrite,
+                isDemo: isDemoMode()
+              });
+              if (snapAction.type === 'defer_optimistic') {
+                sawOptimisticPendingWrite = true;
+                return;
+              }
+              if (snapAction.type === 'rollback_to_onboarding') {
+                sawOptimisticPendingWrite = false;
+                hasServerConfirmedProfile = false;
+                clearKnownCompletedProfile(currentUser.uid);
+                setProfileData(null);
+                finishProfileCheck(false, false);
+                return;
+              }
+
               if (docSnap.exists()) {
+                hasServerConfirmedProfile = snapAction.hasServerConfirmedProfile;
+                sawOptimisticPendingWrite = false;
+                hasCheckedMissingOnServer = false;
                 const data = docSnap.data();
-                const canonicalGroup = canonicalizeGroupId(data.groupId);
-
-                // 1. Distinction stricte : Super-Admin plateforme vs Mestre/Admin local
-                const isPlatformSystemAdmin = Boolean(
-                  data.isSystemAdmin === true ||
-                  String(data.role || '').trim().toLowerCase() === 'super-admin'
-                );
-                const isLocalAdminOrMestre = ['mestre', 'admin'].includes((data.role || '').toLowerCase());
-                const isOnboardingExempt = isPlatformSystemAdmin || isLocalAdminOrMestre;
-
-                // 2. Fusion strictement additive des tags pour TOUS les utilisateurs
-                const existingTags = Array.isArray(data.tags) ? data.tags : [];
-                const migration = getMigratedRoleAndTags(data);
-                const mergedTags = Array.from(new Set([...existingTags, ...(migration.newTags || [])]));
-
-                // Si le profil était déjà exonéré, préserver absolument le statut :
-                const isExonere = existingTags.includes('Exonéré') ||
-                                  data.cotisationStatus === 'exonere' ||
-                                  data.paymentStatus === 'exempt' ||
-                                  data.paymentStatus === 'exempted' ||
-                                  data.isCotisationExoneree === true;
-                if (isExonere && !mergedTags.includes('Exonéré')) {
-                  mergedTags.push('Exonéré');
-                }
-
-                const resolvedRole = isOnboardingExempt ? (data.role || 'mestre') : (migration.needsMigration ? migration.newRole : data.role);
-
-                // 3. Injection immédiate dans le state React (zéro latence)
-                const adminFallbackGroup = resolveAdminFallbackGroupId(data, urlGroupId);
-                const resolvedProfile = {
-                  uid: docSnap.id,
-                  id: docSnap.id,
-                  ...data,
-                  groupId: canonicalGroup || data.groupId || (isOnboardingExempt ? (adminFallbackGroup || null) : null),
-                  role: resolvedRole,
-                  tags: mergedTags,
-                  isSystemAdmin: isPlatformSystemAdmin,
-                  canViewAll: isPlatformSystemAdmin ? true : Boolean(data.canViewAll),
-                  paymentStatus: (isPlatformSystemAdmin || isExonere) ? 'exempt' : (data.paymentStatus || 'unpaid'),
-                  cotisationStatus: (isPlatformSystemAdmin || isExonere) ? 'exonere' : (data.cotisationStatus || 'non_payee'),
-                  isCotisationExoneree: (isPlatformSystemAdmin || isExonere) ? true : Boolean(data.isCotisationExoneree),
-                  onboardingCompleted: isOnboardingExempt ? true : Boolean(data.onboardingCompleted)
-                };
-                if (resolvedProfile.groupId) saveLastKnownTenantId(resolvedProfile.groupId);
-                setProfileData(resolvedProfile);
-                setProfileExists(true);
-                setProfileNetworkWaiting(false);
-                if (checkIsProfileComplete(resolvedProfile, isOnboardingExempt, currentUser.uid)) {
+                const norm = buildNormalizedProfileFromSnapshot({ docId: docSnap.id, data, urlGroupId });
+                if (norm.resolvedProfile.groupId) saveLastKnownTenantId(norm.resolvedProfile.groupId);
+                setProfileData(norm.resolvedProfile);
+                finishProfileCheck(true, false);
+                if (snapAction.allowMarkKnownProfile && checkIsProfileComplete(norm.resolvedProfile, norm.isOnboardingExempt, currentUser.uid)) {
                   markKnownCompletedProfile(currentUser.uid);
                 }
-
-                if (isOnboardingExempt && data.onboardingCompleted !== true) {
-                  updateDoc(profileRef, { onboardingCompleted: true }).catch(() => {});
+                if (snapAction.allowMarkKnownProfile) {
+                  runProfileSnapshotMigrations({
+                    profileRef,
+                    data,
+                    ...norm,
+                    updateDocFn: updateDoc,
+                    isSameGroupFn: isSameGroupCaseInsensitive
+                  });
                 }
-
-                if (data.groupId && data.groupId !== canonicalGroup && canonicalGroup && isSameGroupCaseInsensitive(data.groupId, canonicalGroup)) {
-                  updateDoc(profileRef, { groupId: canonicalGroup }).catch(() => {});
-                }
-
-                if (!isOnboardingExempt && migration.needsMigration) {
-                  updateDoc(profileRef, { role: migration.newRole, tags: mergedTags }).catch(() => {});
-                }
-                setCheckingProfile(false);
-                setLoading(false);
               } else {
                 const isFounderAccount = isEmergencyFounderIdentity(currentUser);
                 if (isFounderAccount) {
                   setProfileData(buildFounderEmergencyProfile({ currentUser, resolvedTenantId: urlGroupId }));
-                  setProfileExists(true);
-                  setCheckingProfile(false);
-                  setLoading(false);
+                  finishProfileCheck(true, false);
                   return;
                 }
+                if (hasCheckedMissingOnServer && docSnap.metadata?.fromCache === false) {
+                  return;
+                }
+                hasCheckedMissingOnServer = true;
 
                 // Vérification serveur prioritaire (sur nouvel appareil au cache vierge) + réconciliation par e-mail
                 getDocFromServer(profileRef)
                   .then(async (serverSnap) => {
                     if (!isMounted || currentGen !== profileFetchGen) return;
                     if (serverSnap.exists()) {
+                      hasServerConfirmedProfile = true;
                       const sData = serverSnap.data();
                       const canonicalGroup = canonicalizeGroupId(sData.groupId);
                       const resolvedServerProfile = {
@@ -1031,13 +1021,10 @@ export default function App() {
                         groupId: canonicalGroup || sData.groupId || null
                       };
                       setProfileData(resolvedServerProfile);
-                      setProfileExists(true);
-                      setProfileNetworkWaiting(false);
+                      finishProfileCheck(true, false);
                       if (checkIsProfileComplete(resolvedServerProfile, false, currentUser.uid)) {
                         markKnownCompletedProfile(currentUser.uid);
                       }
-                      setCheckingProfile(false);
-                      setLoading(false);
                       return;
                     }
 
@@ -1047,20 +1034,14 @@ export default function App() {
                       if (reconciled) {
                         console.info("App - Fiche pré-existante Bureau réconciliée pour l'UID :", currentUser.uid);
                         setProfileData(reconciled);
-                        setProfileExists(true);
-                        setProfileNetworkWaiting(false);
-                        setCheckingProfile(false);
-                        setLoading(false);
+                        finishProfileCheck(true, false);
                         return;
                       }
                     }
 
                     const knownComplete = hasKnownCompletedProfile(currentUser.uid);
                     setProfileData(null);
-                    setProfileExists(knownComplete ? null : false);
-                    setProfileNetworkWaiting(knownComplete);
-                    setCheckingProfile(false);
-                    setLoading(false);
+                    finishProfileCheck(knownComplete ? null : false, knownComplete);
                   })
                   .catch((err) => {
                     if (!isMounted || currentGen !== profileFetchGen) return;
@@ -2109,6 +2090,10 @@ export default function App() {
                     user={user} 
                     profileData={profileData} 
                     enabledModules={enabledModules}
+                    permissionsMatrice={permissionsMatrice}
+                    effectiveUserTags={userTags}
+                    tagsDisponibles={tagsDisponibles}
+                    breakGlassActive={breakGlassActive}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
                 ) : (currentTab === 'materiel' && isModuleEnabled('materiel', 'mon-espace')) ? (
@@ -2133,6 +2118,7 @@ export default function App() {
                     </div>
                   ) : (
                     <MonVestiaire 
+                      user={user}
                       userId={user?.uid} 
                       groupId={profileData?.groupId} 
                       userChecklist={profileData?.userCostumeChecklist || {}} 
@@ -2142,6 +2128,10 @@ export default function App() {
                       wardrobeMemberMode={associationData?.wardrobeMemberMode || 'personal'}
                       associationData={associationData}
                       profileData={profileData}
+                      permissionsMatrice={permissionsMatrice}
+                      effectiveUserTags={userTags}
+                      tagsDisponibles={tagsDisponibles}
+                      breakGlassActive={breakGlassActive}
                       onNavigateToTab={(tab) => handleNavigateToView(tab)}
                       onNavigateToPole={(pole, tab) => handleNavigateToPole(pole, tab)}
                     />
@@ -2224,60 +2214,40 @@ export default function App() {
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
                 ) : (currentTab === 'inventory' && checkTabAccess('inventory', 'logistique')) ? (
-                  <InventoryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessLogistique={hasAccessLogistique}
-                    hasAccessLutherie={hasAccessLutherie}
-                    profileData={profileData}
-                    activeTabProp="instruments"
-                    hideSubTabs={true}
-                    onBack={() => handleNavigateToPole('accueil')} 
+                  <InventoryManager
+                    groupId={profileData?.groupId} role={profileData?.role} isSystemAdmin={profileData?.isSystemAdmin}
+                    hasAccessLogistique={hasAccessLogistique} hasAccessLutherie={hasAccessLutherie} profileData={profileData}
+                    permissionsMatrice={permissionsMatrice} tagsDisponibles={tagsDisponibles} breakGlassActive={breakGlassActive}
+                    activeTabProp="instruments" hideSubTabs={true} onBack={() => handleNavigateToPole('accueil')}
                   />
                 ) : (currentTab === 'logistics-kits' && checkTabAccess('logistics-kits', 'logistique')) ? (
-                  <InventoryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessLogistique={hasAccessLogistique}
-                    hasAccessLutherie={hasAccessLutherie}
-                    profileData={profileData}
-                    activeTabProp="kits"
-                    hideSubTabs={true}
-                    onBack={() => handleNavigateToPole('accueil')} 
+                  <InventoryManager
+                    groupId={profileData?.groupId} role={profileData?.role} isSystemAdmin={profileData?.isSystemAdmin}
+                    hasAccessLogistique={hasAccessLogistique} hasAccessLutherie={hasAccessLutherie} profileData={profileData}
+                    permissionsMatrice={permissionsMatrice} tagsDisponibles={tagsDisponibles} breakGlassActive={breakGlassActive}
+                    activeTabProp="kits" hideSubTabs={true} onBack={() => handleNavigateToPole('accueil')}
                   />
                 ) : (currentTab === 'logistics-carpool' && checkTabAccess('logistics-carpool', 'logistique')) ? (
-                  <InventoryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessLogistique={hasAccessLogistique}
-                    hasAccessLutherie={hasAccessLutherie}
-                    profileData={profileData}
-                    activeTabProp="carpool"
-                    hideSubTabs={true}
-                    onBack={() => handleNavigateToPole('accueil')} 
+                  <InventoryManager
+                    groupId={profileData?.groupId} role={profileData?.role} isSystemAdmin={profileData?.isSystemAdmin}
+                    hasAccessLogistique={hasAccessLogistique} hasAccessLutherie={hasAccessLutherie} profileData={profileData}
+                    permissionsMatrice={permissionsMatrice} tagsDisponibles={tagsDisponibles} breakGlassActive={breakGlassActive}
+                    activeTabProp="carpool" hideSubTabs={true} onBack={() => handleNavigateToPole('accueil')}
                   />
                 ) : (currentTab === 'orders' && checkTabAccess('orders', 'logistique')) ? (
-                  <OrdersManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessLogistique={hasAccessLogistique || hasAccessTresorerie}
-                    onBack={() => handleNavigateToPole('accueil')} 
+                  <OrdersManager
+                    user={user}
+                    groupId={profileData?.groupId} role={profileData?.role} isSystemAdmin={profileData?.isSystemAdmin}
+                    hasAccessLogistique={hasAccessLogistique || hasAccessTresorerie} profileData={profileData}
+                    permissionsMatrice={permissionsMatrice} tagsDisponibles={tagsDisponibles} breakGlassActive={breakGlassActive}
+                    onBack={() => handleNavigateToPole('accueil')}
                   />
                 ) : (currentTab === 'inventory-projects' && checkTabAccess('inventory-projects', 'lutherie')) ? (
-                  <InventoryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessLogistique={hasAccessLogistique}
-                    hasAccessLutherie={hasAccessLutherie}
-                    profileData={profileData}
-                    activeTabProp="projects"
-                    hideSubTabs={true}
-                    onBack={() => handleNavigateToPole('accueil')} 
+                  <InventoryManager
+                    groupId={profileData?.groupId} role={profileData?.role} isSystemAdmin={profileData?.isSystemAdmin}
+                    hasAccessLogistique={hasAccessLogistique} hasAccessLutherie={hasAccessLutherie} profileData={profileData}
+                    permissionsMatrice={permissionsMatrice} tagsDisponibles={tagsDisponibles} breakGlassActive={breakGlassActive}
+                    activeTabProp="projects" hideSubTabs={true} onBack={() => handleNavigateToPole('accueil')}
                     onNavigateToView={handleNavigateToView}
                   />
                 ) : (currentTab === 'instrument-models' && checkTabAccess('instrument-models', 'lutherie')) ? (
@@ -2291,40 +2261,25 @@ export default function App() {
                     </React.Suspense>
                   </div>
                 ) : (currentTab === 'inventory-parts' && checkTabAccess('inventory-parts', 'lutherie')) ? (
-                  <InventoryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessLogistique={hasAccessLogistique}
-                    hasAccessLutherie={hasAccessLutherie}
-                    profileData={profileData}
-                    activeTabProp="parts"
-                    hideSubTabs={true}
-                    onBack={() => handleNavigateToPole('accueil')} 
+                  <InventoryManager
+                    groupId={profileData?.groupId} role={profileData?.role} isSystemAdmin={profileData?.isSystemAdmin}
+                    hasAccessLogistique={hasAccessLogistique} hasAccessLutherie={hasAccessLutherie} profileData={profileData}
+                    permissionsMatrice={permissionsMatrice} tagsDisponibles={tagsDisponibles} breakGlassActive={breakGlassActive}
+                    activeTabProp="parts" hideSubTabs={true} onBack={() => handleNavigateToPole('accueil')}
                   />
                 ) : (currentTab === 'inventory-supplies' && checkTabAccess('inventory-supplies', 'lutherie')) ? (
-                  <InventoryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessLogistique={hasAccessLogistique}
-                    hasAccessLutherie={hasAccessLutherie}
-                    profileData={profileData}
-                    activeTabProp="supplies"
-                    hideSubTabs={true}
-                    onBack={() => handleNavigateToPole('accueil')} 
+                  <InventoryManager
+                    groupId={profileData?.groupId} role={profileData?.role} isSystemAdmin={profileData?.isSystemAdmin}
+                    hasAccessLogistique={hasAccessLogistique} hasAccessLutherie={hasAccessLutherie} profileData={profileData}
+                    permissionsMatrice={permissionsMatrice} tagsDisponibles={tagsDisponibles} breakGlassActive={breakGlassActive}
+                    activeTabProp="supplies" hideSubTabs={true} onBack={() => handleNavigateToPole('accueil')}
                   />
                 ) : (currentTab === 'workshop-tools' && checkTabAccess('workshop-tools', 'lutherie')) ? (
-                  <InventoryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessLogistique={hasAccessLogistique}
-                    hasAccessLutherie={hasAccessLutherie}
-                    profileData={profileData}
-                    activeTabProp="tools"
-                    hideSubTabs={true}
-                    onBack={() => handleNavigateToPole('accueil')} 
+                  <InventoryManager
+                    groupId={profileData?.groupId} role={profileData?.role} isSystemAdmin={profileData?.isSystemAdmin}
+                    hasAccessLogistique={hasAccessLogistique} hasAccessLutherie={hasAccessLutherie} profileData={profileData}
+                    permissionsMatrice={permissionsMatrice} tagsDisponibles={tagsDisponibles} breakGlassActive={breakGlassActive}
+                    activeTabProp="tools" hideSubTabs={true} onBack={() => handleNavigateToPole('accueil')}
                   />
                 ) : (currentTab === 'varal-lutherie' && checkTabAccess('varal-lutherie', 'lutherie')) ? (
                   <div className="w-full max-w-none">
@@ -2342,64 +2297,37 @@ export default function App() {
                       />
                     </React.Suspense>
                   </div>
-                ) : (currentTab === 'wardrobe-projects' && checkTabAccess('wardrobe-projects', 'costumerie')) ? (
-                  <WardrobeManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessCostumerie={hasAccessCostumerie}
-                    hasAccessLogistique={hasAccessLogistique}
-                    activeTabProp="couture"
-                    hideSubTabs={true}
-                    onBack={() => handleNavigateToPole('accueil')}
-                  />
                 ) : (currentTab === 'wardrobe-models' && checkTabAccess('wardrobe-models', 'costumerie')) ? (
                   <div className="w-full max-w-none">
                     <React.Suspense fallback={<div className="animate-pulse py-6 text-xs text-center opacity-65">{t('common.loading')}</div>}>
-                      <CostumesAdminManager groupId={profileData?.groupId} />
+                      <CostumesAdminManager
+                        user={user}
+                        groupId={profileData?.groupId}
+                        role={profileData?.role}
+                        isSystemAdmin={profileData?.isSystemAdmin}
+                        hasAccessCostumerie={hasAccessCostumerie}
+                        profileData={profileData}
+                        permissionsMatrice={permissionsMatrice}
+                        effectiveUserTags={userTags}
+                        tagsDisponibles={tagsDisponibles}
+                        breakGlassActive={breakGlassActive}
+                        onBack={() => handleNavigateToPole('accueil')}
+                      />
                     </React.Suspense>
                   </div>
-                ) : (currentTab === 'wardrobe-pieces' && checkTabAccess('wardrobe-pieces', 'costumerie')) ? (
-                  <WardrobeManager 
+                ) : (WARDROBE_TAB_TO_PROP[currentTab] && checkTabAccess(currentTab, 'costumerie')) ? (
+                  <WardrobeManager
+                    user={user}
                     groupId={profileData?.groupId}
                     role={profileData?.role}
                     isSystemAdmin={profileData?.isSystemAdmin}
                     hasAccessCostumerie={hasAccessCostumerie}
-                    hasAccessLogistique={hasAccessLogistique}
-                    activeTabProp="inventory"
-                    hideSubTabs={true}
-                    onBack={() => handleNavigateToPole('accueil')}
-                  />
-                ) : (currentTab === 'wardrobe-supplies' && checkTabAccess('wardrobe-supplies', 'costumerie')) ? (
-                  <WardrobeManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessCostumerie={hasAccessCostumerie}
-                    hasAccessLogistique={hasAccessLogistique}
-                    activeTabProp="supplies"
-                    hideSubTabs={true}
-                    onBack={() => handleNavigateToPole('accueil')}
-                  />
-                ) : (currentTab === 'wardrobe-tools' && checkTabAccess('wardrobe-tools', 'costumerie')) ? (
-                  <WardrobeManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessCostumerie={hasAccessCostumerie}
-                    hasAccessLogistique={hasAccessLogistique}
-                    activeTabProp="tools"
-                    hideSubTabs={true}
-                    onBack={() => handleNavigateToPole('accueil')}
-                  />
-                ) : (currentTab === 'wardrobe-sizes' && checkTabAccess('wardrobe-sizes', 'costumerie')) ? (
-                  <WardrobeManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
-                    hasAccessCostumerie={hasAccessCostumerie}
-                    hasAccessLogistique={hasAccessLogistique}
-                    activeTabProp="sizes"
+                    profileData={profileData}
+                    permissionsMatrice={permissionsMatrice}
+                    effectiveUserTags={userTags}
+                    tagsDisponibles={tagsDisponibles}
+                    breakGlassActive={breakGlassActive}
+                    activeTabProp={WARDROBE_TAB_TO_PROP[currentTab]}
                     hideSubTabs={true}
                     onBack={() => handleNavigateToPole('accueil')}
                   />

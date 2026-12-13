@@ -130,7 +130,7 @@ export default function CostumerieDocumentsTable({
                 </thead>
                 <tbody className="divide-y divide-cordel-master-dark/10 font-semibold">
                   {costumeDocs.map((docItem) => {
-                    const costumeName = docItem.titre || docItem.nomCostume || docItem.pieceName || "Pièce de costume";
+                    const costumeName = docItem.titre || docItem.nomCostume || docItem.pieceName || t('wardrobeUi.costumePieceFallback');
                     const fileUrl = docItem.fileUrl || docItem.patronUrl || docItem.pdfUrl || null;
                     const hasPdf = Boolean(fileUrl && (fileUrl.toLowerCase().includes('.pdf') || docItem.typeDoc === 'pdf'));
 
@@ -157,7 +157,7 @@ export default function CostumerieDocumentsTable({
                           {fileUrl ? (
                             <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-300 text-[8.5px] font-bold uppercase flex items-center gap-1 w-fit">
                               <span>📎</span>
-                              <span>{hasPdf ? 'Patron PDF' : 'Fichier joint'}</span>
+                              <span>{hasPdf ? t('wardrobeUi.pdfPatternBadge') : t('wardrobeUi.attachedFileBadge')}</span>
                             </span>
                           ) : (
                             <span className="text-[10px] text-stone-400 italic">{t('costumerie.aucunFichier')}</span>

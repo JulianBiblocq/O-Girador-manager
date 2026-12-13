@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from '../LanguageContext';
+import { translateHistoryAction } from './lutherieDisplayUtils';
 
 /**
  * Sous-composant : PartHistoryLogs
@@ -11,8 +12,9 @@ import { useTranslation } from '../LanguageContext';
  * @param {Array} props.historique Liste des événements de contrôle [{ date, action, etape, validateur, note }]
  */
 export default function PartHistoryLogs({ historique = [] }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [isExpanded, setIsExpanded] = useState(false);
+  const dateLocale = String(locale || '').startsWith('pt') ? 'pt-BR' : 'fr-FR';
 
   if (!historique || historique.length === 0) return null;
 
@@ -30,7 +32,7 @@ export default function PartHistoryLogs({ historique = [] }) {
           </span>
         </div>
         <span className="text-xs text-cordel-wood font-bold">
-          {isExpanded ? '▲ Réduire' : '▼ Voir l\'historique'}
+          {isExpanded ? `▲ ${t('lutherieUi.btnCollapseHistory')}` : `▼ ${t('lutherieUi.btnViewHistory')}`}
         </span>
       </button>
 
@@ -39,13 +41,13 @@ export default function PartHistoryLogs({ historique = [] }) {
           {historique.slice().reverse().map((log, idx) => {
             const isValidation = (log.action || '').toLowerCase().includes('validation');
             const isRetouche = (log.action || '').toLowerCase().includes('retouche');
-            const formattedDate = log.date ? new Date(log.date).toLocaleString('fr-FR', {
+            const formattedDate = log.date ? new Date(log.date).toLocaleString(dateLocale, {
               day: '2-digit',
               month: '2-digit',
               year: 'numeric',
               hour: '2-digit',
               minute: '2-digit'
-            }) : 'Date inconnue';
+            }) : t('lutherieUi.unknownDate');
 
             return (
               <div
@@ -61,7 +63,7 @@ export default function PartHistoryLogs({ historique = [] }) {
                         ? 'bg-[var(--color-cordel-rouge)] text-white'
                         : 'bg-stone-200 text-stone-800'
                     }`}>
-                      {log.action || 'Contrôle'}
+                      {translateHistoryAction(log.action, t)}
                     </span>
                     {log.etape !== undefined && (
                       <span className="text-[9px] font-bold text-stone-600">

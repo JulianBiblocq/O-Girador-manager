@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import LayoutShell from './LayoutShell';
 import CordelCard from './CordelCard';
@@ -13,26 +13,12 @@ import OnboardingExistingMemberRescueBanner from './onboarding/OnboardingExistin
 import GroupSelectorStep from './auth/GroupSelectorStep';
 import WelcomeTourModal from './guided-tour/WelcomeTourModal';
 import { notifyMembersByTag } from '../utils/inAppNotificationService';
-import { sanitizeUserDocPayload } from '../utils/firestoreUtils';
 import { reconcilePreExistingMember } from '../services/memberService';
 import { useOnboardingGroupGuard } from '../hooks/useOnboardingGroupGuard';
-import { fetchScopedPendingPayment } from '../utils/helloAssoUtils';
-
-// Configuration par défaut des champs du formulaire d'inscription.
-// Les champs non essentiels sont isRequired: false pour éviter qu'un champ masqué
-// ne bloque silencieusement la soumission. L'association peut surcharger via Firestore.
-const DEFAULT_FIELDS_CONFIG = {
-  telephone: { key: "telephone", label: "Téléphone", enabled: true, filledBy: "member", isRequired: false },
-  adresse: { key: "adresse", label: "Adresse physique", enabled: true, filledBy: "member", isRequired: false },
-  surnom: { key: "surnom", label: "Surnom", enabled: true, filledBy: "member", isRequired: false },
-  tailleTshirt: { key: "tailleTshirt", label: "Taille T-shirt", enabled: true, filledBy: "member", isRequired: false },
-  taillePantalon: { key: "taillePantalon", label: "Taille Pantalon/Bas", enabled: true, filledBy: "member", isRequired: false },
-  droitImage: { key: "droitImage", label: "Droit à l'image", enabled: true, filledBy: "member", isRequired: false },
-  aptitudeMedicale: { key: "aptitudeMedicale", label: "Aptitude médicale", enabled: true, filledBy: "member", isRequired: false },
-  lateralite: { key: "lateralite", label: "Latéralité (Gaucher/Droitier)", enabled: true, filledBy: "member", isRequired: false },
-  dateNaissance: { key: "dateNaissance", label: "Date de naissance", enabled: true, filledBy: "member", isRequired: false },
-  niveaux: { key: "niveaux", label: "Affichage des niveaux dans le trombinoscope", enabled: true, filledBy: "admin", isRequired: false }
-};
+import { fetchScopedPendingPayment, hasVerifiedDirectEmailPendingPayment } from '../utils/helloAssoUtils';
+import { buildOnboardingUserPayload } from '../utils/onboardingPayloadUtils';
+import { DEFAULT_ONBOARDING_FIELDS_CONFIG, collectOnboardingMissingFields } from '../utils/onboardingValidationUtils';
+import { clearKnownCompletedProfile } from './auth/ProfileNetworkRetryScreen';
 
 export default function Onboarding({ user, branding, onComplete, profileData, onProfileRecovered, onSignOut }) {
   const { t } = useTranslation();
@@ -77,9 +63,37 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
   const [submitting, setSubmitting] = useState(false);
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
   const [pendingPaymentInfo, setPendingPaymentInfo] = useState(null);
+  const [hasVerifiedPendingPayment, setHasVerifiedPendingPayment] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const errorTimerRef = useRef(null);
+
+  const tr = (key, fallback) => {
+    const val = t(key);
+    return val && val !== key ? val : fallback;
+  };
+
+  useEffect(() => {
+    return () => {
+      if (errorTimerRef.current) {
+        clearTimeout(errorTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showSubmitError = (msg) => {
+    setSubmitError(msg);
+    if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
+    errorTimerRef.current = setTimeout(() => setSubmitError(''), 12000);
+    setTimeout(() => {
+      const el = document.getElementById('onboarding-submit-error');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 50);
+  };
 
   const {
     verifiedGroupId,
+    assocExists,
+    assocOwnerUid,
     isResolvingGroup,
     groupError,
     selectManualGroup,
@@ -91,7 +105,7 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
     aptitudeMedicaleDocUrl,
     demanderDroitImage,
     demanderAttestationSante
-  } = useOnboardingGroupGuard({ profileData, branding, defaultFieldsConfig: DEFAULT_FIELDS_CONFIG });
+  } = useOnboardingGroupGuard({ profileData, branding, defaultFieldsConfig: DEFAULT_ONBOARDING_FIELDS_CONFIG });
   const targetGroupId = verifiedGroupId;
 
   // Détection visuelle préalable du statut de paiement dans le sas HelloAsso (pending_payments).
@@ -105,8 +119,13 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
       if (!cleanEmail) return;
 
       try {
-        const data = await fetchScopedPendingPayment(db, { groupId: targetGroupId, email: cleanEmail });
-        if (data && !data.reconciled && isMounted) {
+        const [data, directRuleMatch] = await Promise.all([
+          fetchScopedPendingPayment(db, { groupId: targetGroupId, email: cleanEmail }),
+          hasVerifiedDirectEmailPendingPayment(db, { groupId: targetGroupId, email: cleanEmail })
+        ]);
+        if (!isMounted) return;
+        setHasVerifiedPendingPayment(Boolean(directRuleMatch));
+        if (data && !data.reconciled) {
           setPendingPaymentInfo({
             detected: true,
             amountEuros: data.amountEuros || 0,
@@ -122,6 +141,7 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
           }));
         }
       } catch (err) {
+        if (isMounted) setHasVerifiedPendingPayment(false);
         console.info("Onboarding - Information sas pending_payments non accessible ou absente :", err?.message);
       }
     };
@@ -151,7 +171,6 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
     }
   }, [user?.email, verifiedGroupId, onComplete]);
 
-  const [_validationError, setValidationError] = useState('');
   const [missingFieldsList, setMissingFieldsList] = useState([]);
 
   // Ensemble des clés manquantes pour un affichage réactif dans les sous-blocs
@@ -187,79 +206,23 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setValidationError('');
+    setSubmitError('');
 
-    const isDanse = Boolean(formData.pratiqueDanse);
     const isPercussion = Boolean(formData.pratiquePercussion);
     const isAncien = Boolean(formData.estAncienMembre);
     const cleanVoeux = isPercussion ? (Array.isArray(formData.voeuxInstruments) ? formData.voeuxInstruments.filter(Boolean) : []) : [];
 
-    const champsManquants = [];
-
-    // 1. Validation identité de base
-    if (!formData.firstName || !formData.firstName.trim()) {
-      champsManquants.push({ key: 'firstName', label: t('onboarding.firstName') || 'Prénom', anchorId: 'field-firstName' });
-    }
-    if (!formData.lastName || !formData.lastName.trim()) {
-      champsManquants.push({ key: 'lastName', label: t('onboarding.lastName') || 'Nom de famille', anchorId: 'field-lastName' });
-    }
-
-    // 2. Validation discipline obligatoire (Percussion et/ou Danse)
-    if (!isPercussion && !isDanse) {
-      champsManquants.push({ 
-        key: 'discipline', 
-        label: t('onboarding.discipline') || 'Discipline (Percussion ou Danse)', 
-        anchorId: 'field-discipline' 
-      });
-    }
-
-    // 3. Validation pour les Anciens membres si percussion
-    if (isAncien && isPercussion) {
-      if (!formData.instrumentPrincipal || !formData.instrumentPrincipal.trim()) {
-        champsManquants.push({ 
-          key: 'instrumentPrincipal', 
-          label: t('onboarding.currentInstrument') || 'Instrument actuel', 
-          anchorId: 'field-instrumentPrincipal' 
-        });
-      }
-      if (formData.souhaiteChangerInstrument && cleanVoeux.length === 0) {
-        champsManquants.push({ 
-          key: 'voeuxInstruments', 
-          label: t('onboarding.newInstrumentWish') || "Au moins 1 nouveau vœu d'instrument", 
-          anchorId: 'field-instrumentPrincipal' 
-        });
-      }
-    }
-
-    // 4. Collecte explicite des champs configurables obligatoires de l'association
-    Object.keys(fieldsConfig || {}).forEach(key => {
-      if (!isFieldRequired(key)) return;
-      const label = fieldsConfig[key]?.label || key;
-      if (key === 'telephone' && (!formData.phone || !formData.phone.trim())) {
-        champsManquants.push({ key: 'telephone', label, anchorId: 'field-telephone' });
-      } else if (key === 'surnom' && (!formData.surnom || !formData.surnom.trim())) {
-        champsManquants.push({ key: 'surnom', label, anchorId: 'field-surnom' });
-      } else if (key === 'adresse' && (!formData.adresseRue || !formData.adresseRue.trim())) {
-        champsManquants.push({ key: 'adresse', label, anchorId: 'field-adresse' });
-      } else if (key === 'tailleTshirt' && (!formData.tailleTshirt || !formData.tailleTshirt.trim())) {
-        champsManquants.push({ key: 'tailleTshirt', label, anchorId: 'field-tailleTshirt' });
-      } else if (key === 'taillePantalon' && (!formData.taillePantalon || !formData.taillePantalon.trim())) {
-        champsManquants.push({ key: 'taillePantalon', label, anchorId: 'field-taillePantalon' });
-      } else if (key === 'lateralite' && (!formData.lateralite || !formData.lateralite.trim())) {
-        champsManquants.push({ key: 'lateralite', label, anchorId: 'field-lateralite' });
-      } else if (key === 'dateNaissance' && (!formData.dateNaissance || !formData.dateNaissance.trim())) {
-        champsManquants.push({ key: 'dateNaissance', label, anchorId: 'field-dateNaissance' });
-      } else if (key === 'droitImage' && demanderDroitImage && !formData.droitImage) {
-        champsManquants.push({ key: 'droitImage', label, anchorId: 'field-droitImage' });
-      } else if (key === 'aptitudeMedicale' && demanderAttestationSante && !formData.aptitudeMedicale) {
-        champsManquants.push({ key: 'aptitudeMedicale', label, anchorId: 'field-aptitudeMedicale' });
-      }
+    const champsManquants = collectOnboardingMissingFields({
+      formData,
+      fieldsConfig,
+      isFieldRequired,
+      demanderDroitImage,
+      demanderAttestationSante,
+      t
     });
 
     if (champsManquants.length > 0) {
       setMissingFieldsList(champsManquants);
-      const errMsg = `Veuillez renseigner les champs requis pour finaliser votre inscription.`;
-      setValidationError(errMsg);
 
       // Auto-focus et défilement fluide vers le premier champ manquant
       const firstTargetId = champsManquants[0]?.anchorId;
@@ -277,7 +240,12 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
     }
 
     if (!verifiedGroupId) {
-      alert("Veuillez d'abord renseigner le code de votre association avant de finaliser votre inscription.");
+      showSubmitError(
+        tr(
+          'onboarding.groupRequiredError',
+          "Veuillez d'abord renseigner le code de votre association avant de finaliser votre inscription."
+        )
+      );
       return;
     }
 
@@ -289,103 +257,56 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
       }
 
       const userRef = doc(db, 'users', user.uid);
-      const cleanEmail = (user.email || '').trim().toLowerCase();
-      const currentInstVal = isAncien ? (formData.instrumentPrincipal || "") : (isPercussion ? "En attente" : "");
-      const effectivePercussion = isPercussion || Boolean(pendingPaymentInfo?.pratiquePercussion);
-      const effectiveDanse = isDanse || Boolean(pendingPaymentInfo?.pratiqueDanse);
+      const isAssociationOwner = Boolean(assocOwnerUid && user.uid === assocOwnerUid);
+      const isNewAssociation = !assocExists;
 
-      const userDoc = {
-        nom: formData.lastName,
-        prenom: formData.firstName,
-        email: cleanEmail || user?.email || "",
-        telephone: isFieldVisible('telephone') ? formData.phone : "",
-        adresseRue: isFieldVisible('adresse') ? formData.adresseRue : "",
-        adresseCP: isFieldVisible('adresse') ? formData.adresseCP : "",
-        adresseVille: isFieldVisible('adresse') ? formData.adresseVille : "",
-        surnom: isFieldVisible('surnom') ? formData.surnom : "",
-        tailleTshirt: isFieldVisible('tailleTshirt') ? formData.tailleTshirt : "M",
-        taillePantalon: isFieldVisible('taillePantalon') ? formData.taillePantalon : "M",
-        droitImage: demanderDroitImage ? formData.droitImage : false,
-        lateralite: isFieldVisible('lateralite') ? formData.lateralite : "droitier",
-        dateNaissance: isFieldVisible('dateNaissance') ? formData.dateNaissance : "",
-        pratiquePercussion: effectivePercussion,
-        pratiqueDanse: effectiveDanse,
-        adhesionBase: true,
-        selectedOptions: [],
-        estAncienMembre: isAncien,
-        souhaiteChangerInstrument: Boolean(formData.souhaiteChangerInstrument),
-        volontaireAncienInstrument: Boolean(formData.volontaireAncienInstrument),
-        accordRenfortAncienInstrument: Boolean(formData.volontaireAncienInstrument),
-        voeuxInstruments: cleanVoeux,
-        voeuPrincipal: cleanVoeux[0] || "",
-        voeuSecondaire: cleanVoeux[1] || "",
-        voeuTertiaire: cleanVoeux[2] || "",
-        instrument: currentInstVal,
-        instrumentPrincipal: currentInstVal,
-        instrumentSecondaire: "",
-        instrumentsJoues: cleanVoeux,
-        genre: formData.genre,
-        isNew: isAncien ? false : true,
-        status: isAncien ? (profileData?.status || "active") : "pending",
-        statutActuel: isAncien ? (profileData?.statutActuel || "active") : "pending",
-        groupId: verifiedGroupId,
-        role: profileData?.role || 'membre',
-        tags: Array.isArray(profileData?.tags) ? profileData.tags : [],
-        afficherTelephone: Boolean(formData.afficherTelephone),
-        afficherDateNaissance: Boolean(formData.afficherDateNaissance),
-        visibiliteAdresse: formData.visibiliteAdresse || 'ville',
-        publierTelephone: Boolean(formData.afficherTelephone),
-        publierDateNaissance: Boolean(formData.afficherDateNaissance),
-        onboardingCompleted: true
-      };
+      const sanitizedUserDoc = buildOnboardingUserPayload({
+        formData,
+        user,
+        verifiedGroupId,
+        profileData,
+        pendingPaymentInfo,
+        hasVerifiedPendingPayment,
+        isAssociationOwner,
+        isNewAssociation,
+        isFieldVisible,
+        demanderDroitImage,
+        demanderAttestationSante
+      });
 
-      // Injection conditionnelle des dates de signature (uniquement si la fonctionnalité est activée)
-      if (demanderDroitImage && formData.droitImage) {
-        userDoc.dateSignatureDroitImage = new Date();
-      }
-      if (demanderAttestationSante && formData.aptitudeMedicale) {
-        userDoc.dateSignatureAttestationSante = new Date();
-      }
-
-      // Assainissement strict du payload : élimination récursive anti-undefined et anti-null
-      // pour éradiquer tout rejet par les règles Firestore ou affectedKeys()
-      const sanitizedUserDoc = sanitizeUserDocPayload(userDoc);
-
-      // Conformité stricte avec les règles Firestore :
-      // - Règle absolue de sécurité : Ne JAMAIS inclure paymentStatus ni isSystemAdmin
-      //   dans les écritures clientes. Le rattachement du paiement HelloAsso est délégué
-      //   exclusivement au trigger Cloud Function onUserCreate (Cloud Function administrative).
-      sanitizedUserDoc.role = profileData?.role || "membre";
-      if (!Array.isArray(sanitizedUserDoc.tags)) sanitizedUserDoc.tags = [];
-      if (!Array.isArray(sanitizedUserDoc.selectedOptions)) sanitizedUserDoc.selectedOptions = [];
-
+      // Verrou défensif explicite côté client avant setDoc (audit sécurité HelloAsso)
       delete sanitizedUserDoc.paymentStatus;
       delete sanitizedUserDoc.isSystemAdmin;
-      delete sanitizedUserDoc.hasAccessLogistique;
-      delete sanitizedUserDoc.canWriteSequenciador;
-      delete sanitizedUserDoc.canWriteDansador;
-      delete sanitizedUserDoc.canWriteOrchestrador;
-      delete sanitizedUserDoc.cotisationAjour;
-      delete sanitizedUserDoc.cotisation;
-      delete sanitizedUserDoc.helloAssoLastPayment;
 
       // Écriture unifiée et résiliente en un seul appel setDoc avec merge
       // Couvre à 100% tant la création de compte que la mise à jour d'un document partiel préexistant
       await setDoc(userRef, sanitizedUserDoc, { merge: true });
 
-      // Notification interne pour la direction artistique / mestre si des vœux sont formulés
-      // Entièrement encapsulée dans son propre sous-bloc try/catch non bloquant
-      if (cleanVoeux.length > 0) {
+      // Notification non bloquante aux responsables/Mestres (vœux d'instruments et/ou réinscription ancien membre)
+      if (isAncien || cleanVoeux.length > 0) {
         try {
           const userName = `${formData.firstName || ''} ${formData.lastName || ''}`.trim() || user?.displayName || 'Un membre';
+          const instLabel = sanitizedUserDoc.instrumentPrincipal || 'membre';
+          const notifTitle = isAncien
+            ? (cleanVoeux.length > 0
+              ? tr('onboarding.notifReturningWishesTitle', '🔄 Réinscription ancien membre & vœux')
+              : tr('onboarding.notifReturningTitle', "🔄 Réinscription d'un ancien membre"))
+            : "🥁 Vœux d'instruments mis à jour";
+          const notifMessage = isAncien
+            ? `${userName} (${instLabel}) demande sa réinscription et attend la validation de son accès.`
+            : `${userName} a formulé ses souhaits de pupitre`;
+          const notifTags = isAncien
+            ? ['Mestre', 'mestre', 'Direction', 'admin', 'Admin', 'Bureau', 'Secrétariat']
+            : ['Mestre', 'mestre', 'Direction'];
+
           notifyMembersByTag({
-            groupId: sanitizedUserDoc.groupId,
-            tags: ['Mestre', 'mestre', 'Direction'],
-            title: "🥁 Vœux d'instruments mis à jour",
-            message: `${userName} a formulé ses souhaits de pupitre`,
-            targetUrl: "/app/mestre?tab=casting",
-            icon: "🥁"
-          }).catch((err) => console.warn("Onboarding - Notification vœux mestre ignorée (non-bloquante) :", err?.message));
+            groupId: verifiedGroupId,
+            tags: notifTags,
+            title: notifTitle,
+            message: notifMessage,
+            targetUrl: '/app/mestre?tab=casting',
+            icon: isAncien ? '🔄' : '🥁'
+          }).catch((err) => console.warn("Onboarding - Notification mestre ignorée (non-bloquante) :", err?.message));
         } catch (notifErr) {
           console.warn("Onboarding - Erreur notification mestre (non-bloquante) :", notifErr?.message);
         }
@@ -395,7 +316,14 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
       setShowWelcomeModal(true);
     } catch (error) {
       console.error("Onboarding - Erreur d'écriture dans Firestore :", error);
-      alert((t('onboarding.errorSave') || "Erreur de sauvegarde") + " (" + error.message + ")");
+      clearKnownCompletedProfile(user?.uid);
+      const baseErrorMsg = error?.code === 'permission-denied'
+        ? tr(
+          'onboarding.errorSavePermission',
+          "L'enregistrement a été refusé par les règles de sécurité. Vérifiez votre code d'association ou contactez l'équipe."
+        )
+        : tr('onboarding.errorSave', "Erreur lors de l'enregistrement de votre profil. Veuillez réessayer.");
+      showSubmitError(error?.message ? `${baseErrorMsg} (${error.message})` : baseErrorMsg);
     } finally {
       setSubmitting(false);
     }
@@ -469,6 +397,29 @@ export default function Onboarding({ user, branding, onComplete, profileData, on
                       {" "}{t('onboarding.paymentDetectedReconciliation') || "Votre profil sera automatiquement synchronisé avec votre statut de cotisation dès la finalisation."}
                     </p>
                   </div>
+                </div>
+              )}
+
+              {/* Bannière d'erreur Cordel non bloquante (remplace les dialogues natifs) */}
+              {submitError && (
+                <div
+                  id="onboarding-submit-error"
+                  role="alert"
+                  aria-live="assertive"
+                  className="p-3.5 rounded-[var(--theme-border-radius,6px)] border-2 border-dashed border-[#8b2a1a] bg-[#fff5f3] text-[#8b2a1a] shadow-xs flex items-start justify-between gap-3 text-xs font-bold"
+                >
+                  <div className="flex items-start gap-2">
+                    <span className="text-base shrink-0" aria-hidden="true">⚠️</span>
+                    <span className="leading-snug">{submitError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSubmitError('')}
+                    aria-label={tr('onboarding.dismissError', "Fermer le message d'erreur")}
+                    className="shrink-0 px-1.5 py-0.5 rounded bg-white/80 hover:bg-red-100 border border-[#8b2a1a]/30 text-[11px] font-black cursor-pointer"
+                  >
+                    ✕
+                  </button>
                 </div>
               )}
 

@@ -1,18 +1,22 @@
 import React, { useState } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
 import { useTranslation } from '../LanguageContext';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { XiloClose } from '../XiloIcons';
+import { repairReplaceInstrumentPart } from '../../services/logisticsLutherieService';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
+import { translateLutherieStatus } from './lutherieDisplayUtils';
 
 export default function RepairDiagnosticModal({
   instrument,
   inventoryParts,
   instrumentModels = [],
-  onClose
+  onClose,
+  onToast
 }) {
   const { t } = useTranslation();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [replacingPartId, setReplacingPartId] = useState(null);
   const [selectedReplacementId, setSelectedReplacementId] = useState('');
   const [saving, setSaving] = useState(false);
@@ -37,32 +41,28 @@ export default function RepairDiagnosticModal({
     if (!selectedReplacementId) return;
     setSaving(true);
     try {
-      // 1. Mettre à jour l'ancienne pièce (Défectueuse / Au rebut)
-      await updateDoc(doc(db, 'inventory_parts', oldPart.id), {
-        status: 'Au rebut',
-        etat: 'À réparer',
-        instrumentAssocie_id: null
-      });
-
-      // 2. Mettre à jour la nouvelle pièce (Assemblé)
-      await updateDoc(doc(db, 'inventory_parts', selectedReplacementId), {
-        status: 'Assemblé',
-        instrumentAssocie_id: instrument.id
-      });
-
-      // 3. Mettre à jour l'instrument (Nomenclature)
-      const newNomenclature = (instrument.nomenclature || [])
-        .filter(id => id !== oldPart.id)
-        .concat(selectedReplacementId);
-
-      await updateDoc(doc(db, 'inventory', instrument.id), {
-        nomenclature: newNomenclature
+      await repairReplaceInstrumentPart({
+        groupId: instrument.groupId,
+        instrumentId: instrument.id,
+        oldPartId: oldPart.id,
+        replacementPartId: selectedReplacementId
       });
 
       handleCancelReplace();
+      const okMsg = t('lutherieUi.toastExchangePartsSuccess');
+      if (typeof onToast === 'function') {
+        onToast(okMsg, 'success');
+      } else {
+        showToast(okMsg, 'success');
+      }
     } catch (err) {
       console.error("Erreur lors du remplacement :", err);
-      alert(t('logistics.errorExchangeParts'));
+      const errMsg = t('logistics.errorExchangeParts');
+      if (typeof onToast === 'function') {
+        onToast(errMsg, 'error');
+      } else {
+        showToast(errMsg, 'error');
+      }
     } finally {
       setSaving(false);
     }
@@ -75,8 +75,8 @@ export default function RepairDiagnosticModal({
           type="button"
           onClick={onClose}
           className="absolute top-2 right-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-cordel-wood hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer select-none touch-manipulation"
-          title={t('common.close', 'Fermer')}
-          aria-label={t('common.close', 'Fermer')}
+          title={t('common.close')}
+          aria-label={t('common.close')}
         >
           <XiloClose size={18} />
         </button>
@@ -88,6 +88,8 @@ export default function RepairDiagnosticModal({
         <p className="text-xs opacity-80 mb-4 mt-2">
           {t('logistics.diagnosticRepairDesc')}
         </p>
+
+        <AgendaToastBanner toast={toast} onClose={clearToast} />
 
         <div className="flex flex-col gap-3 max-h-[60vh] overflow-y-auto pr-2">
           {currentParts.length === 0 ? (
@@ -112,7 +114,7 @@ export default function RepairDiagnosticModal({
                       </span>
                       {part.modelId && (
                         <span className="px-1.5 py-0.5 bg-blue-100 border border-blue-300 rounded text-[9px] font-black uppercase text-blue-700">
-                          {instrumentModels.find(m => m.id === part.modelId)?.nom || 'Modèle inconnu'}
+                          {instrumentModels.find(m => m.id === part.modelId)?.nom || t('lutherieUi.unknownModel')}
                         </span>
                       )}
                     </div>
@@ -143,10 +145,10 @@ export default function RepairDiagnosticModal({
                         >
                           <option value="">{t('logistics.selectPartInStockPrompt')}</option>
                           {compatibleStock.map(sp => {
-                            const modelName = sp.modelId ? (instrumentModels.find(m => m.id === sp.modelId)?.nom || 'Inconnu') : '';
+                            const modelName = sp.modelId ? (instrumentModels.find(m => m.id === sp.modelId)?.nom || t('lutherieUi.unknownLabel')) : '';
                             return (
                               <option key={sp.id} value={sp.id}>
-                                {sp.nom} ({t('logistics.statePrefix')} {sp.etat}) {modelName ? ` - [${modelName}]` : ''}
+                                {sp.nom} ({t('logistics.statePrefix')} {translateLutherieStatus(sp.etat, t)}) {modelName ? ` - [${modelName}]` : ''}
                               </option>
                             );
                           })}
@@ -164,7 +166,7 @@ export default function RepairDiagnosticModal({
                             disabled={saving || !selectedReplacementId} 
                             className="px-3 py-1 text-[10px] font-bold"
                           >
-                            {saving ? "..." : "Confirmer l'échange"}
+                            {saving ? '...' : t('lutherieUi.btnConfirmExchange')}
                           </CordelButton>
                         )}
                       </div>

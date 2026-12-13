@@ -1,33 +1,38 @@
 import React, { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, addDoc, updateDoc, doc, deleteDoc, getDocs } from 'firebase/firestore';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '../firebase';
+import { db, storage, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import EmptyState from './EmptyState';
 import { XiloClose, XiloBox } from './XiloIcons';
 import { useTranslation } from './LanguageContext';
-import { fr } from '../locales/fr';
 import useConfirm from '../hooks/useConfirm';
+import { useAgendaToast } from '../hooks/useAgendaToast';
+import { useAssociationCurrency } from '../hooks/useAssociationCurrency';
 import { useSuppliesData } from '../hooks/useSuppliesData';
+import { useAssociationSettings } from '../hooks/useAssociationSettings';
+import AgendaToastBanner from './agenda/AgendaToastBanner';
 import OrderPaymentControls from './orders/OrderPaymentControls';
+import CampaignArticlesBuilder from './orders/CampaignArticlesBuilder';
+import { canAccessLot6Logistics } from '../utils/lot6PoleAccessUtils';
+import * as logisticsApi from '../services/logisticsLutherieService';
 
-export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, hasAccessLogistique }) {
-  const { t } = useTranslation();
+export default function OrdersManager({ user = null, groupId, onBack, role, isSystemAdmin, hasAccessLogistique, profileData, permissionsMatrice, tagsDisponibles, breakGlassActive = false }) {
+  const { t, locale } = useTranslation();
+  const dateLocale = locale === 'pt' ? 'pt-BR' : 'fr-FR';
   const { confirm } = useConfirm();
+  const { toast, showToast, clearToast } = useAgendaToast();
+  const { currency, symbol: currencySymbol, formatAmount } = useAssociationCurrency(groupId);
 
   const getArticleLabel = (articleKey) => {
-    const trans = t(`widgetCommandes.articles.${articleKey}`);
-    if (trans && trans !== `widgetCommandes.articles.${articleKey}`) {
-      return trans;
+    if (!articleKey) return '';
+    const dict = t('widgetCommandes.articles');
+    if (dict && typeof dict === 'object' && typeof dict[articleKey] === 'string') {
+      return dict[articleKey];
     }
-    // Try to find by matching value in french dict
-    const frArticles = fr.widgetCommandes?.articles || {};
-    const matchingKey = Object.keys(frArticles).find(k => frArticles[k] === articleKey);
-    if (matchingKey) {
-      return t(`widgetCommandes.articles.${matchingKey}`);
-    }
-    return articleKey; // fallback
+    return articleKey;
   };
   const [campaigns, setCampaigns] = useState([]);
   const [selectedCampaign, setSelectedCampaign] = useState(null);
@@ -41,8 +46,9 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
   const [newCampaignTitle, setNewCampaignTitle] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 
-  // Hook pour les fournitures
-  const { supplies = [], adjustSupplyStock } = useSuppliesData(groupId, 'lutherie');
+  // Hook pour les fournitures et la matrice de permissions association
+  const { supplies = [] } = useSuppliesData(groupId, 'lutherie');
+  const { formData: assocSettings = {} } = useAssociationSettings(groupId, Boolean(groupId && !permissionsMatrice), onBack, t);
 
   const [editingArticleId, setEditingArticleId] = useState(null);
   const [articleName, setArticleName] = useState('');
@@ -61,10 +67,10 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
       const snapshot = await uploadBytes(fileRef, file);
       const downloadURL = await getDownloadURL(snapshot.ref);
       setArticleImageUrl(downloadURL);
-      alert(t('logistics.articleImageUploadedSuccess'));
+      showToast(t('logistics.articleImageUploadedSuccess'), 'success');
     } catch (error) {
-      console.error("OrdersManager - Erreur upload image article :", error);
-      alert(t('logistics.articleImageUploadError'));
+      console.error('OrdersManager - Erreur upload image article :', error);
+      showToast(t('logistics.articleImageUploadError'), 'error');
     } finally {
       setUploadingArticleImage(false);
     }
@@ -73,12 +79,11 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
   const handleSaveArticles = async (updatedArticles) => {
     setSaving(true);
     try {
-      const campaignRef = doc(db, 'campaigns', selectedCampaign.id);
-      await updateDoc(campaignRef, { articles: updatedArticles });
-      setSelectedCampaign(prev => ({ ...prev, articles: updatedArticles }));
+      await logisticsApi.updateOrderCampaign({ groupId, campaignId: selectedCampaign.id, updates: { articles: updatedArticles } });
+      setSelectedCampaign((prev) => ({ ...prev, articles: updatedArticles }));
     } catch (err) {
-      console.error("OrdersManager - Erreur maj articles :", err);
-      alert(t('logistics.errorSaveArticles'));
+      console.error('OrdersManager - Erreur maj articles :', err);
+      showToast(t('logistics.errorSaveArticles'), 'error');
     } finally {
       setSaving(false);
     }
@@ -105,11 +110,11 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
 
   const handleDeleteArticle = async (artId) => {
     const confirmDel = await confirm({
-      title: "Supprimer l'article",
-      message: "Voulez-vous vraiment supprimer cet article de la campagne ?",
-      confirmText: "Oui, supprimer",
-      cancelText: "Annuler",
-      variant: "danger"
+      title: t('ordersUi.deleteArticleTitle'),
+      message: t('ordersUi.deleteArticleMessage'),
+      confirmText: t('common.yesDelete'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
     });
     if (!confirmDel) return;
     const currentArticles = selectedCampaign.articles || [];
@@ -153,14 +158,24 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
     setArticleImageUrl('');
   };
 
-  const isAdmin = role === 'mestre' || role === 'super-admin' || isSystemAdmin === true || hasAccessLogistique === true;
+  const isAdmin = canAccessLot6Logistics({
+    profileData: profileData || { role, isSystemAdmin, groupId, hasAccessLogistique },
+    permissionsMatrice: permissionsMatrice || assocSettings?.permissionsMatrice || null,
+    tagsDisponibles: tagsDisponibles || assocSettings?.tagsDisponibles || [],
+    breakGlassActive,
+    targetGroupId: groupId,
+    tabId: 'orders',
+    hasAccessLogistique
+  });
+
+  const canListen = Boolean(user?.uid || profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
 
   // Real-time synchronization of campaigns
   useEffect(() => {
-    if (!groupId) {
+    if (!groupId || !canListen) {
       setCampaigns([]);
       setLoading(false);
-      return;
+      return undefined;
     }
 
     setLoading(true);
@@ -168,14 +183,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
     const q = query(campaignsRef, where('groupId', '==', groupId));
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const fetched = [];
-      querySnapshot.forEach((doc) => {
-        fetched.push({
-          id: doc.id,
-          ...doc.data()
-        });
-      });
-      // Trier by dateCreation desc
+      const fetched = querySnapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
       fetched.sort((a, b) => new Date(b.dateCreation) - new Date(a.dateCreation));
       setCampaigns(fetched);
       setLoading(false);
@@ -185,13 +193,13 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
     });
 
     return () => unsubscribe();
-  }, [groupId]);
+  }, [groupId, canListen]);
 
   // Synchroniser requests when a campaign is selected (filtrage strict groupId + campaignId)
   useEffect(() => {
-    if (!selectedCampaign || !groupId) {
+    if (!selectedCampaign || !groupId || !canListen) {
       setRequests([]);
-      return;
+      return undefined;
     }
 
     setLoadingReq(true);
@@ -199,14 +207,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
     const q = query(requestsRef, where('groupId', '==', groupId), where('campaignId', '==', selectedCampaign.id));
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const fetched = [];
-      querySnapshot.forEach((doc) => {
-        fetched.push({
-          id: doc.id,
-          ...doc.data()
-        });
-      });
-      setRequests(fetched);
+      setRequests(querySnapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
       setLoadingReq(false);
     }, (error) => {
       console.error("OrdersManager - Erreur onSnapshot requests :", error);
@@ -214,7 +215,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
     });
 
     return () => unsubscribe();
-  }, [selectedCampaign, groupId]);
+  }, [selectedCampaign, groupId, canListen]);
 
   const handleCreateCampaign = async (e) => {
     e.preventDefault();
@@ -230,12 +231,12 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
         dateCreation: new Date().toISOString()
       };
 
-      await addDoc(collection(db, 'campaigns'), payload);
+      await logisticsApi.createOrderCampaign({ groupId, campaignData: payload });
       setNewCampaignTitle('');
       setIsCreating(false);
     } catch (err) {
-      console.error("OrdersManager - Erreur creation campagne :", err);
-      alert(t('common.saveError'));
+      console.error('OrdersManager - Erreur creation campagne :', err);
+      showToast(t('common.saveError'), 'error');
     } finally {
       setSaving(false);
     }
@@ -243,25 +244,23 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
 
   const handleCloseCampaign = async (campaignId) => {
     const confirmClose = await confirm({
-      title: "Clôturer la campagne",
-      message: t('ordersManager.confirmClose') || "Voulez-vous vraiment clôturer cette campagne de commandes ?",
-      confirmText: "Oui, clôturer",
-      cancelText: "Annuler",
-      variant: "warning"
+      title: t('ordersUi.closeCampaignTitle'),
+      message: t('ordersManager.confirmClose'),
+      confirmText: t('ordersUi.closeCampaignConfirmBtn'),
+      cancelText: t('common.cancel'),
+      variant: 'warning'
     });
     if (!confirmClose) return;
 
     setSaving(true);
     try {
-      const campaignRef = doc(db, 'campaigns', campaignId);
-      await updateDoc(campaignRef, { status: 'closed' });
-      // Mettre à jour selected campaign reference if open
+      await logisticsApi.closeOrderCampaign({ groupId, campaignId });
       if (selectedCampaign && selectedCampaign.id === campaignId) {
-        setSelectedCampaign(prev => ({ ...prev, status: 'closed' }));
+        setSelectedCampaign((prev) => ({ ...prev, status: 'closed' }));
       }
     } catch (err) {
-      console.error("OrdersManager - Erreur de clôture :", err);
-      alert(t('common.saveError'));
+      console.error('OrdersManager - Erreur de clôture :', err);
+      showToast(t('common.saveError'), 'error');
     } finally {
       setSaving(false);
     }
@@ -270,11 +269,10 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
   const handleValidateRequest = async (requestId, newStatus) => {
     setSaving(true);
     try {
-      const requestRef = doc(db, 'campaignRequests', requestId);
-      await updateDoc(requestRef, { status: newStatus });
+      await logisticsApi.updateOrderRequest({ groupId, requestId, updates: { status: newStatus } });
     } catch (err) {
-      console.error("OrdersManager - Erreur de validation de demande :", err);
-      alert(t('common.saveError') || "Erreur lors de l'enregistrement.");
+      console.error('OrdersManager - Erreur de validation de demande :', err);
+      showToast(t('common.saveError'), 'error');
     } finally {
       setSaving(false);
     }
@@ -282,8 +280,8 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
 
   const handleMarkAsReceived = (req) => {
     const articleLabel = getArticleLabel(req.article);
-    const match = supplies.find(s => s.nom.toLowerCase().trim() === articleLabel.toLowerCase().trim());
-    
+    const match = supplies.find((s) => s.nom.toLowerCase().trim() === articleLabel.toLowerCase().trim());
+
     // Si correspondance trouvée et que ce n'est pas un achat perso
     if (match && !req.isPersonalOrder) {
       setRestockConfirmData({ request: req, supply: match, amount: Number(req.quantite) || 1 });
@@ -296,42 +294,40 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
     if (!restockConfirmData) return;
     setSaving(true);
     try {
-      await adjustSupplyStock(restockConfirmData.supply.id, restockConfirmData.amount);
-      const requestRef = doc(db, 'campaignRequests', restockConfirmData.request.id);
-      await updateDoc(requestRef, { status: 'recu' });
+      await logisticsApi.confirmOrderRestock({
+        groupId,
+        requestId: restockConfirmData.request.id,
+        supplyId: restockConfirmData.supply.id,
+        amount: restockConfirmData.amount
+      });
       setRestockConfirmData(null);
     } catch (e) {
-      console.error("OrdersManager - Erreur de réassort :", e);
-      alert(t('logistics.errorRestocking'));
+      console.error('OrdersManager - Erreur de réassort :', e);
+      showToast(t('logistics.errorRestocking'), 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleValidateAll = async () => {
-    const pending = requests.filter(r => r.status !== 'validated');
+    const pending = requests.filter((r) => r.status !== 'validated');
     if (pending.length === 0) return;
 
     const confirmValidate = await confirm({
-      title: "Valider toutes les demandes",
-      message: t('ordersManager.confirmValidateAll') || "Voulez-vous vraiment valider toutes les demandes en attente ?",
-      confirmText: "Oui, tout valider",
-      cancelText: "Annuler",
-      variant: "warning"
+      title: t('ordersUi.validateAllTitle'),
+      message: t('ordersManager.confirmValidateAll'),
+      confirmText: t('ordersUi.validateAllConfirmBtn'),
+      cancelText: t('common.cancel'),
+      variant: 'warning'
     });
     if (!confirmValidate) return;
 
     setSaving(true);
     try {
-      await Promise.all(
-        pending.map(r => {
-          const requestRef = doc(db, 'campaignRequests', r.id);
-          return updateDoc(requestRef, { status: 'validated' });
-        })
-      );
+      await logisticsApi.batchValidateOrderRequests({ groupId, requestIds: pending.map((r) => r.id) });
     } catch (err) {
-      console.error("OrdersManager - Erreur de validation globale :", err);
-      alert(t('common.saveError') || "Erreur lors de l'enregistrement.");
+      console.error('OrdersManager - Erreur de validation globale :', err);
+      showToast(t('common.saveError'), 'error');
     } finally {
       setSaving(false);
     }
@@ -339,20 +335,20 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
 
   const handleDeleteRequest = async (requestId) => {
     const confirmDelete = await confirm({
-      title: "Supprimer la demande",
-      message: "Voulez-vous vraiment supprimer cette demande de commande ?",
-      confirmText: "Oui, supprimer",
-      cancelText: "Annuler",
-      variant: "danger"
+      title: t('ordersUi.deleteRequestTitle'),
+      message: t('ordersUi.deleteRequestMessage'),
+      confirmText: t('common.yesDelete'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
     });
     if (!confirmDelete) return;
 
     setSaving(true);
     try {
-      await deleteDoc(doc(db, 'campaignRequests', requestId));
+      await logisticsApi.deleteOrderRequest({ groupId, requestId });
     } catch (err) {
-      console.error("OrdersManager - Erreur lors de la suppression de la demande:", err);
-      alert(t('logistics.errorDeleteRequest'));
+      console.error('OrdersManager - Erreur lors de la suppression de la demande:', err);
+      showToast(t('logistics.errorDeleteRequest'), 'error');
     } finally {
       setSaving(false);
     }
@@ -360,40 +356,33 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
 
   const handleDeleteCampaign = async (campaignId) => {
     const confirmDelete = await confirm({
-      title: "Supprimer la campagne",
-      message: "Voulez-vous vraiment supprimer l'intégralité de cette campagne de commandes et toutes les demandes associées ?",
-      confirmText: "Oui, tout supprimer",
-      cancelText: "Annuler",
-      variant: "danger"
+      title: t('ordersUi.deleteCampaignTitle'),
+      message: t('ordersUi.deleteCampaignMessage'),
+      confirmText: t('ordersUi.deleteCampaignConfirmBtn'),
+      cancelText: t('common.cancel'),
+      variant: 'danger'
     });
     if (!confirmDelete) return;
 
     setSaving(true);
     try {
-      const reqsRef = collection(db, 'campaignRequests');
-      const qReqs = query(reqsRef, where('groupId', '==', groupId), where('campaignId', '==', campaignId));
-      const reqsSnap = await getDocs(qReqs);
-      const deletePromises = [];
-      reqsSnap.forEach(d => deletePromises.push(deleteDoc(doc(db, 'campaignRequests', d.id))));
-      await Promise.all(deletePromises);
-
-      await deleteDoc(doc(db, 'campaigns', campaignId));
+      await logisticsApi.deleteOrderCampaign({ groupId, campaignId });
       if (selectedCampaign && selectedCampaign.id === campaignId) {
         setSelectedCampaign(null);
       }
     } catch (err) {
-      console.error("OrdersManager - Erreur lors de la suppression de la campagne:", err);
-      alert(t('logistics.errorDeleteCampaign'));
+      console.error('OrdersManager - Erreur lors de la suppression de la campagne:', err);
+      showToast(t('logistics.errorDeleteCampaign'), 'error');
     } finally {
       setSaving(false);
     }
   };
 
-  // Group and sum requests by article for supplier order (only validated requests)
-  const validatedRequests = requests.filter(req => req.status === 'validated');
+  // Groupement des demandes validées par article pour la commande fournisseur
+  const validatedRequests = requests.filter((req) => req.status === 'validated');
 
   const summary = validatedRequests.reduce((acc, req) => {
-    const article = req.article || "Autre";
+    const article = req.article || 'Autre';
     const qty = parseInt(req.quantite, 10) || 0;
     if (!acc[article]) {
       acc[article] = {
@@ -403,7 +392,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
     }
     acc[article].totalQty += qty;
     acc[article].demands.push({
-      userName: req.userName || t('ordersManager.unknownMember') || "Membre",
+      userName: req.userName || t('ordersManager.unknownMember'),
       qty,
       isPersonalOrder: req.isPersonalOrder
     });
@@ -442,7 +431,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
             disabled={saving}
             className="text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-1 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1"
           >
-            {selectedCampaign ? `← ${t('ordersManager.campaignsList') || "Liste"}` : `← ${t('menu.dashboard') || "Tableau de bord"}`}
+            {selectedCampaign ? `← ${t('ordersManager.campaignsList')}` : `← ${t('menu.dashboard')}`}
           </button>
           
           <h2 className="text-sm font-extrabold tracking-widest text-cordel-wood uppercase flex items-center gap-1">
@@ -481,7 +470,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
                   <XiloClose size={8} />
                 </button>
                 <form onSubmit={handleCreateCampaign} className="flex flex-col gap-3">
-                  <h4 className="text-xs uppercase font-extrabold text-cordel-wood">{t('ordersManager.newCampaign') || "Nouvelle campagne"}</h4>
+                  <h4 className="text-xs uppercase font-extrabold text-cordel-wood">{t('ordersManager.newCampaign')}</h4>
                   <div className="flex flex-col gap-1">
                     <label className="text-[9px] uppercase font-bold tracking-wider text-cordel-master-dark">{t('ordersManager.campaignTitleLabel')}</label>
                     <input 
@@ -534,13 +523,13 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
                         {c.titre}
                       </h4>
                       <span className="text-[8px] font-bold text-cordel-master-dark/70">
-                        {t('ordersManager.createdOn') || "Créé le"} {new Date(c.dateCreation).toLocaleDateString()}
+                        {t('ordersManager.createdOn')} {new Date(c.dateCreation).toLocaleDateString(dateLocale)}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2 select-none">
                       <span className={`theme-stamp-badge ${c.status === 'open' ? 'theme-stamp-badge-wood' : 'theme-stamp-badge-dark'} text-[8px]`}>
-                        {c.status === 'open' ? (t('ordersManager.statusOpen') || "Ouverte") : (t('ordersManager.statusClosed') || "Clôturée")}
+                        {c.status === 'open' ? t('ordersManager.statusOpen') : t('ordersManager.statusClosed')}
                       </span>
                       <button
                         type="button"
@@ -572,7 +561,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
                 {selectedCampaign.titre}
               </h3>
               <p className="text-[9px] font-bold text-cordel-master-dark/75 mt-1 select-none">
-                {t('ordersManager.campaignStatus') || "Statut :"} {selectedCampaign.status === 'open' ? `🟢 ${t('ordersManager.statusOpenText') || "Commandes ouvertes"}` : `🔴 ${t('ordersManager.statusClosed')}`}
+                {t('ordersManager.campaignStatus')} {selectedCampaign.status === 'open' ? `🟢 ${t('ordersManager.statusOpenText')}` : `🔴 ${t('ordersManager.statusClosed')}`}
               </p>
 
               {selectedCampaign.status === 'open' && (
@@ -596,162 +585,38 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
             ) : (
               <>
                 {/* Constructeur de Campagne (Gestion des Articles) */}
-                <CordelCard variant="default" useExtremeBorder={false} className="py-4 px-5">
-                  <h4 className="text-[10px] uppercase font-extrabold tracking-wider text-cordel-wood border-b border-dashed border-cordel-master-dark/15 pb-1 mb-2.5">
-                    {t('logistics.campaignBuilderTitle')}
-                  </h4>
-                  
-                  {/* Article List */}
-                  {!(selectedCampaign.articles && selectedCampaign.articles.length > 0) ? (
-                    <p className="text-[10px] italic opacity-60 mb-3">
-                      {t('logistics.noArticleConfiguredInCampaign')}
-                    </p>
-                  ) : (
-                    <div className="flex flex-col gap-2 mb-4">
-                      {selectedCampaign.articles.map((art) => (
-                        <div key={art.id} className="text-xs p-2 rounded border border-dashed border-encre-noire/15 bg-cordel-bg-light/10 flex justify-between items-center gap-3">
-                          <div className="flex items-center gap-2 flex-1 min-w-0">
-                            {art.imageUrl && (
-                              <div className="w-10 h-10 rounded border border-encre-noire/15 overflow-hidden bg-white shrink-0 shadow-[1px_1px_0px_0px_rgba(26,26,26,0.1)] flex items-center justify-center">
-                                <img src={art.imageUrl} alt={art.nom} className="w-full h-full object-cover" />
-                              </div>
-                            )}
-                            <div className="flex flex-col gap-0.5 min-w-0">
-                              <span className="font-bold text-encre-noire truncate">{art.nom}</span>
-                              <span className="text-[9px] text-cordel-master-dark/70 font-medium truncate">
-                                {t('logistics.sourceLabel')} {art.provenance || 'Non spécifiée'} {t('logistics.priceDotLabel')} {art.prix !== undefined && art.prix !== 0 ? `${art.prix}€` : 'Libre/Optionnel'}
-                              </span>
-                            </div>
-                          </div>
-                          
-                          {selectedCampaign.status === 'open' && (
-                            <div className="flex gap-2 select-none">
-                              <button
-                                type="button"
-                                onClick={() => startEditArticle(art)}
-                                className="text-[8.5px] font-bold text-cordel-wood hover:underline cursor-pointer"
-                              >
-                                {t('logistics.btnEdit')}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteArticle(art.id)}
-                                className="text-[8.5px] font-bold text-red-700 hover:underline cursor-pointer"
-                              >
-                                {t('logistics.btnDelete')}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Ajouter/Edit Form */}
-                  {selectedCampaign.status === 'open' && (
-                    <form onSubmit={editingArticleId ? handleSaveEditArticle : handleAddArticle} className="border-t border-dashed border-cordel-master-dark/15 pt-3 flex flex-col gap-2.5">
-                      <h5 className="text-[9px] uppercase font-black tracking-widest text-cordel-wood">
-                        {editingArticleId ? "✏️ Modifier l'article" : "＋ Ajouter un article à la campagne"}
-                      </h5>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <div className="flex flex-col gap-1">
-                          <label className="text-[8px] uppercase font-bold text-cordel-master-dark">{t('logistics.articleName')}</label>
-                          <input
-                            type="text"
-                            required
-                            value={articleName}
-                            onChange={(e) => setArticleName(e.target.value)}
-                            placeholder={t('logistics.articleNamePlaceholder')}
-                            className="theme-input text-xs py-1 px-2"
-                          />
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          <label className="text-[8px] uppercase font-bold text-cordel-master-dark">{t('logistics.supplierUrlField')}</label>
-                          <input
-                            type="text"
-                            value={articleProvenance}
-                            onChange={(e) => setArticleProvenance(e.target.value)}
-                            placeholder={t('logistics.supplierUrlPlaceholder')}
-                            className="theme-input text-xs py-1 px-2"
-                          />
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          <label className="text-[8px] uppercase font-bold text-cordel-master-dark">{t('logistics.priceOptionalField')}</label>
-                          <input
-                            type="number"
-                            step="any"
-                            min="0"
-                            value={articleTarif}
-                            onChange={(e) => setArticleTarif(e.target.value)}
-                            placeholder={t('logistics.pricePlaceholder')}
-                            className="theme-input text-xs py-1 px-2"
-                          />
-                        </div>
-                      </div>
-                      
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
-                        <div className="flex flex-col gap-1">
-                          <label className="text-[8px] uppercase font-bold text-cordel-master-dark">{t('logistics.imageUrlField')}</label>
-                          <input
-                            type="url"
-                            value={articleImageUrl}
-                            onChange={(e) => setArticleImageUrl(e.target.value)}
-                            placeholder={t('logistics.imageUrlPlaceholder')}
-                            className="theme-input text-xs py-1 px-2"
-                          />
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          <label className="text-[8px] uppercase font-bold text-cordel-master-dark">{t('logistics.orUploadPhotoField')}</label>
-                          <div className="flex items-center gap-2">
-                            <label className="text-[9px] font-black uppercase tracking-widest bg-white border border-encre-noire px-3 py-1.5 rounded shadow-[1px_1px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:bg-neutral-100 cursor-pointer select-none">
-                              {uploadingArticleImage ? "⏳ Téléversement..." : "Parcourir..."}
-                              <input
-                                type="file"
-                                accept="image/*"
-                                onChange={handleArticleImageUpload}
-                                disabled={uploadingArticleImage}
-                                className="hidden"
-                              />
-                            </label>
-                            {articleImageUrl && (
-                              <span className="text-[8.5px] font-bold text-green-700 truncate max-w-xs">
-                                {t('logistics.photoReadyBadge')}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex justify-end gap-2 mt-1 select-none">
-                        {editingArticleId && (
-                          <button
-                            type="button"
-                            onClick={cancelEditArticle}
-                            className="text-[9px] font-black uppercase tracking-widest bg-white border border-encre-noire px-3 py-1.5 rounded-[4px] shadow-[1px_1px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer"
-                          >
-                            {t('logistics.btnCancel')}
-                          </button>
-                        )}
-                        <CordelButton
-                          type="submit"
-                          variant="ocre"
-                          disabled={saving || !articleName.trim()}
-                          className="py-1.5 text-[9px] font-bold px-4"
-                        >
-                          {editingArticleId ? "Enregistrer" : "Ajouter"}
-                        </CordelButton>
-                      </div>
-                    </form>
-                  )}
-                </CordelCard>
+                <CampaignArticlesBuilder
+                  campaign={selectedCampaign}
+                  editingArticleId={editingArticleId}
+                  articleName={articleName}
+                  setArticleName={setArticleName}
+                  articleProvenance={articleProvenance}
+                  setArticleProvenance={setArticleProvenance}
+                  articleTarif={articleTarif}
+                  setArticleTarif={setArticleTarif}
+                  articleImageUrl={articleImageUrl}
+                  setArticleImageUrl={setArticleImageUrl}
+                  uploadingArticleImage={uploadingArticleImage}
+                  saving={saving}
+                  currencySymbol={currencySymbol}
+                  formatAmount={formatAmount}
+                  onArticleImageUpload={handleArticleImageUpload}
+                  onAddArticle={handleAddArticle}
+                  onSaveEditArticle={handleSaveEditArticle}
+                  onStartEditArticle={startEditArticle}
+                  onCancelEditArticle={cancelEditArticle}
+                  onDeleteArticle={handleDeleteArticle}
+                  t={t}
+                />
 
                 {/* 1. Summed totals per article (Supplier Ready) */}
                 <CordelCard variant="default" useExtremeBorder={false} className="py-4 px-5">
                   <h4 className="text-[10px] uppercase font-extrabold tracking-wider text-cordel-wood border-b border-dashed border-cordel-master-dark/15 pb-1 mb-2.5">
-                    📊 {t('ordersManager.globalOrderTable') || "Tableau de Commande Globale (Articles Validés)"}
+                    📊 {t('ordersManager.globalOrderTable')}
                   </h4>
                   {Object.keys(summary).length === 0 ? (
                     <p className="text-[10px] italic opacity-60">
-                      {t('ordersManager.noValidatedRequests') || "Aucun article validé pour le moment. Valisez les demandes nominatives pour construire le tableau."}
+                      {t('ordersManager.noValidatedRequests')}
                     </p>
                   ) : (
                     <ul className="flex flex-col gap-2">
@@ -760,7 +625,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
                           <div className="flex justify-between items-center text-xs font-bold">
                             <span className="text-encre-noire">{getArticleLabel(article)}</span>
                             <span className="theme-stamp-badge theme-stamp-badge-wood px-2 py-0.5 text-[9px]">
-                              {t('ordersManager.totalQty') || "Total"} : {data.totalQty}
+                              {t('ordersManager.totalQty')} : {data.totalQty}
                             </span>
                           </div>
                           {/* List of requesters for this validated article */}
@@ -769,9 +634,9 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
                               <span key={idx} className="text-[9px] font-semibold text-cordel-master-dark/80 bg-cordel-bg-light/40 px-1.5 py-0.5 rounded flex items-center gap-1">
                                 {demand.userName} ({demand.qty}x)
                                 {demand.isPersonalOrder ? (
-                                  <span className="text-[7.5px] text-neutral-500 font-extrabold uppercase">({t('ordersManager.personalBadge') || "Perso"})</span>
+                                  <span className="text-[7.5px] text-neutral-500 font-extrabold uppercase">({t('ordersManager.personalBadge')})</span>
                                 ) : (
-                                  <span className="text-[7.5px] text-cordel-wood font-extrabold uppercase">({t('ordersManager.suggestionBadge') || "Suggestion"})</span>
+                                  <span className="text-[7.5px] text-cordel-wood font-extrabold uppercase">({t('ordersManager.suggestionBadge')})</span>
                                 )}
                               </span>
                             ))}
@@ -788,19 +653,19 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
                     <h4 className="text-[10px] uppercase font-extrabold tracking-wider text-cordel-wood">
                       👤 {t('ordersManager.nominativeRequests')}
                     </h4>
-                    {requests.some(r => r.status !== 'validated') && (
+                    {requests.some((r) => r.status !== 'validated') && (
                       <CordelButton
                         variant="ocre"
                         onClick={handleValidateAll}
                         disabled={saving}
                         className="text-[8px] px-2.5 py-1 uppercase tracking-wider font-extrabold"
                       >
-                        ✓ {t('ordersManager.validateAllBtn') || "Valider tout"}
+                        ✓ {t('ordersManager.validateAllBtn')}
                       </CordelButton>
                     )}
                   </div>
                   {requests.length === 0 ? (
-                    <p className="text-[10px] italic opacity-60">{t('ordersManager.noDemands') || "Aucun membre n'a encore enregistré de besoin."}</p>
+                    <p className="text-[10px] italic opacity-60">{t('ordersManager.noDemands')}</p>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
                       {requests.map((req) => (
@@ -810,20 +675,20 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
                               {req.userName}
                               {req.isPersonalOrder ? (
                                 <span className="theme-stamp-badge theme-stamp-badge-dark text-[7px] px-1 py-0.5 border-dashed">
-                                  {t('ordersManager.personalBadge') || "Achat Perso"}
+                                  {t('ordersManager.personalBadge')}
                                 </span>
                               ) : (
                                 <span className="theme-stamp-badge theme-stamp-badge-wood text-[7px] px-1 py-0.5 border-dashed">
-                                  {t('ordersManager.suggestionBadge') || "Suggestion"}
+                                  {t('ordersManager.suggestionBadge')}
                                 </span>
                               )}
                               {req.status === 'validated' ? (
                                 <span className="theme-stamp-badge border-green-600 text-green-600 dark:border-green-400 dark:text-green-400 text-[7px] px-1 py-0.5 border-dashed">
-                                  {t('ordersManager.statusValidated') || "Validé"}
+                                  {t('ordersManager.statusValidated')}
                                 </span>
                               ) : (
                                 <span className="theme-stamp-badge theme-stamp-badge-wood opacity-75 text-[7px] px-1 py-0.5 border-dashed">
-                                  {t('ordersManager.statusPending') || "En attente"}
+                                  {t('ordersManager.statusPending')}
                                 </span>
                               )}
                             </span>
@@ -831,7 +696,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
                           </div>
                           {req.notes && (
                             <p className="text-[10px] italic text-encre-noire/70 mt-0.5 bg-[#fdfaf2] dark:bg-[#1a1816] px-1.5 py-0.5 rounded">
-                              ✍️ {t('ordersManager.noteLabel') || "Note"} : {req.notes}
+                              ✍️ {t('ordersManager.noteLabel')} : {req.notes}
                             </p>
                           )}
                           {req.suggestion && (
@@ -841,11 +706,15 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
                           )}
 
                           {/* Contrôles financiers & Rapprochement bancaire */}
-                          <OrderPaymentControls request={req} groupId={groupId} />
+                          <OrderPaymentControls request={req} groupId={groupId} currency={currency} />
 
                           <div className="flex justify-between items-center mt-1.5 pt-1.5 border-t border-dashed border-encre-noire/5">
                             <span className="text-[8px] font-bold text-cordel-master-dark/50">
-                              {req.status === 'recu' ? "📦 Reçu" : req.status === 'validated' ? "✓ Validé" : "⏳ En attente"}
+                              {req.status === 'recu'
+                                ? t('ordersUi.statusReceived')
+                                : req.status === 'validated'
+                                  ? t('ordersUi.statusValidatedShort')
+                                  : t('ordersUi.statusPendingShort')}
                             </span>
                             <div className="flex gap-1.5 items-center">
                               {req.status === 'validated' ? (
@@ -864,7 +733,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
                                     disabled={saving}
                                     className="text-[8.5px] font-bold text-amber-800 hover:text-amber-900 bg-amber-500/10 px-1.5 py-0.5 rounded border border-dashed border-amber-400 cursor-pointer"
                                   >
-                                    {t('ordersManager.unvalidateBtn') || "Invalider"}
+                                    {t('ordersManager.unvalidateBtn')}
                                   </button>
                                 </>
                               ) : req.status === 'recu' ? (
@@ -883,7 +752,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
                                   disabled={saving}
                                   className="text-[8.5px] font-bold text-green-600 hover:text-green-800 bg-green-500/10 px-2 py-0.5 rounded border border-dashed border-green-300 cursor-pointer"
                                 >
-                                  {t('ordersManager.validateBtn') || "Valider"}
+                                  {t('ordersManager.validateBtn')}
                                 </button>
                               )}
                               <button
@@ -940,6 +809,7 @@ export default function OrdersManager({ groupId, onBack, role, isSystemAdmin, ha
         )}
 
       </div>
+      <AgendaToastBanner toast={toast} onClose={clearToast} floating />
     </>
   );
 }

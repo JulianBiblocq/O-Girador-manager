@@ -16,6 +16,8 @@ import { simulateDemoEventLogistics } from './demoEventLogisticsSimulator.js';
 import { simulateDemoStageLayoutSave } from './demoStageLayoutSimulator.js';
 import { simulateDemoEventPoll } from './demoEventPollSimulator.js';
 import { simulateDemoAgendaEvent } from './demoAgendaEventSimulator.js';
+import { simulateDemoLogisticsLutherie } from './demoLogisticsLutherieSimulator.js';
+import { simulateDemoWardrobeDomain } from './demoWardrobeDomainSimulator.js';
 
 export * from '@firebase/functions';
 
@@ -108,6 +110,12 @@ export function simulateDemoCallable(functionName, payload = {}) {
 
     case 'manageAgendaEvent':
       return simulateDemoAgendaEvent(payload);
+
+    case 'manageLogisticsLutherie':
+      return simulateDemoLogisticsLutherie(payload);
+
+    case 'manageWardrobeDomain':
+      return simulateDemoWardrobeDomain(payload);
 
     case 'sendContractEmail':
     case 'syncNewsletterSubscribersToBrevo':

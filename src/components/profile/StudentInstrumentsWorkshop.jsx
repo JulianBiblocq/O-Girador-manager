@@ -60,7 +60,7 @@ export default function StudentInstrumentsWorkshop({ user, profileData, onNaviga
     if (!slot) return;
     const etapes = (slot.chapitres || []).map((chap, idx) => ({
       id: chap.id || idx,
-      sousTitre: chap.titre || `Étape ${idx + 1}`,
+      sousTitre: chap.titre || t('lutherie.stepLabelWithIndex', { step: idx + 1 }),
       description: chap.texte || '',
       imageUrl: chap.photoUrl || '',
       materiaux: Array.isArray(chap.materiaux) ? chap.materiaux : [],
@@ -73,7 +73,7 @@ export default function StudentInstrumentsWorkshop({ user, profileData, onNaviga
       instrumentConcerne: model?.type || model?.nom || '',
       materielRequis: Array.isArray(slot.materiels) ? slot.materiels : [],
       outilsNecessaires: Array.isArray(slot.outils) ? slot.outils : [],
-      contenuFabrication: slot.description || `Fiche de fabrication et montage pour la pièce "${slot.nom || slot.slotLabel}".`,
+      contenuFabrication: slot.description || t('lutherieUi.partFabricationShortDesc', { part: slot.nom || slot.slotLabel }),
       visuelAnimeUrl: slot.visuelAnimeUrl || '',
       etapesFabrication: etapes,
       notesLexique: slot.notesLexique || []
@@ -200,7 +200,7 @@ export default function StudentInstrumentsWorkshop({ user, profileData, onNaviga
           slotWorkflow={activeProject?.slotsWorkflow?.[selectedWorkflowSlot?.slot?.slotId]}
           updatePartWorkflow={updatePartWorkflow}
           isValidator={false} // L'élève soumet son étape, il ne valide pas lui-même
-          validatorName={profileData?.prenom || 'Élève'}
+          validatorName={profileData?.prenom || t('lutherieUi.defaultStudentLabel')}
           onFeedback={(fb) => setWorkflowToast(fb)}
         />
 

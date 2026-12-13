@@ -1,17 +1,18 @@
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Ligne d'un article de mallette ou trousse collective régie avec ajustement de stock et statut.
- *
- * @param {Object} props
  */
 export default function KitItemRow({ item, onUpdateItem, onRemoveItem, onSignalOrder }) {
+  const { t } = useTranslation();
+
   return (
     <div className="p-2 rounded bg-white border border-neutral-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left">
       <div className="flex-1 min-w-0">
         <span className="font-bold text-xs text-neutral-900 block truncate">{item.nom}</span>
         <span className="text-[10px] text-neutral-500">
-          Cible : <strong>{item.quantiteCible}</strong> • Réserve local : <strong>{item.stockReserveLocal || 0}</strong>
+          {t('kitsUi.targetQtyLabel')} <strong>{item.quantiteCible}</strong> • {t('kitsUi.localReserveLabel')} <strong>{item.stockReserveLocal || 0}</strong>
         </span>
       </div>
 
@@ -21,7 +22,7 @@ export default function KitItemRow({ item, onUpdateItem, onRemoveItem, onSignalO
           <button
             type="button"
             onClick={() => onUpdateItem(item.id, { quantiteActuelle: Math.max(0, Number(item.quantiteActuelle) - 1) })}
-            className="px-1.5 py-0.5 text-xs font-bold hover:bg-neutral-200"
+            className="px-1.5 py-0.5 text-xs font-bold hover:bg-neutral-200 cursor-pointer"
           >
             -
           </button>
@@ -29,7 +30,7 @@ export default function KitItemRow({ item, onUpdateItem, onRemoveItem, onSignalO
           <button
             type="button"
             onClick={() => onUpdateItem(item.id, { quantiteActuelle: Number(item.quantiteActuelle) + 1 })}
-            className="px-1.5 py-0.5 text-xs font-bold hover:bg-neutral-200"
+            className="px-1.5 py-0.5 text-xs font-bold hover:bg-neutral-200 cursor-pointer"
           >
             +
           </button>
@@ -39,29 +40,29 @@ export default function KitItemRow({ item, onUpdateItem, onRemoveItem, onSignalO
         <button
           type="button"
           onClick={() => onUpdateItem(item.id, { statut: 'ok' })}
-          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase cursor-pointer ${
             item.statut === 'ok' ? 'bg-emerald-200 text-emerald-900 border border-emerald-500' : 'bg-neutral-100 text-neutral-600'
           }`}
         >
-          OK
+          {t('kitsUi.itemStatusOk')}
         </button>
         <button
           type="button"
           onClick={() => onUpdateItem(item.id, { statut: 'a_completer' })}
-          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase cursor-pointer ${
             item.statut === 'a_completer' ? 'bg-amber-200 text-amber-900 border border-amber-500' : 'bg-neutral-100 text-neutral-600'
           }`}
         >
-          À compléter
+          {t('kitsUi.itemStatusToComplete')}
         </button>
         <button
           type="button"
           onClick={() => onUpdateItem(item.id, { statut: 'a_racheter' })}
-          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase cursor-pointer ${
             item.statut === 'a_racheter' ? 'bg-red-200 text-red-900 border border-red-500' : 'bg-neutral-100 text-neutral-600'
           }`}
         >
-          À racheter
+          {t('kitsUi.itemStatusToBuy')}
         </button>
 
         {/* Action rapide commande */}
@@ -69,18 +70,18 @@ export default function KitItemRow({ item, onUpdateItem, onRemoveItem, onSignalO
           <button
             type="button"
             onClick={() => onSignalOrder(item.nom)}
-            className="px-1.5 py-0.5 rounded bg-[var(--color-cordel-rouge,#8b2a1a)] text-white text-[10px] font-bold hover:opacity-90"
-            title="Signaler pour commande groupée"
+            className="px-1.5 py-0.5 rounded bg-[var(--color-cordel-rouge,#8b2a1a)] text-white text-[10px] font-bold hover:opacity-90 cursor-pointer"
+            title={t('kitsUi.signalOrderTitle')}
           >
-            🛒 Commande
+            {t('kitsUi.btnOrder')}
           </button>
         )}
 
         <button
           type="button"
           onClick={() => onRemoveItem(item.id)}
-          className="text-red-500 hover:text-red-700 px-1 font-bold text-xs"
-          title="Supprimer cet article"
+          className="text-red-500 hover:text-red-700 px-1 font-bold text-xs cursor-pointer"
+          title={t('kitsUi.removeItemTitle')}
         >
           ✕
         </button>

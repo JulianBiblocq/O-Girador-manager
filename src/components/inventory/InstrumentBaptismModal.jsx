@@ -2,9 +2,12 @@ import React, { useState } from 'react';
 import { useTranslation } from '../LanguageContext';
 import CordelButton from '../CordelButton';
 import useModalEscape from '../../hooks/useModalEscape';
+import { useAgendaToast } from '../../hooks/useAgendaToast';
+import AgendaToastBanner from '../agenda/AgendaToastBanner';
 
-export default function InstrumentBaptismModal({ project, model, onClose, onValidate }) {
+export default function InstrumentBaptismModal({ project, model, onClose, onValidate, onToast }) {
   const { t } = useTranslation();
+  const { toast, showToast, clearToast } = useAgendaToast();
   const [formData, setFormData] = useState({
     nom: `${model.nom} - ${project.nom}`,
     kitAccessoires: '',
@@ -23,7 +26,12 @@ export default function InstrumentBaptismModal({ project, model, onClose, onVali
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!formData.nom.trim()) {
-      alert(t('lutherie.alertNameOrInventoryRequired'));
+      const msg = t('lutherie.alertNameOrInventoryRequired');
+      if (typeof onToast === 'function') {
+        onToast(msg, 'error');
+      } else {
+        showToast(msg, 'error');
+      }
       return;
     }
     onValidate(formData);
@@ -46,8 +54,8 @@ export default function InstrumentBaptismModal({ project, model, onClose, onVali
             type="button"
             onClick={onClose}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-black/5 active:bg-black/10 transition-colors cursor-pointer shrink-0 select-none touch-manipulation"
-            title={t('common.close', 'Fermer')}
-            aria-label={t('common.close', 'Fermer')}
+            title={t('common.close')}
+            aria-label={t('common.close')}
           >
             <span className="text-xl font-black leading-none pointer-events-none">✕</span>
           </button>
@@ -57,6 +65,7 @@ export default function InstrumentBaptismModal({ project, model, onClose, onVali
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* 2. Body (Défilable verticalement) */}
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 flex flex-col gap-3 text-left">
+            <AgendaToastBanner toast={toast} onClose={clearToast} />
             <div className="flex flex-col gap-1">
               <label className="text-[10px] font-bold uppercase text-encre-noire">{t('lutherie.modelReadOnlyLabel')}</label>
               <input
