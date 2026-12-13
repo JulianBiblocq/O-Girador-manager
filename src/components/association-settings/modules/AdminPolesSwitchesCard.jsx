@@ -12,7 +12,8 @@ const ADMIN_POLES_CONFIG = [
   { key: 'lutherie', icon: '🪵', titleKey: 'settings.modules.modulesSwitchesTable.lutherieMaintenance', descKey: 'settings.modules.modulesSwitchesTable.lutherieDesc', title: 'Lutherie & Maintenance', desc: 'Établi, pièces détachées et outillage' },
   { key: 'costumerie', icon: '👗', titleKey: 'settings.modules.modulesSwitchesTable.costumerieConfection', descKey: 'settings.modules.modulesSwitchesTable.costumerieDesc', title: 'Costumerie & Confection', desc: 'Suivi des costumes, métrages et patrons' },
   { key: 'diffusion', icon: '🎷', titleKey: 'settings.modules.modulesSwitchesTable.diffusionPipelinePrestations', descKey: 'settings.modules.modulesSwitchesTable.prestationsDemarchageEtOpportunitesDe', title: 'Diffusion & Prestations', desc: 'Prestations, démarchage et concerts' },
-  { key: 'pedagogie', icon: '🥁', titleKey: 'settings.modules.modulesSwitchesTable.pedagogieMestria', descKey: 'settings.modules.modulesSwitchesTable.pedagogieDesc', title: 'Mestria & Pédagogie', desc: 'Espace Mestre, plan de scène et parcours' },
+  { key: 'mestre', icon: '👑', titleKey: 'settings.modules.modulesSwitchesTable.mestreDirectionArtistique', descKey: 'settings.modules.modulesSwitchesTable.mestreDirectionArtistiqueDesc', title: 'Direction artistique (Mestria)', desc: 'Répertoire, casting, plan de scène et mot du Mestre' },
+  { key: 'pedagogie', icon: '🥁', titleKey: 'settings.modules.modulesSwitchesTable.pedagogieMestria', descKey: 'settings.modules.modulesSwitchesTable.pedagogieDesc', title: 'Pédagogie & Varal', desc: 'Cockpit pédagogique, quiz, fiches et parcours élèves' },
   { key: 'studioSocial', icon: <TerracottaMegaphoneIcon size={16} />, titleKey: 'settings.modules.modulesSwitchesTable.studioSocialMedias', descKey: 'settings.modules.modulesSwitchesTable.photothequeDiffusionExterneEtVaral', title: 'Studio Social & Médias', desc: 'Photothèque, diffusion externe et Varal' },
   { key: 'commandes', icon: '🛒', titleKey: 'settings.modules.modulesSwitchesTable.boutiqueCommandes', descKey: 'settings.modules.modulesSwitchesTable.commandesGroupeesDeConsommablesPour', title: 'Boutique & Commandes', desc: 'Commandes groupées pour la troupe' },
   { key: 'covoiturage', icon: '🚗', titleKey: 'settings.modules.modulesSwitchesTable.covoiturageEvenements', descKey: 'settings.modules.modulesSwitchesTable.organisationDesTrajetsPartagesSur', title: 'Covoiturage Événements', desc: 'Trajets partagés sur l\'agenda' },
@@ -31,24 +32,25 @@ export default function AdminPolesSwitchesCard({ formData = {}, handleChange, sa
 
   const handleTogglePole = (key, isChecked) => {
     const next = { ...enabledModules, [key]: isChecked };
+    delete next.monParcoursAtelier;
     if (key === 'costumerie') next.vestiaire = isChecked;
-    if (key === 'pedagogie') next.mestre = isChecked;
+    if (key === 'vestiaire') next.costumerie = isChecked;
     handleChange('enabledModules', next);
   };
 
   const handleActivateAll = () => {
     const all = { ...enabledModules };
-    ADMIN_POLES_CONFIG.forEach(p => { all[p.key] = true; });
+    delete all.monParcoursAtelier;
+    ADMIN_POLES_CONFIG.forEach((p) => { all[p.key] = true; });
     all.vestiaire = true;
-    all.mestre = true;
     handleChange('enabledModules', all);
   };
 
   const handleDeactivateAll = () => {
     const all = { ...enabledModules };
-    ADMIN_POLES_CONFIG.forEach(p => { all[p.key] = false; });
+    delete all.monParcoursAtelier;
+    ADMIN_POLES_CONFIG.forEach((p) => { all[p.key] = false; });
     all.vestiaire = false;
-    all.mestre = false;
     handleChange('enabledModules', all);
   };
 
@@ -58,10 +60,10 @@ export default function AdminPolesSwitchesCard({ formData = {}, handleChange, sa
       <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 w-full mb-3 pb-2 border-b border-dashed border-cordel-master-dark/20 text-left">
         <div className="flex-1 min-w-0 break-words">
           <h3 className="text-xs uppercase font-extrabold tracking-wider text-cordel-wood flex items-center gap-1.5">
-            {t('settings.modules.modulesSwitchesTable.adminPolesTitle') || '🏛️ Pôles Métiers & Back-Office de l\'Association'}
+            {t('settings.modules.modulesSwitchesTable.adminPolesTitle')}
           </h3>
           <p className="text-[10px] text-cordel-master-dark/70 font-semibold mt-0.5">
-            {t('settings.modules.modulesSwitchesTable.adminPolesDesc') || 'Désactiver un pôle masque son menu d\'administration et coupe automatiquement les fonctionnalités associées côté adhérent.'}
+            {t('settings.modules.modulesSwitchesTable.adminPolesDesc')}
           </p>
         </div>
 

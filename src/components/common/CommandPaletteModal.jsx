@@ -1,12 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  SETTINGS_INDEX,
-  normalizeSearchToken,
   resolveSearchText,
   resolvePoleDisplayLabel
 } from '../../config/settingsSearchIndex';
-import { canAccessPole, canAccessTabPermission } from '../../utils/permissionUtils';
-import { isSystemSuperAdminIdentity } from '../../utils/founderFallbackUtils';
+import { getAuthorizedCommandItems, filterCommandItems } from './commandPaletteHelper';
 import { useTranslation } from '../LanguageContext';
 
 /**
@@ -39,46 +36,15 @@ export default function CommandPaletteModal({
     return () => clearTimeout(timer);
   }, [isOpen]);
 
-  const authorizedItems = useMemo(() => {
-    if (!profileData) return [];
-    const isSuperAdmin = Boolean(isSystemSuperAdminIdentity(profileData) || profileData?.role === 'mestre');
+  const authorizedItems = useMemo(
+    () => getAuthorizedCommandItems({ profileData, permissionsMatrice, userTags, breakGlassActive }),
+    [profileData, permissionsMatrice, userTags, breakGlassActive]
+  );
 
-    return SETTINGS_INDEX.filter((item) => {
-      if (item.requiredPermission === 'systemAdmin') return isSuperAdmin;
-      if (canAccessPole(item.requiredPole, profileData, permissionsMatrice, userTags, breakGlassActive)) {
-        return true;
-      }
-      return canAccessTabPermission(
-        item.tabId,
-        item.requiredPole,
-        profileData,
-        permissionsMatrice,
-        userTags,
-        breakGlassActive
-      );
-    });
-  }, [profileData, permissionsMatrice, userTags, breakGlassActive]);
-
-  const filteredItems = useMemo(() => {
-    const cleanQuery = normalizeSearchToken(query);
-    if (!cleanQuery) return authorizedItems;
-    const queryTokens = cleanQuery.split(/\s+/).filter(Boolean);
-
-    return authorizedItems.filter((item) => {
-      const frTitle = normalizeSearchToken(resolveSearchText(item.title, false));
-      const ptTitle = normalizeSearchToken(resolveSearchText(item.title, true));
-      const frDesc = normalizeSearchToken(resolveSearchText(item.description, false));
-      const ptDesc = normalizeSearchToken(resolveSearchText(item.description, true));
-      const poleLabel = normalizeSearchToken(resolvePoleDisplayLabel(item.poleId, t, isPt));
-      const kwList = Array.isArray(item.keywords)
-        ? item.keywords
-        : [...(item.keywords?.fr || []), ...(item.keywords?.pt || [])];
-      const kwText = kwList.map(normalizeSearchToken).join(' ');
-
-      const haystack = `${frTitle} ${ptTitle} ${frDesc} ${ptDesc} ${poleLabel} ${kwText}`;
-      return queryTokens.every((token) => haystack.includes(token));
-    });
-  }, [authorizedItems, query, t, isPt]);
+  const filteredItems = useMemo(
+    () => filterCommandItems(authorizedItems, query, t, isPt),
+    [authorizedItems, query, t, isPt]
+  );
 
   useEffect(() => {
     setSelectedIndex(0);

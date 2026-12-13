@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { messaging } from '../../firebase';
 import { activateAndPersistPushToken } from '../../utils/pushNotificationHelper';
 import { useAutoSyncPushToken } from '../../hooks/useAutoSyncPushToken';
+import { useTranslation } from '../LanguageContext';
 
 function detectClientPushEnvironment() {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
@@ -17,6 +18,7 @@ function detectClientPushEnvironment() {
 }
 
 export default function NotificationBanner({ user, profileData }) {
+  const { t } = useTranslation();
   const uid = user?.uid || profileData?.uid || profileData?.id;
   const dismissKey = uid ? `notif_banner_dismissed_${uid}` : 'notif_banner_dismissed';
 
@@ -74,30 +76,30 @@ export default function NotificationBanner({ user, profileData }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-bold text-encre-noire leading-snug flex-1 min-w-[200px]">
           {hasTokenOrSwError
-            ? '⚠️ Les notifications sont autorisées mais le service Push du navigateur est bloqué.'
-            : "🔔 Les alertes de l'association sont désactivées sur cet appareil."}
+            ? t('lot9Ui.notifBannerBlockedTitle')
+            : t('lot9Ui.notifBannerDisabledTitle')}
         </span>
         <div className="flex items-center gap-1.5 shrink-0">
           <button type="button" disabled={loading} onClick={handleOneClickActivate} className="px-2.5 py-1 bg-[var(--color-cordel-vert)] text-white border border-encre-noire rounded-[var(--theme-border-radius-sm)] shadow-[1.5px_1.5px_0px_0px_#181716] text-[10px] font-black uppercase tracking-wider cursor-pointer active:translate-x-[0.5px] active:translate-y-[0.5px] transition-all disabled:opacity-60">
-            {loading ? '⏳ Activation...' : hasTokenOrSwError ? '🔄 Réessayer' : 'Activer en 1 clic'}
+            {loading ? t('lot9Ui.notifBannerActivating') : hasTokenOrSwError ? t('lot9Ui.notifBannerRetry') : t('lot9Ui.notifBannerEnableOneClick')}
           </button>
-          <button type="button" onClick={handleDismiss} className="px-1.5 py-0.5 text-[10px] font-black text-encre-noire/60 hover:text-encre-noire cursor-pointer" title="Masquer pour cette session">✕</button>
+          <button type="button" onClick={handleDismiss} className="px-1.5 py-0.5 text-[10px] font-black text-encre-noire/60 hover:text-encre-noire cursor-pointer" title={t('lot9Ui.notifBannerHideSession')}>✕</button>
         </div>
       </div>
 
       {(showHelpBox || isSpecialEnvironment) && (
         <div className="text-[10px] font-semibold text-encre-noire/90 bg-cordel-bg-light/95 border border-encre-noire/20 rounded-[var(--theme-border-radius-sm)] px-2.5 py-1.5 leading-snug flex flex-col gap-1">
           {isWebView ? (
-            <p>💬 Vous êtes dans le navigateur interne d&apos;une application. Appuyez sur les 3 points (⋮) ou la boussole en haut/bas de l&apos;écran et choisissez « Ouvrir dans Chrome / Safari » pour recevoir les notifications.</p>
+            <p>{t('lot9Ui.notifBannerWebViewHelp')}</p>
           ) : isIosNotStandalone ? (
-            <p>🍎 Sur iPhone/iPad, appuyez sur le bouton Partager (carré avec flèche) en bas de Safari puis sur « Sur l&apos;écran d&apos;accueil » pour activer les notifications.</p>
+            <p>{t('lot9Ui.notifBannerIosHelp')}</p>
           ) : permission === 'denied' ? (
-            <p>🔒 Les alertes sont bloquées dans votre navigateur. Cliquez sur l&apos;icône de cadenas/réglages à gauche de l&apos;adresse web ➔ Autorisations ➔ Autoriser les Notifications.</p>
+            <p>{t('lot9Ui.notifBannerDeniedHelp')}</p>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="flex-1 min-w-[200px]">⚠️ Votre navigateur (ex: Brave ou navigation privée) bloque le service Google Push. Ouvrez l&apos;application dans Chrome ou Safari, ou activez « Utiliser les services Google pour les messages push » dans les réglages de Brave, puis cliquez sur Réessayer.</p>
+              <p className="flex-1 min-w-[200px]">{t('lot9Ui.notifBannerBraveHelp')}</p>
               <button type="button" disabled={loading} onClick={handleOneClickActivate} className="px-2 py-0.5 bg-[var(--color-cordel-ocre)] text-white border border-encre-noire rounded text-[9.5px] font-black uppercase tracking-wider cursor-pointer shrink-0">
-                {loading ? '⏳...' : '🔄 Réessayer'}
+                {loading ? '⏳...' : t('lot9Ui.notifBannerRetry')}
               </button>
             </div>
           )}

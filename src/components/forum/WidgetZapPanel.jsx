@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import CordelButton from '../CordelButton';
 import XiloAvatar from '../XiloAvatar';
 import { getGeneralConversationId, ensureGeneralGroupConversation } from '../../utils/generalGroupChatUtils';
@@ -35,7 +36,8 @@ export default function WidgetZapPanel({
   const desktopListRef = useRef(null);
 
   useEffect(() => {
-    if (!generalConvId || !currentUserId || isSasBlocked) return;
+    const hasAuthSession = Boolean(currentUserId || auth?.currentUser?.uid) || isDemoMode();
+    if (!generalConvId || !hasAuthSession || isSasBlocked) return;
     ensureGeneralGroupConversation({ userId: currentUserId, groupId: effectiveGroupId });
     const unsub = onSnapshot(doc(db, 'conversations', generalConvId), (snap) => {
       if (snap.exists()) setConvDoc({ id: snap.id, ...snap.data() });

@@ -4,6 +4,7 @@ import CordelButton from '../CordelButton';
 import { XiloClose } from '../XiloIcons';
 import { useYouTubePlaylists } from '../../hooks/useYouTubePlaylists';
 import { fetchPlaylistVideos } from '../../utils/youtubeService';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Modale Cordel réutilisable de sélection de vidéo YouTube
@@ -18,6 +19,8 @@ export default function YouTubeVideoPickerModal({
   playlists: propPlaylists = null,
   groupId = null
 }) {
+  const { t, locale } = useTranslation();
+  const dateLocale = locale?.startsWith('pt') ? 'pt-BR' : 'fr-FR';
   const { playlists: fetchedPlaylists, apiKey, loading: loadingPlaylists } = useYouTubePlaylists(groupId);
   const playlists = propPlaylists || fetchedPlaylists || [];
 
@@ -83,9 +86,9 @@ export default function YouTubeVideoPickerModal({
         <div className="flex items-center justify-between p-3.5 border-b-2 border-dashed border-cordel-master-dark/20 bg-cordel-bg-light shrink-0">
           <div className="flex items-center gap-2">
             <span className="text-xl">🎬</span>
-            <h3 className="text-sm font-black uppercase tracking-wider text-cordel-wood">Vidéothèque YouTube</h3>
+            <h3 className="text-sm font-black uppercase tracking-wider text-cordel-wood">{t('lot9Ui.ytPickerTitle')}</h3>
           </div>
-          <button type="button" onClick={onClose} className="p-1 text-cordel-master-dark hover:text-cordel-wood rounded cursor-pointer" aria-label="Fermer">
+          <button type="button" onClick={onClose} className="p-1 text-cordel-master-dark hover:text-cordel-wood rounded cursor-pointer" aria-label={t('common.close')}>
             <XiloClose size={18} />
           </button>
         </div>
@@ -94,7 +97,7 @@ export default function YouTubeVideoPickerModal({
           <div className="p-8 text-center flex flex-col items-center gap-3">
             <span className="text-3xl">📭</span>
             <p className="text-xs font-bold text-cordel-master-dark max-w-md leading-relaxed">
-              Aucune playlist YouTube n'est configurée pour cette association. Rendez-vous dans <span className="text-cordel-wood font-black">Configuration › Studio › Communication</span> pour renseigner vos playlists de pupitres ou concerts.
+              {t('lot9Ui.ytPickerNoPlaylistPrefix')} <span className="text-cordel-wood font-black">{t('lot9Ui.ytPickerNoPlaylistPath')}</span> {t('lot9Ui.ytPickerNoPlaylistSuffix')}
             </p>
           </div>
         ) : (
@@ -126,19 +129,19 @@ export default function YouTubeVideoPickerModal({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filtrer les vidéos par titre..."
+                placeholder={t('lot9Ui.ytPickerSearchPlaceholder')}
                 className="w-full px-3.5 py-2 text-xs font-semibold bg-[#fdfaf2] border border-cordel-master-dark/30 rounded focus:border-cordel-wood focus:outline-hidden"
               />
             </div>
 
             <div className="flex-1 overflow-y-auto p-3.5 bg-cordel-bg">
               {loadingVideos ? (
-                <div className="py-12 text-center text-xs font-bold text-cordel-master-dark/70 animate-pulse">Chargement des vidéos de la playlist...</div>
+                <div className="py-12 text-center text-xs font-bold text-cordel-master-dark/70 animate-pulse">{t('lot9Ui.ytPickerLoading')}</div>
               ) : error ? (
                 <div className="p-4 bg-red-50 border border-red-200 rounded text-xs text-red-800 text-center font-bold">⚠️ {error}</div>
               ) : filteredVideos.length === 0 ? (
                 <div className="py-12 text-center text-xs italic text-cordel-master-dark/60">
-                  {searchQuery ? "Aucune vidéo ne correspond à votre recherche." : "Cette playlist ne contient aucune vidéo publique."}
+                  {searchQuery ? t('lot9Ui.ytPickerNoSearchMatch') : t('lot9Ui.ytPickerEmptyPlaylist')}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -157,7 +160,7 @@ export default function YouTubeVideoPickerModal({
                       <p className="text-[11px] font-extrabold text-encre-noire group-hover:text-cordel-wood line-clamp-2 leading-tight">{vid.title}</p>
                       {vid.publishedAt && (
                         <span className="text-[9px] text-cordel-master-dark/60 font-semibold mt-auto">
-                          {new Date(vid.publishedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                          {new Date(vid.publishedAt).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' })}
                         </span>
                       )}
                     </div>
@@ -169,7 +172,7 @@ export default function YouTubeVideoPickerModal({
         )}
 
         <div className="p-3 border-t border-dashed border-cordel-master-dark/20 bg-cordel-bg-light flex justify-end">
-          <CordelButton type="button" variant="default" onClick={onClose} className="text-xs font-bold">Fermer</CordelButton>
+          <CordelButton type="button" variant="default" onClick={onClose} className="text-xs font-bold">{t('common.close')}</CordelButton>
         </div>
       </CordelCard>
     </div>

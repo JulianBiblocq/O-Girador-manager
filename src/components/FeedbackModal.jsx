@@ -2,13 +2,10 @@ import React, { useState, useEffect } from 'react';
 import CordelButton from './CordelButton';
 import { XiloClose, XiloFeedback } from './XiloIcons';
 import useModalEscape from '../hooks/useModalEscape';
+import { useTranslation } from './LanguageContext';
 
-export default function FeedbackModal({
-  isOpen,
-  onClose,
-  profileData,
-  associationName
-}) {
+export default function FeedbackModal({ isOpen, onClose, profileData, associationName }) {
+  const { t } = useTranslation();
   const [type, setType] = useState('bug');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
@@ -114,10 +111,10 @@ export default function FeedbackModal({
             </span>
             <div className="flex flex-col min-w-0">
               <span className="text-[9px] font-black uppercase tracking-widest text-cordel-wood opacity-80">
-                Support / Feedback
+                {t('lot9Ui.feedbackHeaderBadge')}
               </span>
               <h3 className="font-heading font-bold text-base uppercase tracking-wider text-encre-noire dark:text-cordel-bg break-words">
-                Un problème ? Une idée ?
+                {t('lot9Ui.feedbackHeaderTitle')}
               </h3>
             </div>
           </div>
@@ -127,8 +124,8 @@ export default function FeedbackModal({
             onClick={onClose}
             disabled={isSubmitting}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 -mt-2 rounded-lg text-cordel-master-dark/60 hover:text-cordel-master-dark hover:bg-black/5 active:bg-black/10 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0 select-none touch-manipulation disabled:opacity-50"
-            title="Fermer"
-            aria-label="Fermer"
+            title={t('common.close')}
+            aria-label={t('common.close')}
           >
             <XiloClose size={20} />
           </button>
@@ -138,9 +135,9 @@ export default function FeedbackModal({
           <div className="flex-1 p-6 flex flex-col items-center justify-center text-center gap-2">
             <div className="bg-[var(--color-cordel-vert)]/10 p-4 rounded border border-[#2d6a4f]/30 w-full flex flex-col items-center gap-2">
               <span className="text-3xl">✅</span>
-              <h4 className="font-black text-[var(--color-cordel-vert)] dark:text-emerald-400 uppercase tracking-wider text-sm">Message Envoyé</h4>
+              <h4 className="font-black text-[var(--color-cordel-vert)] dark:text-emerald-400 uppercase tracking-wider text-sm">{t('lot9Ui.feedbackSentTitle')}</h4>
               <p className="text-xs font-semibold text-encre-noire dark:text-cordel-bg opacity-80">
-                Merci pour votre retour ! L'équipe technique va l'étudier.
+                {t('lot9Ui.feedbackSentDesc')}
               </p>
             </div>
           </div>
@@ -155,7 +152,7 @@ export default function FeedbackModal({
               )}
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-[10px] font-black uppercase tracking-wider opacity-70">Type de retour</label>
+                <label className="text-[10px] font-black uppercase tracking-wider opacity-70">{t('lot9Ui.feedbackTypeLabel')}</label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
@@ -166,7 +163,7 @@ export default function FeedbackModal({
                         : 'bg-transparent border-cordel-master-dark/20 text-encre-noire dark:text-cordel-bg hover:border-cordel-master-dark/50'
                     }`}
                   >
-                    🐛 Bug
+                    {t('lot9Ui.feedbackTypeBug')}
                   </button>
                   <button
                     type="button"
@@ -177,7 +174,7 @@ export default function FeedbackModal({
                         : 'bg-transparent border-cordel-master-dark/20 text-encre-noire dark:text-cordel-bg hover:border-cordel-master-dark/50'
                     }`}
                   >
-                    💡 Idée
+                    {t('lot9Ui.feedbackTypeIdea')}
                   </button>
                   <button
                     type="button"
@@ -188,19 +185,19 @@ export default function FeedbackModal({
                         : 'bg-transparent border-cordel-master-dark/20 text-encre-noire dark:text-cordel-bg hover:border-cordel-master-dark/50'
                     }`}
                   >
-                    ❓ Aide
+                    {t('lot9Ui.feedbackTypeHelp')}
                   </button>
                 </div>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="subject" className="text-[10px] font-black uppercase tracking-wider opacity-70">Sujet court</label>
+                <label htmlFor="subject" className="text-[10px] font-black uppercase tracking-wider opacity-70">{t('lot9Ui.feedbackSubjectLabel')}</label>
                 <input
                   id="subject"
                   type="text"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder="Ex: Le bouton X ne fonctionne pas"
+                  placeholder={t('lot9Ui.feedbackSubjectPlaceholder')}
                   className="w-full bg-white dark:bg-black/30 border-2 border-cordel-master-dark/20 rounded p-2 text-xs font-semibold focus:border-cordel-master-dark focus:outline-none transition-colors"
                   maxLength={100}
                   required
@@ -208,19 +205,19 @@ export default function FeedbackModal({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="description" className="text-[10px] font-black uppercase tracking-wider opacity-70">Description détaillée</label>
+                <label htmlFor="description" className="text-[10px] font-black uppercase tracking-wider opacity-70">{t('lot9Ui.feedbackDescLabel')}</label>
                 <textarea
                   id="description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Décrivez votre problème ou votre idée avec un maximum de détails..."
+                  placeholder={t('lot9Ui.feedbackDescPlaceholder')}
                   className="w-full bg-white dark:bg-black/30 border-2 border-cordel-master-dark/20 rounded p-2 text-xs font-semibold min-h-[100px] resize-y focus:border-cordel-master-dark focus:outline-none transition-colors"
                   required
                 />
               </div>
               
               <p className="text-[9px] font-bold text-encre-noire dark:text-cordel-bg opacity-50 italic">
-                Vos informations (rôle, page actuelle, version) seront envoyées automatiquement pour nous aider à diagnostiquer le problème.
+                {t('lot9Ui.feedbackAutoInfoNote')}
               </p>
             </div>
 
@@ -232,14 +229,14 @@ export default function FeedbackModal({
                 disabled={isSubmitting}
                 className="text-xs px-4 py-2 opacity-90 hover:opacity-100"
               >
-                Annuler
+                {t('common.cancel')}
               </CordelButton>
               <button
                 type="submit"
                 disabled={isSubmitting}
                 className={`text-xs font-black uppercase tracking-wider px-5 py-2 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all border border-encre-noire cursor-pointer bg-[var(--color-cordel-ocre)] hover:brightness-110 text-white disabled:opacity-70 disabled:cursor-wait`}
               >
-                {isSubmitting ? 'Envoi...' : 'Envoyer'}
+                {isSubmitting ? t('lot9Ui.feedbackSendingBtn') : t('lot9Ui.feedbackSendBtn')}
               </button>
             </div>
           </form>

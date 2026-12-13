@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
+import { useTranslation } from '../LanguageContext';
 
 const DEFAULT_SUMMARY_TAGS = ['Mestre', 'CA', 'Bureau', 'Trésorier', 'Secrétaire', 'Référent Pupitre'];
 
@@ -15,10 +17,15 @@ export default function AutomationTargetTagsSelector({
   onChangeTags,
   disabled = false
 }) {
+  const { t } = useTranslation();
   const [assocTags, setAssocTags] = useState([]);
 
   useEffect(() => {
-    if (!groupId) return;
+    const hasAuthSession = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuthSession) {
+      setAssocTags([]);
+      return;
+    }
     let cancelled = false;
     getDoc(doc(db, 'associations', groupId))
       .then((snap) => {
@@ -59,7 +66,7 @@ export default function AutomationTargetTagsSelector({
     <div className="flex flex-col gap-1.5 p-2.5 rounded border border-amber-400/50 bg-amber-50/70 dark:bg-amber-950/20">
       <label className="text-[9.5px] uppercase font-black text-cordel-wood flex items-center gap-1.5">
         <span>🏷️</span>
-        <span>Badges destinataires du bilan à la clôture :</span>
+        <span>{t('lot9Ui.autoSummaryTargetLabel')}</span>
       </label>
       <div className="flex flex-wrap gap-1.5 select-none">
         {availableTags.map((tag) => {
@@ -83,7 +90,7 @@ export default function AutomationTargetTagsSelector({
         })}
       </div>
       <span className="text-[9px] font-semibold text-stone-600">
-        Ces responsables recevront automatiquement le bilan des inscrits (ou des votes par pupitre) dès que la date limite d'inscription d'un créneau est atteinte.
+        {t('lot9Ui.autoSummaryTargetHelp')}
       </span>
     </div>
   );

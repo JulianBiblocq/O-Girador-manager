@@ -3,6 +3,7 @@ export {
   normalizeCultureToken,
   isNationsMestresCategory,
   resolveCultureThemeKey,
+  resolveCultureTheme,
   filterCultureDocsByTheme
 } from '../../../utils/varalCultureThemeUtils';
 

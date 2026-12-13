@@ -40,10 +40,10 @@ export default function PoleStickyHeaderBar({
             onClick={() => setIsCommandPaletteOpen(true)}
             className="px-2.5 py-1 min-h-[34px] border-2 border-encre-noire bg-cordel-bg-light hover:bg-white text-encre-noire rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716] hover:scale-[1.03] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none cursor-pointer flex items-center gap-1.5 transition-all text-xs font-black select-none"
             title={t('menu.quickSearchBtn')}
-            aria-label="Palette de commande"
+            aria-label={t('lot9Ui.commandPaletteAria')}
           >
             <span>🔍</span>
-            <span className="text-[9.5px] font-mono opacity-60 bg-encre-noire/10 px-1 py-0.5 rounded hidden xl:inline">Ctrl K</span>
+            <span className="text-[9.5px] font-mono opacity-60 bg-encre-noire/10 px-1 py-0.5 rounded hidden xl:inline">{t('lot9Ui.shortcutCtrlK')}</span>
           </button>
 
           {isDefisAuthorized && activeLobbyRoom && (
@@ -51,10 +51,10 @@ export default function PoleStickyHeaderBar({
               type="button"
               onClick={() => setActiveGameRoomId(activeLobbyRoom.id)}
               className="animate-bounce inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[34px] bg-[var(--color-cordel-vert)] text-white border-2 border-encre-noire rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716] text-[10px] font-black uppercase tracking-wider cursor-pointer select-none hover:scale-105 active:scale-95 transition-all"
-              title="Défi ouvert ! Cliquer pour rejoindre la table"
+              title={t('lot9Ui.openChallengeTitle')}
             >
               <span className="text-xs">🏆</span>
-              <span>Défi ouvert</span>
+              <span>{t('lot9Ui.openChallengeLabel')}</span>
               <span className="bg-white/20 text-white text-[9px] px-1.5 py-0.2 rounded-full font-mono">
                 {Object.keys(activeLobbyRoom.players || {}).length}/4
               </span>
@@ -97,7 +97,7 @@ export default function PoleStickyHeaderBar({
                 const translatedLabel = tab.labelKey ? (tab.labelKey.startsWith('poles.') ? t(tab.labelKey) : t(`poles.${tab.labelKey}`)) : null;
                 let displayLabel = (translatedLabel && !translatedLabel.startsWith('poles.')) ? translatedLabel : tab.label;
                 if (tab.id === 'vestiaire' && activePoleObj?.id === 'mon-espace' && associationData?.wardrobeMemberMode === 'collective_workshop') {
-                  displayLabel = 'Atelier Costumes';
+                  displayLabel = t('lot9Ui.costumeWorkshopTabLabel');
                 }
 
                 if (!isUnlocked) {

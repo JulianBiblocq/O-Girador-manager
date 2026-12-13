@@ -39,7 +39,7 @@ export default function LoginEmailForm({
           onChange={(e) => onEmailChange(e.target.value)}
           disabled={authLoading}
           className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light"
-          placeholder="nom@exemple.com"
+          placeholder={t('lot9Ui.authEmailPlaceholder')}
           autoComplete="email"
         />
       </div>
@@ -72,8 +72,8 @@ export default function LoginEmailForm({
             type="button"
             onClick={onToggleShowPassword}
             className="absolute right-2 text-stone-600 hover:text-black p-1 cursor-pointer select-none text-sm transition-transform active:scale-90"
-            title={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-            aria-label="Afficher ou masquer le mot de passe"
+            title={t('lot9Ui.authTogglePasswordAria')}
+            aria-label={t('lot9Ui.authTogglePasswordAria')}
           >
             {showPassword ? '🙈' : '👁️'}
           </button>

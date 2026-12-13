@@ -15,6 +15,7 @@ import { isMemberArchived } from '../../utils/memberUtils';
 import { hasAssociationDanceSection, getUniverseDefaultInstruments } from '../../utils/associationSectionsHelper';
 import { canEditMemberSystemRole } from '../../utils/memberLifecycleAccessUtils';
 import SystemUserHeaderBadges from './SystemUserHeaderBadges';
+import SystemUserAssignedTagsBlock from './SystemUserAssignedTagsBlock';
 import PendingMemberOneClickApproval from './PendingMemberOneClickApproval';
 
 /**
@@ -54,7 +55,8 @@ export default function SystemUserList({
   handleValidateNewMember,
   handleSaveFullModalProfile,
   handleToggleArchive,
-  handleDeleteUser
+  handleDeleteUser,
+  onNavigateToBadges = null
 }) {
   const { t } = useTranslation();
   const hasDanceSection = hasAssociationDanceSection(associationSettings);
@@ -649,35 +651,17 @@ export default function SystemUserList({
                 </div>
               )}
 
-              {/* Tags Selector Panel */}
-              {availableTags.length > 0 && (
-                <div className="flex flex-col gap-1.5 border-t border-dashed border-cordel-master-dark/10 pt-3 text-left">
-                  <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    {t('systemAdmin.assignedTags')}
-                  </label>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-0.5">
-                    {availableTags.map((tag) => {
-                      const tagId = getTagId(tag);
-                      const isChecked = activeTags.includes(tagId) || (typeof tag === 'string' && activeTags.includes(tag));
-                      const formattedLabel = formatTagGender(tag, userItem.genre, false, availableTags);
-                      return (
-                        <label key={tagId} className="flex items-center gap-1.5 cursor-pointer text-[10px] font-bold select-none hover:opacity-80">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            disabled={savingId === userItem.id}
-                            onChange={(e) => handleTagToggle(userItem.id, tagId, e.target.checked, currentTags)}
-                            className="rounded border-encre-noire text-cordel-wood focus:ring-cordel-wood w-3 h-3 cursor-pointer"
-                          />
-                          <span className="theme-stamp-badge theme-stamp-badge-wood text-[8px] px-1 py-0.5 normal-case tracking-normal rotate-0 bg-transparent shadow-none border-dashed border">
-                            {formattedLabel}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+              {/* Bloc Badges attribués + Raccourci Gérer / Créer des badges */}
+              <SystemUserAssignedTagsBlock
+                userItem={userItem}
+                availableTags={availableTags}
+                activeTags={activeTags}
+                currentTags={currentTags}
+                saving={savingId === userItem.id}
+                onTagToggle={handleTagToggle}
+                onNavigateToBadges={onNavigateToBadges}
+                t={t}
+              />
 
               {/* PDF Generation section */}
               {(userItem.droitImage === true || userItem.aptitudeMedicale === true) && (
@@ -724,6 +708,7 @@ export default function SystemUserList({
           onClose={() => setModalUser(null)}
           onSave={handleSaveFromModal}
           onValidateNewMember={handleValidateNewMember}
+          onNavigateToBadges={onNavigateToBadges ? () => { setModalUser(null); onNavigateToBadges(); } : null}
           saving={savingId === modalUser.id}
         />
       )}

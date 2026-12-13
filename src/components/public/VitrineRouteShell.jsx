@@ -133,7 +133,7 @@ export default function VitrineRouteShell({
         permissionsMatrice={permissionsMatrice}
         effectiveUserTags={userTags}
         isAdministrativeUser={isAdministrativeUser}
-        associationName={associationName || (isDemoMode() ? 'Maracatu Na Chuva' : '')}
+        associationName={associationName || ''}
         branding={branding}
         onNavigateToApp={handleOpenMemberSpace}
         onNavigateToLogin={handleOpenMemberSpace}

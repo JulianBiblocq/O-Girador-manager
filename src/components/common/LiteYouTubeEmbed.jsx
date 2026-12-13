@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from '../LanguageContext';
 
 import { extractYouTubeVideoId } from '../../utils/mediaUrlUtils';
 export { extractYouTubeVideoId };
@@ -20,9 +21,10 @@ export { extractYouTubeVideoId };
 export default function LiteYouTubeEmbed({
   url,
   videoId: propVideoId,
-  title = "Vidéo YouTube",
+  title = "YouTube",
   className = ""
 }) {
+  const { t } = useTranslation();
   const [isLoaded, setIsLoaded] = useState(false);
 
   // Résolution de l'identifiant vidéo (soit fourni directement, soit extrait de l'URL)
@@ -83,7 +85,7 @@ export default function LiteYouTubeEmbed({
           tabIndex={0}
           onClick={handleActivate}
           onKeyDown={handleKeyDown}
-          aria-label={`Lire la vidéo : ${title}`}
+          aria-label={t('lot9Ui.liteYoutubePlayAria', { title })}
           className="w-full h-full cursor-pointer relative group overflow-hidden select-none outline-hidden focus-visible:ring-2 focus-visible:ring-cordel-wood"
         >
           {/* Miniature officielle YouTube recadrée en plein ratio 16:9 avec zoom parfaitement centré */}
@@ -102,7 +104,7 @@ export default function LiteYouTubeEmbed({
           {/* Bouton macaron de lecture Cordel parfaitement centré au milieu de la vidéo */}
           <div
             className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-[var(--color-cordel-rouge,#8b2a1a)] border-2 border-encre-noire shadow-[3px_3px_0px_0px_#181716] flex items-center justify-center text-white origin-center transition-all duration-300 group-hover:scale-110 group-hover:bg-[#a63321] group-hover:shadow-[4px_4px_0px_0px_#181716] pointer-events-none"
-            title="Lancer la vidéo"
+            title={t('lot9Ui.liteYoutubePlayTitle')}
           >
             {/* Flèche de lecture vectorielle nette centrée avec micro-décalage optique pour équilibrer la forme triangulaire */}
             <svg

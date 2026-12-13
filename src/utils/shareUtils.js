@@ -26,9 +26,9 @@ export {
  */
 export function getCombinedSealStoragePaths(groupId) {
   return {
-    anyPrimary: `brandings/${groupId}/combined-logo.png`,
+    anyPrimary: `associations/${groupId}/brandings/combined-logo.png`,
     anyMirror: `associations/${groupId}/brandings/combined-logo.png`,
-    maskablePrimary: `brandings/${groupId}/combined-logo-maskable.png`,
+    maskablePrimary: `associations/${groupId}/brandings/combined-logo-maskable.png`,
     maskableMirror: `associations/${groupId}/brandings/combined-logo-maskable.png`
   };
 }

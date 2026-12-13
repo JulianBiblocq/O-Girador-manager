@@ -22,7 +22,7 @@ export const forumGuide = makeDoubleViewGuide({
         heading: { fr: '1. Le duo 💬 Le Zap & 📢 Le Porte-Voix', pt: '1. A dupla 💬 O Zap & 📢 Porta-Voz' },
         text: {
           fr: 'Utilise « 💬 Le Zap » (accessible dès l’Accueil et épinglé en haut) pour le tchat instantané commun à toute l’association, et « 📢 Le Porte-Voix » pour les sujets durables rangés dans les salons et sous-dossiers accessibles selon tes rôles et badges.',
-          pt: 'Use « 💬 O Zap » (acessível no Início e fixado no topo) para o bate-papo rápido de toda a associação, e o « 📢 Porta-Voz » para discussões estruturadas em salas e pastas conforme seus cargos e crachás.'
+          pt: 'Use « 💬 O Zap » (acessível no Início e fixado no topo) para o bate-papo rápido de toda a associação, e o « 📢 Porta-Voz » para discussões estruturadas em salas e pastas conforme seus cargos e insígnias.'
         }
       },
       {
@@ -53,7 +53,7 @@ export const forumGuide = makeDoubleViewGuide({
     roleBadge: { fr: 'Modération • Bureau • Conseil d’Administration', pt: 'Moderação • Diretoria • Conselho' },
     summary: {
       fr: 'Architecture des salons et sous-dossiers, droits de lecture/écriture par badge, épinglage et animation collective.',
-      pt: 'Arquitetura de salas e subpastas, permissões de leitura/escrita por crachá, fixação de avisos e mediação coletiva.'
+      pt: 'Arquitetura de salas e subpastas, permissões de leitura/escrita por insígnia, fixação de avisos e mediação coletiva.'
     },
     workflowSteps: [
       {
@@ -66,10 +66,10 @@ export const forumGuide = makeDoubleViewGuide({
       },
       {
         step: 2,
-        title: { fr: 'Matrice de droits Lecture & Écriture par badge', pt: 'Matriz de permissões de Leitura & Escrita' },
+        title: { fr: 'Droits d’accès Lecture & Écriture par badge', pt: 'Permissões de Leitura & Escrita por insígnia' },
         desc: {
           fr: 'Définis finement quels badges peuvent lire ou publier dans chaque salon (annonces officielles en lecture seule, salon privé du Bureau).',
-          pt: 'Defina quais crachás podem ler ou publicar em cada sala (avisos oficiais em somente leitura, canal restrito da Diretoria).'
+          pt: 'Defina quais insígnias podem ler ou publicar em cada sala (avisos oficiais em somente leitura, canal restrito da Diretoria).'
         }
       },
       {

@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { doc, updateDoc, collection, query, where, onSnapshot } from 'firebase/firestore';
 import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { canonicalizeGroupId } from '../utils/tenantUtils';
 
 // Intervalles de pulsation, seuils d'expiration et périodes de grâce
@@ -101,7 +102,8 @@ export function usePresence(userId, groupId, isPresenceEnabled = true, afficherE
 
   // 3. Écoute en temps réel des documents Firestore avec support multi-casse du groupId
   useEffect(() => {
-    if (!groupId || !isPresenceEnabled) {
+    const hasAuthSession = Boolean(userId || auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !isPresenceEnabled || !hasAuthSession) {
       setRawOnlineDocs([]);
       return;
     }
@@ -139,7 +141,7 @@ export function usePresence(userId, groupId, isPresenceEnabled = true, afficherE
     });
 
     return () => unsubscribes.forEach(unsub => unsub());
-  }, [groupId, isPresenceEnabled]);
+  }, [groupId, isPresenceEnabled, userId]);
 
   // 4. Filtrage dynamique et nettoyage asynchrone hors rendu
   const [onlineMembers, setOnlineMembers] = useState([]);

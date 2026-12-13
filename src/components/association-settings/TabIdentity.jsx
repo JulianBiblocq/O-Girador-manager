@@ -5,6 +5,7 @@ import LegalInfoAccordion from './identity/LegalInfoAccordion';
 import OfficialSignaturesAccordion from './identity/OfficialSignaturesAccordion';
 import BankDetailsAccordion from './identity/BankDetailsAccordion';
 import BureauMestriaAccordion from './identity/BureauMestriaAccordion';
+import CurrencyLanguageCard from './identity/CurrencyLanguageCard';
 import { useTranslation } from '../LanguageContext';
 
 /**
@@ -75,6 +76,13 @@ export default function TabIdentity({
           </div>
         </div>
       </CordelCard>
+
+      {/* 2b. Devise & Langue par défaut de l'association */}
+      <CurrencyLanguageCard
+        formData={formData}
+        handleChange={handleChange}
+        saving={saving}
+      />
 
       {/* 3. Informations Légales (Forme, SIRET, Siège) - Accordéon compact */}
       <div data-tour="config-identity-legal">

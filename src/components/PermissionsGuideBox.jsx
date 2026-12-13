@@ -3,21 +3,23 @@ import CordelAccordion from './CordelAccordion';
 import { useTranslation } from './LanguageContext';
 
 /**
- * PermissionsGuideBox component displays a permanent pedagogical 3-step guide
- * for setting up tags/badges and role permissions.
- * Multi-theme compliant using semantic CSS variables.
+ * Guide pédagogique pliable en 3 étapes pour configurer les badges et droits d'accès du bureau.
+ * Intègre un lien cliquable 1 clic vers l'onglet Badges dans l'Étape 1 (`onOpenBadges`).
  *
  * @param {Object} props
- * @param {boolean} [props.defaultOpen=true] - Initial open state
- * @param {string} [props.className] - Additional wrapper CSS classes
- * @param {Function} [props.onNavigateToTagManager] - Optional shortcut callback
+ * @param {boolean} [props.defaultOpen=false] - État d'ouverture initial
+ * @param {string} [props.className] - Classes CSS additionnelles
+ * @param {Function} [props.onOpenBadges] - Callback 1 clic vers l'onglet Badges (`config-badges`)
+ * @param {Function} [props.onNavigateToTagManager] - Alias rétrocompatible vers l'onglet Badges
  */
 export default function PermissionsGuideBox({
   defaultOpen = false,
   className = '',
+  onOpenBadges,
   onNavigateToTagManager
 }) {
   const { t } = useTranslation();
+  const handleOpenBadges = onOpenBadges || onNavigateToTagManager;
 
   return (
     <CordelAccordion
@@ -42,11 +44,11 @@ export default function PermissionsGuideBox({
             <p className="text-[11px] opacity-85">
               {t('guidePermissions.step1Desc')}
             </p>
-            {onNavigateToTagManager && (
+            {handleOpenBadges && (
               <button
                 type="button"
-                onClick={onNavigateToTagManager}
-                className="mt-auto text-[10px] font-bold text-[var(--cordel-wood)] hover:underline text-left pt-1 cursor-pointer flex items-center gap-1"
+                onClick={handleOpenBadges}
+                className="mt-auto text-[10px] font-extrabold text-[var(--cordel-wood)] hover:underline text-left pt-1 cursor-pointer flex items-center gap-1"
               >
                 {t('guidePermissions.step1Link')}
               </button>

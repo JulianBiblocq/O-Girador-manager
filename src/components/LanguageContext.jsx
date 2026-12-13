@@ -1,44 +1,82 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { fr } from '../locales/fr';
 import { pt } from '../locales/pt';
 import { LanguageContext } from '../context/languageContext';
+import {
+  normalizeSupportedLanguage,
+  resolveEffectiveLanguage
+} from '../utils/languageResolutionUtils';
 
 const translations = { fr, pt };
 
+/**
+ * Fournisseur de langue bilingue (`fr` | `pt`).
+ * Applique `defaultLanguage` de l'association uniquement en repli si ni `?lang=` ni choix
+ * explicite dans `localStorage` ne sont présents.
+ */
 export function LanguageProvider({ children }) {
-  const [locale, setLocale] = useState(() => {
-    try {
-      // Paramètre d'URL `?lang=pt` ou `?lang=fr` prioritaire (aligné sur serveDynamicApp)
-      if (typeof window !== 'undefined' && window.location?.search) {
-        const urlLang = (new URLSearchParams(window.location.search).get('lang') || '').trim().toLowerCase();
-        if (urlLang.startsWith('pt')) return 'pt';
-        if (urlLang.startsWith('fr')) return 'fr';
+  const initialResolution = resolveEffectiveLanguage({
+    urlSearch: typeof window !== 'undefined' ? (window.location?.search || '') : '',
+    storedLanguage: (() => {
+      try {
+        return typeof localStorage !== 'undefined' ? localStorage.getItem('preferredLanguage') : null;
+      } catch {
+        return null;
       }
-
-      const saved = localStorage.getItem('preferredLanguage');
-      if (saved === 'fr' || saved === 'pt') return saved;
-
-      // Détection automatique de la langue du navigateur
-      const browserLang = typeof navigator !== 'undefined' ? (navigator.language || '') : '';
-      if (browserLang.toLowerCase().startsWith('pt')) {
-        return 'pt';
-      }
-    } catch {}
-    return 'fr';
+    })(),
+    browserLanguage: typeof navigator !== 'undefined' ? (navigator.language || '') : ''
   });
 
+  const [locale, setLocaleState] = useState(initialResolution.locale);
+  const hasExplicitChoiceRef = useRef(initialResolution.hasExplicitPreference);
+
   useEffect(() => {
-    try {
-      localStorage.setItem('preferredLanguage', locale);
-    } catch {}
     if (typeof document !== 'undefined') {
       document.documentElement.lang = locale === 'pt' ? 'pt-BR' : 'fr';
     }
   }, [locale]);
 
-  const toggleLanguage = () => {
-    setLocale(prev => (prev === 'fr' ? 'pt' : 'fr'));
-  };
+  const setLocale = useCallback((nextOrUpdater) => {
+    hasExplicitChoiceRef.current = true;
+    setLocaleState((prev) => {
+      const rawNext = typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : nextOrUpdater;
+      const clean = normalizeSupportedLanguage(rawNext) || 'fr';
+      try {
+        localStorage.setItem('preferredLanguage', clean);
+      } catch {
+        // Ignorer l'indisponibilité de localStorage
+      }
+      return clean;
+    });
+  }, []);
+
+  const toggleLanguage = useCallback(() => {
+    setLocale((prev) => (prev === 'fr' ? 'pt' : 'fr'));
+  }, [setLocale]);
+
+  /**
+   * Applique la langue par défaut de l'association uniquement en repli
+   * (aucun `?lang=` dans l'URL et aucun choix utilisateur explicite dans `localStorage`).
+   */
+  const applyAssociationDefaultLanguage = useCallback((rawDefaultLang) => {
+    const normalized = normalizeSupportedLanguage(rawDefaultLang);
+    if (!normalized || hasExplicitChoiceRef.current) return;
+    const urlSearch = typeof window !== 'undefined' ? (window.location?.search || '') : '';
+    let storedLanguage = null;
+    try {
+      storedLanguage = typeof localStorage !== 'undefined' ? localStorage.getItem('preferredLanguage') : null;
+    } catch {
+      storedLanguage = null;
+    }
+    const resolved = resolveEffectiveLanguage({
+      urlSearch,
+      storedLanguage,
+      associationDefaultLanguage: normalized
+    });
+    if (!resolved.hasExplicitPreference && resolved.source === 'association') {
+      setLocaleState(resolved.locale);
+    }
+  }, []);
 
   const t = (path, fallbackOrParams, maybeParams) => {
     const fallbackStr = typeof fallbackOrParams === 'string' ? fallbackOrParams : undefined;
@@ -55,8 +93,7 @@ export function LanguageProvider({ children }) {
       if (value && value[key] !== undefined) {
         value = value[key];
       } else {
-        // Repli vers le français si la clé de traduction est manquante dans la langue active
-        let fallbackValue = translations['fr'];
+        let fallbackValue = translations.fr;
         for (const fKey of keys) {
           if (fallbackValue && fallbackValue[fKey] !== undefined) {
             fallbackValue = fallbackValue[fKey];
@@ -70,7 +107,6 @@ export function LanguageProvider({ children }) {
       }
     }
 
-    // Remplacement dynamique des variables dans la chaîne (ex: {name} ou {{name}})
     if (typeof value === 'string' && interpParams !== undefined && interpParams !== null) {
       if (typeof interpParams === 'object') {
         Object.keys(interpParams).forEach((paramKey) => {
@@ -88,7 +124,15 @@ export function LanguageProvider({ children }) {
   };
 
   return (
-    <LanguageContext.Provider value={{ locale, setLocale, toggleLanguage, t }}>
+    <LanguageContext.Provider
+      value={{
+        locale,
+        setLocale,
+        toggleLanguage,
+        applyAssociationDefaultLanguage,
+        t
+      }}
+    >
       {children}
     </LanguageContext.Provider>
   );

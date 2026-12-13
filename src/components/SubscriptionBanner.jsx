@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
+import { useTranslation } from './LanguageContext';
+import { showCordelToast } from '../utils/cordelToastBus';
 
 /**
- * Composant de bannière affichant l'état de l'abonnement.
- * S'affiche en rouge si l'abonnement est échu (lecture seule), 
- * ou en info pour la période d'essai.
+ * Composant de bannière affichant l'état de l'abonnement de l'association.
+ * S'affiche en rouge si l'abonnement est échu (lecture seule),
+ * ou en bandeau d'information pour la période d'essai.
  */
 export default function SubscriptionBanner({ licenseInfo, profileData }) {
+  const { t } = useTranslation();
   const { isReadOnly, message, status: _status, isTrial, trialDaysRemaining } = licenseInfo;
   const [loading, setLoading] = useState(false);
 
@@ -29,7 +32,7 @@ export default function SubscriptionBanner({ licenseInfo, profileData }) {
       }
     } catch (err) {
       console.error("Erreur lors de la création de la session Stripe:", err);
-      alert("Impossible d'accéder au portail de paiement.");
+      showCordelToast(t('lot9Ui.subscriptionPortalError'), 'error');
     } finally {
       setLoading(false);
     }
@@ -52,7 +55,7 @@ export default function SubscriptionBanner({ licenseInfo, profileData }) {
           disabled={loading}
           className="px-4 py-1.5 bg-white text-red-700 rounded shadow hover:bg-stone-100 active:scale-95 transition-transform font-extrabold uppercase text-xs"
         >
-          {loading ? 'Redirection...' : 'Régulariser mon abonnement'}
+          {loading ? t('lot9Ui.subscriptionRedirecting') : t('lot9Ui.subscriptionRegularizeBtn')}
         </button>
       )}
       
@@ -62,7 +65,7 @@ export default function SubscriptionBanner({ licenseInfo, profileData }) {
           disabled={loading}
           className="px-4 py-1.5 bg-orange-600 text-white rounded shadow hover:bg-orange-700 active:scale-95 transition-transform font-extrabold uppercase text-xs"
         >
-          {loading ? 'Redirection...' : 'Passer en Premium'}
+          {loading ? t('lot9Ui.subscriptionRedirecting') : t('lot9Ui.subscriptionUpgradeBtn')}
         </button>
       )}
     </div>

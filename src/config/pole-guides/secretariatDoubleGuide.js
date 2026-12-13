@@ -55,7 +55,7 @@ export const secretariatGuide = makeDoubleViewGuide({
         title: { fr: 'Annuaire adhérents & exports administratifs', pt: 'Cadastro de membros & exportações administrativas' },
         desc: {
           fr: 'Dans « Annuaire & Exports », valide les fiches des membres, vérifie les pupitres et badges attribués, et exporte les listes CSV/Excel pour les assurances ou mairies.',
-          pt: 'Em « Cadastro & Exportações », valide fichas de integrantes, confira naipes e crachás atribuídos e exporte planilhas CSV/Excel para seguros ou órgãos públicos.'
+          pt: 'Em « Cadastro & Exportações », valide fichas de integrantes, confira naipes e insígnias atribuídas e exporte planilhas CSV/Excel para seguros ou órgãos públicos.'
         }
       },
       {
@@ -71,7 +71,7 @@ export const secretariatGuide = makeDoubleViewGuide({
         title: { fr: 'Documents officiels & procès-verbaux', pt: 'Documentos oficiais & atas' },
         desc: {
           fr: 'Dans « Documents officiels », classe les actes permanents (statuts, assurances, récépissés) et les procès-verbaux validés avec filtrage par badge.',
-          pt: 'Em « Documentos oficiais », arquive documentos permanentes (estatuto, seguros, certidões) e atas aprovadas com controle de acesso por crachá.'
+          pt: 'Em « Documentos oficiais », arquive documentos permanentes (estatuto, seguros, certidões) e atas aprovadas com controle de acesso por insígnia.'
         }
       },
       {

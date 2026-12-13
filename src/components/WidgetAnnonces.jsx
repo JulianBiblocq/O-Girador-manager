@@ -6,6 +6,7 @@ import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import TerracottaMegaphoneIcon from './annonces/TerracottaMegaphoneIcon';
 import { useTranslation } from './LanguageContext';
+import { showCordelToast } from '../utils/cordelToastBus';
 import { showPushActivationConfirmation, resolveActiveMessagingSwRegistration } from '../utils/pushNotificationHelper';
 import { canPublishAnnonces } from '../utils/permissionUtils';
 import { resolveEffectiveUserTags } from '../utils/tagUtils';
@@ -142,7 +143,7 @@ export default function WidgetAnnonces({
       setIsAdding(false);
     } catch (err) {
       console.error('WidgetAnnonces - Erreur sauvegarde :', err);
-      alert("Erreur lors de la publication de l'annonce.");
+      showCordelToast(t('lot9Ui.announcementPublishError'), 'error');
     } finally {
       setSaving(false);
     }

@@ -6,33 +6,9 @@ import { getVitrineUrl } from '../../utils/urlUtils';
 import { isDemoMode } from '../../demo/demoManager';
 import { getEcosystemUrl } from '../../constants/ecosystemUrls';
 import { useTranslation } from '../LanguageContext';
+import { CordelGridIcon, computeEcosystemPopoverStyle } from './ecosystemAppLauncherHelper';
 
-/**
- * Icône SVG Cordel 3x3 représentant le "Gaufrier" applicatif
- * dans un style gravure sur bois / xilogravure.
- */
-export function CordelGridIcon({ size = 16, className = "" }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect x="3" y="3" width="4.5" height="4.5" rx="1" />
-      <rect x="9.75" y="3" width="4.5" height="4.5" rx="1" />
-      <rect x="16.5" y="3" width="4.5" height="4.5" rx="1" />
-      <rect x="3" y="9.75" width="4.5" height="4.5" rx="1" />
-      <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1" />
-      <rect x="16.5" y="9.75" width="4.5" height="4.5" rx="1" />
-      <rect x="3" y="16.5" width="4.5" height="4.5" rx="1" />
-      <rect x="9.75" y="16.5" width="4.5" height="4.5" rx="1" />
-      <rect x="16.5" y="16.5" width="4.5" height="4.5" rx="1" />
-    </svg>
-  );
-}
+export { CordelGridIcon };
 
 /**
  * Lanceur applicatif Écosystème O Girador sous forme de bouton gaufrier compact.
@@ -57,8 +33,15 @@ export default function EcosystemAppLauncher({ urls, associationData, currentGro
   const _isLocal = typeof window !== 'undefined' && 
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-  const ecosystemAccess = associationData?.ecosystemAccess || {
-    vitrine: true, sequenciador: true, dancador: true, hub: true, cantador: true, afinador: false
+  const ecosystemAccess = {
+    vitrine: true,
+    sequenciador: true,
+    dancador: true,
+    hub: true,
+    cantador: true,
+    afinador: true,
+    ...(associationData?.ecosystemAccess || {}),
+    ...(associationData?.satelliteApps || {})
   };
 
   const isDemo = isDemoMode();
@@ -69,53 +52,20 @@ export default function EcosystemAppLauncher({ urls, associationData, currentGro
     { key: 'sequenciador', url: getEcosystemUrl('sequenciador'), img: '/ecosystem/sequenciador.png', label: 'Sequenciador', subtitle: t('navigation.sequenciadorSubtitle') || 'Partitions & Rythmes', isPublic: false, enabled: true },
     { key: 'dancador', url: getEcosystemUrl('dancador'), img: '/ecosystem/dancador.png', label: 'Dançador', subtitle: t('navigation.dancadorSubtitle') || 'Atelier chorégraphique', isPublic: false, enabled: true },
     { key: 'cantador', url: getEcosystemUrl('cantador'), img: '/ecosystem/cantador.png', label: 'Cantador', subtitle: t('navigation.cantadorSubtitle') || 'Atelier vocal & Toadas', isPublic: false, enabled: true },
-    { key: 'afinador', url: getEcosystemUrl('afinador'), img: '', label: 'Afinador', subtitle: 'Accordeur acoustique', isPublic: false, enabled: false, comingSoon: true },
+    { key: 'afinador', url: getEcosystemUrl('afinador'), img: '', icon: '🎚️', label: 'Afinador', subtitle: t('navigation.afinadorSubtitle') || 'Accordeur acoustique', isPublic: false, enabled: true },
     { key: 'hub', url: getEcosystemUrl('hub'), img: '/ecosystem/orquestrador.png', label: 'Orquestrador', subtitle: t('navigation.orquestradorSubtitle') || 'Portail central O Girador', isPublic: false, enabled: true }
   ].filter(app => app.enabled !== false);
 
   // Recalcul géométrique précis et clamping strict dans le viewport
   const updatePosition = useCallback(() => {
     if (!buttonRef.current || typeof window === 'undefined') return;
-
-    const rect = buttonRef.current.getBoundingClientRect();
-    const screenWidth = window.innerWidth;
-    const screenHeight = window.innerHeight;
-
-    // Largeur adaptative : sur petit smartphone (< 360px), on s'adapte à l'écran avec 16px de marge
-    // Sur grand écran, on conserve une largeur confortable et compacte (300px max)
-    const targetWidth = Math.min(300, Math.max(260, screenWidth - 16));
-
-    // Alignement par défaut sous le bouton à droite
-    let left = rect.right - targetWidth;
-
-    // Clamping strict : le panneau ne doit JAMAIS déborder à gauche (< 8px) ni à droite (> screenWidth - targetWidth - 8px)
-    const minLeft = 8;
-    const maxLeft = Math.max(8, screenWidth - targetWidth - 8);
-    left = Math.max(minLeft, Math.min(left, maxLeft));
-
-    // Calcul de l'espace vertical disponible au-dessus et en dessous
-    const spaceBelow = screenHeight - rect.bottom - 12;
-    const spaceAbove = rect.top - 12;
-
-    let top;
-    let maxHeight;
-
-    if (spaceBelow < 220 && spaceAbove > spaceBelow) {
-      // Espace restreint en bas (ex: smartphone en orientation paysage)
-      maxHeight = Math.min(440, spaceAbove);
-      top = Math.max(8, rect.top - maxHeight - 6);
-    } else {
-      top = rect.bottom + 8;
-      maxHeight = Math.min(460, spaceBelow);
-    }
-
-    setPopoverStyle({
-      position: 'fixed',
-      top: `${Math.round(top)}px`,
-      left: `${Math.round(left)}px`,
-      width: `${Math.round(targetWidth)}px`,
-      maxHeight: `${Math.round(maxHeight)}px`,
-    });
+    setPopoverStyle(
+      computeEcosystemPopoverStyle(
+        buttonRef.current.getBoundingClientRect(),
+        window.innerWidth,
+        window.innerHeight
+      )
+    );
   }, []);
 
   // Recalcul en temps réel lors de l'ouverture, du redimensionnement et du défilement
@@ -208,8 +158,8 @@ export default function EcosystemAppLauncher({ urls, associationData, currentGro
             ? 'bg-amber-200 text-encre-noire'
             : 'bg-cordel-bg hover:bg-white text-encre-noire'
         }`}
-        title="Applications de l'écosystème O Girador"
-        aria-label="Applications de l'écosystème"
+        title={t('lot9Ui.ecosystemTitle')}
+        aria-label={t('lot9Ui.ecosystemAria')}
         aria-expanded={isOpen}
       >
         <CordelGridIcon size={16} />
@@ -230,19 +180,19 @@ export default function EcosystemAppLauncher({ urls, associationData, currentGro
             style={popoverStyle}
             className="fixed p-2.5 sm:p-3 bg-cordel-bg border-2 border-encre-noire rounded-[8px_12px_9px_11px] shadow-[4px_4px_0px_0px_#181716] z-[9999] text-encre-noire animate-scale-up select-none flex flex-col overflow-hidden"
             role="dialog"
-            aria-label="Menu des applications"
+            aria-label={t('lot9Ui.ecosystemMenuAria')}
           >
             {/* En-tête du Popover */}
             <div className="flex items-center justify-between pb-2 mb-2 border-b-2 border-dashed border-cordel-master-dark/20 shrink-0">
               <div className="flex items-center gap-1.5 font-black text-[11px] sm:text-xs uppercase tracking-wider text-cordel-wood">
                 <CordelGridIcon size={13} />
-                <span>Suite O Girador</span>
+                <span>{t('lot9Ui.suiteOGirador')}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
                 className="text-xs font-black text-cordel-master-dark hover:text-cordel-wood p-1 cursor-pointer"
-                title="Fermer"
+                title={t('common.close')}
               >
                 ✕
               </button>
@@ -259,17 +209,21 @@ export default function EcosystemAppLauncher({ urls, associationData, currentGro
                     <div
                       key={app.key}
                       className="p-1.5 sm:p-2 border border-dashed border-encre-noire/20 rounded-[5px_7px_4px_6px] bg-neutral-100/60 opacity-50 grayscale cursor-not-allowed flex items-center justify-between"
-                      title="Module non activé pour votre association"
+                      title={t('lot9Ui.moduleInactiveForAssoc')}
                     >
                       <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                        <img src={app.img} alt={app.label} className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0" />
+                        {app.img ? (
+                          <img src={app.img} alt={app.label} className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0" />
+                        ) : (
+                          <span className="w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center text-base shrink-0">{app.icon || '🎚️'}</span>
+                        )}
                         <div className="flex flex-col text-left truncate">
                           <span className="font-extrabold text-[10.5px] sm:text-[11px] leading-tight text-neutral-600 truncate">{app.label}</span>
                           <span className="text-[8.5px] sm:text-[9px] text-neutral-500 truncate">{app.subtitle}</span>
                         </div>
                       </div>
                       <span className="text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider text-neutral-400 bg-neutral-200/80 px-1.5 py-0.5 rounded shrink-0 ml-1">
-                        Inactif
+                        {t('lot9Ui.inactiveBadge')}
                       </span>
                     </div>
                   );
@@ -287,7 +241,11 @@ export default function EcosystemAppLauncher({ urls, associationData, currentGro
                     }`}
                   >
                     <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                      <img src={app.img} alt={app.label} className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0 group-hover:scale-105 transition-transform" />
+                      {app.img ? (
+                        <img src={app.img} alt={app.label} className="w-5 h-5 sm:w-6 sm:h-6 object-contain shrink-0 group-hover:scale-105 transition-transform" />
+                      ) : (
+                        <span className="w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center text-base shrink-0">{app.icon || '🎚️'}</span>
+                      )}
                       <div className="flex flex-col text-left truncate">
                         <span className="font-extrabold text-[10.5px] sm:text-[11px] leading-tight text-encre-noire group-hover:text-cordel-wood truncate">
                           {app.label}
@@ -320,7 +278,7 @@ export default function EcosystemAppLauncher({ urls, associationData, currentGro
                   }}
                   className="mt-1 p-1.5 sm:p-2 border-2 border-encre-noire bg-[var(--color-cordel-vert,#2d6a4f)] text-white rounded-[5px_7px_4px_6px] shadow-[1px_1px_0px_0px_#181716] hover:brightness-110 active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer flex items-center justify-center gap-2 text-[9.5px] sm:text-[10px] font-black uppercase tracking-wider shrink-0"
                 >
-                  <span>🌍 Voir le site public (Démo)</span>
+                  <span>{t('lot9Ui.viewPublicSiteDemo')}</span>
                   <span>↗</span>
                 </button>
               )}

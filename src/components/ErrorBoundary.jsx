@@ -1,6 +1,7 @@
 import React from 'react';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
+import { translateStandalone } from '../utils/standaloneI18n';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -148,7 +149,7 @@ export default class ErrorBoundary extends React.Component {
 
   render() {
     if (this.state.hasError) {
-      const sectionTitle = this.props.title || "Oups, un problème est survenu";
+      const sectionTitle = this.props.title || translateStandalone('lot9Ui.errBoundaryDefaultTitle');
       const isCompact = this.props.compact || Boolean(this.props.title);
 
       if (isCompact) {
@@ -158,11 +159,11 @@ export default class ErrorBoundary extends React.Component {
               <div className="flex items-center justify-center gap-2">
                 <span className="text-xl">⚠️</span>
                 <h4 className="font-extrabold text-xs uppercase tracking-wider text-cordel-wood">
-                  Erreur : {sectionTitle}
+                  {translateStandalone('lot9Ui.errBoundaryPrefix')} {sectionTitle}
                 </h4>
               </div>
               <p className="text-[11px] leading-relaxed font-semibold opacity-85">
-                Un problème est survenu lors de l'affichage de ce bloc. Vos données restent sécurisées.
+                {translateStandalone('lot9Ui.errBoundaryCompactDesc')}
               </p>
               {this.state.error?.message && (
                 <div className="p-2 bg-black/10 dark:bg-white/10 rounded font-mono text-[9px] text-left overflow-x-auto select-text">
@@ -176,7 +177,7 @@ export default class ErrorBoundary extends React.Component {
                   useExtremeBorder={true}
                   className="text-[10px] font-black uppercase tracking-wider px-3 py-1"
                 >
-                  🔄 Réessayer
+                  {translateStandalone('lot9Ui.errBoundaryRetryBtn')}
                 </CordelButton>
                 <CordelButton 
                   variant="outline" 
@@ -184,7 +185,7 @@ export default class ErrorBoundary extends React.Component {
                   useExtremeBorder={true}
                   className="text-[10px] font-black uppercase tracking-wider px-3 py-1"
                 >
-                  🌐 Recharger
+                  {translateStandalone('lot9Ui.errBoundaryReloadShort')}
                 </CordelButton>
               </div>
             </CordelCard>
@@ -200,7 +201,7 @@ export default class ErrorBoundary extends React.Component {
               {sectionTitle}
             </h3>
             <p className="text-xs leading-relaxed font-semibold opacity-85">
-              Une erreur inattendue est survenue lors du rendu de cette page. Pas de panique, vos données Firebase sont en sécurité !
+              {translateStandalone('lot9Ui.errBoundaryFullDesc')}
             </p>
             {this.state.error?.message && (
               <div className="p-2 bg-black/10 dark:bg-white/10 rounded font-mono text-[9px] text-left overflow-x-auto select-text">
@@ -214,7 +215,7 @@ export default class ErrorBoundary extends React.Component {
                 useExtremeBorder={true}
                 className="text-xs font-black uppercase tracking-wider"
               >
-                🔄 Réessayer
+                {translateStandalone('lot9Ui.errBoundaryRetryBtn')}
               </CordelButton>
               <CordelButton 
                 variant="outline" 
@@ -222,7 +223,7 @@ export default class ErrorBoundary extends React.Component {
                 useExtremeBorder={true}
                 className="text-xs font-black uppercase tracking-wider"
               >
-                🌐 Recharger la page
+                {translateStandalone('lot9Ui.errBoundaryReloadFull')}
               </CordelButton>
             </div>
           </CordelCard>

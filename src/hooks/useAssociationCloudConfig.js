@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { hasFramaspaceSetup } from '../utils/cloudProviderUtils';
 
 // Cache court (60 s) : évite les relectures tout en reflétant vite un nouvel enregistrement Framaspace
@@ -27,7 +28,11 @@ export default function useAssociationCloudConfig(groupId) {
   const [config, setConfig] = useState(readCache(cleanGroupId) || EMPTY_CONFIG);
 
   useEffect(() => {
-    if (!cleanGroupId) return undefined;
+    const hasAuthSession = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!cleanGroupId || !hasAuthSession) {
+      setConfig(EMPTY_CONFIG);
+      return undefined;
+    }
     const cached = readCache(cleanGroupId);
     if (cached) {
       setConfig(cached);

@@ -1,13 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import CordelButton from '../CordelButton';
-import { formatTagGender, getTagId, computePupitresList } from '../../utils/tagUtils';
+import { computePupitresList } from '../../utils/tagUtils';
 import { DEFAULT_CUSTOM_CATEGORIES } from '../../utils/categoryUtils';
-import { XiloUser, XiloShirt, XiloPhone, XiloSparkles, XiloTag } from '../XiloIcons';
+import { XiloUser, XiloShirt, XiloPhone, XiloSparkles } from '../XiloIcons';
 import { getUniverseDefaultInstruments } from '../../constants/universeDefaults';
 import { resolvePupitreSpecialtiesMap, readMemberPupitreRoles, getInitialRolesOnMemberValidation } from '../../utils/pupitreSpecialtiesUtils';
 import { buildInitialMemberFormData, buildMemberProfileSavePayload } from '../../utils/memberProfileModalUtils';
 import { hasAssociationDanceSection } from '../../utils/associationSectionsHelper';
 import MemberInstrumentSpecialtiesBlock from './MemberInstrumentSpecialtiesBlock';
+import MemberProfileTagsSection from './MemberProfileTagsSection';
 import PendingMemberOneClickApproval from './PendingMemberOneClickApproval';
 import { useTranslation } from '../LanguageContext';
 
@@ -29,6 +30,7 @@ export default function MemberProfileEditModal({
   onClose,
   onSave,
   onValidateNewMember,
+  onNavigateToBadges = null,
   saving = false
 }) {
   const { t } = useTranslation();
@@ -463,34 +465,15 @@ export default function MemberProfileEditModal({
               </div>
             </div>
 
-            {/* Section 6 : Étiquettes (Tags) */}
-            {availableTags.length > 0 && (
-              <div className="border border-dashed border-cordel-master-dark/20 p-4 rounded bg-white/40 flex flex-col gap-2">
-                <h4 className="font-extrabold uppercase text-cordel-wood text-[11px] flex items-center gap-1.5">
-                  <XiloTag size={14} /> {t('adminMembersUi.modalSec6AssignedTags')}
-                </h4>
-                <div className="flex flex-wrap gap-x-4 gap-y-2 mt-1">
-                  {availableTags.map((tag) => {
-                    const tagId = getTagId(tag);
-                    const isChecked = formData.tags.includes(tagId) || (typeof tag === 'string' && formData.tags.includes(tag));
-                    const formattedLabel = formatTagGender(tag, formData.genre, false, availableTags);
-                    return (
-                      <label key={tagId} className="flex items-center gap-1.5 cursor-pointer text-xs font-bold select-none hover:opacity-80">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={(e) => handleTagToggle(tagId, e.target.checked)}
-                          className="w-3.5 h-3.5 rounded border-encre-noire text-cordel-wood focus:ring-cordel-wood"
-                        />
-                        <span className="theme-stamp-badge theme-stamp-badge-wood text-[9px] px-1.5 py-0.5 bg-transparent border border-dashed">
-                          {formattedLabel}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            {/* Section 6 : Étiquettes / Badges & Raccourci Gérer / Créer des badges */}
+            <MemberProfileTagsSection
+              availableTags={availableTags}
+              selectedTags={formData.tags}
+              genre={formData.genre}
+              onToggleTag={handleTagToggle}
+              onNavigateToBadges={onNavigateToBadges}
+              t={t}
+            />
           </div>
 
           <div className="flex-shrink-0 p-4 border-t border-dashed border-cordel-master-dark/30 flex justify-between items-center bg-cordel-bg-light">

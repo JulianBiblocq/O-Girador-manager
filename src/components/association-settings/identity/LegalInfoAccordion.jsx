@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
 import CordelCard from '../../CordelCard';
 import { useTranslation } from '../../LanguageContext';
+import { resolveAdaptiveLegalLabels } from '../../../utils/legalLocaleLabelsHelper';
 
 /**
  * Accordéon compact pour les informations légales et coordonnées officielles de l'association.
  * Présente un bandeau synthétique fermé par défaut : Forme juridique • SIRET • Ville du siège.
  */
 export default function LegalInfoAccordion({ formData = {}, handleChange, saving }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
+  const legalLabels = resolveAdaptiveLegalLabels(formData, locale, t);
 
   // Extraction synthétique de la ville depuis l'adresse du siège social
   const getCityFromAddress = (address) => {
     if (!address || typeof address !== 'string') return '';
-    // Format typique français : "12 Rue de la Paix, 29200 Brest"
     const parts = address.split(',');
     if (parts.length > 1) {
       return parts[parts.length - 1].trim();
@@ -21,10 +22,10 @@ export default function LegalInfoAccordion({ formData = {}, handleChange, saving
     return address.trim();
   };
 
-  const structure = formData.structureJuridique || 'Association Loi 1901';
-  const siretNumber = formData.siret || formData.rna || 'SIRET non renseigné';
+  const structure = formData.structureJuridique || legalLabels.defaultStructure;
+  const siretNumber = formData.siret || formData.rna || legalLabels.missingTaxId;
   const address = formData.adresseSiegeSocial || formData.adresse || '';
-  const city = getCityFromAddress(address) || 'Siège non renseigné';
+  const city = getCityFromAddress(address) || legalLabels.missingAddress;
 
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="p-0 overflow-hidden mb-4">
@@ -80,15 +81,15 @@ export default function LegalInfoAccordion({ formData = {}, handleChange, saving
                 value={formData.structureJuridique || ''}
                 onChange={(e) => handleChange('structureJuridique', e.target.value)}
                 disabled={saving}
-                placeholder={t('settings.identity.legalInfoAccordion.exAssociationLoi1901')}
+                placeholder={legalLabels.structurePlaceholder}
                 className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light w-full"
               />
             </div>
 
-            {/* N° SIRET / RNA */}
+            {/* N° SIRET / RNA ou CNPJ */}
             <div className="flex flex-col gap-1">
               <label htmlFor="siret" className="text-[9px] uppercase font-extrabold tracking-wider text-cordel-master-dark">
-                {t('settings.identity.legalInfoAccordion.numeroSiretNRna')}
+                {legalLabels.taxIdLabel}
               </label>
               <input 
                 id="siret"
@@ -99,7 +100,7 @@ export default function LegalInfoAccordion({ formData = {}, handleChange, saving
                   handleChange('rna', e.target.value);
                 }}
                 disabled={saving}
-                placeholder={t('settings.identity.legalInfoAccordion.ex84912345600012')}
+                placeholder={legalLabels.taxIdPlaceholder}
                 className="theme-input text-xs font-mono font-bold py-1.5 bg-cordel-bg-light w-full"
               />
             </div>
@@ -119,7 +120,7 @@ export default function LegalInfoAccordion({ formData = {}, handleChange, saving
                 handleChange('adresse', e.target.value);
               }}
               disabled={saving}
-              placeholder={t('settings.identity.legalInfoAccordion.ex12RueDeLa')}
+              placeholder={legalLabels.addressPlaceholder}
               className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light w-full"
             />
           </div>
@@ -139,7 +140,7 @@ export default function LegalInfoAccordion({ formData = {}, handleChange, saving
                   handleChange('email', e.target.value);
                 }}
                 disabled={saving}
-                placeholder={t('settings.identity.legalInfoAccordion.exContactVotreAssociationFr')}
+                placeholder={legalLabels.emailPlaceholder}
                 className="theme-input text-xs font-mono font-bold py-1.5 bg-cordel-bg-light w-full"
               />
             </div>
@@ -158,7 +159,7 @@ export default function LegalInfoAccordion({ formData = {}, handleChange, saving
                   handleChange('phone', e.target.value);
                 }}
                 disabled={saving}
-                placeholder={t('settings.identity.legalInfoAccordion.ex06123456')}
+                placeholder={legalLabels.phonePlaceholder}
                 className="theme-input text-xs font-mono font-bold py-1.5 bg-cordel-bg-light w-full"
               />
             </div>

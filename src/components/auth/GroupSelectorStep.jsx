@@ -2,17 +2,14 @@ import React, { useState } from 'react';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { XiloCaixa } from '../XiloIcons';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Étape bienveillante de sélection ou saisie du groupe associatif.
  * Affichée lorsqu'aucun identifiant d'association valide n'est résolu (URL, stockage local ou profil).
- *
- * @param {Object} props
- * @param {Function} props.onSelectGroup Callback appelé avec le code groupe saisi
- * @param {string} [props.externalError=''] Message d'erreur retourné si l'association est introuvable
- * @param {boolean} [props.loading=false] Vérification Firestore en cours
  */
 export default function GroupSelectorStep({ onSelectGroup, externalError = '', loading = false }) {
+  const { t } = useTranslation();
   const [groupInput, setGroupInput] = useState('');
   const [localError, setLocalError] = useState('');
 
@@ -22,7 +19,7 @@ export default function GroupSelectorStep({ onSelectGroup, externalError = '', l
     e.preventDefault();
     const clean = groupInput.trim();
     if (!clean) {
-      setLocalError('Veuillez saisir le code ou identifiant de votre association.');
+      setLocalError(t('lot9Ui.authJoinCodeRequired'));
       return;
     }
     setLocalError('');
@@ -42,22 +39,22 @@ export default function GroupSelectorStep({ onSelectGroup, externalError = '', l
           </div>
           <div>
             <h3 className="font-extrabold text-base uppercase tracking-wider text-cordel-wood">
-              Rejoindre une association
+              {t('lot9Ui.authJoinTitle')}
             </h3>
             <p className="text-xs text-cordel-master-dark opacity-80 font-medium">
-              🥁 Quel groupe ou association rejoins-tu ?
+              {t('lot9Ui.authJoinSubtitle')}
             </p>
           </div>
         </div>
 
         <p className="text-xs leading-relaxed text-encre-noire">
-          Renseigne le code d'invitation communiqué par ton groupe (ou ouvre directement le lien d'invitation reçu) pour accéder à ton espace membre.
+          {t('lot9Ui.authJoinDesc')}
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <label className="text-[10px] font-black uppercase tracking-wider text-cordel-master-dark">
-              Code ou identifiant de l'association <span className="text-red-600">*</span>
+              {t('lot9Ui.authJoinCodeLabel')} <span className="text-red-600">*</span>
             </label>
             <input
               type="text"
@@ -68,7 +65,7 @@ export default function GroupSelectorStep({ onSelectGroup, externalError = '', l
                 setGroupInput(e.target.value);
                 if (localError) setLocalError('');
               }}
-              placeholder="Ex : baque-do-sol"
+              placeholder={t('lot9Ui.authJoinCodePlaceholder')}
               className="theme-input text-xs font-bold py-2 px-3 bg-white"
               autoFocus
             />
@@ -87,7 +84,7 @@ export default function GroupSelectorStep({ onSelectGroup, externalError = '', l
             disabled={loading}
             className="w-full py-2.5 font-black uppercase text-xs tracking-wider shadow-sm mt-1"
           >
-            {loading ? 'Vérification en cours...' : 'Valider cette association →'}
+            {loading ? t('lot9Ui.authJoinCheckingBtn') : t('lot9Ui.authJoinSubmitBtn')}
           </CordelButton>
         </form>
       </CordelCard>

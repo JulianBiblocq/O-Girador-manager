@@ -6,6 +6,7 @@
 import { getTagId, findTagObject, resolvePupitreForInstrument, resolveEffectiveUserTags } from './tagUtils.js';
 import { getEffectiveMemberTags, getCanonicalTagKey, isMemberCaOrBureau } from './memberUtils.js';
 import { evaluateCanManageAgendaEvent, evaluateAgendaCreationAccess } from './eventManagementAccessUtils.js';
+import { evaluateCanManageReunions } from './reunionAccessUtils.js';
 
 /**
  * Agrège et normalise les étiquettes effectives d'un membre (incluant héritage récursif `inheritsFrom`
@@ -404,6 +405,7 @@ export const TAB_TO_POLE_MAP = {
   'config-identity': 'config',
   'config-profile': 'config',
   'config-agenda': 'config',
+  'config-badges': 'config',
   'config-security': 'config',
   'config-comms': 'config',
   'config-modules': 'config',
@@ -1060,97 +1062,5 @@ export function canPublishAnnonces(profileData, permissionsMatrice = null, effec
  * @returns {boolean} true si le membre peut gérer et valider l'ordre du jour des réunions
  */
 export function canManageReunions(profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false) {
-  if (!profileData) return false;
-
-  if (breakGlassActive && isSuperAdminProfile(profileData)) {
-    return true;
-  }
-
-  if (profileData.isSystemAdmin === true) {
-    return true;
-  }
-
-  const systemRole = (profileData.role || '').toLowerCase().trim();
-  if (
-    [
-      'mestre',
-      'super-admin',
-      'admin',
-      'bureau',
-      'ca',
-      'secretaire',
-      'secrétaire',
-      'president',
-      'président',
-      'presidente',
-      'présidente',
-      'tresorier',
-      'trésorier',
-      'tresoriere',
-      'trésorière'
-    ].includes(systemRole)
-  ) {
-    return true;
-  }
-
-  // Vérification institutionnelle unifiée (Président(e), Secrétaire, Trésorier(e), Bureau, C.A.)
-  if (isMemberCaOrBureau(profileData, effectiveUserTags)) {
-    return true;
-  }
-
-  const combinedTags = [
-    ...(Array.isArray(effectiveUserTags) ? effectiveUserTags : []),
-    ...(Array.isArray(profileData.tags) ? profileData.tags : []),
-    ...getEffectiveMemberTags(profileData)
-  ];
-
-  const CANONICAL_REUNION_TAGS = new Set([
-    'president',
-    'presidente',
-    'presidence',
-    'secretaire',
-    'tresorier',
-    'tresoriere',
-    'bureau',
-    'ca',
-    'admin',
-    'mestre',
-    'direction'
-  ]);
-
-  for (const tag of combinedTags) {
-    if (!tag) continue;
-    const canonical = getCanonicalTagKey(tag);
-    if (canonical && CANONICAL_REUNION_TAGS.has(canonical)) {
-      return true;
-    }
-    const rawStr = typeof tag === 'string' ? tag.toLowerCase().trim() : String(tag.id || tag.nomM || tag.nomF || '').toLowerCase().trim();
-    if (rawStr && CANONICAL_REUNION_TAGS.has(rawStr)) {
-      return true;
-    }
-  }
-
-  // Vérification complémentaire dans la matrice des permissions Firestore si configurée
-  if (permissionsMatrice && typeof permissionsMatrice === 'object') {
-    const configuredTags = [
-      ...(permissionsMatrice['ca-reunions'] || []),
-      ...(permissionsMatrice['reunions'] || []),
-      ...(permissionsMatrice['secretariat'] || []),
-      ...(permissionsMatrice['secretariat-reports'] || []),
-      ...(permissionsMatrice['gouvernance'] || []),
-      ...(permissionsMatrice['studio-events'] || []),
-      ...(permissionsMatrice['agenda'] || [])
-    ].map(t => (typeof t === 'string' ? t.toLowerCase().trim() : (t.id || t.nomM || t.nomF || '').toLowerCase().trim()));
-
-    if (configuredTags.length > 0) {
-      const userTagsLower = combinedTags
-        .map(t => (typeof t === 'string' ? t.toLowerCase().trim() : (t.id || t.nomM || t.nomF || '').toLowerCase().trim()))
-        .filter(t => t && t !== 'super-admin' && t !== 'superadmin');
-      if (userTagsLower.some(ut => configuredTags.includes(ut))) {
-        return true;
-      }
-    }
-  }
-
-  return false;
+  return evaluateCanManageReunions(profileData, permissionsMatrice, effectiveUserTags, breakGlassActive, isSuperAdminProfile);
 }

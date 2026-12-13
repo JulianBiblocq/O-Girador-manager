@@ -3,6 +3,7 @@ import { defaultCordelOptions, processCordelEffectBase64 } from '../utils/cordel
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import { useAvatarUpload } from '../hooks/useAvatarUpload';
+import { showCordelToast } from '../utils/cordelToastBus';
 
 /**
  * Éditeur d'effet xylogravure respectant la charte esthétique Cordel.
@@ -21,9 +22,7 @@ export default function CordelImageEditor({ imageSrc, lang = 'fr', onComplete, o
 
   // Synchronisation si la prop imageSrc change
   useEffect(() => {
-    if (imageSrc) {
-      setCurrentImage(imageSrc);
-    }
+    if (imageSrc) setCurrentImage(imageSrc);
   }, [imageSrc]);
 
   // Génération de la prévisualisation réactive à chaque ajustement d'effet
@@ -69,7 +68,7 @@ export default function CordelImageEditor({ imageSrc, lang = 'fr', onComplete, o
         onComplete(currentImage);
       } else {
         setIsProcessing(false);
-        alert(lang === 'fr' ? "Erreur lors du traitement de l'image." : "Erro ao processar a imagem.");
+        showCordelToast(lang === 'fr' ? "Erreur lors du traitement de l'image." : "Erro ao processar a imagem.", 'error');
       }
     }
   };

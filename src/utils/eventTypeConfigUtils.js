@@ -123,3 +123,33 @@ export function buildConfigSummary(config = {}) {
   if (badges.length === 0) return 'Aucun module par défaut';
   return badges.join(' • ');
 }
+
+/**
+ * Construit le modèle de configuration par défaut pour un nouveau type d'événement ajouté dans l'Agenda.
+ *
+ * @param {string} cleanType - Libellé normalisé du nouveau type d'événement
+ * @returns {object} Configuration complète du modèle d'événement
+ */
+export function buildNewEventTypeConfig(cleanType = '') {
+  const isPresta = ['prestation', 'concert', 'spectacle', 'festival', 'parade', 'deambulation', 'déambulation', 'cortège', 'cortejo', 'carnaval', 'rue'].some((k) => cleanType.includes(k));
+  const isRepet = cleanType.includes('repetition') || cleanType.includes('répétition');
+  const isStage = cleanType.includes('stage');
+  const isAtelier = cleanType.includes('atelier');
+  const isReunion = cleanType.includes('reunion') || cleanType.includes('réunion');
+  const enableVol = !isRepet && !isReunion && !isAtelier && (isPresta || isStage || ['evenement', 'événement', 'forum', 'fete', 'fête'].some((k) => cleanType.includes(k)));
+
+  return {
+    enableVolunteers: enableVol, enableRoadbook: isPresta || isStage, activerRecolteMedias: isPresta,
+    enableVideoDrop: isAtelier || isRepet || isStage, activerDepotVideo: isAtelier || isRepet || isStage,
+    enableStageLayout: isPresta || isStage, agendaEnableStageLayout: isPresta || isStage,
+    enableRevisionProgram: !isReunion, agendaEnableRevisionProgram: !isReunion,
+    enableCarpool: !isReunion && !isAtelier, agendaEnableCarpool: !isReunion && !isAtelier,
+    includesPercussion: !isReunion, includesDance: isPresta || isRepet || isStage, requiresValidation: false,
+    defaultDeadlineHours: '', defaultDropUrl: '', defaultStartTime: '20:00', defaultEndTime: '22:00',
+    defaultDanceStartTime: '19:00', defaultDanceEndTime: '20:00', agendaRequireInstrument: false,
+    agendaEnableMaybeStatus: true, agendaEnableFinance: true, agendaEnableInscriptions: true,
+    agendaEnableImage: true, agendaEnableOrdreDuJour: isReunion, agendaEnableAdresse: true,
+    agendaEnableUrl: true, agendaEnableVolunteerShifts: enableVol, isPublic: isPresta,
+    hasCommissionsByDefault: isPresta || isStage
+  };
+}

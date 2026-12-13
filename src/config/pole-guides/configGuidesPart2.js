@@ -7,21 +7,21 @@ import { makeGuide } from './guideHelpers.js';
 export const configGuidesPart2 = {
   'config-security': makeGuide({
     fr: {
-      title: '🛡️ Badges, Rôles & Matrice de Permissions',
-      description: 'Gestion des étiquettes de fonctions, des droits d’accès par pôle et sous-onglet, et du code PIN de secours administratif.',
+      title: '🛡️ Droits d’accès & Sécurité',
+      description: 'Gestion des droits d’accès par badge sur chaque pôle et onglet, et du code PIN de secours administratif.',
       steps: [
-        'Consultez les principes de gouvernance et créez vos badges métiers (Trésorier, Secrétaire, Régie, Couture).',
+        'Créez vos badges dans l’onglet Badges (Trésorier, Secrétaire, Régie, Couture) avant de définir leurs accès.',
         'Configurez ou renouvelez le code PIN de secours réservé aux cas d’urgence administrative.',
-        'Cochez dans la matrice RBAC quels badges accèdent à chaque pôle et sous-onglet.'
+        'Cochez dans les droits d’accès par badge quels responsables accèdent à chaque pôle et sous-onglet.'
       ]
     },
     pt: {
-      title: '🛡️ Crachás, Funções & Matriz de Permissões',
-      description: 'Gestão dos crachás de função, permissões de acesso por polo e aba, e código PIN de acesso administrativo de emergência.',
+      title: '🛡️ Permissões e Segurança',
+      description: 'Gestão dos direitos de acesso por insígnia em cada polo e aba, e código PIN de acesso administrativo de emergência.',
       steps: [
-        'Consulte o guia de governança e crie os crachás da equipe (Tesouraria, Secretaria, Logística, Figurino).',
+        'Crie suas insígnias na aba Insígnias (Tesouraria, Secretaria, Logística, Figurino) antes de definir os acessos.',
         'Configure ou renove o código PIN reservado para situações emergenciais da diretoria.',
-        'Defina na matriz de acesso quais crachás podem abrir cada polo e sub-aba.'
+        'Defina nos direitos de acesso por insígnia quais responsáveis podem abrir cada polo e sub-aba.'
       ]
     },
     targets: ['config-security-guide', 'config-security-pin', 'config-security-matrix']
@@ -51,24 +51,24 @@ export const configGuidesPart2 = {
 
   'config-modules': makeGuide({
     fr: {
-      title: '🧩 Modules SaaS, Applications O Girador & Apparence',
-      description: 'Activation modulaire des pôles d’administration, des onglets membres, du mode vestiaire, des passerelles O Girador et du thème visuel.',
+      title: '🧩 Modules, Applications O Girador & Apparence',
+      description: 'Activation modulaire des pôles de gestion, des onglets membres, du mode vestiaire, des applications O Girador et du thème visuel.',
       steps: [
-        'Activez ou masquez les pôles métiers du menu d’administration selon l’organisation de votre bureau.',
+        'Activez ou masquez les pôles de gestion du menu d’administration selon l’organisation de votre bureau.',
         'Choisissez quels onglets apparaissent dans l’espace quotidien des adhérents.',
         'Sélectionnez le mode de fonctionnement du Vestiaire Adhérent adapté à votre gestion des costumes.',
-        'Configurez les passerelles vers Sequenciador, Cantador et Dançador au sein de la suite O Girador.',
+        'Configurez les accès vers Sequenciador, Cantador, Dançador, Afinador et Mostrador au sein de la suite O Girador.',
         'Téléversez le blason officiel et choisissez la palette visuelle dans Organizador.'
       ]
     },
     pt: {
-      title: '🧩 Módulos SaaS, Aplicativos O Girador & Aparência',
-      description: 'Ativação modular dos polos administrativos, abas de membros, modo de figurino, conexões O Girador e identidade visual.',
+      title: '🧩 Módulos, Aplicativos O Girador & Aparência',
+      description: 'Ativação modular dos polos de gestão, abas de membros, modo de figurino, aplicativos O Girador e identidade visual.',
       steps: [
         'Ative ou oculte os polos de gestão conforme a estrutura da sua diretoria.',
         'Escolha quais abas ficam visíveis no espaço cotidiano dos integrantes.',
         'Defina o modo de funcionamento do Figurino do Membro adequado à sua rotina.',
-        'Configure as conexões com Sequenciador, Cantador e Dançador na suíte O Girador.',
+        'Configure os acessos ao Sequenciador, Cantador, Dançador, Afinador e Mostrador na suíte O Girador.',
         'Envie o brasão oficial e personalize a paleta visual no Organizador.'
       ]
     },

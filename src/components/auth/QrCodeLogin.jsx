@@ -154,7 +154,7 @@ export default function QrCodeLogin({ onSuccess }) {
           <div className="flex flex-col items-center gap-2 py-8">
             <div className="animate-spin text-3xl">⏳</div>
             <span className="text-xs font-bold text-cordel-master-dark uppercase tracking-widest">
-              Génération du code...
+              {t('lot9Ui.authQrGenerating')}
             </span>
           </div>
         )}
@@ -168,7 +168,7 @@ export default function QrCodeLogin({ onSuccess }) {
               includeMargin={true}
             />
             <div className="flex items-center gap-1.5 text-xs font-bold text-cordel-master-dark bg-cordel-bg-light px-3 py-1 rounded border border-dashed border-encre-noire/30">
-              <span>⏱️ Expiration :</span>
+              <span>{t('lot9Ui.authQrExpiresLabel')}</span>
               <span className={timeLeft < 30 ? "text-red-700 font-extrabold animate-pulse" : "text-cordel-wood font-extrabold"}>
                 {formatTime(timeLeft)}
               </span>
@@ -180,10 +180,10 @@ export default function QrCodeLogin({ onSuccess }) {
           <div className="flex flex-col items-center gap-2 py-8 text-emerald-800 dark:text-emerald-300">
             <span className="text-4xl animate-bounce">✅</span>
             <span className="text-xs font-black uppercase tracking-wider">
-              Connexion réussie !
+              {t('lot9Ui.authQrSuccessTitle')}
             </span>
             <span className="text-[10px] text-cordel-master-dark/70">
-              Redirection vers le tableau de bord...
+              {t('lot9Ui.authQrRedirecting')}
             </span>
           </div>
         )}
@@ -192,7 +192,7 @@ export default function QrCodeLogin({ onSuccess }) {
           <div className="flex flex-col items-center gap-3 py-6">
             <span className="text-3xl">⌛</span>
             <span className="text-xs font-bold text-cordel-wood uppercase tracking-wider">
-              Le QR Code a expiré
+              {t('lot9Ui.authQrExpiredTitle')}
             </span>
             <CordelButton 
               variant="ocre" 
@@ -200,7 +200,7 @@ export default function QrCodeLogin({ onSuccess }) {
               onClick={generateNewSession}
               className="text-xs py-2 px-4 uppercase font-bold"
             >
-              🔄 Générer un nouveau code
+              {t('lot9Ui.authQrRegenerateBtn')}
             </CordelButton>
           </div>
         )}
@@ -209,7 +209,7 @@ export default function QrCodeLogin({ onSuccess }) {
           <div className="flex flex-col items-center gap-3 py-6">
             <span className="text-3xl">⚠️</span>
             <span className="text-xs font-bold text-red-700 dark:text-red-400">
-              {errorMessage || "Une erreur est survenue"}
+              {errorMessage || t('common.error')}
             </span>
             <CordelButton 
               variant="ocre" 
@@ -217,7 +217,7 @@ export default function QrCodeLogin({ onSuccess }) {
               onClick={generateNewSession}
               className="text-xs py-2 px-4 uppercase font-bold"
             >
-              🔄 Réessayer
+              {t('lot9Ui.notifBannerRetry')}
             </CordelButton>
           </div>
         )}
@@ -225,7 +225,7 @@ export default function QrCodeLogin({ onSuccess }) {
 
       {/* Note d'aide explicative */}
       <div className="mt-4 text-[10px] font-semibold text-cordel-master-dark/60 max-w-xs">
-        🔒 Le QR Code est à usage unique et sécurisé. Il expire automatiquement au bout de 5 minutes.
+        {t('lot9Ui.authQrSecurityNote')}
       </div>
     </div>
   );

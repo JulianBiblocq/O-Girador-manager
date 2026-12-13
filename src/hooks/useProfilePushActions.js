@@ -8,12 +8,15 @@ import {
   resolveActiveMessagingSwRegistration
 } from '../utils/pushNotificationHelper';
 import { collectClientPushDiagnostics } from '../utils/pushDiagnosticsUtils';
+import { useTranslation } from '../components/LanguageContext';
+import { showCordelToast } from '../utils/cordelToastBus';
 
 /**
  * Hook dédié à la gestion des notifications Push et du Contrat Permanent
  * (`pushOptInContract`) depuis la fiche Profil Utilisateur.
  */
 export function useProfilePushActions(user, profileData) {
+  const { t } = useTranslation();
   const uid = user?.uid || profileData?.uid || profileData?.id;
   const [notificationPermission, setNotificationPermission] = useState(
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default'
@@ -22,7 +25,7 @@ export function useProfilePushActions(user, profileData) {
 
   const handleEnableNotifications = useCallback(async () => {
     if (!messaging) {
-      alert('Les notifications Push ne sont pas prises en charge par ce navigateur.');
+      showCordelToast(t('lot9Ui.pushNotSupported'), 'error');
       return;
     }
     if (!uid) return;
@@ -33,30 +36,30 @@ export function useProfilePushActions(user, profileData) {
         setNotificationPermission(Notification.permission);
       }
       if (result.ok) {
-        alert('Notifications activées avec succès !');
+        showCordelToast(t('lot9Ui.pushEnabledSuccess'), 'success');
       } else if (result.reason === 'denied') {
-        alert("La permission d'envoi de notifications a été refusée.");
+        showCordelToast(t('lot9Ui.pushPermissionDenied'), 'error');
       } else {
-        alert('Impossible de générer le jeton de notification sur cet appareil.');
+        showCordelToast(t('lot9Ui.pushTokenError'), 'error');
       }
     } catch (err) {
       console.error('useProfilePushActions - Erreur activation :', err);
-      alert("Erreur lors de l'activation des notifications.");
+      showCordelToast(t('lot9Ui.pushEnableError'), 'error');
     } finally {
       setIsSubscribingPush(false);
     }
-  }, [uid]);
+  }, [uid, t]);
 
   const handleDisableNotifications = useCallback(async () => {
     if (!uid) return;
     setIsSubscribingPush(true);
     try {
       await disablePushContract(uid);
-      alert('Les notifications ont été désactivées pour votre compte.');
+      showCordelToast(t('lot9Ui.pushDisabledSuccess'), 'info');
     } finally {
       setIsSubscribingPush(false);
     }
-  }, [uid]);
+  }, [uid, t]);
 
   // Synchronisation automatique si l'autorisation est accordée et que le contrat n'est pas révoqué
   useEffect(() => {

@@ -9,6 +9,7 @@ import { activateAndPersistPushToken } from '../../utils/pushNotificationHelper'
 import { hasSignedPushContract } from '../../utils/pushDiagnosticsUtils';
 import { detectPushTutorialDevice, openPushTutorialModal } from './PushTutorialModal';
 import PushGuidedBlockerSteps from './PushGuidedBlockerSteps';
+import { useTranslation } from '../LanguageContext';
 
 const SNOOZE_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -30,6 +31,7 @@ function shouldAutoOpenPushModal({ uid, profileData, hasFcmTokens, isExplicitlyO
 }
 
 export default function PushActivationModal({ user, profileData }) {
+  const { t } = useTranslation();
   const uid = user?.uid || profileData?.uid || profileData?.id;
   const hasFcmTokens = Array.isArray(profileData?.fcmTokens) && profileData.fcmTokens.length > 0;
   const isExplicitlyOptedOut = profileData?.pushOptInContract === false;
@@ -91,7 +93,7 @@ export default function PushActivationModal({ user, profileData }) {
       cleanUrlParam();
       setTimeout(() => { setManualOpen(false); setClosedInRender(true); }, 1600);
     } else {
-      setErrorMsg('Les notifications sont bloquées ou requièrent une manipulation sur ton appareil.');
+      setErrorMsg(t('lot9Ui.pushModalBlockedErr'));
     }
   };
 
@@ -103,34 +105,34 @@ export default function PushActivationModal({ user, profileData }) {
             <span className="text-2xl select-none">🔔</span>
             <h3 className="text-sm font-black uppercase tracking-wider">
               {isContractRecovery
-                ? `🔔 Votre appareil a besoin d'un clic pour rétablir vos alertes ${profileData?.groupName || 'du groupe'}`
-                : 'Ne manque aucune info du groupe !'}
+                ? t('lot9Ui.pushModalRecoveryTitle', { group: profileData?.groupName || '' })
+                : t('lot9Ui.pushModalDefaultTitle')}
             </h3>
           </div>
-          <button type="button" onClick={handleSnooze} className="text-sm font-black opacity-60 hover:opacity-100 cursor-pointer" aria-label="Fermer">✕</button>
+          <button type="button" onClick={handleSnooze} className="text-sm font-black opacity-60 hover:opacity-100 cursor-pointer" aria-label={t('common.close')}>✕</button>
         </div>
         <p className="text-xs font-medium opacity-85 leading-relaxed">
           {isContractRecovery
-            ? "Suite à une mise à jour du navigateur ou de l'application, un simple clic suffit pour reconnecter tes notifications instantanément."
-            : "Active les alertes sur ton téléphone ou ordinateur pour recevoir en temps réel les convocations, sondages, changements de lieu et messages dans Organizador."}
+            ? t('lot9Ui.pushModalRecoveryDesc')
+            : t('lot9Ui.pushModalDefaultDesc')}
         </p>
         {activatedSuccess ? (
           <div className="p-3 bg-[var(--color-cordel-vert,#2d6a4f)] text-white font-black text-xs rounded-[var(--theme-border-radius,6px)] text-center">
-            ✅ Alertes activées avec succès sur cet appareil !
+            {t('lot9Ui.pushModalSuccessBanner')}
           </div>
         ) : hasBlocker ? (
           <PushGuidedBlockerSteps env={env} />
         ) : (
           <div className="space-y-2.5">
             <button type="button" onClick={handleOneClickActivate} disabled={activating} className="w-full py-3 px-4 bg-[var(--color-cordel-rouge,#8b2a1a)] text-white font-black text-xs uppercase tracking-wider border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] rounded-[var(--theme-border-radius,8px)] shadow-[3px_3px_0px_0px_var(--theme-shadow-color,#181716)] active:translate-y-0.5 cursor-pointer disabled:opacity-60">
-              {activating ? '⏳ Activation en cours...' : isContractRecovery ? '🔔 Rétablir mes notifications' : '🔔 Activer les notifications en 1 clic'}
+              {activating ? t('lot9Ui.pushModalActivatingBtn') : isContractRecovery ? t('lot9Ui.pushModalRestoreBtn') : t('lot9Ui.pushModalActivateBtn')}
             </button>
             {errorMsg && <p className="text-[11px] font-bold text-[var(--color-cordel-rouge,#8b2a1a)]">{errorMsg}</p>}
           </div>
         )}
         <div className="flex items-center justify-between pt-1">
-          <button type="button" onClick={() => { setManualOpen(false); setClosedInRender(true); openPushTutorialModal(env.mode); }} className="text-[11px] font-black underline text-[var(--color-cordel-rouge,#8b2a1a)] hover:opacity-80 cursor-pointer">❓ Aide illustrée</button>
-          <button type="button" onClick={handleSnooze} className="text-[11px] font-extrabold uppercase tracking-wider opacity-65 hover:opacity-100 underline cursor-pointer py-1 px-2">Plus tard</button>
+          <button type="button" onClick={() => { setManualOpen(false); setClosedInRender(true); openPushTutorialModal(env.mode); }} className="text-[11px] font-black underline text-[var(--color-cordel-rouge,#8b2a1a)] hover:opacity-80 cursor-pointer">{t('lot9Ui.pushModalHelpBtn')}</button>
+          <button type="button" onClick={handleSnooze} className="text-[11px] font-extrabold uppercase tracking-wider opacity-65 hover:opacity-100 underline cursor-pointer py-1 px-2">{t('lot9Ui.pushModalLaterBtn')}</button>
         </div>
       </div>
     </div>

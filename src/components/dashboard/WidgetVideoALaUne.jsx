@@ -45,10 +45,10 @@ export default function WidgetVideoALaUne({
               <span className="text-xl shrink-0">🎬</span>
               <div>
                 <h4 className="font-sans font-black text-xs uppercase tracking-wider text-cordel-wood">
-                  Vidéo à la une (Accueil)
+                  {t('lot9Ui.featuredVideoHomeTitle')}
                 </h4>
                 <p className="text-[10px] text-cordel-master-dark/75 font-semibold mt-0.5">
-                  Aucune vidéo n&apos;est actuellement diffusée sur l&apos;Accueil. Partagez un concert ou un tutoriel vidéo.
+                  {t('lot9Ui.featuredVideoEmptyDesc')}
                 </p>
               </div>
             </div>
@@ -58,7 +58,7 @@ export default function WidgetVideoALaUne({
               onClick={() => setIsModalOpen(true)}
               className="text-[10px] sm:text-xs font-black uppercase tracking-wider px-3 py-1.5 bg-[var(--color-cordel-vert,#2d6a4f)] text-white border-2 border-encre-noire rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-105 cursor-pointer shrink-0 self-start sm:self-center transition-all"
             >
-              + Définir une vidéo
+              {t('lot9Ui.featuredVideoAddBtn')}
             </button>
           </CordelCard>
 
@@ -77,7 +77,7 @@ export default function WidgetVideoALaUne({
   }
 
   // 2. Cas où la vidéo est active et valide
-  const titreVideo = (videoALaUne?.titre || '').trim() || 'Vidéo à la une';
+  const titreVideo = (videoALaUne?.titre || '').trim() || t('lot9Ui.featuredVideoDefaultTitle');
 
   return (
     <>
@@ -132,7 +132,7 @@ export default function WidgetVideoALaUne({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-black uppercase tracking-wider text-cordel-wood hover:text-encre-noire transition-colors ml-1"
-                title="Ouvrir la vidéo directement sur YouTube dans un nouvel onglet"
+                title={t('lot9Ui.featuredVideoOpenYoutubeTitle')}
               >
                 <span>YouTube</span>
                 <span className="text-xs">↗</span>
@@ -154,7 +154,7 @@ export default function WidgetVideoALaUne({
               <div className="aspect-video w-full rounded-[8px_6px_10px_7px] border-2 border-encre-noire bg-black/90 text-[#f4ecd8] flex flex-col items-center justify-center gap-2 p-4 text-center">
                 <span className="text-2xl">🎬</span>
                 <span className="text-xs font-bold uppercase tracking-wider">
-                  Lecture en cours en Mode Cinéma plein écran…
+                  {t('lot9Ui.featuredVideoPlayingCinema')}
                 </span>
               </div>
             )}

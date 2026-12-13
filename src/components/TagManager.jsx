@@ -8,6 +8,7 @@ import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import PermissionsGuideBox from './PermissionsGuideBox';
 import TagMembersAuditModal from './tags/TagMembersAuditModal';
+import TagEditModal from './tags/TagEditModal';
 import { useTranslation } from './LanguageContext';
 import { normalizeTag, getTagId } from '../utils/tagUtils';
 import useConfirm from '../hooks/useConfirm';
@@ -23,7 +24,8 @@ export default function TagManager({
   user = null,
   profileData = null,
   permissionsMatrice = null,
-  effectiveCallerTags = null
+  effectiveCallerTags = null,
+  embeddedInConfig = false
 }) {
   const { t } = useTranslation();
   const { confirm } = useConfirm();
@@ -291,28 +293,28 @@ export default function TagManager({
     <div className="flex flex-col gap-5 text-left select-none">
       <AgendaToastBanner toast={toast} onClose={clearToast} floating={true} />
 
-      {/* Header bar */}
-      <div className="flex justify-between items-center pb-2 border-b-2 border-dashed border-cordel-master-dark/30">
-        <button
-          type="button"
-          onClick={onBack}
-          disabled={saving}
-          className="text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-1 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer disabled:opacity-50"
-        >
-          ← {t('common.back')}
-        </button>
+      {/* Barre d'en-tête compacte (masquée si intégré dans l'onglet dédié config-badges) */}
+      {!embeddedInConfig && (
+        <div className="flex justify-between items-center pb-2 border-b-2 border-dashed border-cordel-master-dark/30">
+          <button
+            type="button"
+            onClick={onBack}
+            disabled={saving}
+            className="text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-1 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer disabled:opacity-50"
+          >
+            ← {t('common.back')}
+          </button>
 
-        <h2 className="text-sm font-extrabold tracking-widest text-cordel-wood uppercase">
-          🏷️ {t('tags.managerTitle')}
-        </h2>
-      </div>
+          <h2 className="text-sm font-extrabold tracking-widest text-cordel-wood uppercase">
+            🏷️ {t('tags.managerTitle')}
+          </h2>
+        </div>
+      )}
 
-      <PermissionsGuideBox defaultOpen={false} />
-
-      {/* Formulaire de création d'étiquette */}
+      {/* Barre « + Créer un nouveau badge » visible tout en haut dès l'ouverture */}
       <CordelCard variant="default" useExtremeBorder={true} className="p-5">
         <h3 className="panel-title text-sm font-bold text-cordel-wood mb-1">
-          {t('tags.createLabel')}
+          + {t('badges.createNewBarTitle') || t('tags.createLabel')}
         </h3>
         <p className="text-[10px] text-cordel-master-dark opacity-75 mb-4">
           {t('tagManager.desc')}
@@ -406,6 +408,8 @@ export default function TagManager({
           </div>
         </form>
       </CordelCard>
+
+      <PermissionsGuideBox defaultOpen={false} />
 
       {/* Liste des étiquettes */}
       <div className="flex flex-col gap-3">
@@ -531,122 +535,20 @@ export default function TagManager({
       </div>
 
       {/* Modale d'édition d'étiquette */}
-      {editingTag && (
-        <div
-          tabIndex={-1}
-          onKeyDown={(e) => e.key === 'Escape' && !saving && setEditingTag(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-encre-noire/70 backdrop-blur-xs select-none outline-none animate-fade-in"
-        >
-          <div className="relative w-full max-w-md max-h-[90vh] flex flex-col rounded-lg bg-cordel-bg border-2 border-cordel-master-dark/40 shadow-2xl overflow-hidden text-left">
-            <div className="flex-shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/25 flex justify-between items-start bg-cordel-bg">
-              <h3 className="font-heading font-black text-base text-encre-noire tracking-wider uppercase">
-                ✏️ {t('tagManager.editModalTitle')}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingTag(null)}
-                className="text-base font-extrabold text-cordel-wood hover:text-red-600 cursor-pointer"
-                title={t('profileUi.closeEscTitle')}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEdit} className="flex flex-col flex-1 overflow-hidden">
-              <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] uppercase font-extrabold tracking-wider text-cordel-master-dark">
-                    👨 {t('tagManager.nomM')} *
-                  </label>
-                  <input
-                    type="text"
-                    value={editNomM}
-                    onChange={(e) => setEditNomM(e.target.value)}
-                    required
-                    maxLength={30}
-                    className="theme-input text-xs py-2 font-bold w-full"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label className="text-[10px] uppercase font-extrabold tracking-wider text-cordel-master-dark">
-                    👩 {t('tagManager.nomF')} *
-                  </label>
-                  <input
-                    type="text"
-                    value={editNomF}
-                    onChange={(e) => setEditNomF(e.target.value)}
-                    required
-                    maxLength={30}
-                    className="theme-input text-xs py-2 font-bold w-full"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1.5 pt-3 border-t border-dashed border-cordel-master-dark/15">
-                  <label className="text-[10px] uppercase font-extrabold tracking-wider text-cordel-wood flex items-center gap-1">
-                    🔗 {t('tagManager.inheritsFromLabel')}
-                  </label>
-                  <p className="text-[9.5px] text-cordel-master-dark/75 font-medium leading-tight">
-                    {t('tagManager.inheritsFromHelp')}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 border border-cordel-master-dark/20 rounded bg-white/50 dark:bg-black/20 mt-1">
-                    {tagsList
-                      .filter((tItem) => tItem.id.toLowerCase() !== editingTag.id.toLowerCase())
-                      .map((parentTag) => {
-                        const isChecked = editInheritsFrom.includes(parentTag.id);
-                        return (
-                          <label
-                            key={`edit-inherit-${parentTag.id}`}
-                            className={`flex items-center gap-1.5 text-xs font-bold px-2 py-1 rounded border cursor-pointer select-none transition-all ${
-                              isChecked
-                                ? 'bg-amber-100 dark:bg-amber-950/80 border-amber-500 text-amber-900 dark:text-amber-200'
-                                : 'bg-cordel-bg-light border-cordel-master-dark/20 text-cordel-master-dark/70 hover:bg-white'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setEditInheritsFrom((prev) => [...prev, parentTag.id]);
-                                } else {
-                                  setEditInheritsFrom((prev) => prev.filter((id) => id !== parentTag.id));
-                                }
-                              }}
-                              className="rounded accent-cordel-wood cursor-pointer"
-                            />
-                            <span>{parentTag.nomM}</span>
-                          </label>
-                        );
-                      })}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex-shrink-0 p-4 border-t border-dashed border-cordel-master-dark/20 flex justify-end gap-2 bg-cordel-bg">
-                <CordelButton
-                  type="button"
-                  variant="default"
-                  onClick={() => setEditingTag(null)}
-                  disabled={saving}
-                  className="py-2 px-4 text-xs font-bold uppercase"
-                >
-                  {t('common.cancel')}
-                </CordelButton>
-                <CordelButton
-                  type="submit"
-                  variant="ocre"
-                  useExtremeBorder={true}
-                  disabled={saving || !editNomM.trim() || !editNomF.trim()}
-                  className="py-2 px-4 text-xs font-black uppercase tracking-wider"
-                >
-                  {saving ? t('onboarding.saving') : t('common.save')}
-                </CordelButton>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <TagEditModal
+        editingTag={editingTag}
+        editNomM={editNomM}
+        setEditNomM={setEditNomM}
+        editNomF={editNomF}
+        setEditNomF={setEditNomF}
+        editInheritsFrom={editInheritsFrom}
+        setEditInheritsFrom={setEditInheritsFrom}
+        tagsList={tagsList}
+        saving={saving}
+        onClose={() => setEditingTag(null)}
+        onSubmit={handleSaveEdit}
+        t={t}
+      />
 
       {auditingTag && (
         <TagMembersAuditModal

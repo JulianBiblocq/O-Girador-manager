@@ -11,6 +11,7 @@ import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import XiloAvatar from '../XiloAvatar';
 import { formatReadReceiptDate, getReadReceiptStats } from '../../services/readReceiptService';
+import { useTranslation } from '../LanguageContext';
 
 export default function ReadReceiptBadge({
   lectures = {},
@@ -19,9 +20,10 @@ export default function ReadReceiptBadge({
   authorId,
   isAuthorOrBureau = false,
   allMembers = [],
-  title = "Accusé de lecture",
+  title = '',
   compact = false
 }) {
+  const { t } = useTranslation();
   const [showModal, setShowModal] = useState(false);
   const [activeTab, setActiveTab] = useState('read'); // 'read' | 'unread'
 
@@ -47,7 +49,7 @@ export default function ReadReceiptBadge({
           title={
             isReadByCurrentUser
               ? (formatReadReceiptDate(lectures?.[currentUserId]?.luLe) || "Lu par vous")
-              : "Message non lu"
+              : t('lot9Ui.readReceiptUnreadTitle')
           }
         >
           <span>{isReadByCurrentUser ? '✓✓' : '✓'}</span>
@@ -59,7 +61,7 @@ export default function ReadReceiptBadge({
       return (
         <span 
           className="inline-flex items-center text-[9px] font-bold text-neutral-400 select-none opacity-60"
-          title="Message non lu"
+          title={t('lot9Ui.readReceiptUnreadTitle')}
         >
           ✓
         </span>
@@ -68,7 +70,7 @@ export default function ReadReceiptBadge({
     return (
       <span 
         className="inline-flex items-center text-[10px] font-extrabold text-[var(--color-cordel-vert)] select-none tracking-tighter"
-        title={formatReadReceiptDate(lectures[currentUserId]?.luLe) || "Lu par vous"}
+        title={formatReadReceiptDate(lectures[currentUserId]?.luLe) || t('lot9Ui.readReceiptReadByYou')}
       >
         ✓✓
       </span>
@@ -85,7 +87,7 @@ export default function ReadReceiptBadge({
           setShowModal(true);
         }}
         className="text-[9.5px] font-black text-cordel-wood hover:text-cordel-master-dark flex items-center gap-1 cursor-pointer bg-cordel-bg-light/85 hover:bg-white px-1.5 py-0.5 rounded border border-dashed border-cordel-master-dark/35 transition-all select-none shadow-[1px_1px_0px_0px_rgba(24,23,22,0.12)]"
-        title="Voir la liste des membres qui ont lu l'annonce"
+        title={t('lot9Ui.readReceiptSeeReadersTitle')}
       >
         <span className={`font-black tracking-tighter ${readCount > 0 ? 'text-[var(--color-cordel-vert)]' : 'text-neutral-400'}`}>
           ✓✓
@@ -94,10 +96,10 @@ export default function ReadReceiptBadge({
           {compact
             ? readCount
             : readCount === 0 
-              ? "0 lecture" 
+              ? t('lot9Ui.readReceiptZero')
               : readCount === 1 
-                ? "Lu par 1 membre" 
-                : `Lu par ${readCount} membres`}
+                ? t('lot9Ui.readReceiptOne')
+                : t('lot9Ui.readReceiptMany', { count: readCount })}
         </span>
       </button>
 
@@ -114,14 +116,14 @@ export default function ReadReceiptBadge({
               <div className="flex items-center gap-2">
                 <span className="text-base">📋</span>
                 <h3 className="font-extrabold text-xs uppercase tracking-wider text-cordel-wood">
-                  {title}
+                  {title || t('lot9Ui.readReceiptSeeReadersTitle')}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
                 className="text-xs font-black text-encre-noire hover:text-cordel-wood px-1.5 py-0.5 rounded cursor-pointer"
-                title="Fermer"
+                title={t('common.close')}
               >
                 ✕
               </button>
@@ -138,7 +140,7 @@ export default function ReadReceiptBadge({
                     : 'text-cordel-master-dark/70 hover:bg-neutral-100 dark:hover:bg-neutral-800'
                 }`}
               >
-                ✓✓ Ont lu ({readers.length})
+                {t('lot9Ui.readReceiptTabRead', { count: readers.length })}
               </button>
               <button
                 type="button"
@@ -149,7 +151,7 @@ export default function ReadReceiptBadge({
                     : 'text-cordel-master-dark/70 hover:bg-neutral-100 dark:hover:bg-neutral-800'
                 }`}
               >
-                ⏳ Pas encore lu ({unreadMembers.length})
+                {t('lot9Ui.readReceiptTabUnread', { count: unreadMembers.length })}
               </button>
             </div>
 
@@ -158,7 +160,7 @@ export default function ReadReceiptBadge({
               {activeTab === 'read' ? (
                 readers.length === 0 ? (
                   <div className="py-8 text-center text-xs opacity-60 font-semibold italic">
-                    Aucun membre n'a encore pris connaissance de ce message.
+                    {t('lot9Ui.readReceiptNoneYet')}
                   </div>
                 ) : (
                   readers.map((reader) => (
@@ -181,7 +183,7 @@ export default function ReadReceiptBadge({
               ) : (
                 unreadMembers.length === 0 ? (
                   <div className="py-8 text-center text-xs font-bold text-[var(--color-cordel-vert)]">
-                    🎉 Tous les membres ont lu ce message !
+                    {t('lot9Ui.readReceiptAllRead')}
                   </div>
                 ) : (
                   unreadMembers.map((member) => (
@@ -196,7 +198,7 @@ export default function ReadReceiptBadge({
                         </span>
                       </div>
                       <span className="text-[8.5px] font-bold text-[var(--color-cordel-ocre)] bg-amber-50 dark:bg-amber-950/30 px-1.5 py-0.5 rounded border border-amber-600/25">
-                        En attente de lecture
+                        {t('lot9Ui.readReceiptPending')}
                       </span>
                     </div>
                   ))
@@ -212,7 +214,7 @@ export default function ReadReceiptBadge({
                 onClick={() => setShowModal(false)}
                 className="text-xs px-3 py-1 font-bold"
               >
-                Fermer
+                {t('common.close')}
               </CordelButton>
             </div>
           </CordelCard>

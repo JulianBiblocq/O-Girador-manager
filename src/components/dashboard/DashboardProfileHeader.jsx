@@ -65,7 +65,7 @@ export default function DashboardProfileHeader({
       <div
         onClick={() => onNavigateToView('profil')}
         className="cursor-pointer hover:translate-x-[-1px] hover:translate-y-[-1px] active:translate-x-[0.5px] active:translate-y-[0.5px] transition-all"
-        title="Modifier mon profil / Paramètres"
+        title={t('lot9Ui.editProfileTooltip')}
       >
         <CordelCard variant="default" useExtremeBorder={true} className="py-3 px-4">
           <div className="flex items-center gap-3 text-left">
@@ -87,7 +87,7 @@ export default function DashboardProfileHeader({
               {isPresenceEnabled !== false && (
                 <span
                   className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center"
-                  title="Vous êtes en ligne"
+                  title={t('lot9Ui.youAreOnlineTooltip')}
                 >
                   <span className="w-1.5 h-1.5 bg-white rounded-full"></span>
                 </span>
@@ -101,12 +101,12 @@ export default function DashboardProfileHeader({
                 </span>
                 {profileData?.paymentStatus === 'paid' && (
                   <span className="theme-stamp-badge theme-stamp-badge-wood bg-green-100 text-green-800 dark:bg-green-950/20 dark:text-green-400 border-green-700/35 uppercase text-[7px] font-black tracking-wider px-1.5 py-0.2 shrink-0 scale-90 rotate-[-1deg]">
-                    Payé
+                    {t('lot9Ui.statusPaid')}
                   </span>
                 )}
                 {isExempted && (
                   <span className="theme-stamp-badge theme-stamp-badge-wood bg-blue-100 text-blue-800 dark:bg-blue-950/20 dark:text-blue-400 border-blue-700/35 uppercase text-[7px] font-black tracking-wider px-1.5 py-0.2 shrink-0 scale-90 rotate-[-1deg]">
-                    Exonéré
+                    {t('lot9Ui.statusExempted')}
                   </span>
                 )}
               </h3>

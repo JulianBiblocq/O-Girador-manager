@@ -1,16 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { isDemoMode } from '../../demo/demoManager';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import { XiloMegaphone } from '../XiloIcons';
+import { useTranslation } from '../LanguageContext';
 
 export default function WidgetValidations({ groupId, user, onOpenEvent }) {
+  const { t, locale } = useTranslation();
+  const dateLocale = locale?.startsWith('pt') ? 'pt-BR' : 'fr-FR';
   const [pendingValidations, setPendingValidations] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!groupId || !user?.uid) {
+    const hasAuthSession = Boolean(user?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuthSession) {
+      setPendingValidations([]);
       setLoading(false);
       return;
     }
@@ -67,7 +73,7 @@ export default function WidgetValidations({ groupId, user, onOpenEvent }) {
         const dateObj = new Date(event.date);
         const formattedDate = isNaN(dateObj.getTime())
           ? ''
-          : dateObj.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+          : dateObj.toLocaleDateString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric' });
 
         return (
           <CordelCard 
@@ -80,20 +86,20 @@ export default function WidgetValidations({ groupId, user, onOpenEvent }) {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 text-[10px] font-black text-cordel-wood uppercase tracking-wider select-none mb-1">
                   <XiloMegaphone size={12} className="text-cordel-wood" />
-                  <span>Action requise de votre part</span>
+                  <span>{t('lot9Ui.validationActionRequired')}</span>
                 </div>
                 
                 <h4 className="font-extrabold text-sm text-encre-noire">
                   {event.titre}
                 </h4>
                 <p className="text-xs font-semibold leading-relaxed mt-1 text-encre-noire/90">
-                  Le compte-rendu de la réunion du {formattedDate} est en attente de votre relecture et validation.
+                  {t('lot9Ui.validationReportPendingText', { date: formattedDate })}
                 </p>
               </div>
 
               <div className="flex flex-col justify-center shrink-0">
                  <span className="theme-stamp-badge theme-stamp-badge-dark text-[7px] text-amber-700 border-amber-700 bg-amber-50 rotate-[2deg] px-1 py-0.5 animate-pulse">
-                   EN ATTENTE
+                   {t('lot9Ui.validationPendingBadge')}
                  </span>
               </div>
             </div>
@@ -106,7 +112,7 @@ export default function WidgetValidations({ groupId, user, onOpenEvent }) {
                 onClick={() => onOpenEvent && onOpenEvent(event)}
                 className="text-xs py-2 px-4 font-black uppercase tracking-wider flex items-center gap-2 shadow-sm hover:scale-[1.02] transition-transform"
               >
-                <span>Relire et Voter</span>
+                <span>{t('lot9Ui.validationReviewVoteBtn')}</span>
                 <span className="text-sm font-bold">→</span>
               </CordelButton>
             </div>

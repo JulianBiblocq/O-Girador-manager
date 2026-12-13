@@ -7,6 +7,20 @@ import useConfirm from '../../hooks/useConfirm';
 import { useTranslation } from '../LanguageContext';
 import AutomationTargetTagsSelector from './AutomationTargetTagsSelector';
 import AutomationRuleCard from './AutomationRuleCard';
+import { showCordelToast } from '../../utils/cordelToastBus';
+
+const DEFAULT_AUTOMATION_FORM = {
+  titre: '',
+  typeEvenementCible: 'tous',
+  publicCible: 'tous',
+  targetTags: ['Mestre', 'CA', 'Bureau'],
+  joursAvant: 2,
+  joursApres: 1,
+  pointDeReference: 'registrationDeadline',
+  titreNotification: '⏳ Rappel : Réponse attendue',
+  messageNotification: 'Bonjour ! N’oublie pas d’indiquer ta présence pour {{nomEvenement}} !',
+  isActive: true
+};
 
 /**
  * Composant TabAutomations
@@ -26,32 +40,10 @@ export default function TabAutomations({ groupId, eventTypes = ['prestation', 'r
   const [testResult, setTestResult] = useState(null);
 
   // Formulaire de règle
-  const [formData, setFormData] = useState({
-    titre: '',
-    typeEvenementCible: 'tous',
-    publicCible: 'tous',
-    targetTags: ['Mestre', 'CA', 'Bureau'],
-    joursAvant: 2,
-    joursApres: 1,
-    pointDeReference: 'registrationDeadline', // 'registrationDeadline', 'eventDate', 'after_event' ou 'on_registration_deadline_summary'
-    titreNotification: '⏳ Rappel : Réponse attendue',
-    messageNotification: 'Bonjour ! N’oublie pas d’indiquer ta présence pour {{nomEvenement}} !',
-    isActive: true
-  });
+  const [formData, setFormData] = useState(DEFAULT_AUTOMATION_FORM);
 
   const resetForm = () => {
-    setFormData({
-      titre: '',
-      typeEvenementCible: 'tous',
-      publicCible: 'tous',
-      targetTags: ['Mestre', 'CA', 'Bureau'],
-      joursAvant: 2,
-      joursApres: 1,
-      pointDeReference: 'registrationDeadline',
-      titreNotification: '⏳ Rappel : Réponse attendue',
-      messageNotification: 'Bonjour ! N’oublie pas d’indiquer ta présence pour {{nomEvenement}} !',
-      isActive: true
-    });
+    setFormData(DEFAULT_AUTOMATION_FORM);
     setIsEditing(false);
     setEditingRuleId(null);
   };
@@ -76,7 +68,7 @@ export default function TabAutomations({ groupId, eventTypes = ['prestation', 'r
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.titre.trim()) {
-      alert(t('settings.communication.tabAutomations.veuillezSaisirUnTitrePour'));
+      showCordelToast(t('settings.communication.tabAutomations.veuillezSaisirUnTitrePour'), 'error');
       return;
     }
 
@@ -90,7 +82,7 @@ export default function TabAutomations({ groupId, eventTypes = ['prestation', 'r
       resetForm();
     } catch (err) {
       console.error("TabAutomations - Erreur sauvegarde règle :", err);
-      alert(t('settings.communication.tabAutomations.erreurLorsDeLEnregistrement'));
+      showCordelToast(t('settings.communication.tabAutomations.erreurLorsDeLEnregistrement'), 'error');
     } finally {
       setSaving(false);
     }
@@ -99,9 +91,9 @@ export default function TabAutomations({ groupId, eventTypes = ['prestation', 'r
   const handleDelete = async (rule) => {
     const isOk = await confirm({
       title: t('settings.communication.tabAutomations.supprimerLaRegleDAutomatisation'),
-      message: `Voulez-vous vraiment supprimer la règle "${rule.titre}" ?`,
-      confirmText: "Oui, supprimer",
-      cancelText: "Annuler",
+      message: t('lot9Ui.deleteAutomationRuleConfirm', { title: rule.titre || '' }),
+      confirmText: t('common.yesDelete'),
+      cancelText: t('common.cancel'),
       variant: "danger"
     });
 
@@ -110,7 +102,7 @@ export default function TabAutomations({ groupId, eventTypes = ['prestation', 'r
         await deleteRule(rule.id);
       } catch (err) {
         console.error("TabAutomations - Erreur suppression règle :", err);
-        alert(t('settings.communication.tabAutomations.impossibleDeSupprimerLaRegle'));
+        showCordelToast(t('settings.communication.tabAutomations.impossibleDeSupprimerLaRegle'), 'error');
       }
     }
   };
@@ -123,7 +115,7 @@ export default function TabAutomations({ groupId, eventTypes = ['prestation', 'r
       setTestResult(res);
     } catch (err) {
       console.error("TabAutomations - Erreur test moteur :", err);
-      alert(t('settings.communication.tabAutomations.erreurLorsDeLExecution'));
+      showCordelToast(t('settings.communication.tabAutomations.erreurLorsDeLExecution'), 'error');
     } finally {
       setTesting(false);
     }
@@ -490,7 +482,7 @@ export default function TabAutomations({ groupId, eventTypes = ['prestation', 'r
                   <option value="eventCancelled">{t('settings.communication.tabAutomations.aLAnnulationDeL')}</option>
                   <option value="reportValidation">{t('settings.communication.tabAutomations.aLaSoumissionDuCompte')}</option>
                   <option value="on_report_published">{t('settings.communication.tabAutomations.aLaPublicationDuCompteRenduAuVaral') || "📜 À la publication d'un Compte-Rendu au Varal"}</option>
-                  <option value="on_registration_deadline_summary">📊 À la clôture des inscriptions : Bilan pour l'encadrement</option>
+                  <option value="on_registration_deadline_summary">{t('lot9Ui.autoSummaryOption')}</option>
                 </select>
               </div>
 
@@ -551,7 +543,7 @@ export default function TabAutomations({ groupId, eventTypes = ['prestation', 'r
               <div className="text-[10px] font-semibold text-purple-900 dark:text-purple-200 bg-purple-50 dark:bg-purple-950/20 p-2 rounded border border-dashed border-purple-300 flex items-center gap-1.5">
                 <span>🔗</span>
                 <span>
-                  {t('settings.communication.tabAutomations.destinationAutomatiqueAuClicDeep')} <strong>/mon-vestiaire?eventId={t('settings.communication.tabAutomations.eventid')}</strong>
+                  {t('settings.communication.tabAutomations.destinationAutomatiqueAuClicDeep')} <strong>{'/mon-vestiaire?eventId='}{t('settings.communication.tabAutomations.eventid')}</strong>
                 </span>
               </div>
             )}
@@ -561,7 +553,7 @@ export default function TabAutomations({ groupId, eventTypes = ['prestation', 'r
               <div className="text-[10px] font-semibold text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/20 p-2 rounded border border-dashed border-emerald-300 flex items-center gap-1.5">
                 <span>🔗</span>
                 <span>
-                  {t('settings.communication.tabAutomations.destinationAutomatiqueAuClicDeep')} <strong>/events/{t('settings.communication.tabAutomations.eventid')}</strong> • Filtrage strict selon l'audience (CA / Bureau si réunion CA, public ciblé si réunion publique).
+                  {t('settings.communication.tabAutomations.destinationAutomatiqueAuClicDeep')} <strong>{'/events/'}{t('settings.communication.tabAutomations.eventid')}</strong> {t('lot9Ui.autoReportAudienceNote')}
                 </span>
               </div>
             )}

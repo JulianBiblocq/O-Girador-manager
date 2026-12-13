@@ -49,7 +49,7 @@ export function fromCents(cents) {
 export function resolveCurrencyCode(settingsOrCode) {
   const raw = typeof settingsOrCode === 'string'
     ? settingsOrCode
-    : (settingsOrCode?.currency || settingsOrCode?.devise || 'EUR');
+    : (settingsOrCode?.currency || settingsOrCode?.devise || settingsOrCode?.publicTheme?.currency || 'EUR');
   const clean = String(raw || 'EUR').trim().toUpperCase();
   return clean || 'EUR';
 }

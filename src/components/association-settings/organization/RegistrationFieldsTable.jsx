@@ -1,14 +1,15 @@
-import React from 'react';
-import CordelAccordion from '../../CordelAccordion';
+import React, { useState } from 'react';
+import CordelCard from '../../CordelCard';
 import { DEFAULT_FIELDS_CONFIG } from '../../../hooks/useAssociationSettings';
 import { useTranslation } from '../../LanguageContext';
 
 /**
  * Accordéon repliable du formulaire d'inscription et des champs de profil des adhérents.
- * Fermé par défaut avec comptage dynamique des champs actifs et obligatoires.
+ * Aligné sur le gabarit Cordel des cartes de `TabOrganization` (fermé par défaut avec comptage dynamique).
  */
 export default function RegistrationFieldsTable({ formData = {}, handleChange, saving }) {
   const { t } = useTranslation();
+  const [isOpen, setIsOpen] = useState(false);
   const fieldsConfig = formData.fieldsConfig || DEFAULT_FIELDS_CONFIG;
 
   const handleToggleActive = (key) => {
@@ -60,14 +61,31 @@ export default function RegistrationFieldsTable({ formData = {}, handleChange, s
   }).length;
 
   return (
-    <CordelAccordion
-      title={t('settings.organization.registrationFieldsTable.formulaireDInscriptionProfilMembre')}
-      subtitle={t('settings.organization.registrationFieldsTable.paramChampsConfiguresParamObligatoire').replace('{param}', activeCount).replace('{param}', requiredCount).replace('{param}', requiredCount > 1 ? 's' : '')}
-      icon="👥"
-      defaultOpen={false}
-      className="mb-4"
-    >
-      <div className="flex flex-col gap-2 pt-1 text-left">
+    <CordelCard variant="default" useExtremeBorder={true} className="p-0 overflow-hidden mb-4">
+      <div
+        onClick={() => setIsOpen((prev) => !prev)}
+        className="py-3 px-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 w-full cursor-pointer bg-cordel-bg-light/60 hover:bg-cordel-bg-light transition-colors select-none"
+      >
+        <div className="flex items-center gap-2 text-left flex-1 min-w-0 break-words">
+          <span className="text-sm">👥</span>
+          <span className="text-xs font-black uppercase tracking-wider text-cordel-wood break-words">
+            {t('settings.organization.registrationFieldsTable.formulaireDInscriptionProfilMembre')} {isOpen ? '▲' : '▾'}
+          </span>
+          <span className="text-[9px] text-cordel-master-dark/60 font-semibold hidden sm:inline">
+            ({t('settings.organization.registrationFieldsTable.paramChampsConfiguresParamObligatoire').replace('{param}', activeCount).replace('{param}', requiredCount).replace('{param}', requiredCount > 1 ? 's' : '')})
+          </span>
+        </div>
+
+        <button
+          type="button"
+          className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider rounded border border-encre-noire/30 bg-white hover:bg-stone-50 text-encre-noire transition-all cursor-pointer shadow-2xs shrink-0"
+        >
+          {isOpen ? t('settings.organization.pupitresNomenclatureAccordion.fermer') : t('settings.organization.pupitresNomenclatureAccordion.configurer')}
+        </button>
+      </div>
+
+      {isOpen && (
+      <div className="p-4 border-t border-dashed border-cordel-master-dark/20 flex flex-col gap-2 text-left animate-fade-in bg-white/40">
         <p className="text-[10px] text-cordel-master-dark/70 font-semibold mb-2">
           {t('settings.organization.registrationFieldsTable.definissezLesInformationsCollecteesLors')}
         </p>
@@ -134,6 +152,7 @@ export default function RegistrationFieldsTable({ formData = {}, handleChange, s
         </table>
       </div>
       </div>
-    </CordelAccordion>
+      )}
+    </CordelCard>
   );
 }

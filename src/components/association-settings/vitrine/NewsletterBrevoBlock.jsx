@@ -103,7 +103,7 @@ export default function NewsletterBrevoBlock({
       <div className="flex flex-col gap-3 p-3 bg-cordel-bg-light border border-encre-noire/20 rounded-[4px_6px_3px_5px]">
         <div className="flex items-center justify-between border-b border-dashed border-cordel-master-dark/20 pb-1.5">
           <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-cordel-vert,#2d6a4f)]">
-            📬 {t('studio.newsletter.formulaireNewsletter')}
+            {t('studio.newsletter.formulaireNewsletter')}
           </span>
           <div className="flex items-center gap-2">
             <input
@@ -182,7 +182,7 @@ export default function NewsletterBrevoBlock({
       <div className="p-3 bg-cordel-bg-light border border-encre-noire/20 rounded-[4px_6px_3px_5px] flex flex-col gap-2.5">
         <div className="flex items-center justify-between border-b border-dashed border-cordel-master-dark/20 pb-1.5">
           <span className="text-xs font-bold uppercase tracking-wider text-stone-800">
-            ⚡ {t('studio.newsletter.synchronisationBrevoApi')}
+            {t('studio.newsletter.synchronisationBrevoApi')}
           </span>
           <span className={`text-[9px] font-bold font-mono px-2 py-0.5 rounded border ${
             publicTheme.brevoApiKey ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-amber-50 text-amber-800 border-amber-300'

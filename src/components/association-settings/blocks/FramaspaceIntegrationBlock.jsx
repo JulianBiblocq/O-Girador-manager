@@ -5,6 +5,7 @@ import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../../firebase';
 import CordelCard from '../../CordelCard';
 import CordelButton from '../../CordelButton';
+import { showCordelToast } from '../../../utils/cordelToastBus';
 
 /**
  * Composant : FramaspaceIntegrationBlock
@@ -53,9 +54,7 @@ export default function FramaspaceIntegrationBlock({
       if (field === 'framaspaceUsername') setLocalUsername(value);
       if (field === 'framaspaceAppPassword') setLocalPassword(value);
     }
-    if (handleChange) {
-      handleChange(field, value);
-    }
+    if (handleChange) handleChange(field, value);
   };
 
   // Chargement autonome des identifiants depuis Firestore si isStandalone
@@ -122,7 +121,7 @@ export default function FramaspaceIntegrationBlock({
       setTimeout(() => setSaveSuccess(false), 2500);
     } catch (err) {
       console.error("FramaspaceIntegrationBlock - Erreur enregistrement :", err);
-      alert("Erreur lors de l'enregistrement des identifiants : " + (err.message || err));
+      showCordelToast(t('lot9Ui.framaspaceSaveCredsError', { detail: err?.message || String(err) }), 'error');
     } finally {
       setLocalSaving(false);
     }
@@ -265,7 +264,7 @@ export default function FramaspaceIntegrationBlock({
               value={effectiveUsername}
               onChange={(e) => updateField('framaspaceUsername', e.target.value)}
               disabled={saving || localSaving}
-              placeholder="julian.bzh@gmail.com ou bot-cloud"
+              placeholder={t('lot9Ui.framaspaceUserPlaceholder')}
               className="text-xs px-3 py-2 border border-cordel-master-dark/30 rounded bg-cordel-bg-light font-bold text-encre-noire focus:outline-none focus:border-cordel-wood"
               required
             />

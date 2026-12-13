@@ -4,38 +4,54 @@
  */
 
 /**
- * Normalise `enabledModules` avec rétrocompatibilité entre les anciens et nouveaux noms de pôles.
- *
- * @param {Object} raw Modules bruts lus depuis Firestore
- * @param {Object} defaults Valeurs par défaut de `DEFAULT_ENABLED_MODULES`
- * @returns {Object} Dictionnaire normalisé des modules actifs
+ * Normalise `enabledModules` avec synchronisation cohérente :
+ * - `costumerie` <-> `vestiaire` (lecture et écriture)
+ * - `mestre` indépendant de `pedagogie` (défaut `true`)
+ * - `vitrine` synchronisé avec `satelliteApps.vitrine` / `ecosystemAccess.vitrine`
+ * - `monParcoursGlobal` synchronisé avec `memberTabsVisibility.monParcours`
+ * - Nettoyage silencieux de la clé morte `monParcoursAtelier` sans casser les documents historiques
  */
-export function normalizeAssociationEnabledModules(raw = {}, defaults = {}) {
+export function normalizeAssociationEnabledModules(raw = {}, defaults = {}, assocContext = {}) {
   const safeRaw = raw && typeof raw === 'object' ? raw : {};
-  return {
+  const effectiveCostumerie = safeRaw.costumerie !== undefined
+    ? Boolean(safeRaw.costumerie)
+    : (safeRaw.vestiaire !== undefined ? Boolean(safeRaw.vestiaire) : true);
+
+  const satVitrine = assocContext?.satelliteApps?.vitrine ?? assocContext?.ecosystemAccess?.vitrine;
+  const effectiveVitrine = satVitrine !== undefined
+    ? (satVitrine !== false && safeRaw.vitrine !== false)
+    : (safeRaw.vitrine !== false);
+
+  const visMonParcours = assocContext?.memberTabsVisibility?.monParcours;
+  const effectiveMonParcours = visMonParcours !== undefined
+    ? Boolean(visMonParcours)
+    : (safeRaw.monParcoursGlobal !== false);
+
+  const normalized = {
     ...defaults,
     ...safeRaw,
-    costumerie: safeRaw.costumerie !== undefined
-      ? safeRaw.costumerie
-      : (safeRaw.vestiaire !== undefined ? safeRaw.vestiaire : true),
+    costumerie: effectiveCostumerie,
+    vestiaire: effectiveCostumerie,
+    mestre: safeRaw.mestre !== undefined ? Boolean(safeRaw.mestre) : true,
     pedagogie: safeRaw.pedagogie !== undefined
-      ? safeRaw.pedagogie
+      ? Boolean(safeRaw.pedagogie)
       : !(safeRaw.mestre === false && safeRaw.studioSocial === false),
     lutherie: safeRaw.lutherie !== undefined
-      ? safeRaw.lutherie
-      : (safeRaw.logistique !== undefined ? safeRaw.logistique : true),
+      ? Boolean(safeRaw.lutherie)
+      : (safeRaw.logistique !== undefined ? Boolean(safeRaw.logistique) : true),
     secretariat: safeRaw.secretariat !== undefined
-      ? safeRaw.secretariat
-      : (safeRaw.gouvernance !== undefined ? safeRaw.gouvernance : true)
+      ? Boolean(safeRaw.secretariat)
+      : (safeRaw.gouvernance !== undefined ? Boolean(safeRaw.gouvernance) : true),
+    vitrine: effectiveVitrine,
+    monParcoursGlobal: effectiveMonParcours
   };
+
+  delete normalized.monParcoursAtelier;
+  return normalized;
 }
 
 /**
  * Normalise la visibilité des onglets de l'espace membre (`memberTabsVisibility`).
- *
- * @param {Object} data Document Firestore `/associations/{groupId}`
- * @param {Object} defaults Valeurs par défaut de `DEFAULT_MEMBER_TABS_VISIBILITY`
- * @returns {Object} Visibilité normalisée des onglets membres
  */
 export function normalizeAssociationMemberTabsVisibility(data = {}, defaults = {}) {
   const rawVis = data?.memberTabsVisibility || {};
@@ -52,7 +68,7 @@ export function normalizeAssociationMemberTabsVisibility(data = {}, defaults = {
       : (data?.features?.repertoireEleves === true),
     monParcours: rawVis.monParcours !== undefined
       ? Boolean(rawVis.monParcours)
-      : (data?.enableIndividualProgression !== false && rawMod.monParcoursGlobal !== false),
+      : (rawMod.monParcoursGlobal !== false && data?.enableIndividualProgression !== false),
     vestiaire: rawVis.vestiaire !== undefined
       ? Boolean(rawVis.vestiaire)
       : (data?.wardrobeMemberMode !== 'disabled' && effectiveCostumerie !== false)

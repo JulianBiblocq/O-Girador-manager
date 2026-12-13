@@ -3,7 +3,8 @@ import {
   collection, query, where, onSnapshot, addDoc, updateDoc, getDoc,
   doc, serverTimestamp, increment
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { isRoomExpired } from '../utils/gameUtils';
 import {
   EMPTY_CADAVRE_CHAIN,
@@ -17,7 +18,12 @@ export function useActiveGameRoom(groupId, isEnabled = true) {
   const [loading, setLoading] = useState(Boolean(groupId && isEnabled));
 
   useEffect(() => {
-    if (!groupId || !isEnabled) return;
+    const hasAuthSession = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !isEnabled || !hasAuthSession) {
+      setActiveRoom(null);
+      setLoading(false);
+      return;
+    }
     const q = query(collection(db, 'game_rooms'), where('groupId', '==', groupId.trim().toLowerCase()), where('status', '==', 'lobby'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       let foundRoom = null;

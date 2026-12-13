@@ -1,5 +1,6 @@
 import React from 'react';
 import { getCachedAssoName } from '../../hooks/useDynamicManifest';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Bandeau discret sur l'écran de connexion indiquant l'association active
@@ -7,6 +8,7 @@ import { getCachedAssoName } from '../../hooks/useDynamicManifest';
  * accompagné d'un lien discret permettant de changer d'association.
  */
 export default function LoginActiveTenantBadge({ groupId, associationName = '', onChangeGroup }) {
+  const { t } = useTranslation();
   if (!groupId) return null;
   const displayLabel = associationName || getCachedAssoName(groupId) || groupId;
 
@@ -21,7 +23,7 @@ export default function LoginActiveTenantBadge({ groupId, associationName = '', 
           onClick={onChangeGroup}
           className="text-[10px] font-bold text-cordel-wood hover:underline cursor-pointer shrink-0"
         >
-          Changer d'association
+          {t('lot9Ui.authChangeAssocBtn')}
         </button>
       )}
     </div>

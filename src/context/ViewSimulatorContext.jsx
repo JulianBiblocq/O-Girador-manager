@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { resolveEffectiveUserTags } from '../utils/tagUtils';
 
 /**
@@ -27,7 +28,8 @@ export function ViewSimulatorProvider({ children, realProfileData, tagsDisponibl
 
   // Chargement réactif des membres actifs du groupe en lecture seule (Cloisonnement strict)
   useEffect(() => {
-    if (!targetGroupId) {
+    const hasAuthSession = Boolean(realProfileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!targetGroupId || !hasAuthSession) {
       setAvailableMembers([]);
       setLoadingMembers(false);
       return;
@@ -73,7 +75,7 @@ export function ViewSimulatorProvider({ children, realProfileData, tagsDisponibl
     });
 
     return () => unsubscribe();
-  }, [targetGroupId]);
+  }, [targetGroupId, realProfileData?.uid]);
 
   /**
    * Calcul du profil utilisateur effectif :

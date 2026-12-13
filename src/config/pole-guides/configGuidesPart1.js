@@ -8,19 +8,19 @@ export const configGuidesPart1 = {
   config: makeGuide({
     fr: {
       title: '⚙️ Pôle Configuration de l’Association',
-      description: 'Paramétrage général dans Organizador : identité juridique, formulaire d’inscription et pupitres, agenda et lieux, sécurité RBAC, e-mails et modules.',
+      description: 'Paramétrage général dans Organizador : identité juridique, formulaire d’inscription et pupitres, agenda et lieux, droits d’accès et sécurité, e-mails et modules.',
       steps: [
         'Renseignez l’identité légale, le Bureau et la nomenclature des pupitres de la troupe.',
-        'Paramétrez les salles habituelles, types d’événements, rôles de sécurité et notifications.',
-        'Activez sur mesure les pôles métiers, les applications O Girador et l’identité visuelle.'
+        'Paramétrez les salles habituelles, types d’événements, badges, droits d’accès et notifications.',
+        'Activez sur mesure les pôles de gestion, les applications O Girador et l’identité visuelle.'
       ]
     },
     pt: {
       title: '⚙️ Polo Configuração da Associação',
-      description: 'Configuração geral no Organizador: identidade jurídica, ficha de inscrição e naipes, agenda e locais, segurança RBAC, e-mails e módulos.',
+      description: 'Configuração geral no Organizador: identidade jurídica, ficha de inscrição e naipes, agenda e locais, permissões e segurança, e-mails e módulos.',
       steps: [
         'Preencha os dados legais, a Diretoria e a nomenclatura dos naipes do grupo.',
-        'Configure locais habituais, tipos de eventos, crachás de permissão e notificações.',
+        'Configure locais habituais, tipos de eventos, insígnias de permissão e notificações.',
         'Ative sob medida os polos de gestão, os aplicativos O Girador e a identidade visual.'
       ]
     }
@@ -77,16 +77,16 @@ export const configGuidesPart1 = {
       steps: [
         'Enregistrez vos salles et lieux habituels avec adresse GPS pour accélérer la création des dates.',
         'Personnalisez les types d’événements (horaires par défaut, feuille de route, covoiturage, programme).',
-        'Ajustez les options générales d’inscription RSVP et l’étiquette destinataire des questions logistiques.'
+        'Ajustez les options générales d’inscription RSVP et le badge destinataire des questions logistiques.'
       ]
     },
     pt: {
       title: '📅 Agenda, Locais Habituais & Tipos de Eventos',
-      description: 'Cadastro de salas de ensaio com localização GPS, predefinições por formato de evento e opções globais da Programação.',
+      description: 'Cadastro de salas de ensaio com localização GPS, modelos por formato de evento e opções globais da Programação.',
       steps: [
         'Cadastre salas e locais habituais com endereço GPS para agilizar a criação de datas.',
         'Personalize os tipos de evento (horários padrão, roteiro, carona solidária, repertório).',
-        'Ajuste as opções globais de confirmação RSVP e o crachá que recebe dúvidas logísticas.'
+        'Ajuste as opções globais de confirmação RSVP e a insígnia que recebe dúvidas logísticas.'
       ]
     },
     targets: ['config-agenda-lieux', 'config-agenda-types', 'config-agenda-options']

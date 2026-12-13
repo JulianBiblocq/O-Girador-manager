@@ -1,18 +1,20 @@
 import React from 'react';
 import { useTranslation } from '../../../hooks/useTranslation';
+import { resolveAdaptiveLegalLabels } from '../../../utils/legalLocaleLabelsHelper';
 
 /**
  * Champs légaux optionnels imprimés sur les contrats et factures PDF :
- * licence d'entrepreneur de spectacles, nom et fonction du représentant légal.
+ * licence d'entrepreneur de spectacles / registre culturel, nom et fonction du représentant légal.
  */
 export default function LegalContractFieldsBlock({ formData = {}, handleChange, saving }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const legalLabels = resolveAdaptiveLegalLabels(formData, locale, t);
 
   const fields = [
     {
       key: 'licenceSpectacle',
-      label: t('vitrine.admin.general.legalInfoBlock.licenceSpectacle', "Licence d'entrepreneur de spectacles (Optionnel)"),
-      placeholder: t('vitrine.admin.general.legalInfoBlock.exLicenceSpectacle', 'ex: PLATESV-R-2024-001234'),
+      label: legalLabels.licenceLabel,
+      placeholder: legalLabels.licencePlaceholder,
       className: 'font-mono'
     },
     {

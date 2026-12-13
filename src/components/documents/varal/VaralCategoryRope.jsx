@@ -22,7 +22,7 @@ export const getCategoryLabel = (categoryKey, eventTitle) => {
 const categoryVariants = { Partitions: 'ocre', Tutoriels: 'vert', Culture: 'ocre', Administratif: 'rouge', DocumentsFixes: 'bleu' };
 
 export default function VaralCategoryRope({
-  category, documents = [], newestDocumentId = null, weeklyCultureDocId = null,
+  category, documents = [], totalUnfilteredRopeDocs = null, newestDocumentId = null, weeklyCultureDocId = null,
   isWeeklyManuallyPinned = false, isAuthorized = false, canWrite = false,
   canDeposit = false, canManageDoc = null, allEventsMap = {}, getDocType,
   onOpenAdd, onNavigateToView, onEditCategory, onSelectDoc,
@@ -38,24 +38,26 @@ export default function VaralCategoryRope({
   const hiddenCount = documents.filter((d) => Boolean(d.isHidden) && !d.isArchived).length;
   const visibleCount = documents.filter((d) => !d.isHidden && !d.isArchived).length;
 
-  let docList = documents;
+  let filteredDocs = documents;
   if (isAuthorized && (hiddenCount > 0 || archivedCount > 0)) {
-    if (visibilityFilter === 'visible') docList = docList.filter((d) => !d.isHidden && !d.isArchived);
-    else if (visibilityFilter === 'hidden') docList = docList.filter((d) => Boolean(d.isHidden) && !d.isArchived);
-    else if (visibilityFilter === 'archived') docList = docList.filter((d) => Boolean(d.isArchived));
+    if (visibilityFilter === 'visible') filteredDocs = filteredDocs.filter((d) => !d.isHidden && !d.isArchived);
+    else if (visibilityFilter === 'hidden') filteredDocs = filteredDocs.filter((d) => Boolean(d.isHidden) && !d.isArchived);
+    else if (visibilityFilter === 'archived') filteredDocs = filteredDocs.filter((d) => Boolean(d.isArchived));
   }
-  if (category.id === 'Culture' && cultureFilter !== 'all') docList = filterCultureDocsByTheme(docList, cultureFilter);
+  if (category.id === 'Culture' && cultureFilter !== 'all') filteredDocs = filterCultureDocsByTheme(filteredDocs, cultureFilter);
 
   const displayDocList = category.id === 'Culture'
-    ? buildCultureDisplayList(docList, weeklyCultureDocId, newestDocumentId)
-    : category.id?.startsWith('projet_') ? sortProjectRopeDocuments(docList) : docList;
+    ? buildCultureDisplayList(filteredDocs, weeklyCultureDocId, newestDocumentId)
+    : category.id?.startsWith('projet_') ? sortProjectRopeDocuments(filteredDocs) : filteredDocs;
 
+  const totalRawDocs = typeof totalUnfilteredRopeDocs === 'number' ? totalUnfilteredRopeDocs : documents.length;
   const isInactive = category.actif === false;
   const hasValidPublicUpload = Boolean(category.activerUploadPublic && category.lienUploadPublic && category.lienUploadPublic.trim() !== '');
-  const isEmpty = docList.length === 0 && !hasValidPublicUpload;
+  const isTrulyEmpty = totalRawDocs === 0 && !hasValidPublicUpload;
+  const isFilteredEmpty = totalRawDocs > 0 && displayDocList.length === 0;
 
-  if (!isAuthorized && (isInactive || isEmpty)) return null;
-  if (isAuthorized && (isInactive || isEmpty)) {
+  if (!isAuthorized && (isInactive || isTrulyEmpty)) return null;
+  if (isAuthorized && (isInactive || isTrulyEmpty)) {
     return (
       <VaralEmptyRopeAdmin
         category={category} isInactive={isInactive} variant={variant} canDeposit={canDeposit}
@@ -114,11 +116,29 @@ export default function VaralCategoryRope({
       <div className="relative w-full mt-2">
         <VaralRopeSVG className="absolute top-[12px] left-0 right-0 h-8 w-full z-0 select-none pointer-events-none overflow-visible" />
         <div className="flex flex-nowrap overflow-x-auto overflow-y-visible justify-start items-start gap-4 sm:gap-6 pt-[33px] pb-6 relative z-10 w-full varal-scrollbar px-6 min-h-[210px]">
-          {displayDocList.length === 0 ? (
+          {isFilteredEmpty ? (
+            <div className="w-full flex flex-col sm:flex-row items-center justify-center gap-3 self-center my-4 px-4 py-4 rounded-[6px_10px_7px_9px] border-2 border-dashed border-cordel-master-dark/30 bg-[#fdfaf2]/90 dark:bg-[#1f1c18]/90 text-center">
+              <p className="text-xs font-bold text-cordel-master-dark">
+                {category.id === 'Culture' && cultureFilter !== 'all'
+                  ? t('studioVaralUi.emptyThemeFilterNotice')
+                  : t('documents.noDocumentsCategory')}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setCultureFilter('all');
+                  setVisibilityFilter('all');
+                }}
+                className="px-3 py-1 text-[10px] font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] bg-white hover:bg-amber-50 text-encre-noire border-2 border-encre-noire shadow-[2px_2px_0px_0px_#181716] cursor-pointer transition-all"
+              >
+                {t('studioVaralUi.seeAllCultureSheetsBtn')}
+              </button>
+            </div>
+          ) : displayDocList.length === 0 ? (
             <p className="text-[10px] italic opacity-60 self-center py-6 text-cordel-master-dark">{t('documents.noDocumentsCategory')}</p>
           ) : displayDocList.map((docItem, index) => (
             <VaralBookletCover
-              key={docItem.id} docItem={docItem} index={index} docList={docList} category={category}
+              key={docItem.id} docItem={docItem} index={index} docList={filteredDocs} category={category}
               isLatestDoc={docItem.id === newestDocumentId} isWeeklyCultureDoc={category.id === 'Culture' && docItem.id === weeklyCultureDocId}
               isWeeklyManuallyPinned={category.id === 'Culture' && isWeeklyManuallyPinned} isAuthorized={isAuthorized}
               canManageDoc={canManageDoc ? canManageDoc(docItem, category) : false} docType={getDocType ? getDocType(docItem) : 'pdf'}

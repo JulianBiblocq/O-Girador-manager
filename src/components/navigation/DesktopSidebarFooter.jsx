@@ -89,7 +89,7 @@ export default function DesktopSidebarFooter({
           type="button"
           onClick={() => forceUpdateAndClearCache()}
           className="hover:opacity-100 hover:text-cordel-wood cursor-pointer underline flex items-center gap-0.5"
-          title="Vider les caches et actualiser l'application"
+          title={t('lot9Ui.refreshClearCacheTitle')}
         >
           🔄 {t('menu.refreshApp')}
         </button>

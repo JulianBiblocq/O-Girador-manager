@@ -46,7 +46,7 @@ export const WARDROBE_MEMBER_MODES = [
     descKey: 'settings.modules.wardrobeMemberModeCard.lOngletVestiaireDisparaitDe',
     desc: 'L\'onglet Vestiaire disparaît de l\'espace membre pour les adhérents simples.',
     detailsKey: 'settings.modules.wardrobeMemberModeCard.lePoleCostumerieWardrobemanagerReste',
-    details: 'Le Pôle Costumerie & WardrobeManager reste pleinement accessible aux responsables ayant le badge requis.'
+    details: 'Le Pôle Costumerie reste pleinement accessible aux responsables ayant le badge requis.'
   }
 ];
 

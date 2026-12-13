@@ -31,7 +31,7 @@ export default function AutomationRuleCard({
             </span>
           ) : r.pointDeReference === 'on_registration_deadline_summary' ? (
             <span className="bg-amber-100 text-amber-950 border border-amber-500 text-[8.5px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
-              📊 Bilan clôture inscriptions
+              {t('lot9Ui.autoSummaryBadge')}
             </span>
           ) : r.pointDeReference === 'after_event' ? (
             <span className="bg-purple-100 text-purple-900 border border-purple-400 text-[8.5px] font-black px-2 py-0.5 rounded uppercase tracking-wider">
@@ -69,7 +69,7 @@ export default function AutomationRuleCard({
           ) : r.pointDeReference === 'on_report_published' ? (
             <span className="font-extrabold text-emerald-800 ml-1">{t('settings.communication.tabAutomations.immediatALaPublicationAuVaral') || 'À la publication au Varal'}</span>
           ) : r.pointDeReference === 'on_registration_deadline_summary' ? (
-            <span className="font-extrabold text-amber-900 ml-1">📊 À la clôture des inscriptions (Bilan pour l'encadrement)</span>
+            <span className="font-extrabold text-amber-900 ml-1">{t('lot9Ui.autoSummaryTrigger')}</span>
           ) : r.pointDeReference === 'after_event' ? (
             <>
               <span className="underline decoration-amber-500 font-extrabold mx-1">{r.joursApres || r.joursAvant || 1} {t('settings.communication.tabAutomations.jourS')}</span>
@@ -98,7 +98,7 @@ export default function AutomationRuleCard({
             className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border border-encre-noire transition-colors duration-200 ease-in-out focus:outline-none ${
               r.isActive ? 'bg-[var(--color-cordel-vert)]' : 'bg-neutral-300'
             }`}
-            title={r.isActive ? 'Désactiver la règle immédiatement' : 'Activer la règle immédiatement'}
+            title={r.isActive ? t('lot9Ui.autoToggleDisableTitle') : t('lot9Ui.autoToggleEnableTitle')}
           >
             <span
               className={`pointer-events-none inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out mt-[2px] ml-[2px] ${

@@ -12,13 +12,14 @@ import { useTranslation } from '../LanguageContext';
  * Rappelle aux membres existants de se connecter ou d'ouvrir dans Chrome/Safari pour retrouver leur session.
  */
 export function InAppBrowserHelpBanner({ onDismiss }) {
+  const { t } = useTranslation();
   return (
     <div className="p-3 mb-5 bg-[var(--cordel-paper,#fef3c7)] border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--color-cordel-ocre,#c05621)] rounded-[var(--theme-border-radius,6px)] text-left text-xs text-[var(--cordel-text,#181716)] shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)] relative animate-fadeIn">
       <button
         type="button"
         onClick={onDismiss}
         className="absolute top-1.5 right-2 opacity-60 hover:opacity-100 text-sm font-bold cursor-pointer"
-        aria-label="Fermer cette notification"
+        aria-label={t('lot9Ui.authCloseNotifAria')}
       >
         ✕
       </button>
@@ -26,10 +27,10 @@ export function InAppBrowserHelpBanner({ onDismiss }) {
         <span className="text-lg select-none">💡</span>
         <div className="space-y-1">
           <p className="font-extrabold text-[11px] uppercase tracking-wide">
-            Ouverture depuis une messagerie (WhatsApp / Mail)
+            {t('lot9Ui.authInAppTitle')}
           </p>
           <p className="text-[10.5px] font-bold leading-relaxed text-[var(--color-cordel-ocre,#c05621)]">
-            💡 Déjà membre ? Connecte-toi ci-dessous ou ouvre cette page dans Chrome / Safari (menu ⋮ en haut à droite) pour retrouver ta session habituelle.
+            {t('lot9Ui.authInAppDesc')}
           </p>
         </div>
       </div>
@@ -60,8 +61,8 @@ export function AuthAssistanceBannerCard({
         type="button"
         onClick={onClose}
         className="absolute top-1.5 right-2 opacity-60 hover:opacity-100 font-black text-sm cursor-pointer select-none"
-        title="Fermer cette notification"
-        aria-label="Fermer"
+        title={t('lot9Ui.authCloseNotifAria')}
+        aria-label={t('common.close')}
       >
         ✕
       </button>
@@ -73,24 +74,24 @@ export function AuthAssistanceBannerCard({
         <div className="space-y-1.5 w-full">
           <p className="font-black text-[11px] uppercase tracking-wide text-[var(--color-cordel-rouge,#8b2a1a)]">
             {banner.type === 'email_already_exists'
-              ? 'Votre adresse e-mail est déjà enregistrée !'
+              ? t('lot9Ui.authEmailExistsTitle')
               : banner.type === 'confirmed_account_wrong_password'
-              ? 'Ce compte existe déjà avec cette adresse'
-              : 'Identifiants non reconnus pour cet e-mail'}
+              ? t('lot9Ui.authAccountExistsTitle')
+              : t('lot9Ui.authUnrecognizedTitle')}
           </p>
 
           <p className="text-[11px] leading-relaxed font-medium opacity-90">
             {banner.type === 'email_already_exists' ? (
               <>
-                Votre adresse e-mail est déjà enregistrée ! Si vous aviez utilisé Google, cliquez sur <strong>Continuer avec Google</strong>. Sinon, vérifiez votre mot de passe ou cliquez ci-dessous pour le réinitialiser.
+                {t('lot9Ui.authEmailExistsBodyBefore')} <strong>{t('lot9Ui.authContinueGoogle')}</strong>{t('lot9Ui.authEmailExistsBodyAfter')}
               </>
             ) : banner.type === 'confirmed_account_wrong_password' ? (
               <>
-                Votre compte existe bien pour <strong>{banner.email}</strong>, mais le mot de passe saisi ne correspond pas (ou vous vous étiez connecté avec Google).
+                {t('lot9Ui.authWrongPwdBefore')} <strong>{banner.email}</strong>{t('lot9Ui.authWrongPwdAfter')}
               </>
             ) : (
               <>
-                S'il s'agit de votre première visite (après avoir réglé sur HelloAsso ou pour rejoindre l'association) ou si vous avez oublié votre mot de passe :
+                {t('lot9Ui.authFirstVisitPrompt')}
               </>
             )}
           </p>
@@ -104,7 +105,7 @@ export function AuthAssistanceBannerCard({
                 className="w-full py-2 px-2.5 bg-[var(--color-cordel-vert,#2d6a4f)] text-white font-black text-[11px] uppercase tracking-wider rounded border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)] active:translate-y-0.5 cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <span>✨</span>
-                <span>C'est ma première visite : activer mon compte avec cet e-mail</span>
+                <span>{t('lot9Ui.authFirstVisitActivateBtn')}</span>
               </button>
             )}
 
@@ -145,7 +146,7 @@ export function AuthAssistanceBannerCard({
               className="w-full py-2 px-2.5 bg-[var(--cordel-bg,#f4ecd8)] font-extrabold text-[11px] uppercase tracking-wider rounded border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)] active:translate-y-0.5 cursor-pointer flex items-center justify-center gap-1.5"
             >
               <span>🌐</span>
-              <span>Continuer avec Google</span>
+              <span>{t('lot9Ui.authContinueGoogle')}</span>
             </button>
           </div>
         </div>

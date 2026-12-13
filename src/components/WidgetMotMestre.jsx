@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import { XiloChisel, XiloClose } from './XiloIcons';
 import { useTranslation } from './LanguageContext';
+import { showCordelToast } from '../utils/cordelToastBus';
 import { getCachedDashboardItem, setCachedDashboardItem } from '../utils/dashboardCacheUtils';
 
 export default function WidgetMotMestre({ role, isSystemAdmin, groupId, profileData, onNavigateToView }) {
@@ -38,7 +40,8 @@ export default function WidgetMotMestre({ role, isSystemAdmin, groupId, profileD
 
   // Synchronisation en temps réel avec la collection Firestore associations/{groupId}
   useEffect(() => {
-    if (!groupId) {
+    const hasAuthSession = Boolean(profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuthSession) {
       setMotDuMestre('');
       setLoading(false);
       return;
@@ -89,7 +92,7 @@ export default function WidgetMotMestre({ role, isSystemAdmin, groupId, profileD
 
   const handleSave = async () => {
     if (!groupId) {
-      alert("Erreur : Aucun groupe (groupId) n'est associé à votre compte. Veuillez utiliser un lien d'invitation de groupe.");
+      showCordelToast(t('lot9Ui.motMestreNoGroupError'), 'error');
       return;
     }
     setSaving(true);
@@ -103,7 +106,7 @@ export default function WidgetMotMestre({ role, isSystemAdmin, groupId, profileD
       setIsEditing(false);
     } catch (error) {
       console.error("WidgetMotMestre - Erreur setDoc :", error);
-      alert(t('widgetMotMestre.errorSave'));
+      showCordelToast(t('widgetMotMestre.errorSave'), 'error');
     } finally {
       setSaving(false);
     }

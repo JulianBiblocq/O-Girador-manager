@@ -6,6 +6,8 @@ import { useTranslation } from '../LanguageContext';
 import EventTypeConfigCard from './EventTypeConfigCard';
 import TabLieux from './TabLieux';
 import WorkshopPollPolicyField from './WorkshopPollPolicyField';
+import { buildNewEventTypeConfig } from '../../utils/eventTypeConfigUtils';
+import { showCordelToast } from '../../utils/cordelToastBus';
 
 export default function TabAgenda({ formData = {}, handleChange, saving, groupId: _groupId, t: propT }) {
   const { t: contextT } = useTranslation();
@@ -28,35 +30,13 @@ export default function TabAgenda({ formData = {}, handleChange, saving, groupId
     if (!newType.trim()) return;
     const cleanType = newType.trim().toLowerCase();
     if (eventTypes.includes(cleanType)) {
-      alert(t('settings.agenda.tabAgenda.ceTypeDEvenementExiste'));
+      showCordelToast(t('settings.agenda.tabAgenda.ceTypeDEvenementExiste'), 'error');
       return;
     }
 
-    const isPresta = ['prestation', 'concert', 'spectacle', 'festival', 'parade', 'deambulation', 'déambulation', 'cortège', 'cortejo', 'carnaval', 'rue'].some(k => cleanType.includes(k));
-    const isRepet = cleanType.includes('repetition') || cleanType.includes('répétition');
-    const isStage = cleanType.includes('stage');
-    const isAtelier = cleanType.includes('atelier');
-    const isReunion = cleanType.includes('reunion') || cleanType.includes('réunion');
-    const enableVol = !isRepet && !isReunion && !isAtelier && (isPresta || isStage || ['evenement', 'événement', 'forum', 'fete', 'fête'].some((k) => cleanType.includes(k)));
-
-    const newConfig = {
-      enableVolunteers: enableVol, enableRoadbook: isPresta || isStage, activerRecolteMedias: isPresta,
-      enableVideoDrop: isAtelier || isRepet || isStage, activerDepotVideo: isAtelier || isRepet || isStage,
-      enableStageLayout: isPresta || isStage, agendaEnableStageLayout: isPresta || isStage,
-      enableRevisionProgram: !isReunion, agendaEnableRevisionProgram: !isReunion,
-      enableCarpool: !isReunion && !isAtelier, agendaEnableCarpool: !isReunion && !isAtelier,
-      includesPercussion: !isReunion, includesDance: isPresta || isRepet || isStage, requiresValidation: false,
-      defaultDeadlineHours: '', defaultDropUrl: '', defaultStartTime: '20:00', defaultEndTime: '22:00',
-      defaultDanceStartTime: '19:00', defaultDanceEndTime: '20:00', agendaRequireInstrument: false,
-      agendaEnableMaybeStatus: true, agendaEnableFinance: true, agendaEnableInscriptions: true,
-      agendaEnableImage: true, agendaEnableOrdreDuJour: isReunion, agendaEnableAdresse: true,
-      agendaEnableUrl: true, agendaEnableVolunteerShifts: enableVol, isPublic: isPresta,
-      hasCommissionsByDefault: isPresta || isStage
-    };
-
     const updatedConfigs = {
       ...(formData.eventTypeConfigs || {}),
-      [cleanType]: newConfig
+      [cleanType]: buildNewEventTypeConfig(cleanType)
     };
 
     handleChange('eventTypeConfigs', updatedConfigs);
@@ -66,9 +46,8 @@ export default function TabAgenda({ formData = {}, handleChange, saving, groupId
   };
 
   const handleRemoveType = async (typeToRemove) => {
-    const minTypes = 1;
-    if (eventTypes.length <= minTypes) {
-      alert(t('settings.agenda.tabAgenda.vousDevezConserverAuMoins'));
+    if (eventTypes.length <= 1) {
+      showCordelToast(t('settings.agenda.tabAgenda.vousDevezConserverAuMoins'), 'error');
       return;
     }
     const confirmMsg = t('widgetAgenda.confirmRemoveType') || `Voulez-vous vraiment supprimer le type "${typeToRemove}" ? Les événements existants de ce type ne seront pas supprimés mais ne seront plus typés dans les filtres.`;

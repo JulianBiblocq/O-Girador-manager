@@ -1,44 +1,64 @@
 import React from 'react';
 import { useTranslation } from '../../LanguageContext';
 import CordelCard from '../../CordelCard';
-import { DEFAULT_ECOSYSTEM_ACCESS } from '../../../hooks/useAssociationSettings';
+import { DEFAULT_ECOSYSTEM_ACCESS, DEFAULT_ENABLED_MODULES } from '../../../hooks/useAssociationSettings';
 
 const APPS_CONFIG = [
-  { key: 'sequenciador', name: "Sequenciador", icon: '🎛️', desc: "Studio rythmique & métronome interactif", enabled: true },
-  { key: 'dancador', name: "Dançador", icon: '💃', desc: "Simulateur de chorégraphies & pas de danse", enabled: true },
-  { key: 'cantador', name: "Cantador", icon: '🎤', desc: "Carnet de chants & prompteur de toadas", enabled: true },
-  { key: 'vitrine', name: "Mostrador", icon: '🌐', desc: "Site vitrine public de l'association", enabled: true },
-  { key: 'afinador', name: "Afinador", icon: '🎚️', desc: "Accordeur acoustique", enabled: false, comingSoon: true }
+  { key: 'sequenciador', name: 'Sequenciador', icon: '🎛️', descKey: 'settings.modules.satelliteApps.sequenciadorDesc', desc: 'Studio rythmique & métronome interactif', enabled: true },
+  { key: 'dancador', name: 'Dançador', icon: '💃', descKey: 'settings.modules.satelliteApps.dancadorDesc', desc: 'Simulateur de chorégraphies & pas de danse', enabled: true },
+  { key: 'cantador', name: 'Cantador', icon: '🎤', descKey: 'settings.modules.satelliteApps.cantadorDesc', desc: 'Carnet de chants & prompteur de toadas', enabled: true },
+  { key: 'afinador', name: 'Afinador', icon: '🎚️', descKey: 'settings.modules.satelliteApps.afinadorDesc', desc: 'Accordeur acoustique multi-univers', enabled: true },
+  { key: 'vitrine', name: 'Mostrador', icon: '🌐', descKey: 'settings.modules.satelliteApps.vitrineDesc', desc: "Site vitrine public de l'association", enabled: true }
 ].filter((app) => app.enabled !== false);
 
 /**
  * Carte des Applications Satellites de l'Écosystème O Girador et options transversales.
+ * Synchronise `satelliteApps`, `ecosystemAccess` et `enabledModules.vitrine` sans contradiction.
  */
 export default function SatelliteAppsCard({ formData = {}, handleChange, saving }) {
   const { t } = useTranslation();
-  const ecosystemAccess = formData.ecosystemAccess || DEFAULT_ECOSYSTEM_ACCESS;
+  const baseAccess = {
+    ...DEFAULT_ECOSYSTEM_ACCESS,
+    ...(formData.ecosystemAccess || {}),
+    ...(formData.satelliteApps || {})
+  };
+  const enabledModules = formData.enabledModules || DEFAULT_ENABLED_MODULES;
+
+  const isAppActive = (appKey) => {
+    if (appKey === 'vitrine') {
+      return baseAccess.vitrine !== false && enabledModules.vitrine !== false;
+    }
+    return baseAccess[appKey] !== false;
+  };
 
   const handleToggleEcosystem = (key, isChecked) => {
-    handleChange('ecosystemAccess', { ...ecosystemAccess, [key]: isChecked });
+    const nextApps = { ...baseAccess, [key]: isChecked };
+    handleChange('ecosystemAccess', nextApps);
+    handleChange('satelliteApps', nextApps);
+    if (key === 'vitrine') {
+      const nextModules = { ...enabledModules, vitrine: isChecked };
+      delete nextModules.monParcoursAtelier;
+      handleChange('enabledModules', nextModules);
+    }
   };
 
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="p-4 mb-4">
       <div className="mb-3 pb-2 border-b border-dashed border-cordel-master-dark/20 text-left">
         <h3 className="text-xs uppercase font-extrabold tracking-wider text-cordel-wood flex items-center gap-1.5">
-          🚀 {t('settings.modules.modulesSwitchesTable.ecosystemApps') || 'Applications Satellites & Options Transversales'}
+          🚀 {t('settings.modules.modulesSwitchesTable.ecosystemApps')}
         </h3>
         <p className="text-[10px] text-cordel-master-dark/70 font-semibold mt-0.5">
-          Activez l'accès direct aux outils compagnons de l'écosystème O Girador pour vos adhérents.
+          {t('settings.modules.satelliteApps.cardSubtitle')}
         </p>
       </div>
 
       {/* Grille des applications satellites */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 text-left mb-3">
-        {APPS_CONFIG.map(app => {
-          const isEnabled = ecosystemAccess[app.key] !== false;
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2.5 text-left mb-3">
+        {APPS_CONFIG.map((app) => {
+          const isEnabled = isAppActive(app.key);
           return (
-            <div 
+            <div
               key={app.key}
               className={`p-2.5 rounded border transition-all flex items-center justify-between gap-2 w-full ${
                 isEnabled ? 'bg-white border-encre-noire/30 shadow-2xs' : 'bg-stone-100 border-stone-200 opacity-60'
@@ -48,7 +68,9 @@ export default function SatelliteAppsCard({ formData = {}, handleChange, saving 
                 <span className="text-lg shrink-0">{app.icon}</span>
                 <div className="flex flex-col flex-1 min-w-0 break-words">
                   <span className="text-[11px] font-black text-encre-noire">{app.name}</span>
-                  <span className="text-[8px] text-stone-500 font-medium leading-tight">{app.desc}</span>
+                  <span className="text-[8px] text-stone-500 font-medium leading-tight">
+                    {t(app.descKey) || app.desc}
+                  </span>
                 </div>
               </div>
               <input

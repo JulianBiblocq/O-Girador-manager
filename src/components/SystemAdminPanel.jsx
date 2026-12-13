@@ -24,6 +24,7 @@ import { isMemberArchived } from '../utils/memberUtils';
 import { archiveMember, unarchiveMember } from '../services/memberArchiveService';
 import { DEFAULT_FIELDS_CONFIG } from '../hooks/useAssociationSettings';
 import { resolveEffectiveUserTags } from '../utils/tagUtils';
+import { computeDraftAppRightsUsage } from '../utils/systemAdminAppRightsHelper';
 import { resolvePupitreSpecialtiesMap } from '../utils/pupitreSpecialtiesUtils';
 import { buildMemberInstrumentValidationPatch } from '../utils/memberInstrumentAssignmentUtils';
 
@@ -451,10 +452,10 @@ export default function SystemAdminPanel({ user, profileData, groupId: propGroup
         <div className="flex gap-2">
           <button 
             type="button"
-            onClick={() => onNavigateToView('tag-manager')}
+            onClick={() => onNavigateToView('config-badges')}
             className="text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-1 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer flex items-center gap-1"
           >
-            🏷️ {t('tags.managerTitle')}
+            🏷️ {t('badges.manageOrCreateShortcut')}
           </button>
           <button 
             type="button"
@@ -496,68 +497,39 @@ export default function SystemAdminPanel({ user, profileData, groupId: propGroup
             {t('systemAdmin.usersHeading')}
           </h3>
 
-          {(() => {
-            const baseUsage = {
-              sequenciador: usersList.filter(u => u.canWriteSequenciador).length,
-              dansador: usersList.filter(u => u.canWriteDansador).length,
-              orchestrador: usersList.filter(u => u.canWriteOrchestrador).length,
-            };
-
-            const appRightsUsage = { ...baseUsage };
-            Object.keys(draftAppRights).forEach(uid => {
-              const rights = draftAppRights[uid];
-              const user = usersList.find(u => u.id === uid);
-              if (user) {
-                if (rights.sequenciador !== undefined) {
-                  if (rights.sequenciador && !user.canWriteSequenciador) appRightsUsage.sequenciador++;
-                  if (!rights.sequenciador && user.canWriteSequenciador) appRightsUsage.sequenciador--;
-                }
-                if (rights.dansador !== undefined) {
-                  if (rights.dansador && !user.canWriteDansador) appRightsUsage.dansador++;
-                  if (!rights.dansador && user.canWriteDansador) appRightsUsage.dansador--;
-                }
-                if (rights.orchestrador !== undefined) {
-                  if (rights.orchestrador && !user.canWriteOrchestrador) appRightsUsage.orchestrador++;
-                  if (!rights.orchestrador && user.canWriteOrchestrador) appRightsUsage.orchestrador--;
-                }
-              }
-            });
-
-            return (
-              <SystemUserList
-                usersList={usersList}
-                currentUserProfile={profileData}
-                permissionsMatrice={permissionsMatrice || propPermissionsMatrice}
-                effectiveCallerTags={propEffectiveCallerTags || resolveEffectiveUserTags(profileData?.tags || [], availableTags)}
-                draftRoles={draftRoles}
-                draftTags={draftTags}
-                draftFields={draftFields}
-                draftLevels={draftLevels}
-                draftDanceLevels={draftDanceLevels}
-                draftAppRights={draftAppRights}
-                quotas={quotas}
-                appRightsUsage={appRightsUsage}
-                savingId={savingId}
-                availableTags={availableTags}
-                fieldsConfig={fieldsConfig}
-                associationName={associationName}
-                associationSettings={associationSettings}
-                instrumentsDisponibles={instrumentsDisponibles}
-                linkedInstruments={linkedInstruments}
-                handleRoleChange={handleRoleChange}
-                handleTagToggle={handleTagToggle}
-                handleLevelChange={handleLevelChange}
-                handleDanceLevelChange={handleDanceLevelChange}
-                handleAppRightToggle={handleAppRightToggle}
-                handleFieldChange={handleFieldChange}
-                handleSavePermissions={handleSavePermissions}
-                handleValidateNewMember={handleValidateNewMember}
-                handleSaveFullModalProfile={handleSaveFullModalProfile}
-                handleToggleArchive={handleToggleArchive}
-                handleDeleteUser={handleDeleteUser}
-              />
-            );
-          })()}
+          <SystemUserList
+            usersList={usersList}
+            currentUserProfile={profileData}
+            permissionsMatrice={permissionsMatrice || propPermissionsMatrice}
+            effectiveCallerTags={propEffectiveCallerTags || resolveEffectiveUserTags(profileData?.tags || [], availableTags)}
+            draftRoles={draftRoles}
+            draftTags={draftTags}
+            draftFields={draftFields}
+            draftLevels={draftLevels}
+            draftDanceLevels={draftDanceLevels}
+            draftAppRights={draftAppRights}
+            quotas={quotas}
+            appRightsUsage={computeDraftAppRightsUsage(usersList, draftAppRights)}
+            savingId={savingId}
+            availableTags={availableTags}
+            fieldsConfig={fieldsConfig}
+            associationName={associationName}
+            associationSettings={associationSettings}
+            instrumentsDisponibles={instrumentsDisponibles}
+            linkedInstruments={linkedInstruments}
+            handleRoleChange={handleRoleChange}
+            handleTagToggle={handleTagToggle}
+            handleLevelChange={handleLevelChange}
+            handleDanceLevelChange={handleDanceLevelChange}
+            handleAppRightToggle={handleAppRightToggle}
+            handleFieldChange={handleFieldChange}
+            handleSavePermissions={handleSavePermissions}
+            handleValidateNewMember={handleValidateNewMember}
+            handleSaveFullModalProfile={handleSaveFullModalProfile}
+            handleToggleArchive={handleToggleArchive}
+            handleDeleteUser={handleDeleteUser}
+            onNavigateToBadges={onNavigateToView ? () => onNavigateToView('config-badges') : null}
+          />
         </div>
       )}
     </div>

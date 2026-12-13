@@ -21,7 +21,8 @@ export default function TabModules({
   uploadingLogo,
   groupId,
   saving,
-  t: _t
+  t: _t,
+  onNavigateToView = null
 }) {
   return (
     <div className="flex flex-col gap-2 text-left select-none">
@@ -61,12 +62,13 @@ export default function TabModules({
         />
       </div>
 
-      {/* 2. Nomenclature des tambours & pupitres - Accordéon replié */}
+      {/* 2. Noms personnalisés des instruments / sections - Accordéon replié */}
       <div data-tour="config-modules-tambours">
         <TamboursNamingAccordion
           formData={formData}
           handleChange={handleChange}
           saving={saving}
+          onNavigateToView={onNavigateToView}
         />
       </div>
 

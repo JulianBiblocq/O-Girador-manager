@@ -2,9 +2,11 @@ import React from 'react';
 import CordelCard from '../../CordelCard';
 import { useTranslation } from '../../../hooks/useTranslation';
 import LegalContractFieldsBlock from './LegalContractFieldsBlock';
+import { resolveAdaptiveLegalLabels } from '../../../utils/legalLocaleLabelsHelper';
 
 export default function LegalInfoBlock({ formData = {}, handleChange, saving, signaturePresidentFile, setSignaturePresidentFile, signatureTresorierFile, setSignatureTresorierFile }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const legalLabels = resolveAdaptiveLegalLabels(formData, locale, t);
 
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="py-4 px-5">
@@ -28,15 +30,15 @@ export default function LegalInfoBlock({ formData = {}, handleChange, saving, si
               value={formData.structureJuridique || ''}
               onChange={(e) => handleChange('structureJuridique', e.target.value)}
               disabled={saving}
-              placeholder={t('vitrine.admin.general.legalInfoBlock.exAssociationLoi1901')}
+              placeholder={legalLabels.structurePlaceholder}
               className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light w-full"
             />
           </div>
 
-          {/* N° SIRET / RNA */}
+          {/* N° SIRET / RNA ou CNPJ */}
           <div className="flex flex-col gap-1">
             <label htmlFor="siret" className="text-[9px] uppercase font-extrabold tracking-wider text-cordel-master-dark">
-              {t('vitrine.admin.general.legalInfoBlock.numeroSiretNRna')}
+              {legalLabels.taxIdLabel}
             </label>
             <input 
               id="siret"
@@ -47,7 +49,7 @@ export default function LegalInfoBlock({ formData = {}, handleChange, saving, si
                 handleChange('rna', e.target.value);
               }}
               disabled={saving}
-              placeholder={t('vitrine.admin.general.legalInfoBlock.ex84912345600012')}
+              placeholder={legalLabels.taxIdPlaceholder}
               className="theme-input text-xs font-mono font-bold py-1.5 bg-cordel-bg-light w-full"
             />
           </div>
@@ -67,7 +69,7 @@ export default function LegalInfoBlock({ formData = {}, handleChange, saving, si
               handleChange('adresse', e.target.value);
             }}
             disabled={saving}
-            placeholder={t('vitrine.admin.general.legalInfoBlock.ex12RueDeLa')}
+            placeholder={legalLabels.addressPlaceholder}
             className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light w-full"
           />
         </div>
@@ -89,7 +91,7 @@ export default function LegalInfoBlock({ formData = {}, handleChange, saving, si
               handleChange('email', e.target.value);
             }}
             disabled={saving}
-            placeholder={t('vitrine.admin.general.legalInfoBlock.exContactVotreAssociationFr')}
+            placeholder={legalLabels.emailPlaceholder}
             className="theme-input text-xs font-mono font-bold py-1.5 bg-cordel-bg-light w-full"
           />
         </div>
@@ -108,7 +110,7 @@ export default function LegalInfoBlock({ formData = {}, handleChange, saving, si
               handleChange('phone', e.target.value);
             }}
             disabled={saving}
-            placeholder={t('vitrine.admin.general.legalInfoBlock.ex06123456')}
+            placeholder={legalLabels.phonePlaceholder}
             className="theme-input text-xs font-mono font-bold py-1.5 bg-cordel-bg-light w-full"
           />
         </div>

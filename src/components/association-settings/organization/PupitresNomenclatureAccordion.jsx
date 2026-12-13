@@ -100,10 +100,11 @@ export default function PupitresNomenclatureAccordion({
             </button>
           </div>
 
-          {/* Section A : Nomenclature des Percussions */}
+          {/* Section A : Nomenclature personnalisée des instruments / sections */}
           {activeSection === 'nomenclature' && (
             <PercussionNomenclatureSection
               formData={formData}
+              associationData={associationData || formData}
               handleChange={handleChange}
               saving={saving}
             />

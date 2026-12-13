@@ -67,7 +67,7 @@ export default function CinemaVideoModal({
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-black uppercase tracking-wider text-amber-300 hover:text-white px-2 py-1 rounded border border-amber-300/30 hover:border-white/60 transition-colors"
-            title="Ouvrir directement sur YouTube dans un nouvel onglet"
+            title={t('lot9Ui.featuredVideoOpenYoutubeTitle')}
           >
             <span>YOUTUBE</span>
             <span>↗</span>
@@ -104,7 +104,7 @@ export default function CinemaVideoModal({
       {/* Pied de modale discret : indication de fermeture intuitive */}
       <div className="w-full max-w-6xl mx-auto text-center shrink-0">
         <span className="text-[10px] font-semibold text-white/50 tracking-wide">
-          Touchez l&apos;arrière-plan noir, appuyez sur Échap ou cliquez sur « ✕ FERMER » pour quitter la salle obscure.
+          {t('lot9Ui.cinemaCloseHint')}
         </span>
       </div>
     </div>,

@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from './LanguageContext';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import { hasTreasuryPaymentSuccessReturnParam, clearTreasuryReturnUrlQuery } from '../utils/widgetTreasuryUrlHelper';
 import CordelCard from './CordelCard';
 import AssociationBankDetailsBox from './treasury/AssociationBankDetailsBox';
 import MemberOrdersPaymentAlert from './orders/MemberOrdersPaymentAlert';
@@ -58,35 +60,18 @@ export default function WidgetTreasury({ groupId, profileData, user, currentUser
 
   // Détection du retour de paiement HelloAsso (?payment=success, ?checkout=success...)
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const searchParams = new URLSearchParams(window.location.search);
-    const hashParams = new URLSearchParams(window.location.hash.split('?')[1] || '');
-    const isSuccess =
-      searchParams.get('payment') === 'success' ||
-      searchParams.get('checkout') === 'success' ||
-      searchParams.get('status') === 'success' ||
-      hashParams.get('payment') === 'success' ||
-      hashParams.get('checkout') === 'success';
-
-    if (!isSuccess) return undefined;
-
+    if (!hasTreasuryPaymentSuccessReturnParam()) return undefined;
     setShowSuccessBanner(true);
     const timer = setTimeout(() => {
-      if (profileData?.uid || profileData?.id) {
-        handleRefreshStatus();
-      }
+      if (profileData?.uid || profileData?.id) handleRefreshStatus();
     }, 1500);
-
-    try {
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } catch {
-      // Nettoyage URL ignoré
-    }
+    clearTreasuryReturnUrlQuery();
     return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    if (!groupId) {
+    const hasAuthSession = Boolean(user?.uid || currentUser?.uid || profileData?.uid || auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuthSession) {
       setLoading(false);
       return undefined;
     }

@@ -1,18 +1,17 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { useTranslation } from './LanguageContext';
-import { 
-  getUniverseTerminology, 
-  normalizeUniverseId,
-  UNIVERSE_TERMINOLOGY 
+import {
+  getUniverseTerminology,
+  normalizeUniverseId
 } from '../constants/universeDefaults';
 import { hasAssociationDanceSection } from '../utils/associationSectionsHelper';
 
-// Valeurs par défaut sécurisées pour usage hors Provider
+// Valeurs par défaut neutres pour usage hors Provider (sans figer l'univers Maracatu)
 const defaultTerminology = {
-  universeId: 'maracatu',
+  universeId: '',
   hasDanceSection: true,
   majoriteFeminine: false,
-  terminology: UNIVERSE_TERMINOLOGY.maracatu,
+  terminology: getUniverseTerminology(''),
   leaderLabel: "Mestre",
   leaderFemLabel: "Mestra",
   leaderDimLabel: "Mestrinho",
@@ -83,7 +82,7 @@ export const rolesDictionary = {
   }
 };
 
-export function TerminologyProvider({ majoriteFeminine = false, universeId = 'maracatu', associationConfig = null, children }) {
+export function TerminologyProvider({ majoriteFeminine = false, universeId = '', associationConfig = null, children }) {
   const { locale } = useTranslation();
   const effectiveUniverse = useMemo(() => normalizeUniverseId(universeId), [universeId]);
   const hasDanceSection = useMemo(

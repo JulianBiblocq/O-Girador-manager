@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot, deleteDoc, doc, limit } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { setCachedAnnouncements } from '../utils/dashboardCacheUtils';
 import useConfirm from './useConfirm';
 
@@ -19,7 +20,8 @@ export function useAnnoncesData(groupId, t, announcements, setAnnouncements) {
 
   // Synchronisation Firestore des annonces du groupe
   useEffect(() => {
-    if (!groupId) {
+    const hasAuthSession = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuthSession) {
       setAnnouncements([]);
       setLoading(false);
       return;
@@ -43,7 +45,11 @@ export function useAnnoncesData(groupId, t, announcements, setAnnouncements) {
 
   // Écoute des tags et de la matrice de permissions
   useEffect(() => {
-    if (!groupId) return;
+    const hasAuthSession = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuthSession) {
+      setTagsDisponibles([]);
+      return;
+    }
     return onSnapshot(doc(db, 'associations', groupId), (snap) => {
       if (snap.exists()) {
         const d = snap.data();
@@ -57,7 +63,11 @@ export function useAnnoncesData(groupId, t, announcements, setAnnouncements) {
 
   // Écoute des membres pour le ciblage et les accusés
   useEffect(() => {
-    if (!groupId) return;
+    const hasAuthSession = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuthSession) {
+      setAllMembers([]);
+      return;
+    }
     const q = query(collection(db, 'users'), where('groupId', '==', groupId));
     return onSnapshot(q, (snapshot) => {
       setAllMembers(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));

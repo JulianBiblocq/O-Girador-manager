@@ -20,9 +20,14 @@ export const configIndex = [
     pt: { title: 'Categorias de Eventos & Cadastro de Locais de Ensaio', description: 'Tipos de eventos, cores da agenda, salas habituais de ensaio, endereços e regras de presença RSVP', keywords: ['locais', 'salas ensaio', 'categorias eventos', 'tipos datas', 'enderecos', 'rsvp config'] }
   }),
   makeSearchItem({
+    id: 'cfg-badges', poleId: 'config', tabId: 'config-badges',
+    fr: { title: 'Gérer / Créer des badges', description: 'Créer, renommer, hiérarchiser et auditer les badges de l’association', keywords: ['badges', 'creer badge', 'gerer badges', 'roles', 'heritage'] },
+    pt: { title: 'Gerenciar / Criar insígnias', description: 'Criar, renomear, hierarquizar e auditar as insígnias da associação', keywords: ['insignias', 'criar insignia', 'gerenciar insignias', 'papeis', 'heranca'] }
+  }),
+  makeSearchItem({
     id: 'cfg-security', poleId: 'config', tabId: 'config-security',
-    fr: { title: 'Badges, Rôles & Matrice des Permissions par Pôle', description: 'Droits d’accès en lecture et gestion sur chaque pôle ou onglet, badges personnalisés et responsables', keywords: ['permissions', 'roles', 'badges', 'etiquettes', 'securite', 'droits acces', 'administrateurs'] },
-    pt: { title: 'Insígnias, Papéis & Matriz de Permissões por Polo', description: 'Direitos de leitura e gestão em cada polo ou aba, etiquetas personalizadas e coordenadores', keywords: ['permissoes', 'papeis', 'insignias', 'etiquetas', 'seguranca', 'direitos acesso', 'administradores'] }
+    fr: { title: "Droits d'accès & Sécurité", description: 'Droits d’accès par badge sur chaque pôle ou onglet et code de secours administratif', keywords: ['permissions', 'roles', 'badges', 'securite', 'droits acces', 'administrateurs'] },
+    pt: { title: 'Permissões e Segurança', description: 'Direitos de acesso por insígnia em cada polo ou aba e código de emergência administrativo', keywords: ['permissoes', 'papeis', 'insignias', 'seguranca', 'direitos acesso', 'administradores'] }
   }),
   makeSearchItem({
     id: 'cfg-comms', poleId: 'config', tabId: 'config-comms',

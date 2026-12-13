@@ -32,6 +32,9 @@ export default function MemberTabsVisibilityCard({ formData = {}, handleChange, 
     }
     if (tabKey === 'monParcours') {
       handleChange('enableIndividualProgression', isChecked);
+      const nextModules = { ...(formData.enabledModules || {}), monParcoursGlobal: isChecked };
+      delete nextModules.monParcoursAtelier;
+      handleChange('enabledModules', nextModules);
     }
   };
 
@@ -44,7 +47,7 @@ export default function MemberTabsVisibilityCard({ formData = {}, handleChange, 
       title: 'Onglet Mon Matériel',
       desc: 'Instruments empruntés et fiches de prêt',
       isParentActive: isLogistiqueOrLutherieActive,
-      parentWarning: 'Pôle Logistique / Lutherie désactivé'
+      parentWarningKey: 'settings.modules.modulesSwitchesTable.parentWarnLogistique'
     },
     {
       key: 'vestiaire',
@@ -54,7 +57,7 @@ export default function MemberTabsVisibilityCard({ formData = {}, handleChange, 
       title: 'Onglet Mon Vestiaire',
       desc: 'Mannequin d\'habillage, checklist des pièces',
       isParentActive: isCostumerieActive,
-      parentWarning: 'Pôle Costumerie désactivé'
+      parentWarningKey: 'settings.modules.modulesSwitchesTable.parentWarnCostumerie'
     },
     {
       key: 'atelier',
@@ -64,7 +67,7 @@ export default function MemberTabsVisibilityCard({ formData = {}, handleChange, 
       title: 'Onglet Mon Atelier',
       desc: 'Fabrication d\'instruments, couture et artisanat',
       isParentActive: isLutherieOrCostumerieActive,
-      parentWarning: 'Pôles Lutherie et Costumerie désactivés'
+      parentWarningKey: 'settings.modules.modulesSwitchesTable.parentWarnAtelier'
     },
     {
       key: 'monParcours',
@@ -74,7 +77,7 @@ export default function MemberTabsVisibilityCard({ formData = {}, handleChange, 
       title: 'Onglet Défis & Auto-évaluation',
       desc: 'Quiz par morceau, réflexes Temps 1, conducteur, blind-test et culture',
       isParentActive: isPedagogieActive,
-      parentWarning: 'Pôle Pédagogie désactivé'
+      parentWarningKey: 'settings.modules.modulesSwitchesTable.parentWarnPedagogie'
     },
     {
       key: 'repertoire',
@@ -82,9 +85,9 @@ export default function MemberTabsVisibilityCard({ formData = {}, handleChange, 
       titleKey: 'settings.modules.modulesSwitchesTable.tabRepertoire',
       descKey: 'settings.modules.modulesSwitchesTable.tabRepertoireDesc',
       title: 'Onglet Répertoire & Paroles',
-      desc: 'Accès aux toadas, paroles, partitions et audios',
+      desc: 'Accès aux chants, paroles, partitions et fichiers audios',
       isParentActive: isRepertoireParentActive,
-      parentWarning: 'Pôle Pédagogie / Mestria désactivé'
+      parentWarningKey: 'settings.modules.modulesSwitchesTable.parentWarnRepertoire'
     },
     {
       key: 'trombinoscope',
@@ -94,7 +97,7 @@ export default function MemberTabsVisibilityCard({ formData = {}, handleChange, 
       title: 'Onglet Trombinoscope',
       desc: 'Annuaire visuel avec photos et pupitres',
       isParentActive: true,
-      parentWarning: null
+      parentWarningKey: null
     },
     {
       key: 'varal',
@@ -102,9 +105,9 @@ export default function MemberTabsVisibilityCard({ formData = {}, handleChange, 
       titleKey: 'settings.modules.modulesSwitchesTable.tabVaral',
       descKey: 'settings.modules.modulesSwitchesTable.tabVaralDesc',
       title: 'Onglet Varal (Documents)',
-      desc: 'Partage de documents associatifs et toadas',
+      desc: 'Partage de documents associatifs, tutoriels et archives',
       isParentActive: isStudioSocialActive,
-      parentWarning: 'Pôle Studio Social désactivé'
+      parentWarningKey: 'settings.modules.modulesSwitchesTable.parentWarnStudio'
     },
     {
       key: 'covoiturage',
@@ -114,7 +117,7 @@ export default function MemberTabsVisibilityCard({ formData = {}, handleChange, 
       title: 'Onglet Covoiturage',
       desc: 'Offres et demandes de trajets événements',
       isParentActive: isCovoiturageActive,
-      parentWarning: 'Pôle Covoiturage désactivé'
+      parentWarningKey: 'settings.modules.modulesSwitchesTable.parentWarnCovoiturage'
     }
   ];
 
@@ -170,9 +173,9 @@ export default function MemberTabsVisibilityCard({ formData = {}, handleChange, 
                 {tab.descKey ? (t(tab.descKey) || tab.desc) : tab.desc}
               </p>
 
-              {isParentBlocked && (
+              {isParentBlocked && tab.parentWarningKey && (
                 <span className="inline-block mt-2 text-[7.5px] font-black uppercase text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                  ⚠️ {tab.parentWarning}
+                  ⚠️ {t(tab.parentWarningKey)}
                 </span>
               )}
             </div>

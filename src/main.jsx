@@ -7,6 +7,7 @@ import { LanguageProvider } from './components/LanguageContext.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { ConfirmProvider } from './context/ConfirmContext.jsx';
 import { TenantProvider } from './context/TenantContext.jsx';
+import GlobalCordelToastHost from './components/common/GlobalCordelToastHost.jsx';
 
 // ✂️ Nettoyage silencieux et immédiat du paramètre de cache-busting (_upd) dans l'URL
 if (typeof window !== 'undefined') {
@@ -91,6 +92,7 @@ if (rootElement) {
             <LanguageProvider>
               <ConfirmProvider>
                 <App />
+                <GlobalCordelToastHost />
               </ConfirmProvider>
             </LanguageProvider>
           </HelmetProvider>

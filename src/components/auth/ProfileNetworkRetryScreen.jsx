@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { canonicalizeGroupId } from '../../utils/tenantUtils';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Vérifie dans localStorage si cet UID possède déjà un profil complet connu sur l'appareil.
@@ -80,6 +81,7 @@ export default function ProfileNetworkRetryScreen({
   onProfileRecovered,
   onSignOut
 }) {
+  const { t } = useTranslation();
   const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState(false);
 
@@ -117,14 +119,14 @@ export default function ProfileNetworkRetryScreen({
       <div className="max-w-sm w-full p-6 bg-[var(--cordel-paper,#fffdf8)] border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] rounded-[var(--theme-border-radius,8px)] shadow-[4px_4px_0px_0px_var(--theme-shadow-color,#181716)] text-center space-y-4">
         <div className="text-3xl select-none animate-pulse">📡</div>
         <h2 className="text-sm font-black uppercase tracking-wider">
-          Connexion en cours au serveur...
+          {t('lot9Ui.authNetConnectingTitle')}
         </h2>
         <p className="text-xs font-medium opacity-80 leading-relaxed">
-          La récupération de votre profil prend un peu plus de temps que prévu (réseau mobile lent ou micro-coupure).
+          {t('lot9Ui.authNetSlowDesc')}
         </p>
         {retryError && (
           <p className="text-[11px] font-bold text-[var(--color-cordel-ocre,#c05621)]">
-            Le serveur ne répond pas encore. Vérifiez votre réception réseau puis réessayez.
+            {t('lot9Ui.authNetNoReplyDesc')}
           </p>
         )}
         <div className="pt-1 flex flex-col gap-2">
@@ -134,7 +136,7 @@ export default function ProfileNetworkRetryScreen({
             disabled={retrying}
             className="w-full py-2.5 px-4 bg-[var(--color-cordel-vert,#2d6a4f)] text-white font-black text-xs uppercase tracking-wider border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] rounded-[var(--theme-border-radius,6px)] shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)] active:translate-y-0.5 cursor-pointer disabled:opacity-60"
           >
-            {retrying ? '⏳ Nouvelle tentative...' : '🔄 Réessayer'}
+            {retrying ? t('common.loading') : t('lot9Ui.notifBannerRetry')}
           </button>
           {onSignOut && (
             <button
@@ -142,7 +144,7 @@ export default function ProfileNetworkRetryScreen({
               onClick={onSignOut}
               className="text-[11px] font-bold opacity-60 hover:opacity-100 underline cursor-pointer py-1"
             >
-              Changer de compte
+              {t('lot9Ui.authSwitchAccountBtn')}
             </button>
           )}
         </div>

@@ -45,6 +45,7 @@ import { reconcilePreExistingMember } from './services/memberService';
 import { isDemoMode, initDemoSession, getDemoAuthUser, getDemoProfileData } from './demo/demoManager';
 import { resolveInternalDestination, extractDeepLinkTarget, INTERNAL_APP_ROUTE_PREFIXES, isExternalActionLink } from './utils/megaphoneNavigationUtils';
 import { DEFAULT_VARAL_CATEGORIES } from './hooks/useAssociationSettings';
+import { STATIC_VIEW_ROUTE_MAP } from './utils/appViewNavigationMap';
 import { isPoleEnabled as checkPoleEnabled, isModuleEnabled as checkModuleEnabled, LEGACY_VIEW_TO_CANONICAL } from './utils/moduleAccessUtils';
 import { TREASURY_SUB_TABS } from './utils/treasuryAccessUtils';
 import { WARDROBE_TAB_TO_PROP } from './utils/wardrobePoleAccessUtils';
@@ -254,9 +255,10 @@ const POLES_CONFIG = [
       { id: 'config-identity', label: 'Identité légale & Juridique', labelKey: 'tabConfigIdentity' },
       { id: 'config-profile', label: 'Inscription, Profils & Pupitres', labelKey: 'tabConfigProfile' },
       { id: 'config-agenda', label: 'Agenda & Lieux', labelKey: 'tabConfigAgenda' },
-      { id: 'config-security', label: 'Badges, Rôles & Sécurité', labelKey: 'tabConfigSecurity' },
+      { id: 'config-badges', label: 'Badges', labelKey: 'tabConfigBadges' },
+      { id: 'config-security', label: "Droits d'accès & Sécurité", labelKey: 'tabConfigSecurity' },
       { id: 'config-comms', label: 'Communication, E-mails & Automatisations', labelKey: 'tabConfigComms' },
-      { id: 'config-modules', label: 'Modules SaaS, Apparence & Médias', labelKey: 'tabConfigModules' }
+      { id: 'config-modules', label: 'Modules, Apparence & Médias', labelKey: 'tabConfigModules' }
     ]
   }
 ];
@@ -317,7 +319,7 @@ export default function App() {
   }, []);
 
   const { appMode, groupId: urlGroupId, isTenantLoading, tenantError } = useTenantContext();
-  const { t } = useTranslation();
+  const { t, applyAssociationDefaultLanguage } = useTranslation();
 
   useEffect(() => {
     if (isDemoMode()) {
@@ -1176,13 +1178,22 @@ export default function App() {
   const associationSettingsBaseProps = {
     groupId: profileData?.groupId,
     associationData,
+    user,
     role: profileData?.role,
     isSystemAdmin: profileData?.isSystemAdmin,
     profileData,
     permissionsMatrice,
     effectiveUserTags: userTags,
-    onBack: () => handleNavigateToPole('accueil')
+    breakGlassActive: isMasterKeyActive,
+    onBack: () => handleNavigateToPole('accueil'),
+    onNavigateToView: (view, opts) => handleNavigateToView(view, opts)
   };
+
+  useEffect(() => {
+    if (associationData?.defaultLanguage && applyAssociationDefaultLanguage) {
+      applyAssociationDefaultLanguage(associationData.defaultLanguage);
+    }
+  }, [associationData?.defaultLanguage, applyAssociationDefaultLanguage]);
   const canAccessMembersAdmin = Boolean(
     profileData?.isSystemAdmin === true ||
     isMasterKeyActive ||
@@ -1240,8 +1251,8 @@ export default function App() {
       return;
     }
 
-    if (currentTab === 'tag-manager') {
-      if (!(canAccessMembersAdmin || (isModuleEnabled('config-security', 'config') && canAccessTabPermission('config-security', 'config', profileData, permissionsMatrice, userTags)))) {
+    if (currentTab === 'tag-manager' || currentTab === 'config-badges') {
+      if (!(canAccessMembersAdmin || (isModuleEnabled('config-badges', 'config') && (canAccessTabPermission('config-badges', 'config', profileData, permissionsMatrice, userTags) || canAccessTabPermission('config-security', 'config', profileData, permissionsMatrice, userTags))))) {
         return denyAccessToHome();
       }
       return;
@@ -1433,7 +1444,7 @@ export default function App() {
     if (!checkingProfile && profileExists !== null && (!profileExists || !profileData || !isProfileComplete)) {
       return (
         <div style={brandingStyle} className="min-h-screen flex flex-col w-full force-light-theme">
-          <React.Suspense fallback={<div className="flex-1 flex justify-center items-center py-12 animate-pulse text-xs font-bold select-none">⏳ Initialisation...</div>}>
+          <React.Suspense fallback={<div className="flex-1 flex justify-center items-center py-12 animate-pulse text-xs font-bold select-none">{t('lot9Ui.appInitLoading')}</div>}>
             <Onboarding
               user={user}
               branding={branding}
@@ -1599,27 +1610,9 @@ export default function App() {
         cleanUrlParams(['eventId', 'threadId']);
         setCurrentPole('accueil');
         setCurrentTab('dashboard');
-        setDashboardKey(prev => prev + 1);
+        setDashboardKey((prev) => prev + 1);
         break;
       }
-      case 'profile':
-      case 'profil':
-        setCurrentPole('mon-espace');
-        setCurrentTab('profil');
-        break;
-      case 'mon-parcours':
-        setCurrentPole('mon-espace');
-        setCurrentTab('mon-parcours');
-        break;
-      case 'trombinoscope':
-        setCurrentPole('mon-espace');
-        setCurrentTab('trombinoscope');
-        break;
-      case 'forum':
-      case 'porte-voix':
-        setCurrentPole('mon-espace');
-        setCurrentTab('forum');
-        break;
       case 'varal':
       case 'documents':
         if (extraOptions?.categoryKey || extraOptions?.category || extraOptions?.ropeId) {
@@ -1631,114 +1624,6 @@ export default function App() {
         }
         setCurrentPole('mon-espace');
         setCurrentTab('varal');
-        break;
-      case 'repertoire':
-        setCurrentPole('mon-espace');
-        setCurrentTab('repertoire');
-        break;
-      case 'export-annu':
-        setCurrentPole('secretariat');
-        setCurrentTab('export-annu');
-        break;
-      case 'reunion-manager':
-      case 'ca-reunions':
-        setCurrentPole('gouvernance');
-        setCurrentTab('ca-reunions');
-        break;
-      case 'activity-reports':
-      case 'secretariat-reports':
-      case 'ca-reports':
-        setCurrentPole('gouvernance');
-        setCurrentTab('ca-reports');
-        break;
-      case 'studio-events':
-        setCurrentPole('secretariat');
-        setCurrentTab('studio-events');
-        break;
-      case 'varal-secretariat':
-        setCurrentPole('secretariat');
-        setCurrentTab('varal-secretariat');
-        break;
-      case 'system-admin':
-        setCurrentPole('config');
-        setCurrentTab('system-admin');
-        break;
-      case 'tag-manager':
-        setCurrentPole('config');
-        setCurrentTab('tag-manager');
-        break;
-      case 'materiel':
-        setCurrentPole('mon-espace');
-        setCurrentTab('materiel');
-        break;
-      case 'inventory':
-        setCurrentPole('logistique');
-        setCurrentTab('inventory');
-        break;
-      case 'logistics-kits':
-        setCurrentPole('logistique');
-        setCurrentTab('logistics-kits');
-        break;
-      case 'vestiaire':
-      case 'mon-vestiaire':
-        setCurrentPole('mon-espace');
-        setCurrentTab('vestiaire');
-        break;
-      case 'wardrobe-pieces':
-        setCurrentPole('costumerie');
-        setCurrentTab('wardrobe-pieces');
-        break;
-      case 'wardrobe-projects':
-        setCurrentPole('costumerie');
-        setCurrentTab('wardrobe-projects');
-        break;
-      case 'wardrobe-models':
-        setCurrentPole('costumerie');
-        setCurrentTab('wardrobe-models');
-        break;
-      case 'wardrobe-supplies':
-        setCurrentPole('costumerie');
-        setCurrentTab('wardrobe-supplies');
-        break;
-      case 'wardrobe-tools':
-        setCurrentPole('costumerie');
-        setCurrentTab('wardrobe-tools');
-        break;
-      case 'wardrobe-sizes':
-        setCurrentPole('costumerie');
-        setCurrentTab('wardrobe-sizes');
-        break;
-      case 'varal-costumerie':
-        setCurrentPole('costumerie');
-        setCurrentTab('varal-costumerie');
-        break;
-      case 'orders':
-        setCurrentPole('logistique');
-        setCurrentTab('orders');
-        break;
-      case 'inventory-projects':
-        setCurrentPole('lutherie');
-        setCurrentTab('inventory-projects');
-        break;
-      case 'instrument-models':
-        setCurrentPole('lutherie');
-        setCurrentTab('instrument-models');
-        break;
-      case 'inventory-parts':
-        setCurrentPole('lutherie');
-        setCurrentTab('inventory-parts');
-        break;
-      case 'inventory-supplies':
-        setCurrentPole('lutherie');
-        setCurrentTab('inventory-supplies');
-        break;
-      case 'workshop-tools':
-        setCurrentPole('lutherie');
-        setCurrentTab('workshop-tools');
-        break;
-      case 'varal-lutherie':
-        setCurrentPole('lutherie');
-        setCurrentTab('varal-lutherie');
         break;
       case 'treasury':
       case 'tresorerie':
@@ -1753,45 +1638,11 @@ export default function App() {
           setCurrentTab('cotisation');
         }
         break;
-      case 'kilometric-reimbursement':
-        setCurrentPole('tresorerie');
-        setCurrentTab('frais-km');
-        break;
-      case 'reports-exports':
-        setCurrentPole('tresorerie');
-        setCurrentTab('reports-exports');
-        break;
-      case 'association-settings':
-        setCurrentPole('config');
-        setCurrentTab('config-identity');
-        break;
-      case 'studio-social':
-        setCurrentPole('studio');
-        setCurrentTab('studio-social');
-        break;
-      case 'studio-lexique':
-        setCurrentPole('studio');
-        setCurrentTab('studio-lexique');
-        break;
-      case 'newsletter':
-        setCurrentPole('studio');
-        setCurrentTab('newsletter');
-        break;
-      case 'varal-photos':
-        setCurrentPole('studio');
-        setCurrentTab('varal-photos');
-        break;
-      case 'varal-manager':
-        setCurrentPole('pedagogie');
-        setCurrentTab('varal-manager');
-        break;
       case 'agenda':
         if (extraOptions?.eventId) {
           const searchParams = new URLSearchParams(window.location.search);
           searchParams.set('eventId', extraOptions.eventId);
-          if (extraOptions?.openHub) {
-            searchParams.set('openHub', 'true');
-          }
+          if (extraOptions?.openHub) searchParams.set('openHub', 'true');
           window.history.pushState(
             { ...window.history.state, eventId: extraOptions.eventId, openHub: Boolean(extraOptions.openHub) },
             '',
@@ -1802,45 +1653,16 @@ export default function App() {
         setCurrentPole('mon-espace');
         setCurrentTab('agenda');
         break;
-      case 'mestre-categories':
-        setCurrentPole('mestre');
-        setCurrentTab('mestre-categories');
-        break;
-      case 'mestre-repertoire':
-        setCurrentPole('mestre');
-        setCurrentTab('mestre-repertoire');
-        break;
-      case 'mestre-orientation':
-        setCurrentPole('mestre');
-        setCurrentTab('mestre-orientation');
-        break;
-      case 'mestre-stage-layout':
-        setCurrentPole('mestre');
-        setCurrentTab('mestre-stage-layout');
-        break;
-      case 'mestre-mot-mestre':
-        setCurrentPole('mestre');
-        setCurrentTab('mestre-mot-mestre');
-        break;
-      case 'secretariat-documents':
-        setCurrentPole('secretariat');
-        setCurrentTab('secretariat-documents');
-        break;
-      case 'config-agenda':
-        setCurrentPole('config');
-        setCurrentTab('config-agenda');
-        break;
-      case 'logistics-carpool':
-        setCurrentPole('logistique');
-        setCurrentTab('logistics-carpool');
-        break;
-      case 'studio-communication':
-        setCurrentPole('studio');
-        setCurrentTab('studio-communication');
-        break;
-      default:
-        setCurrentPole('accueil');
-        setCurrentTab('dashboard');
+      default: {
+        const mapped = STATIC_VIEW_ROUTE_MAP[viewName];
+        if (mapped) {
+          setCurrentPole(mapped.poleId);
+          setCurrentTab(mapped.tabId);
+        } else {
+          setCurrentPole('accueil');
+          setCurrentTab('dashboard');
+        }
+      }
     }
   };
 
@@ -1979,7 +1801,7 @@ export default function App() {
   };
 
   return (
-    <TerminologyProvider majoriteFeminine={majoriteFeminine} universeId={associationData?.universeId || 'maracatu'} associationConfig={associationData}>
+    <TerminologyProvider majoriteFeminine={majoriteFeminine} universeId={associationData?.universeId || associationData?.universe || ''} associationConfig={associationData}>
       <ViewSimulatorProvider
         realProfileData={profileData}
         tagsDisponibles={tagsDisponibles}
@@ -2013,12 +1835,12 @@ export default function App() {
                   setTimeout(() => setAccessDeniedToast(false), 4000);
                   return;
                 }
-                if (tab === 'tag-manager' && !(canAccessMembersAdmin || checkTabAccess('config-security', 'config'))) {
+                if ((tab === 'tag-manager' || tab === 'config-badges') && !(canAccessMembersAdmin || checkTabAccess('config-badges', 'config') || checkTabAccess('config-security', 'config'))) {
                   setAccessDeniedToast(true);
                   setTimeout(() => setAccessDeniedToast(false), 4000);
                   return;
                 }
-                if (tab && tab !== 'dashboard' && tab !== 'cotisation' && tab !== 'system-admin' && tab !== 'tag-manager' && currentPole && currentPole !== 'accueil') {
+                if (tab && tab !== 'dashboard' && tab !== 'cotisation' && tab !== 'system-admin' && tab !== 'tag-manager' && tab !== 'config-badges' && currentPole && currentPole !== 'accueil') {
                   if (!checkTabAccess(tab, currentPole)) {
                     setAccessDeniedToast(true);
                     setTimeout(() => setAccessDeniedToast(false), 4000);
@@ -2115,14 +1937,14 @@ export default function App() {
                   (associationData?.wardrobeMemberMode === 'disabled' && !hasAccessCostumerie) ? (
                     <div className="max-w-md mx-auto text-center py-12 p-6 bg-cordel-bg rounded-lg border-2 border-cordel-master-dark/20 shadow-md">
                       <span className="text-3xl mb-2 block">👗</span>
-                      <h3 className="text-sm font-black uppercase text-cordel-wood mb-1">Vestiaire Adhérent Non Disponible</h3>
-                      <p className="text-xs text-cordel-master-dark/80 mb-4">Le vestiaire n'est pas activé pour les adhérents dans cette association.</p>
+                      <h3 className="text-sm font-black uppercase text-cordel-wood mb-1">{t('lot9Ui.wardrobeDisabledTitle')}</h3>
+                      <p className="text-xs text-cordel-master-dark/80 mb-4">{t('lot9Ui.wardrobeDisabledDesc')}</p>
                       <button
                         type="button"
                         onClick={() => handleNavigateToPole('accueil')}
                         className="px-4 py-2 text-xs font-black uppercase bg-cordel-wood text-white rounded border border-encre-noire shadow-[2px_2px_0px_0px_#181716] cursor-pointer"
                       >
-                        Retour à l'accueil
+                        {t('lot9Ui.backToHome')}
                       </button>
                     </div>
                   ) : (
@@ -2157,7 +1979,7 @@ export default function App() {
                     }}
                   />
                 ) : (currentTab === 'forum' && isModuleEnabled('forum', 'mon-espace')) ? (
-                  <ErrorBoundary title="Forum & Discussions">
+                  <ErrorBoundary title={t('lot9Ui.forumDiscussionsTitle')}>
                     <Forum 
                       user={user} 
                       profileData={profileData} 
@@ -2185,7 +2007,7 @@ export default function App() {
                   />
                 ) : (currentTab === 'system-admin' && canAccessMembersAdmin) ? (
                   <SystemAdminPanel user={user} profileData={profileData} groupId={profileData?.groupId || urlGroupId} associationName={associationName} permissionsMatrice={permissionsMatrice} effectiveCallerTags={userTags} breakGlassActive={isMasterKeyActive} onBack={() => handleNavigateToPole('accueil')} onNavigateToView={handleNavigateToView} />
-                ) : (currentTab === 'tag-manager' && (canAccessMembersAdmin || checkTabAccess('config-security', 'config'))) ? (
+                ) : (currentTab === 'tag-manager' && (canAccessMembersAdmin || checkTabAccess('config-badges', 'config') || checkTabAccess('config-security', 'config'))) ? (
                   <TagManager
                     user={user}
                     profileData={profileData}
@@ -2552,12 +2374,17 @@ export default function App() {
                     mode="agenda-only"
                     activeTabProp="agenda"
                   />
+                ) : (currentTab === 'config-badges' && (canAccessMembersAdmin || checkTabAccess('config-badges', 'config') || checkTabAccess('config-security', 'config'))) ? (
+                  <AssociationSettings
+                    {...associationSettingsBaseProps}
+                    activeTabProp="badges"
+                    mode="badges-only"
+                  />
                 ) : (currentTab === 'config-security' && checkTabAccess('config-security', 'config')) ? (
                   <AssociationSettings
                     {...associationSettingsBaseProps}
                     activeTabProp="security"
                     mode="security-only"
-                    onNavigateToView={(view) => setCurrentTab(view)}
                   />
                 ) : (currentTab === 'config-comms' && checkTabAccess('config-comms', 'config')) ? (
                   <AssociationSettings
@@ -2639,7 +2466,7 @@ export default function App() {
 
               {/* Assistant de Premier Démarrage (Wizard Onboarding Mestre/Bureau) */}
               <React.Suspense fallback={null}>
-                <ErrorBoundary compact title="Onboarding">
+                <ErrorBoundary compact title={t('lot9Ui.onboardingTitle')}>
                   <OnboardingWizard
                     isOpen={showOnboardingWizard}
                     onClose={() => setShowOnboardingWizard(false)}

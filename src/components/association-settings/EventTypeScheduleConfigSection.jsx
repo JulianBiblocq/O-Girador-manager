@@ -19,20 +19,20 @@ export default function EventTypeScheduleConfigSection({
       <div>
         <h4 className="text-[10px] font-black uppercase tracking-wider text-cordel-wood mb-2.5 border-b border-dashed border-cordel-master-dark/15 pb-1 flex items-center gap-1.5">
           <span>🕒</span>
-          <span>Horaires types par défaut (Pré-remplissage automatique)</span>
+          <span>{t('lot9Ui.scheduleDefaultHeading')}</span>
         </h4>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           <div className="flex flex-col gap-1.5 p-2.5 rounded bg-amber-50/40 border border-amber-300/40">
             <span className="text-[10px] font-black uppercase text-amber-900 flex items-center gap-1">
-              <span>🥁</span> <span>Horaire type (Général / Percussion)</span>
+              <span>🥁</span> <span>{t('lot9Ui.scheduleMainLabel')}</span>
             </span>
             <div className="grid grid-cols-2 gap-2">
               <div className="flex flex-col gap-0.5">
-                <label className="text-[8.5px] font-bold uppercase text-stone-600">Début</label>
+                <label className="text-[8.5px] font-bold uppercase text-stone-600">{t('lot9Ui.scheduleStartLabel')}</label>
                 <input type="time" value={config.defaultStartTime || '20:00'} onChange={(e) => handleTimeFieldChange('defaultStartTime', e.target.value)} disabled={saving} className="theme-input text-xs font-bold py-1 px-2 bg-white" />
               </div>
               <div className="flex flex-col gap-0.5">
-                <label className="text-[8.5px] font-bold uppercase text-stone-600">Fin</label>
+                <label className="text-[8.5px] font-bold uppercase text-stone-600">{t('lot9Ui.scheduleEndLabel')}</label>
                 <input type="time" value={config.defaultEndTime || '22:00'} onChange={(e) => handleTimeFieldChange('defaultEndTime', e.target.value)} disabled={saving} className="theme-input text-xs font-bold py-1 px-2 bg-white" />
               </div>
             </div>
@@ -41,15 +41,15 @@ export default function EventTypeScheduleConfigSection({
           {showDanceSlot && (
             <div className="flex flex-col gap-1.5 p-2.5 rounded bg-pink-50/40 border border-pink-300/40">
               <span className="text-[10px] font-black uppercase text-pink-900 flex items-center gap-1">
-                <span>💃</span> <span>Sous-créneau spécifique Danse</span>
+                <span>💃</span> <span>{t('lot9Ui.scheduleDanceLabel')}</span>
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex flex-col gap-0.5">
-                  <label className="text-[8.5px] font-bold uppercase text-stone-600">Début Danse</label>
+                  <label className="text-[8.5px] font-bold uppercase text-stone-600">{t('lot9Ui.scheduleDanceStartLabel')}</label>
                   <input type="time" value={config.defaultDanceStartTime || '19:00'} onChange={(e) => handleTimeFieldChange('defaultDanceStartTime', e.target.value)} disabled={saving} className="theme-input text-xs font-bold py-1 px-2 bg-white" />
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <label className="text-[8.5px] font-bold uppercase text-stone-600">Fin Danse</label>
+                  <label className="text-[8.5px] font-bold uppercase text-stone-600">{t('lot9Ui.scheduleDanceEndLabel')}</label>
                   <input type="time" value={config.defaultDanceEndTime || '20:00'} onChange={(e) => handleTimeFieldChange('defaultDanceEndTime', e.target.value)} disabled={saving} className="theme-input text-xs font-bold py-1 px-2 bg-white" />
                 </div>
               </div>
@@ -105,7 +105,7 @@ export default function EventTypeScheduleConfigSection({
         </h4>
         <input
           type="url"
-          placeholder="https://… (Framaspace, Drive, Dropbox…) spécifique à ce type"
+          placeholder={t('lot9Ui.scheduleDropUrlPlaceholder')}
           value={config.defaultDropUrl || ''}
           onChange={(e) => handleUrlChange(e.target.value)}
           disabled={saving}

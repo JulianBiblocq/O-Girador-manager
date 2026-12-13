@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import { getActiveSeasonPieces } from '../utils/cadavreExquisGenerator';
 
 /**
@@ -14,7 +15,8 @@ export function useGameRepertoire(groupId, isEnabled = true) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!groupId || !isEnabled) {
+    const hasAuthSession = Boolean(auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !isEnabled || !hasAuthSession) {
       setRepertoireList(getActiveSeasonPieces([]));
       setLoading(false);
       return;

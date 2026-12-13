@@ -7,6 +7,7 @@
 
 import React, { useState } from 'react';
 import CordelButton from '../CordelButton';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Onglets segmentés permanents affichés en haut de la carte de connexion.
@@ -18,6 +19,7 @@ export function LoginModeToggleTabs({
   onSelectSignIn,
   onSelectSignUp
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex w-full mb-5 border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] rounded-[var(--theme-border-radius,8px)] p-1 bg-[var(--cordel-paper,#fef3c7)]/60 shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)]">
       <button
@@ -30,7 +32,7 @@ export function LoginModeToggleTabs({
         }`}
       >
         <span>🔑</span>
-        <span>Se connecter (Déjà membre)</span>
+        <span>{t('lot9Ui.authModeSignIn')}</span>
       </button>
       <button
         type="button"
@@ -42,7 +44,7 @@ export function LoginModeToggleTabs({
         }`}
       >
         <span>✍️</span>
-        <span>Créer mon compte</span>
+        <span>{t('lot9Ui.authModeSignUp')}</span>
       </button>
     </div>
   );
@@ -58,6 +60,7 @@ export function LoginGoogleSection({
   onGooglePopupLogin,
   onGoogleRedirectLogin
 }) {
+  const { t } = useTranslation();
   const [copiedLink, setCopiedLink] = useState(false);
 
   const handleCopyLoginUrl = async () => {
@@ -85,7 +88,7 @@ export function LoginGoogleSection({
         className="w-full py-2.5 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2"
       >
         <span>🌐</span>
-        <span>{isSignUpMode ? 'Continuer avec Google (Inscription)' : 'Continuer avec Google'}</span>
+        <span>{t('lot9Ui.authContinueGoogle')}</span>
       </CordelButton>
 
       {googleNotice && (
@@ -113,7 +116,7 @@ export function LoginGoogleSection({
                     disabled={authLoading}
                     className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider rounded border border-[var(--theme-border-color,#181716)] bg-[var(--color-cordel-ocre,#c05621)] text-white cursor-pointer"
                   >
-                    🔄 Tenter la redirection Google
+                    {t('lot9Ui.authRetryGoogleRedirect')}
                   </button>
                 )}
                 <button
@@ -121,7 +124,7 @@ export function LoginGoogleSection({
                   onClick={handleCopyLoginUrl}
                   className="px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider rounded border border-[var(--theme-border-color,#181716)] bg-[var(--cordel-bg,#f4ecd8)] text-[var(--cordel-text,#181716)] cursor-pointer"
                 >
-                  {copiedLink ? '✅ Lien copié pour Chrome/Safari !' : '📋 Copier le lien pour Chrome / Safari'}
+                  {copiedLink ? t('lot9Ui.pushStepsCopySuccess') : t('lot9Ui.pushStepsCopyBtn')}
                 </button>
               </div>
             </div>
@@ -136,6 +139,7 @@ export function LoginGoogleSection({
  * Bouton ultra-visible d'accès à la connexion par QR Code depuis un autre appareil.
  */
 export function LoginQrCodeActionButton({ onOpenQrLogin }) {
+  const { t } = useTranslation();
   return (
     <div className="w-full mt-3 pt-3 border-t border-dashed border-[var(--theme-border-color,#181716)]/25">
       <button
@@ -144,7 +148,7 @@ export function LoginQrCodeActionButton({ onOpenQrLogin }) {
         className="w-full py-2.5 px-3 bg-[var(--cordel-paper,#fef3c7)] hover:bg-[var(--cordel-bg,#f4ecd8)] text-[var(--cordel-text,#181716)] font-black text-[11px] uppercase tracking-wider rounded-[var(--theme-border-radius,6px)] border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)] active:translate-y-0.5 transition-all cursor-pointer flex items-center justify-center gap-2"
       >
         <span>📱</span>
-        <span>Se connecter avec un QR Code (depuis mon téléphone)</span>
+        <span>{t('lot9Ui.authQrLoginBtn')}</span>
       </button>
     </div>
   );

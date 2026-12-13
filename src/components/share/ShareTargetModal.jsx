@@ -5,6 +5,7 @@ import TerracottaMegaphoneIcon from '../TerracottaMegaphoneIcon';
 import { XiloClose } from '../XiloIcons';
 import { useTranslation } from '../LanguageContext';
 import { shareToGeneralGroupChat } from '../../utils/shareTargetDispatchUtils';
+import { showCordelToast } from '../../utils/cordelToastBus';
 
 /**
  * Modale d'aiguillage des contenus entrants via la Web Share Target API (Organizador).
@@ -34,7 +35,7 @@ export default function ShareTargetModal({
       if (onNavigateToView) onNavigateToView('forum', { tab: 'groups', conversationId: res.conversationId });
     } catch (err) {
       console.error('ShareTargetModal - Erreur envoi groupe :', err);
-      alert(err?.message || "Erreur lors de l'envoi dans la discussion.");
+      showCordelToast(err?.message || t('lot9Ui.shareGroupSendError'), 'error');
     } finally {
       setSending(false);
     }

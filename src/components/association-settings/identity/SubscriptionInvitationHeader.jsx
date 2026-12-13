@@ -8,6 +8,7 @@ import { functions } from '../../../firebase';
 import { canonicalizeGroupId } from '../../../utils/tenantUtils';
 import { uploadCombinedSealToStorage } from '../../../utils/shareUtils';
 import { useTranslation } from '../../LanguageContext';
+import { showCordelToast } from '../../../utils/cordelToastBus';
 
 /**
  * En-tête compact présentant l'abonnement SaaS et le bouton d'invitation au groupe avec Sceau Combiné.
@@ -42,7 +43,7 @@ export default function SubscriptionInvitationHeader({ formData = {}, groupId, o
       if (result.data?.url) window.location.href = result.data.url;
     } catch (err) {
       console.error("Erreur portail Stripe :", err);
-      alert(t('settings.identity.subscriptionInvitationHeader.impossibleDAccederAuPortail'));
+      showCordelToast(t('settings.identity.subscriptionInvitationHeader.impossibleDAccederAuPortail'), 'error');
     } finally {
       setPortalLoading(false);
     }
@@ -53,14 +54,14 @@ export default function SubscriptionInvitationHeader({ formData = {}, groupId, o
     const baseUrl = isLocal ? window.location.origin : 'https://organizador.o-girador.com';
     const canonicalId = canonicalizeGroupId(groupId) || '';
     const invitationUrl = canonicalId ? `${baseUrl}/?groupe=${encodeURIComponent(canonicalId)}&mode=signup` : `${baseUrl}/?mode=signup`;
-    const shareText = `Rejoins notre groupe sur ${formData.nom || 'notre association'} : ${invitationUrl}`;
+    const shareText = t('lot9Ui.invitationShareText', { name: formData.nom || '', url: invitationUrl });
     try {
       await navigator.clipboard.writeText(shareText);
       setCopySuccess(true);
       setTimeout(() => setCopySuccess(false), 3000);
     } catch (err) {
       console.error("Erreur copie :", err);
-      alert("Voici le lien d'invitation : " + invitationUrl);
+      showCordelToast(t('lot9Ui.invitationLinkToast', { url: invitationUrl }), 'info', 7000);
     }
   };
 
@@ -117,7 +118,7 @@ export default function SubscriptionInvitationHeader({ formData = {}, groupId, o
 
         <CordelCard variant="default" useExtremeBorder={true} className="p-3.5 flex flex-col justify-between gap-2.5">
           <div className="flex items-start gap-2.5">
-            <div className="shrink-0 cursor-pointer" onClick={() => setIsInviteModalOpen(true)} title="Aperçu du macaron et QR Code">
+            <div className="shrink-0 cursor-pointer" onClick={() => setIsInviteModalOpen(true)} title={t('lot9Ui.inviteSealPreviewTitle')}>
               <HeaderSealLogo
                 associationData={formData}
                 associationName={formData.nom || ''}
@@ -136,10 +137,10 @@ export default function SubscriptionInvitationHeader({ formData = {}, groupId, o
                     type="button"
                     onClick={handleTriggerSyncSeal}
                     disabled={syncingSeal}
-                    title="Cliquer pour régénérer le sceau combiné officiel sur Firebase Storage"
+                    title={t('lot9Ui.inviteSealRegenTitle')}
                     className="text-[8px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition-colors flex items-center gap-1 cursor-pointer"
                   >
-                    <span>✓ Sceau WhatsApp actif</span>
+                    <span>{t('lot9Ui.inviteSealActiveBadge')}</span>
                     {syncingSeal && <span className="animate-spin text-[8px]">↻</span>}
                   </button>
                 ) : (formData.branding?.logoUrl || formData.logoUrl) ? (
@@ -147,10 +148,10 @@ export default function SubscriptionInvitationHeader({ formData = {}, groupId, o
                     type="button"
                     onClick={handleTriggerSyncSeal}
                     disabled={syncingSeal}
-                    title="Générer et sauvegarder le blason officiel Asso × O Girador"
+                    title={t('lot9Ui.inviteSealGenerateTitle')}
                     className="text-[8px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 transition-colors flex items-center gap-1 cursor-pointer animate-pulse"
                   >
-                    <span>⚡ Activer le sceau WhatsApp</span>
+                    <span>{t('lot9Ui.inviteSealActivateBadge')}</span>
                     {syncingSeal && <span className="animate-spin text-[8px]">↻</span>}
                   </button>
                 ) : null}
@@ -175,7 +176,7 @@ export default function SubscriptionInvitationHeader({ formData = {}, groupId, o
               onClick={() => setIsInviteModalOpen(true)}
               className="py-1 px-2 text-[9px] font-black uppercase tracking-wider w-full cursor-pointer truncate"
             >
-              📨 Carte & Sceau
+              {t('lot9Ui.inviteCardAndSealBtn')}
             </CordelButton>
           </div>
         </CordelCard>

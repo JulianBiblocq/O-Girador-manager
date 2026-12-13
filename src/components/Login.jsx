@@ -446,7 +446,7 @@ export default function Login({ branding, associationName = '', onSuccess, onGro
         {/* Decorative footer stamp */}
         <div className="text-center opacity-40 mt-4">
           <span className="border-2 border-encre-noire px-3 py-1 font-bold text-xs uppercase tracking-widest rounded-[4px_8px_3px_6px]">
-            Cordel Securo
+            {t('lot9Ui.loginSecurityStamp')}
           </span>
         </div>
       </LayoutShell>

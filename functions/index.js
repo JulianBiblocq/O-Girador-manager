@@ -353,6 +353,7 @@ exports.manageWardrobeDomain = require("./helpers/wardrobeDomainCallableHelper")
 exports.manageMemberLifecycle = require("./helpers/memberLifecycleCallableHelper").createManageMemberLifecycle();
 exports.manageMestriaPedagogy = require("./helpers/mestriaPedagogyCallableHelper").createManageMestriaPedagogy();
 exports.manageCommsStudioVitrine = require("./helpers/commsStudioVitrineCallableHelper").createManageCommsStudioVitrine();
+exports.manageAssociationConfig = require("./helpers/associationConfigCallableHelper").createManageAssociationConfig();
 exports.exportNewsletter = require("./helpers/exportNewsletterHelper").createExportNewsletter(newsletterApiKeySecret);
 
 /**
@@ -2093,46 +2094,8 @@ exports.syncSealsAdmin = onRequest({ invoker: "public" }, async (req, res) => {
  * Cloud Function HTTP (v2) : serveSitemap
  * Génère dynamiquement le sitemap.xml canonique en fonction du domaine entrant.
  */
-exports.serveSitemap = onRequest(async (req, res) => {
-  const rawHost = resolveIncomingHost(req);
-  const cleanHost = normalizeDomainHost(rawHost);
-  const effectiveHost = (!isInternalPlatformHost(cleanHost) && cleanHost) ? cleanHost : (rawHost || "mostrador.o-girador.com");
-
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-   <url>
-      <loc>https://${escapeHtmlMeta(effectiveHost)}/</loc>
-      <lastmod>${new Date().toISOString().split("T")[0]}</lastmod>
-      <changefreq>weekly</changefreq>
-      <priority>1.0</priority>
-   </url>
-</urlset>`;
-
-  res.set("Content-Type", "text/xml; charset=utf-8");
-  res.set("Vary", "Host, X-Forwarded-Host, x-fh-requested-host");
-  res.set("Cache-Control", "public, max-age=3600, s-maxage=86400");
-  res.status(200).send(xml);
-});
-
-/**
- * Cloud Function HTTP (v2) : serveRobotsTxt
- * Autorise dynamiquement l'indexation et référence le sitemap du domaine courant.
- */
-exports.serveRobotsTxt = onRequest(async (req, res) => {
-  const rawHost = resolveIncomingHost(req);
-  const cleanHost = normalizeDomainHost(rawHost);
-  const effectiveHost = (!isInternalPlatformHost(cleanHost) && cleanHost) ? cleanHost : (rawHost || "mostrador.o-girador.com");
-
-  const txt = `User-agent: *
-Allow: /
-
-Sitemap: https://${effectiveHost}/sitemap.xml`;
-
-  res.set("Content-Type", "text/plain; charset=utf-8");
-  res.set("Vary", "Host, X-Forwarded-Host, x-fh-requested-host");
-  res.set("Cache-Control", "public, max-age=3600, s-maxage=86400");
-  res.status(200).send(txt);
-});
+exports.serveSitemap = require("./helpers/sitemapRobotsHelper").createServeSitemap();
+exports.serveRobotsTxt = require("./helpers/sitemapRobotsHelper").createServeRobotsTxt();
 
 /**
  * Cloud Function HTTP (v2) : telemetry

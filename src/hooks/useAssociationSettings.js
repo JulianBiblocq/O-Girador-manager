@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { doc, onSnapshot, setDoc, getDoc, deleteField } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc, getDoc } from 'firebase/firestore';
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import imageCompression from 'browser-image-compression';
 import { db, storage } from '../firebase';
-import { DEFAULT_CUSTOM_CATEGORIES, batchMigrateUserCategories } from '../utils/categoryUtils';
+import { DEFAULT_CUSTOM_CATEGORIES } from '../utils/categoryUtils';
 import {
   DEFAULT_MARACATU_NOMENCLATURE,
   DEFAULT_MARACATU_NOMENCLATURE_ABBR,
@@ -17,26 +17,27 @@ import {
   getUniverseDefaultPupitreSpecialties,
   normalizeUniverseId
 } from '../constants/universeDefaults';
-import {
-  DEFAULT_VITRINE_TEXTS,
-  DEFAULT_PUBLIC_THEME
-} from '../constants/associationPublicThemeDefaults';
-import {
-  resolvePupitreSpecialtiesMap,
-  sanitizePupitreSpecialtiesForSave
-} from '../utils/pupitreSpecialtiesUtils';
+import { DEFAULT_VITRINE_TEXTS, DEFAULT_PUBLIC_THEME } from '../constants/associationPublicThemeDefaults';
+import { showCordelToast } from '../utils/cordelToastBus';
+import { resolvePupitreSpecialtiesMap } from '../utils/pupitreSpecialtiesUtils';
 import { uploadDualCombinedSealsToStorage } from '../utils/shareUtils.js';
 import { canonicalizeGroupId } from '../utils/tenantUtils';
-import { mapLegalSettingsFromDoc, buildLegalSettingsPayload } from '../utils/associationLegalFields.js';
-import {
-  mapDanceSectionSettingsFromDoc,
-  buildDanceSectionSettingsPayload
-} from '../utils/associationSectionsHelper.js';
+import { mapLegalSettingsFromDoc } from '../utils/associationLegalFields.js';
+import { mapDanceSectionSettingsFromDoc } from '../utils/associationSectionsHelper.js';
 import {
   normalizeAssociationEnabledModules,
   normalizeAssociationMemberTabsVisibility
 } from '../utils/associationSettingsMapper.js';
-import { saveScopedAssociationSettings, buildAssociationCredentialsPayload, normalizeYoutubePlaylistsForSave } from '../utils/associationSettingsScopedSaveHelper.js';
+import {
+  saveScopedAssociationSettings,
+  normalizeYoutubePlaylistsForSave
+} from '../utils/associationSettingsScopedSaveHelper.js';
+import { buildConfigSectionSavePayload } from '../utils/associationConfigSavePayloadHelper.js';
+import { saveAssociationConfigSection } from '../services/associationConfigService.js';
+import {
+  isExecutiveConfigSupervisorClient,
+  canManageTreasuryCredentialsClient
+} from '../utils/associationConfigAccessUtils.js';
 export { DEFAULT_VITRINE_TEXTS, DEFAULT_PUBLIC_THEME };
 export { uploadCombinedSealToStorage, uploadDualCombinedSealsToStorage, generateCombinedSealBlob } from '../utils/shareUtils.js';
 
@@ -84,7 +85,6 @@ export const DEFAULT_ENABLED_MODULES = {
   monParcoursPercussion: true,
   monParcoursDanse: true,
   monParcoursChant: true,
-  monParcoursAtelier: true,
   monParcoursCulture: true,
   defisEnLigne: false // Désactivé par défaut pour les adhérents standards
 };
@@ -101,7 +101,12 @@ export const DEFAULT_MEMBER_TABS_VISIBILITY = {
 };
 
 export const DEFAULT_ECOSYSTEM_ACCESS = {
-  vitrine: true, sequenciador: true, dancador: true, hub: true, cantador: true, afinador: false
+  vitrine: true,
+  sequenciador: true,
+  dancador: true,
+  hub: true,
+  cantador: true,
+  afinador: true
 };
 
 export const DEFAULT_INSTRUMENTS = UNIVERSE_DEFAULT_INSTRUMENTS.maracatu;
@@ -116,7 +121,30 @@ export const DEFAULT_BRANDING = {
   }
 };
 
-export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initialAssociationData = null) {
+export function useAssociationSettings(
+  groupId,
+  isAuthorized,
+  _onBack,
+  t,
+  initialAssociationData = null,
+  accessOptions = {}
+) {
+  const canManageTreasury = canManageTreasuryCredentialsClient({
+    profileData: accessOptions?.profileData,
+    permissionsMatrice: accessOptions?.permissionsMatrice,
+    tagsDisponibles: initialAssociationData?.tagsDisponibles || [],
+    effectiveUserTags: accessOptions?.effectiveUserTags || [],
+    targetGroupId: groupId,
+    breakGlassActive: Boolean(accessOptions?.breakGlassActive)
+  });
+
+  const isExecutiveSupervisor = isExecutiveConfigSupervisorClient({
+    profileData: accessOptions?.profileData,
+    tagsDisponibles: initialAssociationData?.tagsDisponibles || [],
+    effectiveUserTags: accessOptions?.effectiveUserTags || [],
+    breakGlassActive: Boolean(accessOptions?.breakGlassActive)
+  });
+
   const hasSavedSpecialtiesRef = useRef(
     Boolean(
       initialAssociationData?.pupitreSpecialties
@@ -125,13 +153,25 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
   );
 
   const [formData, setFormData] = useState(() => {
-    const initUniverse = normalizeUniverseId(initialAssociationData?.universeId || initialAssociationData?.universe || 'maracatu');
+    const rawUniverse = initialAssociationData?.universeId || initialAssociationData?.universe || '';
+    const initUniverse = normalizeUniverseId(rawUniverse);
     const initInstruments = getUniverseDefaultInstruments(initUniverse);
     const initLinked = initUniverse === 'batucada'
       ? [{ name: 'Surdos', instruments: ['Surdo 1', 'Surdo 2', 'Surdo 3'] }]
       : [];
+    const initCurrency = String(
+      initialAssociationData?.currency || initialAssociationData?.devise || initialAssociationData?.publicTheme?.currency || 'EUR'
+    ).trim().toUpperCase() === 'BRL' ? 'BRL' : 'EUR';
+    const initDefaultLang = String(initialAssociationData?.defaultLanguage || 'fr').trim().toLowerCase().startsWith('pt') ? 'pt' : 'fr';
     return {
-      universeId: initUniverse,
+      universeId: rawUniverse || initUniverse,
+      currency: initCurrency,
+      devise: initCurrency,
+      defaultLanguage: initDefaultLang,
+      dynamicProfileFields: Array.isArray(initialAssociationData?.dynamicProfileFields) ? initialAssociationData.dynamicProfileFields : [],
+      layoutEleves: Array.isArray(initialAssociationData?.layoutEleves) ? initialAssociationData.layoutEleves : [],
+      birthdayWidgetPosition: initialAssociationData?.birthdayWidgetPosition || 'bottom',
+      satelliteApps: DEFAULT_ECOSYSTEM_ACCESS,
       ...mapDanceSectionSettingsFromDoc(initialAssociationData || { universeId: initUniverse }),
       fieldsConfig: DEFAULT_FIELDS_CONFIG,
       customCategories: DEFAULT_CUSTOM_CATEGORIES,
@@ -249,12 +289,8 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
   const toastTimerRef = useRef(null);
 
   // Nettoyage du timer de notification au démontage
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-    };
+  useEffect(() => () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
   }, []);
 
   // Affichage dynamique des notifications toast de succès
@@ -357,19 +393,21 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
       if (!cancelled) setLoading(false);
     }, 3000);
 
-    const credentialsRef = doc(db, 'associations', cleanGroupId, 'private_settings', 'credentials');
-    getDoc(credentialsRef).then((docSnap) => {
-      if (cancelled || !docSnap.exists()) return;
-      const creds = docSnap.data();
-      handleChange('helloAssoSignatureKey', creds.helloAssoSignatureKey || '');
-      if (creds.brevoApiKey !== undefined) handleChange('publicTheme.brevoApiKey', creds.brevoApiKey);
-      const directCredKeys = ['emailProviderApiKey', 'brevoListId', 'smtpPassword', 'framaspaceUrl', 'framaspaceUsername', 'framaspaceAppPassword', 'youtubeApiKey'];
-      directCredKeys.forEach((key) => {
-        if (creds[key] !== undefined) handleChange(key, creds[key]);
+    if (canManageTreasury) {
+      const credentialsRef = doc(db, 'associations', cleanGroupId, 'private_settings', 'credentials');
+      getDoc(credentialsRef).then((docSnap) => {
+        if (cancelled || !docSnap.exists()) return;
+        const creds = docSnap.data();
+        handleChange('helloAssoSignatureKey', creds.helloAssoSignatureKey || '');
+        if (creds.brevoApiKey !== undefined) handleChange('publicTheme.brevoApiKey', creds.brevoApiKey);
+        const directCredKeys = ['emailProviderApiKey', 'brevoListId', 'smtpPassword', 'framaspaceUrl', 'framaspaceUsername', 'framaspaceAppPassword', 'youtubeApiKey'];
+        directCredKeys.forEach((key) => {
+          if (creds[key] !== undefined) handleChange(key, creds[key]);
+        });
+      }).catch((err) => {
+        if (!cancelled) console.warn('AssociationSettings - Lecture credentials ignorée :', err);
       });
-    }).catch(err => {
-      if (!cancelled) console.error("AssociationSettings - Erreur de lecture des credentials :", err);
-    });
+    }
 
     const assocRef = doc(db, 'associations', cleanGroupId);
     const unsubscribe = onSnapshot(assocRef, (docSnap) => {
@@ -401,7 +439,13 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
           ...prev,
           ...mapLegalSettingsFromDoc(data),
           ...mapDanceSectionSettingsFromDoc(data),
-          universeId: loadedUniverse,
+          universeId: data.universeId || loadedUniverse,
+          currency: String(data.currency || data.devise || data.publicTheme?.currency || 'EUR').trim().toUpperCase() === 'BRL' ? 'BRL' : 'EUR',
+          devise: String(data.currency || data.devise || data.publicTheme?.currency || 'EUR').trim().toUpperCase() === 'BRL' ? 'BRL' : 'EUR',
+          defaultLanguage: String(data.defaultLanguage || 'fr').trim().toLowerCase().startsWith('pt') ? 'pt' : 'fr',
+          dynamicProfileFields: Array.isArray(data.dynamicProfileFields) ? data.dynamicProfileFields : [],
+          layoutEleves: Array.isArray(data.layoutEleves) ? data.layoutEleves : [],
+          birthdayWidgetPosition: data.birthdayWidgetPosition || 'bottom',
           demanderDroitImage: data.demanderDroitImage || false,
           demanderAttestationSante: data.demanderAttestationSante || false,
           fieldsConfig: data.fieldsConfig ? { ...DEFAULT_FIELDS_CONFIG, ...data.fieldsConfig } : DEFAULT_FIELDS_CONFIG,
@@ -537,10 +581,11 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
             : ['prestation', 'repetition', 'stage', 'atelier', 'reunion'],
           eventTypeConfigs: data.eventTypeConfigs || {},
           wardrobeMemberMode: data.wardrobeMemberMode || 'personal',
-          enabledModules: normalizeAssociationEnabledModules(data.enabledModules, DEFAULT_ENABLED_MODULES),
+          enabledModules: normalizeAssociationEnabledModules(data.enabledModules, DEFAULT_ENABLED_MODULES, data),
           memberTabsVisibility: normalizeAssociationMemberTabsVisibility(data, DEFAULT_MEMBER_TABS_VISIBILITY),
           features: { ...(data.features || {}), repertoireEleves: data.features?.repertoireEleves === true },
-          ecosystemAccess: data.ecosystemAccess ? { ...DEFAULT_ECOSYSTEM_ACCESS, ...data.ecosystemAccess } : DEFAULT_ECOSYSTEM_ACCESS,
+          ecosystemAccess: { ...DEFAULT_ECOSYSTEM_ACCESS, ...(data.ecosystemAccess || {}), ...(data.satelliteApps || {}) },
+          satelliteApps: { ...DEFAULT_ECOSYSTEM_ACCESS, ...(data.ecosystemAccess || {}), ...(data.satelliteApps || {}) },
           activerPresenceEnLigne: data.activerPresenceEnLigne !== false,
           enableIndividualProgression: data.enableIndividualProgression || false,
           lieuxImportants: Array.isArray(data.lieuxImportants) ? data.lieuxImportants : [],
@@ -587,7 +632,7 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
       clearTimeout(safetyTimer);
       unsubscribe();
     };
-  }, [groupId, isAuthorized]);
+  }, [groupId, isAuthorized, canManageTreasury]);
 
   const uploadFileIfNeeded = async (file, existingUrl, path, defaultContentType, clearFn) => {
     if (!(file && file instanceof File)) return existingUrl;
@@ -707,141 +752,68 @@ export function useAssociationSettings(groupId, isAuthorized, _onBack, t, initia
       const cleanYoutubePlaylists = normalizeYoutubePlaylistsForSave(formData.youtubePlaylists);
 
       const { brevoApiKey: rawPublicBrevoKey, ...cleanPublicTheme } = (formData.publicTheme || DEFAULT_PUBLIC_THEME);
+      const uploaded = {
+        finalLogoUrl,
+        finalCombinedLogoUrl,
+        finalCombinedLogoMaskableUrl,
+        finalPublicHeroImage,
+        finalDossierProPdfUrl,
+        finalDossierPresentationUrl,
+        finalFicheTechniqueUrl,
+        finalPlanSceneUrl,
+        finalKitPresseUrl,
+        finalDroitImageDocUrl,
+        finalAptitudeMedicaleDocUrl,
+        finalSignaturePresidentUrl,
+        finalSignatureTresorierUrl
+      };
+
       if (saveScope === 'studio' || saveScope === 'vitrine') {
-        const uploaded = {
-          finalLogoUrl, finalCombinedLogoUrl, finalCombinedLogoMaskableUrl, finalPublicHeroImage,
-          finalDossierProPdfUrl, finalDossierPresentationUrl, finalFicheTechniqueUrl, finalPlanSceneUrl, finalKitPresseUrl
-        };
-        await saveScopedAssociationSettings({ scope: saveScope, groupId, formData, cleanPublicTheme, rawPublicBrevoKey, cleanYoutubePlaylists, uploaded });
+        await saveScopedAssociationSettings({
+          scope: saveScope,
+          groupId,
+          formData,
+          cleanPublicTheme,
+          rawPublicBrevoKey,
+          cleanYoutubePlaylists,
+          uploaded
+        });
         showToast(t('associationSettings.successMsg') || '✅ Configuration enregistrée avec succès !');
         return;
       }
 
-      const assocRef = doc(db, 'associations', groupId);
-      await setDoc(assocRef, {
-        // Champs légaux, administratifs et bancaires (alias historiques inclus)
-        ...buildLegalSettingsPayload(formData, { signaturePresidentUrl: finalSignaturePresidentUrl, signatureTresorierUrl: finalSignatureTresorierUrl }),
-        ...buildDanceSectionSettingsPayload(formData),
-        universeId: formData.universeId || 'maracatu',
-        fieldsConfig: formData.fieldsConfig,
-        customCategories: formData.customCategories || DEFAULT_CUSTOM_CATEGORIES,
-        instrumentsDisponibles: formData.instrumentsDisponibles,
-        linkedInstruments: formData.linkedInstruments || [],
-        pupitreSpecialties: sanitizePupitreSpecialtiesForSave(formData.pupitreSpecialties),
-        logisticsKits: formData.logisticsKits || [],
-        varalCategories: formData.varalCategories,
-        sequenceurUrl: formData.sequenceurUrl,
-        lienDepotForum: formData.lienDepotForum || '',
-        consignesDepotForum: formData.consignesDepotForum || '',
-        customDomains: formData.customDomains || [],
-        seoTitle: (formData.publicTheme?.seoTitle || '').trim(),
-        seoDescription: (formData.publicTheme?.seoDescription || '').trim(),
-        combinedLogoUrl: finalCombinedLogoUrl || '', combinedLogoMaskableUrl: finalCombinedLogoMaskableUrl || '', branding: { logoUrl: finalLogoUrl, combinedLogoUrl: finalCombinedLogoUrl || '', combinedLogoMaskableUrl: finalCombinedLogoMaskableUrl || '', colors: formData.branding.colors },
-        // Sauvegarde de l'identité visuelle et du contenu de la vitrine publique (sans clé API secrète)
-        publicTheme: {
-          ...cleanPublicTheme,
-          brevoApiKey: deleteField(),
-          publicHeroImage: finalPublicHeroImage,
-          dossierProPdfUrl: finalDossierProPdfUrl,
-          dossierPresentationUrl: finalDossierPresentationUrl,
-          ficheTechniqueUrl: finalFicheTechniqueUrl,
-          planSceneUrl: finalPlanSceneUrl,
-          kitPresseUrl: finalKitPresseUrl
-        },
-        droitImageDocUrl: finalDroitImageDocUrl,
-        aptitudeMedicaleDocUrl: finalAptitudeMedicaleDocUrl,
-        majorityFemale: Boolean(formData.majorityFemale ?? formData.majoriteFeminine ?? false),
-        majoriteFeminine: Boolean(formData.majorityFemale ?? formData.majoriteFeminine ?? false),
-        demanderDroitImage: formData.demanderDroitImage,
-        demanderAttestationSante: formData.demanderAttestationSante,
-        indemniteKilometrique: formData.indemniteKilometrique,
-        adresseLocal: formData.adresseLocal,
-        enableCarpoolReimbursement: formData.enableCarpoolReimbursement,
-        reimbursementRule: formData.reimbursementRule,
-        defaultDepartureLocation: formData.defaultDepartureLocation,
-        montantCotisation: formData.montantAdhesion,
-        montantAdhesion: formData.montantAdhesion,
-        optionsCotisation: formData.optionsCotisation,
-        lienPaiementExterne: formData.lienPaiementExterne,
-        instructionsPaiement: formData.instructionsPaiement,
-        permissionsMatrice: formData.permissionsMatrice,
-        pupitresColors: formData.pupitresColors || {},
-        saisonDebutMois: Number(formData.saisonDebutMois) || 9,
-        exerciceDebutMois: Number(formData.exerciceDebutMois) || 1,
-        nomenclature: {
-          ...((formData.nomenclature && typeof formData.nomenclature === 'object') ? formData.nomenclature : {}),
-          ...(normalizeUniverseId(formData.universeId) === 'batucada'
-            ? { batucada: formData.nomenclature?.batucada || DEFAULT_BATUCADA_NOMENCLATURE }
-            : { maracatu: formData.nomenclature?.maracatu || formData.nomenclature || DEFAULT_MARACATU_NOMENCLATURE }
-          )
-        },
-        nomenclatureAbbr: {
-          ...((formData.nomenclatureAbbr && typeof formData.nomenclatureAbbr === 'object') ? formData.nomenclatureAbbr : {}),
-          maracatu: formData.nomenclatureAbbr?.maracatu || DEFAULT_MARACATU_NOMENCLATURE_ABBR
-        },
-        nomenclaturePreset: formData.nomenclaturePreset || (normalizeUniverseId(formData.universeId) === 'batucada' ? 'batucada_standard' : 'traditional_baque_virado'),
-        agendaEnableInscriptions: formData.agendaEnableInscriptions !== undefined ? formData.agendaEnableInscriptions : true,
-        agendaEnableCarpool: formData.agendaEnableCarpool !== undefined ? formData.agendaEnableCarpool : true,
-        agendaEnableFinance: formData.agendaEnableFinance !== undefined ? formData.agendaEnableFinance : true,
-        agendaEnableStageLayout: formData.agendaEnableStageLayout !== undefined ? formData.agendaEnableStageLayout : true,
-        agendaEnableMaybeStatus: formData.agendaEnableMaybeStatus !== undefined ? formData.agendaEnableMaybeStatus : true,
-        agendaEnableRevisionProgram: formData.agendaEnableRevisionProgram !== undefined ? formData.agendaEnableRevisionProgram : true,
-        workshopPollOtherPupitresPolicy: formData.workshopPollOtherPupitresPolicy === 'strict' ? 'strict' : 'reconfirm',
-        eventTypes: formData.eventTypes || [],
-        eventTypeConfigs: formData.eventTypeConfigs || {},
-        wardrobeMemberMode: formData.wardrobeMemberMode || 'personal',
-        enabledModules: formData.enabledModules || DEFAULT_ENABLED_MODULES,
-        memberTabsVisibility: formData.memberTabsVisibility || DEFAULT_MEMBER_TABS_VISIBILITY,
-        features: {
-          ...(formData.features || {}),
-          repertoireEleves: Boolean(formData.memberTabsVisibility?.repertoire)
-        },
-        ecosystemAccess: formData.ecosystemAccess || DEFAULT_ECOSYSTEM_ACCESS,
-        activerPresenceEnLigne: formData.activerPresenceEnLigne !== false,
-        enableIndividualProgression: formData.enableIndividualProgression || false,
-        lieuxImportants: formData.lieuxImportants || [],
-        defaultLocationsByEventType: formData.defaultLocationsByEventType || {},
-        tagNotificationCommentairesEvenement: formData.tagNotificationCommentairesEvenement || '',
-        lienGoogleFormRecoltePhotos: formData.lienRecoltePhotosExternes || formData.lienGoogleFormRecoltePhotos || '',
-        lienRecoltePhotosExternes: formData.lienRecoltePhotosExternes || formData.lienGoogleFormRecoltePhotos || '',
-        // Bureau officiel juridique dynamique & Direction Artistique
-        bureauMembres: formData.bureauMembres || [],
-        directionArtistique: formData.directionArtistique || [],
-        afficherMestriaPV: formData.afficherMestriaPV || false,
-        // Configuration E-mail SaaS (Non-sensible)
-        emailSenderName: formData.emailSenderName || '',
-        emailReplyTo: formData.emailReplyTo || '',
-        emailDeliveryMode: formData.emailDeliveryMode || 'ogirador',
-        emailConnectionType: formData.emailConnectionType || 'api',
-        emailApiProvider: formData.emailApiProvider || 'brevo',
-        smtpHost: formData.smtpHost || '',
-        smtpPort: formData.smtpPort || 587,
-        smtpUser: formData.smtpUser || '',
-        smtpSecure: formData.smtpSecure || 'tls',
-        customEmailDomain: formData.customEmailDomain || '',
-        defaultDropUrl: formData.defaultDropUrl ? formData.defaultDropUrl.trim() : '', hasFramaspaceApi: Boolean((formData.framaspaceUrl || formData.cloudRootUrl || '').trim() && (formData.framaspaceUsername || '').trim() && (formData.framaspaceAppPassword || '').trim()),
-        // Sauvegarde de la vidéo à la une du Dashboard
-        videoALaUne: {
-          url: formData.videoALaUne?.url || '',
-          titre: formData.videoALaUne?.titre || '',
-          active: Boolean(formData.videoALaUne?.active)
-        },
-        // Registre des playlists YouTube de l'association (clé API isolée dans credentials)
-        youtubePlaylists: cleanYoutubePlaylists,
-        youtubeApiKey: deleteField()
-      }, { merge: true });
+      if (saveScope === 'treasury' && canManageTreasury) {
+        const credentialsRef = doc(db, 'associations', groupId, 'private_settings', 'credentials');
+        await setDoc(
+          credentialsRef,
+          { helloAssoSignatureKey: formData.helloAssoSignatureKey || '' },
+          { merge: true }
+        );
+        showToast(t('associationSettings.successMsg') || '✅ Configuration enregistrée avec succès !');
+        return;
+      }
 
-      const credentialsRef = doc(db, 'associations', groupId, 'private_settings', 'credentials');
-      await setDoc(credentialsRef, buildAssociationCredentialsPayload(formData, rawPublicBrevoKey), { merge: true });
+      const targetSection = saveScope && saveScope.startsWith('config-') ? saveScope : 'config-identity';
+      const sectionPayload = buildConfigSectionSavePayload({
+        section: targetSection,
+        formData,
+        rawPublicBrevoKey,
+        cleanYoutubePlaylists,
+        uploaded,
+        isExecutiveSupervisor
+      });
+      await saveAssociationConfigSection({
+        groupId,
+        section: targetSection,
+        assocPatch: sectionPayload.assocPatch,
+        credentialsPatch: sectionPayload.credentialsPatch,
+        migrateCategories: sectionPayload.migrateCategories
+      });
 
-      // Migration automatique en lot des catégories historiques 'debutant' / 'confirme' des profils membres dans Firestore
-      await batchMigrateUserCategories(db, groupId, formData.customCategories || DEFAULT_CUSTOM_CATEGORIES);
-
-      // Notification Toast de succès sans redirection pour permettre l'édition en continu
-      showToast(t('associationSettings.successMsg') || "✅ Configuration de la vitrine enregistrée avec succès !");
+      showToast(t('associationSettings.successMsg') || '✅ Configuration enregistrée avec succès !');
     } catch (err) {
       console.error("AssociationSettings - Erreur de sauvegarde :", err);
-      alert("Erreur lors de la sauvegarde des réglages : " + (err.message || err));
+      showCordelToast(t('lot9Ui.saveSettingsError', { detail: err?.message || String(err) }), 'error');
     } finally {
       setUploadingLogo(false);
       setSaving(false);

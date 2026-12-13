@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../firebase';
 import useAssociationCloudConfig from './useAssociationCloudConfig';
+import { useTranslation } from '../components/LanguageContext';
+import { showCordelToast } from '../utils/cordelToastBus';
 
 /**
  * Hook : provisionnement rapide du dossier Framaspace d'un événement depuis sa fiche.
@@ -16,6 +18,7 @@ import useAssociationCloudConfig from './useAssociationCloudConfig';
  * @returns {{ provisioningFramaspace: boolean, handleQuickProvisionFramaspace: Function, hasFramaspace: boolean }}
  */
 export default function useQuickFramaspaceProvision({ event, activeEvent, setToastMessage, onProvisioned }) {
+  const { t } = useTranslation();
   const [provisioningFramaspace, setProvisioningFramaspace] = useState(false);
   const { hasFramaspace } = useAssociationCloudConfig(event?.groupId);
 
@@ -32,14 +35,16 @@ export default function useQuickFramaspaceProvision({ event, activeEvent, setToa
       const data = res?.data;
       if (data?.success && (data.dropUrl || data.lienDepotMedias)) {
         if (setToastMessage) {
-          setToastMessage("Dossier Framaspace & QR Code créés avec succès !");
+          setToastMessage(t('lot9Ui.framaspaceProvisionSuccess'));
           setTimeout(() => setToastMessage(null), 3500);
+        } else {
+          showCordelToast(t('lot9Ui.framaspaceProvisionSuccess'), 'success');
         }
         if (onProvisioned) onProvisioned();
       }
     } catch (err) {
       console.error("EventDetails - Erreur provisionnement Framaspace :", err);
-      alert("Erreur lors de la création du dossier Framaspace : " + (err.message || err));
+      showCordelToast(t('lot9Ui.framaspaceProvisionError', { detail: err?.message || String(err) }), 'error');
     } finally {
       setProvisioningFramaspace(false);
     }

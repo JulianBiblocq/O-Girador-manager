@@ -122,7 +122,7 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin, initialEmail 
           }}
           disabled={loading}
           className="theme-input text-xs font-bold py-2 px-3 bg-cordel-bg-light"
-          placeholder="nom@exemple.com"
+          placeholder={t('lot9Ui.authEmailPlaceholder')}
           autoComplete="email"
         />
       </div>
@@ -131,10 +131,10 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin, initialEmail 
       <div className="flex flex-col gap-1">
         <div className="flex justify-between items-center">
           <label className="text-[10px] uppercase font-black tracking-wider text-cordel-master-dark">
-            {t('login.password') || "Mot de passe"} <span className="text-red-600">*</span>
+            {t('login.password')} <span className="text-red-600">*</span>
           </label>
           <span className="text-[9px] font-bold text-stone-500">
-            (min. 6 caractères)
+            {t('lot9Ui.authPwdMinHint')}
           </span>
         </div>
         <div className="relative flex items-center">
@@ -149,15 +149,15 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin, initialEmail 
             }}
             disabled={loading}
             className="theme-input text-xs font-bold py-2 pr-10 pl-3 bg-cordel-bg-light w-full"
-            placeholder="Au moins 6 caractères"
+            placeholder={t('lot9Ui.authPwdMinPlaceholder')}
             autoComplete="new-password"
           />
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
             className="absolute right-2 text-stone-600 hover:text-black p-1 cursor-pointer select-none text-sm transition-transform active:scale-90"
-            title={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-            aria-label="Afficher ou masquer le mot de passe"
+            title={t('lot9Ui.authTogglePasswordAria')}
+            aria-label={t('lot9Ui.authTogglePasswordAria')}
           >
             {showPassword ? "🙈" : "👁️"}
           </button>
@@ -167,7 +167,7 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin, initialEmail 
       {/* Champ Confirmation du mot de passe */}
       <div className="flex flex-col gap-1">
         <label className="text-[10px] uppercase font-black tracking-wider text-cordel-master-dark">
-          Confirmer le mot de passe <span className="text-red-600">*</span>
+          {t('lot9Ui.authConfirmPwdLabel')} <span className="text-red-600">*</span>
         </label>
         <input
           type={showPassword ? "text" : "password"}
@@ -182,12 +182,12 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin, initialEmail 
           className={`theme-input text-xs font-bold py-2 px-3 bg-cordel-bg-light w-full ${
             isMismatch ? 'border-red-500 ring-1 ring-red-400' : ''
           }`}
-          placeholder="Retapez votre mot de passe"
+          placeholder={t('lot9Ui.authConfirmPwdPlaceholder')}
           autoComplete="new-password"
         />
         {isMismatch && (
           <span className="text-[9px] font-bold text-red-600">
-            ⚠️ Les mots de passe ne correspondent pas
+            {t('lot9Ui.authPwdMismatch')}
           </span>
         )}
       </div>
@@ -207,11 +207,11 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin, initialEmail 
         disabled={loading || !email.trim() || !password.trim() || isMismatch}
         className="w-full py-3 mt-1 font-black uppercase text-xs tracking-wider shadow-sm"
       >
-        {loading ? "Création en cours..." : "✍️ CRÉER MON COMPTE & CONTINUER"}
+        {loading ? t('common.loading') : t('lot9Ui.authModeSignUp')}
       </CordelButton>
 
       <p className="text-[10px] text-center text-cordel-master-dark/70 font-medium">
-        📋 Dès la création de votre compte, vous pourrez choisir votre discipline (Danse ou Percussion) et exprimer vos souhaits.
+        {t('lot9Ui.authRegisterDisciplineNote')}
       </p>
 
       {onSwitchToLogin && (
@@ -221,7 +221,7 @@ export default function RegisterForm({ onSuccess, onSwitchToLogin, initialEmail 
             onClick={() => onSwitchToLogin(email.trim().toLowerCase())}
             className="text-[11px] font-bold text-cordel-wood hover:underline cursor-pointer"
           >
-            Déjà inscrit ? Connectez-vous ici →
+            {t('lot9Ui.authAlreadyRegisteredLink')}
           </button>
         </div>
       )}

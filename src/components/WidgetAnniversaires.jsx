@@ -1,23 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
 import CordelCard from './CordelCard';
 import XiloAvatar from './XiloAvatar';
 import { useTranslation } from './LanguageContext';
 
 /**
- * Fonction utilitaire pour déterminer le titre genré et son article en portugais
+ * Détermine le titre d'anniversaire genré localisé (FR / PT-BR) selon le genre du membre.
  */
-const getGenderTitlePT = (genreStr) => {
-  if (!genreStr) return { title: 'estrela do mês', article: 'a' };
-  const g = genreStr.toString().toLowerCase().trim();
+const getLocalizedBirthdayRole = (genreStr, t) => {
+  const g = String(genreStr || '').toLowerCase().trim();
   if (g === 'femme' || g === 'feminin' || g === 'female' || g === 'f') {
-    return { title: 'rainha do mês', article: 'a' };
+    return `${t('lot9Ui.birthdayArtFem')}${t('lot9Ui.birthdayQueen')}`;
   }
   if (g === 'homme' || g === 'masculin' || g === 'male' || g === 'm') {
-    return { title: 'rei do mês', article: 'o' };
+    return `${t('lot9Ui.birthdayArtMasc')}${t('lot9Ui.birthdayKing')}`;
   }
-  return { title: 'estrela do mês', article: 'a' };
+  return `${t('lot9Ui.birthdayArtStar')}${t('lot9Ui.birthdayStar')}`;
 };
 
 export default function WidgetAnniversaires({ groupId, currentUser, profileData, onContactUser, onHasBirthdaysChange }) {
@@ -31,14 +31,15 @@ export default function WidgetAnniversaires({ groupId, currentUser, profileData,
   });
   const handleToggleBirthdays = () => setIsCollapsed(prev => {
     const next = !prev;
-    try { window.localStorage.getItem(birthdaysStorageKey, String(next)); } catch { /* Ignorer localStorage */ }
+    try { window.localStorage.setItem(birthdaysStorageKey, String(next)); } catch { /* Ignorer localStorage */ }
     return next;
   });
 
   const currentUserId = currentUser?.uid || profileData?.uid;
 
   useEffect(() => {
-    if (!groupId) {
+    const hasAuthSession = Boolean(currentUserId || auth?.currentUser?.uid) || isDemoMode();
+    if (!groupId || !hasAuthSession) {
       setBirthdayMembers([]);
       setLoading(false);
       if (onHasBirthdaysChange) onHasBirthdaysChange(false);
@@ -113,7 +114,7 @@ export default function WidgetAnniversaires({ groupId, currentUser, profileData,
 
   // Déterminer si l'utilisateur connecté fête son anniversaire ce mois-ci
   const currentUserBirthday = birthdayMembers.find(m => m.id === currentUserId);
-  const selfTitleInfo = currentUserBirthday ? getGenderTitlePT(profileData?.genre || currentUserBirthday.genre) : null;
+  const selfArtTitle = currentUserBirthday ? getLocalizedBirthdayRole(profileData?.genre || currentUserBirthday.genre, t) : null;
 
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="relative overflow-hidden transition-all duration-300">
@@ -126,10 +127,10 @@ export default function WidgetAnniversaires({ groupId, currentUser, profileData,
         <div 
           onClick={handleToggleBirthdays}
           className="flex items-center justify-between border-b border-dashed border-cordel-master-dark/20 pb-1.5 cursor-pointer select-none group"
-          title={isCollapsed ? "Déplier les anniversaires" : "Replier les anniversaires"}
+          title={isCollapsed ? t('lot9Ui.birthdayExpandTooltip') : t('lot9Ui.birthdayCollapseTooltip')}
         >
           <h3 className="text-xs uppercase font-extrabold tracking-widest text-cordel-wood flex items-center gap-2">
-            <span>🎂 {t('dashboard.birthdaysMonth') || "Anniversaires du mois"}</span>
+            <span>🎂 {t('dashboard.birthdaysMonth')}</span>
             <span className="text-[9px] font-black px-1.5 py-0.2 bg-cordel-wood text-white rounded-full">
               {birthdayMembers.length}
             </span>
@@ -146,10 +147,10 @@ export default function WidgetAnniversaires({ groupId, currentUser, profileData,
         {!isCollapsed && (
           <>
             {/* Célébration dynamique genrée pour l'utilisateur connecté s'il fait son anniversaire ce mois-ci */}
-            {currentUserBirthday && selfTitleInfo && (
+            {currentUserBirthday && selfArtTitle && (
               <div className="p-2.5 bg-amber-400/25 border-2 border-dashed border-cordel-wood rounded-[6px_8px_5px_7px] text-center select-none shadow-xs">
                 <p className="text-xs font-black text-cordel-wood uppercase tracking-wider">
-                  🎉 {currentUserBirthday.prenom || "Você"}, você é {selfTitleInfo.article} {selfTitleInfo.title} ! 👑
+                  {t('lot9Ui.birthdaySelfCelebrate', { name: currentUserBirthday.prenom || t('lot9Ui.birthdayYouFallback'), artTitle: selfArtTitle })}
                 </p>
               </div>
             )}
@@ -165,8 +166,8 @@ export default function WidgetAnniversaires({ groupId, currentUser, profileData,
               }`}
             >
               {birthdayMembers.map((member) => {
-                const fullName = `${member.prenom} ${member.nom}`.trim() || "Membre";
-                const { title, article } = getGenderTitlePT(member.genre);
+                const fullName = `${member.prenom} ${member.nom}`.trim() || t('common.member');
+                const artTitle = getLocalizedBirthdayRole(member.genre, t);
                 const isSelf = member.id === currentUserId;
 
                 return (
@@ -176,14 +177,14 @@ export default function WidgetAnniversaires({ groupId, currentUser, profileData,
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1">
                           <p className="text-xs font-black text-encre-noire truncate">
-                            {member.prenom} {isSelf && <span className="text-[9px] text-cordel-wood font-extrabold">(Você)</span>}
+                            {member.prenom} {isSelf && <span className="text-[9px] text-cordel-wood font-extrabold">{t('lot9Ui.birthdayYouTag')}</span>}
                           </p>
                         </div>
                         <p className="text-[10px] font-semibold text-cordel-master-dark/75">
                           {t('dashboard.birthdayOn', { day: member.day })}
                         </p>
                         <p className="text-[9.5px] font-extrabold text-cordel-wood/90 italic truncate mt-0.5">
-                          ✨ {member.prenom} é {article} {title} !
+                          {t('lot9Ui.birthdayMemberCelebrate', { name: member.prenom, artTitle })}
                         </p>
                       </div>
                     </div>
@@ -194,13 +195,13 @@ export default function WidgetAnniversaires({ groupId, currentUser, profileData,
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (onContactUser) onContactUser(member.id, `Parabéns ! 🎉 Joyeux anniversaire ! `);
+                            if (onContactUser) onContactUser(member.id, t('lot9Ui.birthdayCongratsMsg'));
                           }}
                           className="p-1.5 px-2 bg-amber-400 text-encre-noire border border-encre-noire rounded-[4px] shadow-[1px_1px_0px_0px_#181716] hover:scale-105 active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer flex items-center justify-center text-xs font-bold gap-1"
-                          title={`Envoyer "Parabéns !" en message privé à ${member.prenom}`}
+                          title={t('lot9Ui.birthdayCongratsTooltip', { name: member.prenom })}
                         >
                           <span>🎁</span>
-                          <span className="text-[9px] uppercase font-black">Parabéns</span>
+                          <span className="text-[9px] uppercase font-black">{t('lot9Ui.birthdayCongratsBtn')}</span>
                         </button>
                       )}
                       <div className="text-xs animate-bounce select-none">🎈</div>

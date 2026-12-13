@@ -433,11 +433,8 @@ function VaralWidgetContent({
                   <VaralCategoryRope
                     key={category.id}
                     category={category}
-                    documents={
-                      category.id?.startsWith('projet_')
-                        ? sortProjectRopeDocuments(groupedDocs[category.id] || [])
-                        : (groupedDocs[category.id] || [])
-                    }
+                    documents={category.id?.startsWith('projet_') ? sortProjectRopeDocuments(groupedDocs[category.id] || []) : (groupedDocs[category.id] || [])}
+                    totalUnfilteredRopeDocs={(groupedDocs[category.id] || []).length}
                     newestDocumentId={newestDocumentId}
                     weeklyCultureDocId={category.id === 'Culture' ? weeklyCultureDocId : null}
                     isWeeklyManuallyPinned={category.id === 'Culture' && isWeeklyManuallyPinned}

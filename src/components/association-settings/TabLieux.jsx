@@ -5,6 +5,7 @@ import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import AddressAutocomplete from '../AddressAutocomplete';
 import ManualMapMarkerModal from '../agenda/ManualMapMarkerModal';
+import { showCordelToast } from '../../utils/cordelToastBus';
 
 /**
  * Composant d'administration des Lieux Importants de l'association (Configuration).
@@ -56,7 +57,7 @@ export default function TabLieux({ formData, handleChange, saving: _saving, t: p
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!nom.trim() || !adresse.trim()) {
-      alert(t('settings.agenda.tabLieux.veuillezRenseignerAuMinimumLe'));
+      showCordelToast(t('settings.agenda.tabLieux.veuillezRenseignerAuMinimumLe'), 'error');
       return;
     }
 
@@ -78,7 +79,7 @@ export default function TabLieux({ formData, handleChange, saving: _saving, t: p
       }
     } else {
       // Ajout d'un nouveau lieu
-      const newLieu = {
+      updatedList.push({
         id: `lieu_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         nom: nom.trim(),
         adresse: adresse.trim(),
@@ -86,8 +87,7 @@ export default function TabLieux({ formData, handleChange, saving: _saving, t: p
         notes: notes.trim(),
         latitude: latitude || null,
         longitude: longitude || null
-      };
-      updatedList.push(newLieu);
+      });
     }
 
     handleChange('lieuxImportants', updatedList);
@@ -97,10 +97,7 @@ export default function TabLieux({ formData, handleChange, saving: _saving, t: p
   // Supprimer un lieu
   const handleDelete = async (id) => {
     const isOk = await confirm(t('settings.agenda.tabLieux.etesVousSurDeVouloir'));
-    if (isOk) {
-      const updatedList = lieuxImportants.filter(l => l.id !== id);
-      handleChange('lieuxImportants', updatedList);
-    }
+    if (isOk) handleChange('lieuxImportants', lieuxImportants.filter(l => l.id !== id));
   };
 
   return (

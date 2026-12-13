@@ -94,7 +94,7 @@ export default function PasswordResetPanel({
               }}
               disabled={loading}
               className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light"
-              placeholder="nom@exemple.com"
+              placeholder={t('lot9Ui.authEmailPlaceholder')}
               autoComplete="email"
             />
           </div>

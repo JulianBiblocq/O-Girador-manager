@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from '../LanguageContext';
 
 export function detectPushTutorialDevice() {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
@@ -29,38 +30,39 @@ export function openPushTutorialModal(preferredMode = null) {
 
 const TUTORIAL_SECTIONS = {
   whatsapp: {
-    label: '💬 WhatsApp / Insta',
-    title: 'Tu es dans le navigateur interne WhatsApp / Instagram',
-    badge: '••• ➔ Ouvrir dans Chrome / Safari',
+    labelKey: 'lot9Ui.pushTutWaLabel',
+    titleKey: 'lot9Ui.pushTutWaTitle',
+    badgeKey: 'lot9Ui.pushTutWaBadge',
     steps: [
-      { icon: '1️⃣', text: 'Appuie sur les 3 petits points ••• (ou ⋮ / 🧭) tout en haut à droite de ton écran.' },
-      { icon: '2️⃣', text: 'Choisis « Ouvrir dans Chrome » (Android) ou « Ouvrir dans Safari » (iPhone).' },
-      { icon: '3️⃣', text: 'Une fois dans ton vrai navigateur, reclique sur le bouton d\'activation des alertes.' }
+      { icon: '1️⃣', textKey: 'lot9Ui.pushTutWaStep1' },
+      { icon: '2️⃣', textKey: 'lot9Ui.pushTutWaStep2' },
+      { icon: '3️⃣', textKey: 'lot9Ui.pushTutWaStep3' }
     ]
   },
   ios: {
-    label: '🍎 iPhone / iPad',
-    title: 'Débloquer les notifications sur iPhone / iPad (iOS)',
-    badge: 'Safari ➔ [↑] Partager ➔ Sur l\'écran d\'accueil',
+    labelKey: 'lot9Ui.pushTutIosLabel',
+    titleKey: 'lot9Ui.pushTutIosTitle',
+    badgeKey: 'lot9Ui.pushTutIosBadge',
     steps: [
-      { icon: '1️⃣', text: 'Ouvre cette adresse directement dans l\'application Safari sur ton iPhone ou iPad.' },
-      { icon: '2️⃣', text: 'Appuie sur l\'icône Partager [↑] (le carré avec une flèche vers le haut en bas de l\'écran).' },
-      { icon: '3️⃣', text: 'Fais défiler et choisis « Sur l\'écran d\'accueil ➕ », puis ouvre Organizador depuis cette nouvelle icône.' }
+      { icon: '1️⃣', textKey: 'lot9Ui.pushTutIosStep1' },
+      { icon: '2️⃣', textKey: 'lot9Ui.pushTutIosStep2' },
+      { icon: '3️⃣', textKey: 'lot9Ui.pushTutIosStep3' }
     ]
   },
   android: {
-    label: '🤖 Android / Chrome',
-    title: 'Débloquer les notifications dans Chrome / Android',
-    badge: '🔒 Cadenas ➔ Autorisations ➔ Autoriser',
+    labelKey: 'lot9Ui.pushTutAndroidLabel',
+    titleKey: 'lot9Ui.pushTutAndroidTitle',
+    badgeKey: 'lot9Ui.pushTutAndroidBadge',
     steps: [
-      { icon: '1️⃣', text: 'Clique sur l\'icône des réglages ou le cadenas 🔒 situé tout en haut à gauche de l\'adresse web.' },
-      { icon: '2️⃣', text: 'Appuie sur « Autorisations » (ou « Paramètres des sites ») puis sur « Notifications ».' },
-      { icon: '3️⃣', text: 'Coche « Autoriser », puis rafraîchis la page pour recevoir les alertes du groupe.' }
+      { icon: '1️⃣', textKey: 'lot9Ui.pushTutAndroidStep1' },
+      { icon: '2️⃣', textKey: 'lot9Ui.pushTutAndroidStep2' },
+      { icon: '3️⃣', textKey: 'lot9Ui.pushTutAndroidStep3' }
     ]
   }
 };
 
 export default function PushTutorialModal({ isOpen: controlledOpen, onClose, initialMode = null }) {
+  const { t } = useTranslation();
   const env = detectPushTutorialDevice();
   const [internalOpen, setInternalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState(initialMode || env.mode);
@@ -97,9 +99,9 @@ export default function PushTutorialModal({ isOpen: controlledOpen, onClose, ini
         <div className="flex items-start justify-between gap-2 border-b border-dashed border-[var(--theme-border-color,#181716)]/25 pb-2.5">
           <div className="flex items-center gap-2">
             <span className="text-xl">📲</span>
-            <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider">Comment débloquer les alertes ?</h3>
+            <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider">{t('lot9Ui.pushTutModalTitle')}</h3>
           </div>
-          <button type="button" onClick={handleClose} className="text-sm font-black opacity-65 hover:opacity-100 cursor-pointer px-1" aria-label="Fermer">✕</button>
+          <button type="button" onClick={handleClose} className="text-sm font-black opacity-65 hover:opacity-100 cursor-pointer px-1" aria-label={t('common.close')}>✕</button>
         </div>
 
         <div className="grid grid-cols-3 gap-1.5">
@@ -114,21 +116,21 @@ export default function PushTutorialModal({ isOpen: controlledOpen, onClose, ini
                   : 'bg-[var(--cordel-bg,#f4ecd8)] text-[var(--cordel-text,#181716)] border-[var(--theme-border-color,#181716)]/30 hover:opacity-90'
               }`}
             >
-              {sec.label}
+              {t(sec.labelKey)}
             </button>
           ))}
         </div>
 
         <div className="p-3 bg-[var(--cordel-bg,#f4ecd8)] border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] rounded-[var(--theme-border-radius,8px)] space-y-2.5">
-          <div className="text-[11px] font-black uppercase text-[var(--color-cordel-rouge,#8b2a1a)]">{currentSection.title}</div>
+          <div className="text-[11px] font-black uppercase text-[var(--color-cordel-rouge,#8b2a1a)]">{t(currentSection.titleKey)}</div>
           <div className="inline-block px-2 py-0.5 text-[10px] font-black bg-[var(--cordel-paper,#fffdf8)] border border-[var(--theme-border-color,#181716)] rounded">
-            {currentSection.badge}
+            {t(currentSection.badgeKey)}
           </div>
           <div className="space-y-2 pt-1">
             {currentSection.steps.map((s) => (
               <div key={s.icon} className="flex items-start gap-2.5 p-2 bg-[var(--cordel-paper,#fffdf8)] border border-[var(--theme-border-color,#181716)]/20 rounded">
                 <span className="text-base leading-none shrink-0">{s.icon}</span>
-                <p className="text-xs font-semibold leading-snug">{s.text}</p>
+                <p className="text-xs font-semibold leading-snug">{t(s.textKey)}</p>
               </div>
             ))}
           </div>
@@ -140,7 +142,7 @@ export default function PushTutorialModal({ isOpen: controlledOpen, onClose, ini
             onClick={handleClose}
             className="py-2 px-4 bg-[var(--color-cordel-vert,#2d6a4f)] text-white font-black text-xs uppercase tracking-wider border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] rounded-[var(--theme-border-radius,6px)] shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)] cursor-pointer"
           >
-            J'ai compris
+            {t('lot9Ui.pushTutGotItBtn')}
           </button>
         </div>
       </div>

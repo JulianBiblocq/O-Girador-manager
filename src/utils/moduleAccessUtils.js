@@ -31,7 +31,8 @@ export function isPoleEnabled(poleId, { enabledModules = null, associationData =
   if (poleId === 'accueil' || poleId === 'mon-espace') return true;
   if (poleId === 'vitrine') {
     const hasVitrineAccess = associationData?.appAccess?.vitrine ?? associationData?.appAccess?.mostrador;
-    return hasVitrineAccess !== false && enabledModules?.vitrine !== false;
+    const satelliteVitrine = associationData?.satelliteApps?.vitrine ?? associationData?.ecosystemAccess?.vitrine;
+    return hasVitrineAccess !== false && satelliteVitrine !== false && enabledModules?.vitrine !== false;
   }
   if (poleId === 'config') return enabledModules?.config !== false;
   if (poleId === 'gouvernance' && enabledModules?.gouvernance === false) return false;
@@ -42,7 +43,7 @@ export function isPoleEnabled(poleId, { enabledModules = null, associationData =
   if (poleId === 'lutherie' && enabledModules?.lutherie === false) return false;
   if (poleId === 'costumerie' || poleId === 'vestiaire') {
     if (enabledModules?.costumerie === false) return false;
-    if (enabledModules?.costumerie === undefined && enabledModules?.vestiaire === false) return false;
+    if (enabledModules?.vestiaire === false && enabledModules?.costumerie !== true) return false;
   }
   if (poleId === 'studio' && enabledModules?.studioSocial === false) return false;
   if (poleId === 'pedagogie') {
@@ -123,13 +124,14 @@ export function isModuleEnabled(tabId, poleId, ctx = {}) {
   if (['orders', 'orders-manager'].includes(tabId) && enabledModules.commandes === false) return false;
   if (['inventory-projects', 'instrument-models', 'inventory-parts', 'inventory-supplies', 'workshop-tools', 'varal-lutherie'].includes(tabId) && enabledModules.lutherie === false) return false;
   if (['wardrobe-inventory', 'wardrobe-couture', 'wardrobe-sizes', 'wardrobe-projects', 'wardrobe-models', 'wardrobe-pieces', 'wardrobe-supplies', 'wardrobe-tools', 'varal-costumerie'].includes(tabId)) {
-    if (enabledModules.costumerie === false || (enabledModules.costumerie === undefined && enabledModules.vestiaire === false)) return false;
+    if (!isPoleEnabled('costumerie', { enabledModules, associationData })) return false;
   }
   if (['export-annu', 'studio-events', 'varal-secretariat', 'secretariat-documents'].includes(tabId) && enabledModules.secretariat === false) return false;
   if (['studio-social', 'studio-lexique', 'varal-manager', 'newsletter', 'varal-photos', 'studio-communication'].includes(tabId) && enabledModules.studioSocial === false) return false;
   if (['reunion-manager', 'ca-reunions'].includes(tabId) && enabledModules.reunions === false) return false;
   if (tabId === 'forum' && enabledModules.forum === false) return false;
-  if (['mestre-repertoire', 'mestre-sante-troupe', 'mestre-pedagogy-dashboard', 'varal-manager', 'mestre-pedagogy-qcm', 'mestre-orientation', 'mestre-categories', 'mestre-events', 'mestre-stage-layout', 'mestre-mot-mestre'].includes(tabId) && enabledModules.mestre === false) return false;
+  if (['mestre-pedagogy-dashboard', 'mestre-pedagogy-qcm'].includes(tabId) && enabledModules.pedagogie === false) return false;
+  if (['mestre-repertoire', 'mestre-sante-troupe', 'mestre-orientation', 'mestre-categories', 'mestre-events', 'mestre-stage-layout', 'mestre-mot-mestre'].includes(tabId) && enabledModules.mestre === false) return false;
 
   return true;
 }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Construit les variables CSS sémantiques Cordel à partir du branding de l'association.
@@ -25,6 +26,7 @@ export function buildLoginBrandingStyle(branding) {
  * Bandeau d'erreur d'authentification non bloquant (remplace les alert() natifs).
  */
 export function LoginErrorBanner({ message, onDismiss }) {
+  const { t } = useTranslation();
   if (!message) return null;
   return (
     <div
@@ -38,7 +40,7 @@ export function LoginErrorBanner({ message, onDismiss }) {
         <button
           type="button"
           onClick={onDismiss}
-          aria-label="Fermer le message d'erreur"
+          aria-label={t('lot9Ui.authCloseErrorAria')}
           className="text-xs font-black text-[var(--color-cordel-rouge)] hover:opacity-75 cursor-pointer shrink-0 px-1"
         >
           ✕

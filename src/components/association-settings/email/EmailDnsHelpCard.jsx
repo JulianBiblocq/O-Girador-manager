@@ -73,10 +73,10 @@ export default function EmailDnsHelpCard({ customDomain, replyToEmail }) {
         <table className="w-full text-left text-xs border-collapse">
           <thead>
             <tr className="bg-stone-200/70 text-stone-700 font-extrabold uppercase text-[9px] tracking-wider border-b border-stone-300">
-              <th className="p-2">Type</th>
+              <th className="p-2">{t('lot9Ui.dnsColType')}</th>
               <th className="p-2">{t('studio.communication.hoteNom')}</th>
               <th className="p-2">{t('studio.communication.valeurCible')}</th>
-              <th className="p-2 text-right">Action</th>
+              <th className="p-2 text-right">{t('lot9Ui.dnsColAction')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-200">

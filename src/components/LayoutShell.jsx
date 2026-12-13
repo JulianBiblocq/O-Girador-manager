@@ -152,7 +152,7 @@ function AuthenticatedLayoutShell({
   const isPresenceEnabled = activerPresenceEnLigne !== false;
   const currentUserId = currentProfile?.uid || currentProfile?.id;
   const currentGroupId = currentProfile?.groupId || associationData?.groupId || associationData?.id || null;
-  const effectiveAssocName = associationName || associationData?.nom || associationData?.name || associationData?.branding?.name || associationData?.branding?.nom || (currentGroupId ? canonicalizeGroupId(currentGroupId) : (isDemoMode() ? 'Maracatu Na Chuva' : 'O Girador'));
+  const effectiveAssocName = associationName || associationData?.nom || associationData?.name || associationData?.branding?.name || associationData?.branding?.nom || (currentGroupId ? canonicalizeGroupId(currentGroupId) : 'O Girador');
   const afficherEnLigne = currentProfile?.afficherEnLigne !== false;
   const { onlineMembers, onlineCount, presenceContextValue } = usePresence(currentUserId, currentGroupId, isPresenceEnabled, afficherEnLigne, isSystemOrSuperAdminOrMestre);
   const isMasterKeyActive = isSuperAdmin && effectiveBreakGlassActive;
@@ -796,7 +796,7 @@ function AuthenticatedLayoutShell({
                     aria-label={t('shellUi.commandPaletteAria', 'Palette de commande')}
                   >
                     <span>🔍</span>
-                    <span className="text-[9.5px] font-mono opacity-60 bg-encre-noire/10 px-1 py-0.5 rounded hidden xl:inline">Ctrl K</span>
+                    <span className="text-[9.5px] font-mono opacity-60 bg-encre-noire/10 px-1 py-0.5 rounded hidden xl:inline">{t('lot9Ui.shortcutCtrlK')}</span>
                   </button>
 
                   {isDefisAuthorized && activeLobbyRoom && (
@@ -906,7 +906,7 @@ function AuthenticatedLayoutShell({
 
           <div className="w-full flex justify-between items-center mt-8 border-t border-dashed border-cordel-master-dark/10 pt-2 select-none shrink-0 pb-safe">
             <span className="text-[8px] font-black uppercase tracking-wider opacity-20">
-              © O Girador {effectiveAssocName || (isDemoMode() ? 'Maracatu Na Chuva' : '')}
+              {'© O Girador'} {effectiveAssocName && effectiveAssocName !== 'O Girador' ? `· ${effectiveAssocName}` : ''}
             </span>
             <span className="text-[8px] font-black uppercase tracking-widest opacity-25 lg:hidden">
               {import.meta.env.VITE_APP_VERSION || 'v1.0.1'}

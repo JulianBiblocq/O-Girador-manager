@@ -11,7 +11,7 @@ export const secretariatAndDiffusionGuides = {
     pt: {
       title: '📄 Cadastro de Integrantes & Exportações',
       description: 'Registro central de membros ativos e arquivados com filtros combinados, edição rápida de fichas e exportação em planilha.',
-      steps: ['Filtre integrantes por status de adesão, naipe, nível ou crachá de função.', 'Abra uma ficha para atualizar contatos, naipe atribuído ou comprovantes.', 'Exporte a seleção em CSV ou Excel para seguros e formalidades administrativas.']
+      steps: ['Filtre integrantes por status de adesão, naipe, nível ou insígnia de função.', 'Abra uma ficha para atualizar contatos, naipe atribuído ou comprovantes.', 'Exporte a seleção em CSV ou Excel para seguros e formalidades administrativas.']
     }
   }),
   'studio-events': makeGuide({
@@ -35,7 +35,7 @@ export const secretariatAndDiffusionGuides = {
     pt: {
       title: '🗂️ Documentos Oficiais & Atas',
       description: 'Arquivamento estruturado dos documentos institucionais permanentes da associação e das atas oficiais de reuniões.',
-      steps: ['Consulte e atualize a tabela de documentos permanentes (estatuto, apólices, certidões).', 'Arquive e compartilhe atas de reuniões e Assembleias Gerais conforme os crachás de acesso.']
+      steps: ['Consulte e atualize a tabela de documentos permanentes (estatuto, apólices, certidões).', 'Arquive e compartilhe atas de reuniões e Assembleias Gerais conforme as insígnias de acesso.']
     },
     targets: ['sec-docs-permanent-table', 'sec-docs-reunions-table']
   }),
