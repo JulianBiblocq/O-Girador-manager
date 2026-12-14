@@ -1,7 +1,6 @@
 import React from 'react';
 import CordelCard from '../CordelCard';
 import { XiloMandacaru } from '../XiloIcons';
-import { openGuidedToursLauncher } from '../../hooks/useMultiStepTour';
 
 /**
  * Normalise un libellé de rôle ou d'instrument pour détecter les doublons (ex: Mestre / Mestre).
@@ -52,7 +51,7 @@ export default function DashboardProfileHeader({
 
   return (
     <>
-      {/* Message de bienvenue sobre avec lanceur rapide des parcours guidés */}
+      {/* Message de bienvenue sobre */}
       <div className="text-left select-none pb-1.5 mt-1 border-b border-dashed border-cordel-master-dark/15 flex items-center justify-between gap-2 flex-wrap" data-tour="tour-accueil-dashboard">
         <h2 className="text-lg font-black text-cordel-wood flex items-center gap-1.5">
           <XiloMandacaru size={20} className="text-cordel-wood shrink-0" />
@@ -60,16 +59,6 @@ export default function DashboardProfileHeader({
             {t('dashboard.welcome') || 'Axé'}, {profileData?.prenom || tRole('batuqueiro', profileData?.genre)} !
           </span>
         </h2>
-        <button
-          type="button"
-          onClick={openGuidedToursLauncher}
-          className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] border-2 border-encre-noire theme-bg-ocre text-encre-noire hover:brightness-105 transition-all cursor-pointer shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none flex items-center gap-1 shrink-0"
-          title={t('guidedTours.launcherTooltip')}
-          aria-label={t('guidedTours.launcherAria')}
-        >
-          <span>🧭</span>
-          <span>{t('guidedTours.launcherBtn')}</span>
-        </button>
       </div>
 
       {/* Carte d'identité cliquable intégrant les badges de rôle, pupitre et cotisation */}

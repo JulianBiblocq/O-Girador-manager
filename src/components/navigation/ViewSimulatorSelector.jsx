@@ -45,50 +45,42 @@ export default function ViewSimulatorSelector() {
     (realProfileData?.role || '').toLowerCase() === 'mestre'
   );
 
-  // Recalcul géométrique précis et clamping strict dans le viewport
+  // Recalcul géométrique précis : ancré au-dessus / à droite du bouton de pied de barre latérale avec clamping strict
   const updatePosition = useCallback(() => {
     if (!buttonRef.current || typeof window === 'undefined') return;
 
     const rect = buttonRef.current.getBoundingClientRect();
     const screenWidth = window.innerWidth;
     const screenHeight = window.innerHeight;
-
-    // Largeur adaptative : sur mobile/tiroir étroit, on s'adapte à l'écran avec marge de 16px
     const targetWidth = Math.min(320, Math.max(260, screenWidth - 16));
 
-    // Alignement par défaut sous le bouton
-    let left = rect.left;
-    if (rect.left + targetWidth > screenWidth - 8) {
-      left = rect.right - targetWidth;
-    }
-
-    // Clamping strict : [8px, screenWidth - targetWidth - 8px]
+    // Placement à droite de la barre latérale sur Desktop, ou centré/clampé sur Mobile
+    const canOpenRightOfSidebar = rect.right + 8 + targetWidth <= screenWidth - 8;
+    let left = canOpenRightOfSidebar ? rect.right + 8 : rect.left;
     const minLeft = 8;
     const maxLeft = Math.max(8, screenWidth - targetWidth - 8);
     left = Math.max(minLeft, Math.min(left, maxLeft));
 
-    // Clamping vertical
     const spaceBelow = screenHeight - rect.bottom - 12;
     const spaceAbove = rect.top - 12;
-
-    let top;
-    let maxHeight;
-
-    if (spaceBelow < 280 && spaceAbove > spaceBelow) {
-      maxHeight = Math.min(500, spaceAbove);
-      top = Math.max(8, rect.top - maxHeight - 6);
-    } else {
-      top = rect.bottom + 8;
-      maxHeight = Math.min(520, spaceBelow);
-    }
-
-    setPopoverStyle({
+    const nextStyle = {
       position: 'fixed',
-      top: `${Math.round(top)}px`,
       left: `${Math.round(left)}px`,
       width: `${Math.round(targetWidth)}px`,
-      maxHeight: `${Math.round(maxHeight)}px`,
-    });
+    };
+
+    if (canOpenRightOfSidebar) {
+      nextStyle.bottom = `${Math.round(Math.max(8, screenHeight - rect.bottom))}px`;
+      nextStyle.maxHeight = `${Math.round(Math.min(520, Math.max(220, rect.bottom - 16)))}px`;
+    } else if (spaceAbove >= spaceBelow || spaceBelow < 280) {
+      nextStyle.bottom = `${Math.round(Math.max(8, screenHeight - rect.top + 8))}px`;
+      nextStyle.maxHeight = `${Math.round(Math.min(520, Math.max(180, rect.top - 16)))}px`;
+    } else {
+      nextStyle.top = `${Math.round(rect.bottom + 8)}px`;
+      nextStyle.maxHeight = `${Math.round(Math.min(520, spaceBelow))}px`;
+    }
+
+    setPopoverStyle(nextStyle);
   }, []);
 
   // Recalcul en temps réel lors de l'ouverture, du redimensionnement et du défilement
@@ -203,8 +195,8 @@ export default function ViewSimulatorSelector() {
   };
 
   return (
-    <div className="relative inline-block">
-      {/* Bouton de déclenchement (Icône Œil Cordel) */}
+    <div className="relative w-full">
+      {/* Bouton pleine largeur de déclenchement en pied de barre latérale */}
       <button
         ref={buttonRef}
         type="button"
@@ -212,23 +204,23 @@ export default function ViewSimulatorSelector() {
           if (!isOpen) updatePosition();
           setIsOpen(!isOpen);
         }}
-        className={`p-1.5 sm:p-2 border-2 rounded-[5px_8px_4px_7px] transition-all cursor-pointer flex items-center justify-center gap-1 text-encre-noire select-none ${
+        className={`w-full py-1.5 px-2 border-2 rounded-[6px_9px_5px_8px] transition-all cursor-pointer flex items-center justify-center gap-1.5 text-[11px] leading-tight font-black uppercase tracking-wide select-none ${
           isSimulating
-            ? 'bg-amber-400 border-encre-noire animate-pulse shadow-[2px_2px_0px_0px_#181716]'
-            : 'border-dashed border-encre-noire/30 hover:border-encre-noire bg-cordel-bg shadow-[1px_1px_0px_0px_#181716] hover:bg-white'
-        }`}
+            ? 'bg-amber-400 text-amber-950 border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716]'
+            : 'border-encre-noire/35 hover:border-encre-noire bg-cordel-bg-light hover:bg-white text-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716]'
+        } active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none`}
         title={
           isSimulating
             ? t('lot9Ui.simActiveTooltip', { label: simulationTarget?.label || '' })
             : t('lot9Ui.simDefaultTooltip')
         }
       >
-        <CordelEyeIcon size={16} />
-        {isSimulating && (
-          <span className="hidden xl:inline text-[9px] font-black uppercase tracking-wider text-amber-950">
-            {t('lot9Ui.simTestPrefix')} {simulationTarget?.label || ''}
-          </span>
-        )}
+        <CordelEyeIcon size={13} className="shrink-0" />
+        <span className="truncate">
+          {isSimulating
+            ? `${t('lot9Ui.simTestPrefix')} ${simulationTarget?.label || ''}`
+            : t('lot9Ui.simTriggerBtn')}
+        </span>
       </button>
 
       {/* Popover Cordel déporté via Portal avec z-[9999] */}

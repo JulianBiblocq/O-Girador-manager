@@ -2,11 +2,8 @@ import React from 'react';
 import EcosystemAppLauncher from './EcosystemAppLauncher';
 import OnlineStatusWidget from '../OnlineStatusWidget';
 import NotificationCenter from '../notifications/NotificationCenter';
-import ViewSimulatorSelector from './ViewSimulatorSelector';
-import FeedbackButton from '../common/FeedbackButton';
 import LanguageToggle from '../common/LanguageToggle';
 import { InfoPoleHelpButton } from '../InfoPoleBanner';
-import { openGuidedToursLauncher } from '../../hooks/useMultiStepTour';
 import { HorizontalRibbonContainer } from './HorizontalTabRibbon';
 
 /**
@@ -19,7 +16,7 @@ export default function PoleStickyHeaderBar({
   activeLobbyRoom, setActiveGameRoomId, onlineMembers, onlineCount, isPresenceEnabled,
   currentUserId, currentProfile, profileData, onStartDirectChat, handleCreateGameRoom,
   handleJoinGameRoom, onNotificationNavigate, unreadPrivateMessagesCount,
-  canUseViewSimulator, canSendFeedback, onOpenFeedback, activePoleObj, currentPole, currentTab, visibleTabs = [],
+  activePoleObj, currentPole, currentTab, visibleTabs = [],
   checkTabAccess, onNavigateToTab, isPrivileged = false, hideTabsRibbon = false, t
 }) {
   const poleId = activePoleObj?.id || currentPole;
@@ -33,11 +30,8 @@ export default function PoleStickyHeaderBar({
     <div className="flex flex-col w-[calc(100%+1.25rem)] sm:w-[calc(100%+3.5rem)] md:w-[calc(100%+4.5rem)] -mx-2.5 px-2.5 sm:-mx-7 sm:px-7 md:-mx-9 md:px-9 select-none shrink-0 sticky top-0 z-30 bg-[var(--cordel-bg,#F4ECD8)] pt-2.5 sm:pt-4 md:pt-5">
       {/* ÉTAGE 1 : Barre d'utilitaires Desktop (invisible sur mobile) */}
       <div className="hidden lg:flex items-center justify-between w-full py-1.5 px-0 mb-0.5">
-        <div className="flex items-center justify-start shrink-0">
+        <div className="flex items-center justify-start gap-2 shrink-0">
           <EcosystemAppLauncher urls={urls} associationData={associationData} currentGroupId={currentGroupId} />
-        </div>
-
-        <div className="ml-auto flex items-center gap-2">
           <button
             type="button"
             onClick={() => setIsCommandPaletteOpen(true)}
@@ -46,9 +40,12 @@ export default function PoleStickyHeaderBar({
             aria-label={t('lot9Ui.commandPaletteAria')}
           >
             <span>🔍</span>
+            <span className="text-[11px] font-bold opacity-80">{t('shellUi.searchTriggerLabel')}</span>
             <span className="text-[9.5px] font-mono opacity-60 bg-encre-noire/10 px-1 py-0.5 rounded hidden xl:inline">{t('lot9Ui.shortcutCtrlK')}</span>
           </button>
+        </div>
 
+        <div className="ml-auto flex items-center gap-2">
           {isDefisAuthorized && activeLobbyRoom && (
             <button
               type="button"
@@ -76,23 +73,7 @@ export default function PoleStickyHeaderBar({
             onNavigateToUrl={onNotificationNavigate} unreadPrivateMessagesCount={unreadPrivateMessagesCount}
           />
 
-          {canUseViewSimulator && <ViewSimulatorSelector />}
-
-          {canSendFeedback && onOpenFeedback && (
-            <FeedbackButton onClick={onOpenFeedback} />
-          )}
-
           <LanguageToggle className="min-h-[34px] px-2.5 border-2 border-encre-noire bg-cordel-bg-light hover:bg-white rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716]" />
-
-          <button
-            type="button"
-            onClick={openGuidedToursLauncher}
-            className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center p-0 rounded-[4px_6px_3px_5px] border-2 border-encre-noire/60 hover:border-encre-noire bg-cordel-bg-light hover:bg-white text-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer shrink-0"
-            title={t('guidedTours.launcherTooltip')}
-            aria-label={t('guidedTours.launcherAria')}
-          >
-            <span className="text-sm select-none">🧭</span>
-          </button>
 
           <InfoPoleHelpButton key={`help_btn_${poleId}_${currentTab || 'default'}`} currentPole={poleId} currentTab={currentTab} />
         </div>

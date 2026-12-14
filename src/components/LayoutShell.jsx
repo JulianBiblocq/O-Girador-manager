@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { XiloConsole, XiloSignOut } from './XiloIcons';
 import { getPoleIcon, buildAllMemberMenuItems } from './navigation/layoutShellMenuUtils';
 import GuidedToursHost from './guided-tour/GuidedToursHost';
-import { openGuidedToursLauncher } from '../hooks/useMultiStepTour';
 import { useTranslation } from './LanguageContext';
 import { usePresence } from '../hooks/usePresence';
 import { PresenceProvider } from '../context/PresenceContext';
@@ -22,7 +20,6 @@ import { useTenantContext } from '../context/TenantContext';
 import { isSystemSuperAdminIdentity } from '../utils/founderFallbackUtils';
 import { useViewSimulator } from '../context/ViewSimulatorContext';
 import SimulationBanner from './navigation/SimulationBanner';
-import ViewSimulatorSelector from './navigation/ViewSimulatorSelector';
 import useLicenseGuard from '../hooks/useLicenseGuard';
 import SubscriptionBanner from './SubscriptionBanner';
 import { isDemoMode } from '../demo/demoManager';
@@ -31,15 +28,13 @@ import HeaderSealLogo from './common/HeaderSealLogo';
 import NotificationCenter from './notifications/NotificationCenter';
 import EcosystemAppLauncher from './navigation/EcosystemAppLauncher';
 import PoleStickyHeaderBar from './navigation/PoleStickyHeaderBar';
-import DesktopSidebarFooter from './navigation/DesktopSidebarFooter';
+import SidebarFooterControls from './navigation/SidebarFooterControls';
 import LanguageToggle from './common/LanguageToggle';
-import FeedbackButton from './common/FeedbackButton';
 import { useActiveGameRoom } from '../hooks/useActiveGameRoom';
 import { useGameRepertoire } from '../hooks/useGameRepertoire';
 import { isDefisEnLigneEnabled } from '../utils/gameUtils';
 import GameLobbyModal from './games/GameLobbyModal';
 import HeaderBrandTitle from './common/HeaderBrandTitle';
-import { forceUpdateAndClearCache } from '../utils/pwaUtils';
 import { useAutoSyncPushToken } from '../hooks/useAutoSyncPushToken';
 import GuestLayoutShell from './navigation/GuestLayoutShell';
 
@@ -128,7 +123,6 @@ function AuthenticatedLayoutShell({
   const effectiveBreakGlassActive = isSimulating ? false : breakGlassActive;
   const realIsSuperAdmin = isSystemSuperAdminIdentity(profileData);
   const realIsSystemOrSuperAdminOrMestre = realIsSuperAdmin || (profileData?.role || '').toLowerCase() === 'mestre' || profileData?.isMestre === true;
-  const canUseViewSimulator = realIsSystemOrSuperAdminOrMestre || isSimulating;
   const isSuperAdmin = Boolean(!isSimulating && realIsSuperAdmin);
   const isSystemOrSuperAdminOrMestre = isSuperAdmin || (currentProfile?.role || '').toLowerCase() === 'mestre' || currentProfile?.isMestre === true;
   const isPresenceEnabled = activerPresenceEnLigne !== false;
@@ -143,11 +137,6 @@ function AuthenticatedLayoutShell({
     ? simulatedTags
     : resolveEffectiveUserTags(currentProfile?.tags || [], tagsDisponibles);
   const { hasPendingMembers, pendingCount } = usePendingMembersNotification(currentProfile);
-  const hasBadgeOrRole = Boolean(
-    userTags?.length || currentProfile?.tags?.length ||
-    ['mestre', 'admin', 'super-admin'].includes(currentProfile?.role) ||
-    currentProfile?.isSystemAdmin === true || isMasterKeyActive
-  );
 
   // Gestion des Défis multijoueurs (Roda Quiz & Cadavre Exquis)
   const isDefisAuthorized = isDefisEnLigneEnabled(enabledModules, currentProfile);
@@ -245,8 +234,6 @@ function AuthenticatedLayoutShell({
   // Affiche les Pôles administratifs dès qu'au moins un pôle métier est déverrouillé (réel ou simulé par badge/membre).
   // Pour un adhérent standard sans aucun pôle délégué, affiche directement la liste plate memberMenuItems.
   const showAdminPoles = isAdministrativeUser;
-
-  const canSendFeedback = currentProfile?.role === 'admin' || currentProfile?.role === 'mestre' || currentProfile?.role === 'super-admin' || currentProfile?.role === 'bureau' || currentProfile?.isSystemAdmin;
 
   const allMemberMenuItems = buildAllMemberMenuItems({ associationData, onNavigateToPole, onNavigateToTab });
 
@@ -556,8 +543,9 @@ function AuthenticatedLayoutShell({
             </div>
           </div>
 
-          {/* Desktop Footer compact */}
-          <DesktopSidebarFooter
+          {/* Pied de barre latérale structuré */}
+          <SidebarFooterControls
+            canUseViewSimulator={realIsSystemOrSuperAdminOrMestre}
             isSystemOrSuperAdminOrMestre={isSuperAdmin}
             isSuperAdmin={isSuperAdmin}
             currentTab={currentTab}
@@ -567,6 +555,7 @@ function AuthenticatedLayoutShell({
             onToggleBreakGlass={onToggleBreakGlass}
             onNavigateToPole={onNavigateToPole}
             onNavigateToTab={onNavigateToTab}
+            onOpenFeedback={() => setIsFeedbackModalOpen(true)}
             onSignOut={onSignOut}
             t={t}
           />
@@ -592,12 +581,23 @@ function AuthenticatedLayoutShell({
               </div>
             )}
 
-            {/* Mode Tableau de bord / Accueil : Barre d'en-tête unifiée fusionnée sur PC */}
+            {/* Mode Tableau de bord / Accueil : Barre d'en-tête épurée sur PC */}
             {isAccueil ? (
               <div className="hidden lg:grid lg:grid-cols-3 items-center w-full border-b-2 border-dashed border-cordel-master-dark/25 pb-3 mb-2 pt-1 select-none shrink-0">
-                {/* 1. Gauche : Lanceur d'applications de l'écosystème (le gaufrier) */}
-                <div className="flex items-center justify-start">
+                {/* 1. Gauche : Lanceur d'applications + Recherche rapide Ctrl K */}
+                <div className="flex items-center justify-start gap-2">
                   <EcosystemAppLauncher urls={urls} associationData={associationData} currentGroupId={currentGroupId} />
+                  <button
+                    type="button"
+                    onClick={() => setIsCommandPaletteOpen(true)}
+                    className="px-2.5 py-1 min-h-[34px] border-2 border-encre-noire bg-cordel-bg-light hover:bg-white text-encre-noire rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716] hover:scale-[1.03] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none cursor-pointer flex items-center gap-1.5 transition-all text-xs font-black select-none"
+                    title={t('menu.quickSearchBtn')}
+                    aria-label={t('shellUi.commandPaletteAria')}
+                  >
+                    <span>🔍</span>
+                    <span className="text-[11px] font-bold opacity-80">{t('shellUi.searchTriggerLabel')}</span>
+                    <span className="text-[9.5px] font-mono opacity-60 bg-encre-noire/10 px-1 py-0.5 rounded hidden xl:inline">{t('lot9Ui.shortcutCtrlK')}</span>
+                  </button>
                 </div>
 
                 {/* 2. Centre : Titre "O GIRADOR" surmontant le tampon "ORGANIZADOR" */}
@@ -605,28 +605,17 @@ function AuthenticatedLayoutShell({
                   <HeaderBrandTitle titleSize="text-2xl xl:text-3xl" />
                 </div>
 
-                {/* 3. Droite : Composants de session regroupés */}
+                {/* 3. Droite : 3 éléments calmes (En ligne, Notifications, Langue) */}
                 <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsCommandPaletteOpen(true)}
-                    className="px-2.5 py-1 min-h-[34px] border-2 border-encre-noire bg-cordel-bg-light hover:bg-white text-encre-noire rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716] hover:scale-[1.03] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none cursor-pointer flex items-center gap-1.5 transition-all text-xs font-black select-none"
-                    title={t('menu.quickSearchBtn')}
-                    aria-label={t('shellUi.commandPaletteAria', 'Palette de commande')}
-                  >
-                    <span>🔍</span>
-                    <span className="text-[9.5px] font-mono opacity-60 bg-encre-noire/10 px-1 py-0.5 rounded hidden xl:inline">{t('lot9Ui.shortcutCtrlK')}</span>
-                  </button>
-
                   {isDefisAuthorized && activeLobbyRoom && (
                     <button
                       type="button"
                       onClick={() => setActiveGameRoomId(activeLobbyRoom.id)}
                       className="animate-bounce inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[34px] bg-[var(--color-cordel-vert)] text-white border-2 border-encre-noire rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716] text-[10px] font-black uppercase tracking-wider cursor-pointer select-none hover:scale-105 active:scale-95 transition-all"
-                      title={t('shellUi.openChallengeTooltip', 'Défi ouvert ! Cliquer pour rejoindre la table')}
+                      title={t('shellUi.openChallengeTooltip')}
                     >
                       <span className="text-xs">🏆</span>
-                      <span>{t('shellUi.openChallengeBadge', 'Défi ouvert')}</span>
+                      <span>{t('shellUi.openChallengeBadge')}</span>
                       <span className="bg-white/20 text-white text-[9px] px-1.5 py-0.2 rounded-full font-mono">
                         {Object.keys(activeLobbyRoom.players || {}).length}/4
                       </span>
@@ -654,24 +643,7 @@ function AuthenticatedLayoutShell({
                     unreadPrivateMessagesCount={unreadPrivateMessagesCount}
                   />
 
-                  {canUseViewSimulator && (
-                    <ViewSimulatorSelector />
-                  )}
-
-                  {canSendFeedback && (
-                    <FeedbackButton onClick={() => setIsFeedbackModalOpen(true)} />
-                  )}
-
                   <LanguageToggle className="min-h-[34px] px-2.5 border-2 border-encre-noire bg-cordel-bg-light hover:bg-white rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716]" />
-                  <button
-                    type="button"
-                    onClick={openGuidedToursLauncher}
-                    className="w-8 h-8 flex items-center justify-center rounded-[4px_6px_3px_5px] border-2 border-encre-noire/60 hover:border-encre-noire bg-cordel-bg-light hover:bg-white shadow-[1.5px_1.5px_0px_0px_#181716] cursor-pointer shrink-0"
-                    title={t('guidedTours.launcherTooltip')}
-                    aria-label={t('guidedTours.launcherAria')}
-                  >
-                    <span className="text-sm select-none">🧭</span>
-                  </button>
                 </div>
               </div>
             ) : (
@@ -694,9 +666,6 @@ function AuthenticatedLayoutShell({
                 handleJoinGameRoom={handleJoinGameRoom}
                 onNotificationNavigate={onNotificationNavigate}
                 unreadPrivateMessagesCount={unreadPrivateMessagesCount}
-                canUseViewSimulator={canUseViewSimulator}
-                canSendFeedback={canSendFeedback}
-                onOpenFeedback={() => setIsFeedbackModalOpen(true)}
                 activePoleObj={activePoleObj}
                 currentPole={currentPole}
                 currentTab={currentTab}
@@ -775,11 +744,6 @@ function AuthenticatedLayoutShell({
                 currentGroupId={currentGroupId}
                 logoUrl={logoUrl}
                 combinedLogoUrl={combinedLogoUrl}
-                canUseViewSimulator={canUseViewSimulator}
-                isSuperAdmin={isSuperAdmin}
-                breakGlassActive={breakGlassActive}
-                onToggleBreakGlass={onToggleBreakGlass}
-                hasBadgeOrRole={hasBadgeOrRole}
                 onOpenCommandPalette={() => {
                   setIsDrawerOpen(false);
                   setIsCommandPaletteOpen(true);
@@ -920,75 +884,23 @@ function AuthenticatedLayoutShell({
               </div>
 
               {/* Drawer Footer */}
-              <div className="flex flex-col gap-2.5 pt-4 border-t border-dashed border-cordel-master-dark/20 mt-auto select-none shrink-0">
-                {isSuperAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onNavigateToPole) onNavigateToPole(null);
-                      if (onNavigateToTab) onNavigateToTab('system-admin');
-                      setIsDrawerOpen(false);
-                    }}
-                    className={`relative w-full py-1.5 text-center text-[9px] font-black uppercase tracking-widest border border-encre-noire rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                      currentTab === 'system-admin' 
-                        ? 'theme-bg-ocre text-encre-noire' 
-                        : hasPendingMembers
-                        ? 'bg-amber-100 text-encre-noire border-amber-600 animate-pulse'
-                        : 'bg-neutral-850 text-encre-noire hover:bg-neutral-100 bg-white'
-                    }`}
-                  >
-                    <XiloConsole size={12} className="inline mr-1" />
-                    <span>{t('poles.tabSystemAdmin') || "Admin Système"}</span>
-                    {hasPendingMembers && (
-                      <span className="relative flex h-2 w-2 ml-1 shrink-0">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-red-600"></span>
-                      </span>
-                    )}
-                  </button>
-                )}
-
-                
-                {onSignOut && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSignOut();
-                      setIsDrawerOpen(false);
-                    }}
-                    className="w-full py-1.5 text-center text-[9px] font-black uppercase tracking-widest bg-red-800 text-white border border-encre-noire rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716] hover:brightness-110 active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer flex items-center justify-center gap-1.5"
-                  >
-                    <XiloSignOut size={12} /> {t('common.signOut') || "Se déconnecter"}
-                  </button>
-                )}
-
-                {canSendFeedback && (
-                  <FeedbackButton
-                    variant="drawer"
-                    onClick={() => {
-                      setIsFeedbackModalOpen(true);
-                      setIsDrawerOpen(false);
-                    }}
-                    className="mt-1"
-                  />
-                )}
-
-                <div className="w-full flex items-center justify-center mt-2">
-                  <LanguageToggle className="w-full" />
-                </div>
-
-                <div className="flex justify-between items-center text-[8px] font-black opacity-40 mt-1">
-                  <span>{import.meta.env.VITE_APP_VERSION || 'v1.0.1'}</span>
-                  <button
-                    type="button"
-                    onClick={() => forceUpdateAndClearCache()}
-                    className="hover:opacity-100 text-cordel-wood underline cursor-pointer flex items-center gap-1 font-black uppercase text-[8px]"
-                    title={t('shellUi.refreshAppTooltip', "Vider les caches et actualiser l'application")}
-                  >
-                    🔄 {t('menu.refreshApp')}
-                  </button>
-                </div>
-              </div>
+              <SidebarFooterControls
+                canUseViewSimulator={realIsSystemOrSuperAdminOrMestre}
+                isSystemOrSuperAdminOrMestre={isSuperAdmin}
+                isSuperAdmin={isSuperAdmin}
+                currentTab={currentTab}
+                hasPendingMembers={hasPendingMembers}
+                pendingCount={pendingCount}
+                breakGlassActive={breakGlassActive}
+                onToggleBreakGlass={onToggleBreakGlass}
+                onNavigateToPole={onNavigateToPole}
+                onNavigateToTab={onNavigateToTab}
+                onOpenFeedback={() => setIsFeedbackModalOpen(true)}
+                onSignOut={onSignOut}
+                onCloseDrawer={() => setIsDrawerOpen(false)}
+                showLanguageToggle={true}
+                t={t}
+              />
 
             </div>
           </div>
@@ -996,24 +908,22 @@ function AuthenticatedLayoutShell({
 
       </div>
       
-      {hasBadgeOrRole && (
-        <CommandPaletteModal
-          isOpen={isCommandPaletteOpen}
-          onClose={() => setIsCommandPaletteOpen(false)}
-          onNavigate={(poleId, tabId) => {
-            if (onNavigateToPole) {
-              onNavigateToPole(poleId, tabId);
-            }
-            if (onNavigateToTab && tabId) {
-              onNavigateToTab(tabId);
-            }
-          }}
-          profileData={currentProfile}
-          permissionsMatrice={permissionsMatrice}
-          userTags={userTags}
-          breakGlassActive={effectiveBreakGlassActive}
-        />
-      )}
+      <CommandPaletteModal
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        onNavigate={(poleId, tabId) => {
+          if (onNavigateToPole) {
+            onNavigateToPole(poleId, tabId);
+          }
+          if (onNavigateToTab && tabId) {
+            onNavigateToTab(tabId);
+          }
+        }}
+        profileData={currentProfile}
+        permissionsMatrice={permissionsMatrice}
+        userTags={userTags}
+        breakGlassActive={effectiveBreakGlassActive}
+      />
 
       <FeedbackModal 
         isOpen={isFeedbackModalOpen}

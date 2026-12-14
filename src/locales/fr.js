@@ -112,6 +112,7 @@ export const fr = {
     refreshApp: "Actualiser",
     techAdminTitle: "Administration technique",
     btnIntervention: "Intervention",
+    btnInterventionShort: "Interv.",
     quickSearchBtn: "Recherche rapide (Ctrl + K)"
   },
   login: {
@@ -335,6 +336,7 @@ export const fr = {
   },
   guidedTours: {
     launcherBtn: "Parcours guidés",
+    shortLabel: "Guides",
     launcherTitle: "Parcours guidés complets",
     launcherSubtitle: "Choisis une visite pas-à-pas adaptée à ton rôle pour naviguer automatiquement d'un onglet à l'autre.",
     launcherTooltip: "Lancer un parcours guidé complet multi-onglets",
@@ -8996,7 +8998,8 @@ export const fr = {
     unreadPrivateTooltip: "{{count}} message(s) privé(s) non lu(s) - Cliquer pour ouvrir",
     deactivateBreakGlass: "Désactiver",
     commandPaletteAria: "Palette de commande",
-    refreshAppTooltip: "Vider les caches et actualiser l'application"
+    refreshAppTooltip: "Vider les caches et actualiser l'application",
+    searchTriggerLabel: "Rechercher…"
   },
   forumExtra: {
     directTabTitle: "✉️ Messages privés (1-à-1)",
@@ -12676,6 +12679,7 @@ export const fr = {
     inactiveBadge: "Inactif",
     viewPublicSiteDemo: "🌍 Voir le site public (Démo)",
     simTestPrefix: "Test :",
+    simTriggerBtn: "Simuler une vue",
     simActiveTooltip: "Mode Test actif : {label} (Cliquer pour changer ou quitter)",
     simDefaultTooltip: "Simulateur de vue (Tester la vue d'un adhérent ou d'un badge)",
     simAria: "Simulateur de vue",
