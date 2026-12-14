@@ -50,8 +50,18 @@ export const getCurrentMonthBirthday = (birthYear = 1990, dayOfMonth = 15) => {
   return `${birthYear}-${mm}-${safeDay}`;
 };
 
+/** Échappe les entités XML (`&`, `<`, `>`) pour produire un SVG valide en data-URI. */
+function escapeXmlText(text) {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 /** Encode un SVG Cordel minimaliste en data-URI autonome (zéro dépendance externe). */
 function buildCordelSvgDataUri(title, subtitle, accentHex) {
+  const safeTitle = escapeXmlText(title);
+  const safeSubtitle = escapeXmlText(subtitle);
   const svg = [
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">',
     '<rect width="800" height="450" fill="#f4ecd8"/>',
@@ -60,8 +70,8 @@ function buildCordelSvgDataUri(title, subtitle, accentHex) {
     `<circle cx="400" cy="175" r="76" fill="${accentHex}" opacity="0.16" stroke="#181716" stroke-width="4"/>`,
     `<path d="M352 175 L400 120 L448 175 L400 230 Z" fill="${accentHex}" stroke="#181716" stroke-width="4"/>`,
     '<circle cx="400" cy="175" r="18" fill="#f4ecd8" stroke="#181716" stroke-width="4"/>',
-    `<text x="400" y="305" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="bold" fill="#181716">${title}</text>`,
-    `<text x="400" y="348" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="bold" fill="${accentHex}">${subtitle}</text>`,
+    `<text x="400" y="305" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="bold" fill="#181716">${safeTitle}</text>`,
+    `<text x="400" y="348" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="bold" fill="${accentHex}">${safeSubtitle}</text>`,
     '</svg>'
   ].join('');
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

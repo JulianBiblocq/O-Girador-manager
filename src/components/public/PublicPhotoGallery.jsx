@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useTranslation } from '../LanguageContext';
 import { DEFAULT_VITRINE_TEXTS } from '../../constants/associationPublicThemeDefaults';
 import { resolveVitrineText } from '../../utils/vitrineUniverseDefaults';
+import { resolvePublicGalleryItem } from '../../utils/publicLocalizedTextHelper';
 import PublicPhotoLightbox from './PublicPhotoLightbox';
 
 /**
@@ -10,7 +11,7 @@ import PublicPhotoLightbox from './PublicPhotoLightbox';
  * et délègue la visionneuse grand écran à `PublicPhotoLightbox`.
  */
 export default function PublicPhotoGallery({ photos = [], publicTheme = {} }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const vitrineTexts = publicTheme?.vitrineTexts || {};
   const badgeGalerie = resolveVitrineText(
     vitrineTexts.badgeGalerie,
@@ -120,25 +121,28 @@ export default function PublicPhotoGallery({ photos = [], publicTheme = {} }) {
             className="flex gap-4 sm:gap-6 overflow-x-auto scrollbar-none snap-x snap-mandatory py-4 px-2 sm:px-4 scroll-smooth"
             style={{ scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch' }}
           >
-            {photos.map((photoUrl, idx) => (
-              <div
-                key={`${photoUrl}-${idx}`}
-                onClick={() => setLightboxIndex(idx)}
-                className="shrink-0 w-80 sm:w-[500px] md:w-[650px] snap-center rounded-2xl overflow-hidden shadow-lg border border-stone-200/80 bg-stone-900 group/card cursor-pointer relative transition-transform duration-300 hover:shadow-2xl hover:-translate-y-1"
-              >
-                <img
-                  src={photoUrl}
-                  alt={t('vitrine.public.galleryPhotoAlt', { index: idx + 1 })}
-                  className="w-full h-64 sm:h-96 md:h-[440px] object-cover transition-transform duration-500 group-hover/card:scale-105"
-                  loading="lazy"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 flex items-end p-6">
-                  <span className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    🔍 {t('vitrine.public.galleryZoomPhoto', { index: idx + 1, total: photos.length })}
-                  </span>
+            {photos.map((photoEntry, idx) => {
+              const { url: photoUrl, caption } = resolvePublicGalleryItem(photoEntry, locale);
+              return (
+                <div
+                  key={`${photoUrl}-${idx}`}
+                  onClick={() => setLightboxIndex(idx)}
+                  className="shrink-0 w-80 sm:w-[500px] md:w-[650px] snap-center rounded-2xl overflow-hidden shadow-lg border border-stone-200/80 bg-stone-900 group/card cursor-pointer relative transition-transform duration-300 hover:shadow-2xl hover:-translate-y-1"
+                >
+                  <img
+                    src={photoUrl}
+                    alt={caption || t('vitrine.public.galleryPhotoAlt', { index: idx + 1 })}
+                    className="w-full h-64 sm:h-96 md:h-[440px] object-cover transition-transform duration-500 group-hover/card:scale-105"
+                    loading="lazy"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 flex items-end p-6">
+                    <span className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                      🔍 {caption || t('vitrine.public.galleryZoomPhoto', { index: idx + 1, total: photos.length })}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {photos.length > 1 && (

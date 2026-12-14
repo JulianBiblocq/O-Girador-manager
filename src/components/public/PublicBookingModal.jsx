@@ -27,7 +27,7 @@ export default function PublicBookingModal({
   groupId,
   associationName: associationNameProp = ''
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const associationName = associationNameProp || t('publicBooking.defaultAssociation');
   const [form, setForm] = useState(INITIAL_BOOKING_FORM);
   const [submitting, setSubmitting] = useState(false);
@@ -63,7 +63,8 @@ export default function PublicBookingModal({
         location: form.location.trim(),
         eventType: form.eventType,
         message: form.message.trim(),
-        website: form.website.trim()
+        website: form.website.trim(),
+        locale
       });
 
       setSubmitted(true);

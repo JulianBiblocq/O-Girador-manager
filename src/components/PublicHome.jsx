@@ -19,12 +19,14 @@ import PublicMaintenancePage from './public/PublicMaintenancePage';
 import PublicBookingModal from './public/PublicBookingModal';
 import PublicLanguageSwitcher from './public/PublicLanguageSwitcher';
 import PublicSocialLinksList from './public/PublicSocialLinksList';
+import PublicGiradorFooterBar from './public/PublicGiradorFooterBar';
 import TenantNotFound from './TenantNotFound';
 import { canPreviewVitrineDraft } from '../utils/permissionUtils';
 import { isDemoMode } from '../demo/demoManager';
 import { buildOrganizadorMemberUrl } from '../utils/vitrineLockUtils';
 import { DEFAULT_VITRINE_TEXTS } from '../constants/associationPublicThemeDefaults';
 import { resolveVitrineText, resolveVitrineUniversePresets, getEmbedVideoUrl } from '../utils/vitrineUniverseDefaults';
+import { resolveLocalizedField } from '../utils/publicLocalizedTextHelper';
 import { XiloMegaphone } from './XiloIcons';
 
 /**
@@ -126,18 +128,22 @@ export default function PublicHome({
   const vitrineTexts = publicTheme?.vitrineTexts || {};
   const heroImage = publicTheme?.publicHeroImage || '';
   const heroOverlayOpacity = publicTheme?.heroOverlayOpacity !== undefined ? Number(publicTheme.heroOverlayOpacity) : 25;
-  const rawCatchphrase = publicTheme?.publicCatchphrase || publicTheme?.heroCatchphrase || vitrineTexts?.accrocheHero || vitrineTexts?.accrochePresentation || '';
+  const rawCatchphrase = resolveLocalizedField(publicTheme, 'publicCatchphrase', locale)
+    || resolveLocalizedField(publicTheme, 'heroCatchphrase', locale)
+    || vitrineTexts?.accrocheHero || vitrineTexts?.accrochePresentation || '';
   const catchphrase = resolveVitrineText(rawCatchphrase, DEFAULT_VITRINE_TEXTS.accrochePresentation, universePresets.catchphrase);
-  const descriptionText = publicTheme?.publicDescription?.trim() || universePresets.description;
+  const descriptionText = String(resolveLocalizedField(publicTheme, 'publicDescription', locale) || '').trim() || universePresets.description;
   const embedVideoUrl = getEmbedVideoUrl(publicTheme?.publicVideoLink);
 
   const titrePresentation = resolveVitrineText(vitrineTexts.titrePresentation, DEFAULT_VITRINE_TEXTS.titrePresentation, t('vitrine.public.defaultTitrePresentation'));
   const navRecrutementLabel = resolveVitrineText(vitrineTexts.titreRecrutement || publicTheme?.titreRecrutement, DEFAULT_VITRINE_TEXTS.titreRecrutement, t('vitrine.public.navRecruitment'));
   const navGalerieLabel = resolveVitrineText(vitrineTexts.titreGalerie, DEFAULT_VITRINE_TEXTS.titreGalerie, t('vitrine.public.navGallery'));
   const titreAgenda = resolveVitrineText(vitrineTexts.titreAgenda, DEFAULT_VITRINE_TEXTS.titreAgenda, t('vitrine.public.defaultTitreAgenda'));
+  const navAgendaLabel = resolveVitrineText(vitrineTexts.titreAgenda, DEFAULT_VITRINE_TEXTS.titreAgenda, t('vitrine.public.navAgendaShort'));
   const accrocheAgenda = resolveVitrineText(vitrineTexts.accrocheAgenda, DEFAULT_VITRINE_TEXTS.accrocheAgenda, t('vitrine.public.defaultAccrocheAgenda'));
   const badgeProgrammer = resolveVitrineText(vitrineTexts.badgeProgrammer, DEFAULT_VITRINE_TEXTS.badgeProgrammer, t('vitrine.public.defaultBadgeProgrammer'));
   const titreProgrammer = resolveVitrineText(vitrineTexts.titreProgrammer, DEFAULT_VITRINE_TEXTS.titreProgrammer, t('vitrine.public.defaultTitreProgrammer'));
+  const navProgrammerLabel = resolveVitrineText(vitrineTexts.titreProgrammer, DEFAULT_VITRINE_TEXTS.titreProgrammer, t('vitrine.public.navProgrammerShort'));
   const accrocheProgrammer = resolveVitrineText(vitrineTexts.accrocheProgrammer, DEFAULT_VITRINE_TEXTS.accrocheProgrammer, t('vitrine.public.defaultAccrocheProgrammer'));
   const titreFormats = resolveVitrineText(vitrineTexts.titreFormats, DEFAULT_VITRINE_TEXTS.titreFormats, t('vitrine.public.defaultTitreFormats'));
   const titreContactReseaux = resolveVitrineText(vitrineTexts.titreContactReseaux, DEFAULT_VITRINE_TEXTS.titreContactReseaux, t('vitrine.public.defaultTitreContactReseaux'));
@@ -145,7 +151,7 @@ export default function PublicHome({
   const boutonHeroProgrammer = resolveVitrineText(vitrineTexts.boutonHeroProgrammer, DEFAULT_VITRINE_TEXTS.boutonHeroProgrammer, t('vitrine.public.defaultBoutonHeroProgrammer'));
 
   const enableOrganizerSection = publicTheme?.enableOrganizerSection !== false;
-  const performanceFormats = publicTheme?.publicPerformanceFormats || '';
+  const performanceFormats = resolveLocalizedField(publicTheme, 'publicPerformanceFormats', locale) || '';
   const contactEmail = publicTheme?.publicContactEmail || '';
   const contactPhone = publicTheme?.publicContactPhone || '';
   const socialLinks = publicTheme?.socialLinks || {};
@@ -155,9 +161,11 @@ export default function PublicHome({
   const showHeroCtaIcon = publicTheme?.showHeroCtaIcon !== false;
   const heroCtaIcon = publicTheme?.heroCtaIcon !== undefined ? publicTheme.heroCtaIcon : '📅';
   const afficherNewsletter = publicTheme?.afficherNewsletter !== false;
-  const galleryPhotos = Array.isArray(publicTheme?.galleryPhotos) && publicTheme.galleryPhotos.length > 0
-    ? publicTheme.galleryPhotos
-    : (Array.isArray(publicTheme?.gallery) ? publicTheme.gallery : []);
+  const galleryPhotos = Array.isArray(publicTheme?.galleryImages) && publicTheme.galleryImages.length > 0
+    ? publicTheme.galleryImages
+    : (Array.isArray(publicTheme?.galleryPhotos) && publicTheme.galleryPhotos.length > 0
+      ? publicTheme.galleryPhotos
+      : (Array.isArray(publicTheme?.gallery) ? publicTheme.gallery : []));
   const showGallery = publicTheme?.afficherGalerie !== false && galleryPhotos.length > 0;
 
   const scrollToSection = (id) => {
@@ -206,21 +214,22 @@ export default function PublicHome({
         }}
       >
         {/* EN-TÊTE / NAVIGATION */}
-        <header className="sticky top-[var(--og-demo-banner-h,0px)] z-50 bg-[#faf6ee]/95 backdrop-blur-md border-b border-stone-200/80 shadow-xs transition-all">
-          <div className="max-w-6xl mx-auto px-3 sm:px-6 min-h-16 py-2 flex items-center justify-between gap-2 sm:gap-3">
+        <header className="sticky top-[var(--og-demo-banner-h,0px)] z-50 bg-[#faf6ee]/95 backdrop-blur-md border-b border-stone-200/80 shadow-xs transition-all overflow-x-clip">
+          <div className="max-w-7xl mx-auto px-3 sm:px-5 min-h-16 py-2 flex items-center justify-between gap-2 sm:gap-3">
             <div
-              className="flex items-center gap-2 sm:gap-3 cursor-pointer group select-none min-w-0 lg:shrink-0"
+              className="flex items-center gap-2 sm:gap-2.5 cursor-pointer group select-none min-w-0 flex-1 lg:flex-initial lg:shrink-0"
               onClick={() => scrollToSection('hero')}
             >
               {logoSrc && (
                 <img
                   src={logoSrc}
                   alt={t('vitrine.public.logoAlt', { name: groupTitle })}
-                  className="w-9 h-9 object-contain select-none transition-transform group-hover:scale-105 shrink-0"
+                  className="w-8 h-8 sm:w-9 sm:h-9 object-contain select-none transition-transform group-hover:scale-105 shrink-0"
                 />
               )}
               <span
-                className="text-sm sm:text-base lg:text-lg font-bold tracking-tight leading-tight whitespace-normal sm:whitespace-nowrap"
+                translate="no"
+                className="notranslate text-xs sm:text-base lg:text-lg font-bold tracking-tight leading-tight truncate"
                 style={{
                   fontFamily: 'var(--public-font-heading, sans-serif)',
                   color: 'var(--public-primary, #8B2A1A)'
@@ -231,7 +240,7 @@ export default function PublicHome({
             </div>
 
             {/* Navigation Ordinateur */}
-            <nav className="hidden lg:flex items-center gap-4 xl:gap-5">
+            <nav className="hidden lg:flex items-center gap-3 xl:gap-5 min-w-0">
               {publicTheme?.afficherPresentation !== false && (
                 <button type="button" onClick={() => scrollToSection('presentation')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer whitespace-nowrap">
                   {titrePresentation}
@@ -249,12 +258,12 @@ export default function PublicHome({
               )}
               {publicTheme?.afficherAgenda !== false && (
                 <button type="button" onClick={() => scrollToSection('agenda')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer whitespace-nowrap">
-                  {titreAgenda}
+                  {navAgendaLabel}
                 </button>
               )}
               {enableOrganizerSection && (
                 <button type="button" onClick={() => scrollToSection('programmer')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer whitespace-nowrap">
-                  {titreProgrammer}
+                  {navProgrammerLabel}
                 </button>
               )}
             </nav>
@@ -266,7 +275,7 @@ export default function PublicHome({
               <a
                 href={memberSpaceHref}
                 onClick={handleMemberSpaceClick}
-                className="text-[11px] sm:text-xs font-bold uppercase tracking-wider px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-md border border-stone-300 text-stone-700 bg-stone-100 hover:bg-stone-200 transition-all cursor-pointer shadow-xs active:scale-95 flex items-center gap-1 whitespace-nowrap"
+                className="text-[10px] sm:text-xs font-bold uppercase tracking-wider px-2 sm:px-3 py-1.5 sm:py-2 rounded-md border border-stone-300 text-stone-700 bg-stone-100 hover:bg-stone-200 transition-all cursor-pointer shadow-xs active:scale-95 flex items-center gap-1 whitespace-nowrap"
               >
                 <span>🔒 {t('vitrine.public.memberSpaceBtn')}</span>
               </a>
@@ -331,7 +340,8 @@ export default function PublicHome({
 
           <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center flex flex-col items-center gap-7 relative z-10 w-full">
             <h1
-              className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight max-w-4xl leading-tight drop-shadow-xl"
+              translate="no"
+              className="notranslate text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight max-w-4xl leading-tight drop-shadow-xl"
               style={{
                 fontFamily: 'var(--public-font-heading, sans-serif)',
                 color: heroImage ? '#FFFFFF' : 'var(--public-primary, #8B2A1A)',
@@ -664,45 +674,33 @@ export default function PublicHome({
         )}
 
         {/* BLOC 5 — PIED DE PAGE */}
-        <footer className="mt-auto bg-stone-900 text-stone-300 py-12 border-t border-stone-800">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-8 text-center md:text-left">
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-center md:justify-start gap-4">
-                {logoSrc && (
-                  <img
-                    src={logoSrc}
-                    alt={t('vitrine.public.logoAlt', { name: groupTitle })}
-                    className="w-16 h-16 object-contain select-none"
-                  />
-                )}
-                <span
-                  className="text-3xl font-bold tracking-tight text-white"
-                  style={{ fontFamily: 'var(--public-font-heading, sans-serif)' }}
-                >
-                  {groupTitle}
-                </span>
-              </div>
+        <footer className="mt-auto bg-stone-900 text-stone-300 py-10 border-t border-stone-800 px-4 sm:px-6">
+          <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
+            <div className="flex items-center justify-center md:justify-start gap-4">
+              {logoSrc && (
+                <img
+                  src={logoSrc}
+                  alt={t('vitrine.public.logoAlt', { name: groupTitle })}
+                  className="w-16 h-16 object-contain select-none"
+                />
+              )}
+              <span
+                translate="no"
+                className="notranslate text-2xl sm:text-3xl font-bold tracking-tight text-white"
+                style={{ fontFamily: 'var(--public-font-heading, sans-serif)' }}
+              >
+                {groupTitle}
+              </span>
             </div>
 
-            <div className="flex flex-col items-center md:items-end gap-3">
-              <PublicSocialLinksList socialLinks={socialLinks} variant="footer" />
-
-              <div className="flex items-center gap-4 text-xs">
-                <span className="text-stone-500">
-                  {t('vitrine.public.poweredByPrefix')}{' '}
-                  <strong className="text-stone-300 font-semibold">O Girador</strong>
-                </span>
-
-                <a
-                  href={memberSpaceHref}
-                  onClick={handleMemberSpaceClick}
-                  className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-300 border border-stone-700 transition-colors cursor-pointer"
-                >
-                  🔒 {t('vitrine.public.memberAccessBtn')}
-                </a>
-              </div>
-            </div>
+            <PublicSocialLinksList socialLinks={socialLinks} variant="footer" />
           </div>
+
+          <PublicGiradorFooterBar
+            variant="dark"
+            memberSpaceHref={memberSpaceHref}
+            onOpenMemberSpace={handleMemberSpaceClick}
+          />
         </footer>
 
         {selectedEventDetails && (

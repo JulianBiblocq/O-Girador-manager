@@ -11,8 +11,9 @@ export default function PublicLanguageSwitcher({ className = '' }) {
   return (
     <div
       role="group"
+      translate="no"
       aria-label={t('vitrine.public.languageSelectorLabel')}
-      className={`inline-flex items-center rounded-md border border-stone-300 bg-white/90 p-0.5 text-[11px] font-extrabold shadow-2xs ${className}`}
+      className={`notranslate inline-flex items-center rounded-md border border-stone-300 bg-white/90 p-0.5 text-[11px] font-extrabold shadow-2xs shrink-0 ${className}`}
     >
       <button
         type="button"

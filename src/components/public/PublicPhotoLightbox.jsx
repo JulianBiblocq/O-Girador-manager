@@ -1,15 +1,18 @@
 import React from 'react';
 import { useTranslation } from '../LanguageContext';
+import { resolvePublicGalleryItem } from '../../utils/publicLocalizedTextHelper';
 
 /**
  * Visionneuse grand écran (Lightbox) extraite de `PublicPhotoGallery` pour respecter le plafond `<= 220` lignes utiles.
  */
 export default function PublicPhotoLightbox({ photos = [], lightboxIndex = null, onClose, onSelectIndex }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   if (lightboxIndex === null || !photos[lightboxIndex]) {
     return null;
   }
+
+  const currentPhoto = resolvePublicGalleryItem(photos[lightboxIndex], locale);
 
   const handlePrev = (e) => {
     e.stopPropagation();
@@ -51,12 +54,12 @@ export default function PublicPhotoLightbox({ photos = [], lightboxIndex = null,
         onClick={(e) => e.stopPropagation()}
       >
         <img
-          src={photos[lightboxIndex]}
-          alt={t('vitrine.public.galleryLightboxAlt', { index: lightboxIndex + 1 })}
+          src={currentPhoto.url}
+          alt={currentPhoto.caption || t('vitrine.public.galleryLightboxAlt', { index: lightboxIndex + 1 })}
           className="max-w-full max-h-[85vh] object-contain rounded-xl"
         />
-        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-black/70 text-white text-xs font-semibold px-3 py-1 rounded-full border border-white/20">
-          {lightboxIndex + 1} / {photos.length}
+        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-black/75 text-white text-xs font-semibold px-3 py-1 rounded-full border border-white/20 max-w-[90%] truncate">
+          {currentPhoto.caption ? `${currentPhoto.caption} · ` : ''}{lightboxIndex + 1} / {photos.length}
         </div>
       </div>
 

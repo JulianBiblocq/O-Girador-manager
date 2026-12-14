@@ -1,4 +1,4 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 import { usePublicTheme } from '../hooks/usePublicTheme';
 import { useTranslation } from './LanguageContext';
 
@@ -18,10 +18,33 @@ export function usePublicThemeContext() {
 
 /**
  * Composant Provider enveloppant les routes ou composants du site public (`Mostrador`).
- * Active le moteur d'injection CSS & Google Fonts et diffuse le contexte du thème.
+ * Active le moteur d'injection CSS & Google Fonts, lève sélectivement `notranslate`
+ * pour permettre la traduction navigateur sur les vitrines publiques et le restaure au démontage.
  */
 export default function PublicThemeProvider({ groupId, themeOverride, children, className = '' }) {
   const { publicTheme, loading, error } = usePublicTheme(groupId, themeOverride);
+  const { locale } = useTranslation();
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const htmlEl = document.documentElement;
+    htmlEl.setAttribute('translate', 'yes');
+    htmlEl.lang = String(locale || 'fr').toLowerCase().startsWith('pt') ? 'pt-BR' : 'fr';
+
+    const removedMetas = Array.from(document.head.querySelectorAll('meta[name="google"]'))
+      .filter((m) => String(m.getAttribute('content') || '').toLowerCase().includes('notranslate'));
+    removedMetas.forEach((m) => m.parentNode?.removeChild(m));
+
+    return () => {
+      htmlEl.setAttribute('translate', 'no');
+      if (!document.head.querySelector('meta[name="google"][content="notranslate"]')) {
+        const meta = document.createElement('meta');
+        meta.setAttribute('name', 'google');
+        meta.setAttribute('content', 'notranslate');
+        document.head.appendChild(meta);
+      }
+    };
+  }, [locale]);
 
   return (
     <PublicThemeContext.Provider value={{ publicTheme, loading, error }}>

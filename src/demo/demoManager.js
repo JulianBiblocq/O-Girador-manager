@@ -5,17 +5,9 @@
  */
 
 import { INITIAL_DEMO_DATA } from '../data/demoData.js';
-import {
-  parseFirestorePath,
-  resolveDemoStoreTarget,
-  matchesDemoStoreScope
-} from './demoPathScopeHelper.js';
-import {
-  mutateSetDemoDoc,
-  mutateUpdateDemoDoc,
-  mutateAddDemoDoc,
-  mutateDeleteDemoDoc
-} from './demoStoreMutationsHelper.js';
+import { getEcosystemUrl } from '../constants/ecosystemUrls.js';
+import { parseFirestorePath, resolveDemoStoreTarget, matchesDemoStoreScope } from './demoPathScopeHelper.js';
+import { mutateSetDemoDoc, mutateUpdateDemoDoc, mutateAddDemoDoc, mutateDeleteDemoDoc } from './demoStoreMutationsHelper.js';
 import {
   DEMO_ACTIVE_KEY,
   DEMO_STATE_KEY,
@@ -129,13 +121,13 @@ export const resetDemoData = () => {
   saveDemoState(cloneInitialState());
 };
 
-/** Quitte le mode démo et redirige vers l'accueil de connexion standard. */
+/** Quitte le mode démo et redirige vers le portail Orquestrador (tunnel viral). */
 export const exitDemoMode = () => {
   nodeMemoryState = null;
   setActiveDemoPersonaKey('mestre');
   clearDemoStorageKeys();
   if (typeof window !== 'undefined') {
-    window.location.href = '/login';
+    window.location.href = getEcosystemUrl('orquestrador', '/?utm_source=demo&utm_medium=exit');
   }
 };
 

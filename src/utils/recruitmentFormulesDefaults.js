@@ -5,15 +5,19 @@
  */
 
 import { translateStandalone } from './standaloneI18n.js';
+import { normalizeUniverseId } from '../constants/universeDefaults.js';
 
 /**
- * Construit les formules par défaut bilingues (masque la formule Danse si section inactive).
+ * Construit les formules par défaut bilingues (masque la formule Danse si section inactive,
+ * et réserve la mention Maracatu au seul univers `universeId === 'maracatu'`).
  *
  * @param {Function} tr Fonction de traduction (`t`)
  * @param {boolean} [hasDanceSection=true] Indique si la section Danse est active
+ * @param {string} [universeId=''] Univers culturel de l'association
  * @returns {Array<Object>}
  */
-function buildTranslatedFormules(tr, hasDanceSection = true) {
+function buildTranslatedFormules(tr, hasDanceSection = true, universeId = '') {
+  const isMaracatu = Boolean(universeId) && normalizeUniverseId(universeId) === 'maracatu';
   const formules = [
     {
       id: 'percussion',
@@ -55,7 +59,11 @@ function buildTranslatedFormules(tr, hasDanceSection = true) {
     avantages: [
       tr('vitrine.admin.recruitment.formulesManager.accesATousLesAteliers'),
       tr('vitrine.admin.recruitment.formulesManager.participationPrioritaireAuxStages'),
-      tr('vitrine.admin.recruitment.formulesManager.immersionTotaleDansLaCulture')
+      tr(
+        isMaracatu
+          ? 'vitrine.admin.recruitment.formulesManager.immersionTotaleMaracatu'
+          : 'vitrine.admin.recruitment.formulesManager.immersionTotaleDansLaCulture'
+      )
     ]
   });
 
@@ -69,9 +77,9 @@ function buildTranslatedFormules(tr, hasDanceSection = true) {
  * @param {Function} [t] Fonction de traduction optionnelle (repli sur `translateStandalone`)
  * @returns {Array<Object>}
  */
-export function getDefaultPublicFormules(hasDanceSection = true, t = null) {
+export function getDefaultPublicFormules(hasDanceSection = true, t = null, universeId = '') {
   const tr = typeof t === 'function' ? t : (key) => translateStandalone(key);
-  return buildTranslatedFormules(tr, hasDanceSection);
+  return buildTranslatedFormules(tr, hasDanceSection, universeId);
 }
 
 /**
@@ -79,9 +87,10 @@ export function getDefaultPublicFormules(hasDanceSection = true, t = null) {
  *
  * @param {Function} t Fonction de traduction active
  * @param {boolean} [hasDanceSection=true] Indique si la section Danse est active
+ * @param {string} [universeId=''] Univers culturel de l'association
  * @returns {Array<Object>}
  */
-export function buildDefaultAdminFormules(t, hasDanceSection = true) {
+export function buildDefaultAdminFormules(t, hasDanceSection = true, universeId = '') {
   const tr = typeof t === 'function' ? t : (key) => translateStandalone(key);
-  return buildTranslatedFormules(tr, hasDanceSection);
+  return buildTranslatedFormules(tr, hasDanceSection, universeId);
 }

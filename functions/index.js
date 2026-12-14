@@ -1887,7 +1887,7 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
         appleWebAppTitle,
         appleTouchIcon
       });
-      const htmlContent = applyLocaleToHtml(seoHtml, localeInfo);
+      const htmlContent = applyLocaleToHtml(seoHtml, localeInfo, { allowTranslate: isVitrineRequest });
 
       res.set("Content-Type", "text/html; charset=utf-8");
       res.set("Vary", "Host, X-Forwarded-Host, x-fh-requested-host, Accept-Language");

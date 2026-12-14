@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from '../../LanguageContext';
+import { resolveLocalizedField } from '../../../utils/publicLocalizedTextHelper';
 
 /**
  * Sélecteur chronologique 100 % anonyme des créneaux bénévoles publics
@@ -16,7 +17,7 @@ export default function PublicVolunteerShiftsSelector({
   onChangeNote,
   disabled = false
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   return (
     <section className="bg-white rounded-2xl border border-stone-200 shadow-sm p-5 sm:p-6 flex flex-col gap-4">
@@ -27,6 +28,9 @@ export default function PublicVolunteerShiftsSelector({
       {shifts.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {shifts.map((shift) => {
+            const shiftTitle = resolveLocalizedField(shift, 'nomTache', locale);
+            const shiftCommission = resolveLocalizedField(shift, 'commissionTitre', locale);
+            const shiftConsigne = resolveLocalizedField(shift, 'consigne', locale);
             const checked = selectedShiftIds.includes(shift.id);
             const isFull = Boolean(shift.isFull);
             const remainingLabel = isFull
@@ -59,10 +63,10 @@ export default function PublicVolunteerShiftsSelector({
                       className="mt-0.5 w-4 h-4 accent-[var(--public-secondary,#2D6A4F)] shrink-0"
                     />
                     <div className="min-w-0">
-                      <span className="font-bold text-sm text-stone-900 block leading-snug">{shift.nomTache}</span>
-                      {shift.commissionTitre && (
+                      <span className="font-bold text-sm text-stone-900 block leading-snug">{shiftTitle}</span>
+                      {shiftCommission && (
                         <span className="inline-block mt-0.5 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-stone-100 text-stone-700">
-                          {shift.commissionTitre}
+                          {shiftCommission}
                         </span>
                       )}
                     </div>
@@ -84,7 +88,7 @@ export default function PublicVolunteerShiftsSelector({
                     ⏱️ {shift.dateJour && shift.dateJour !== eventDateJour ? `${shift.dateJour} • ` : ''}
                     {shift.horaires || t('agenda.volunteerFreeSchedule')}
                   </span>
-                  {shift.consigne && <span className="italic text-[11px] text-stone-500">💡 {shift.consigne}</span>}
+                  {shiftConsigne && <span className="italic text-[11px] text-stone-500">💡 {shiftConsigne}</span>}
                 </div>
               </label>
             );

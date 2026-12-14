@@ -8,6 +8,7 @@ import { canonicalizeGroupId, isCustomDomainHost } from '../../../utils/tenantUt
 import { buildOrganizadorMemberUrl } from '../../../utils/vitrineLockUtils';
 import { normalizePublicVolunteerConfig, normalizeVolunteerApplication } from '../../../utils/volunteerApplicationUtils';
 import { computePublicAnonymousShifts, validatePublicVolunteerSubmission } from '../../../utils/publicVolunteerUtils';
+import { resolveLocalizedField } from '../../../utils/publicLocalizedTextHelper';
 import PublicVolunteerStatusScreen from './PublicVolunteerStatusScreen';
 import PublicVolunteerShiftsSelector from './PublicVolunteerShiftsSelector';
 import PublicVolunteerFormFields from './PublicVolunteerFormFields';
@@ -32,7 +33,7 @@ function PublicVolunteerCallContent({ event, loadingEvent, effectiveGroupId, use
   const handleBackToVitrine = () => {
     const host = typeof window !== 'undefined' ? window.location.hostname : '';
     const isLocal = host === 'localhost' || host === '127.0.0.1';
-    if (isDemoMode()) { window.location.href = '/demo?app=mostrador'; return; }
+    if (isDemoMode()) { window.location.href = '/demo?demo=true&app=mostrador'; return; }
     if (isCustomDomainHost(host)) { window.location.href = '/'; return; }
     window.location.href = isLocal ? `/?app=mostrador${effectiveGroupId ? `&groupe=${encodeURIComponent(effectiveGroupId)}` : ''}` : `/${encodeURIComponent(effectiveGroupId || '')}`;
   };
@@ -51,11 +52,15 @@ function PublicVolunteerCallContent({ event, loadingEvent, effectiveGroupId, use
       </div>
     );
   }
+  const eventTitle = resolveLocalizedField(event, 'titre', locale);
+  const eventLieu = resolveLocalizedField(event, 'lieu', locale);
+  const welcomeMessage = resolveLocalizedField(event?.publicVolunteerConfig, 'welcomeMessage', locale) || cfg.welcomeMessage;
+
   if (!event || !cfg.enabled) {
-    return <PublicVolunteerStatusScreen mode="closed" eventTitle={event?.titre || ''} onBackToVitrine={handleBackToVitrine} />;
+    return <PublicVolunteerStatusScreen mode="closed" eventTitle={eventTitle || ''} onBackToVitrine={handleBackToVitrine} />;
   }
   if (submittedSummary) {
-    return <PublicVolunteerStatusScreen mode="confirmed" event={event} eventTitle={event.titre} summary={submittedSummary} onBackToVitrine={handleBackToVitrine} />;
+    return <PublicVolunteerStatusScreen mode="confirmed" event={event} eventTitle={eventTitle} summary={submittedSummary} onBackToVitrine={handleBackToVitrine} />;
   }
 
   const eventDateJour = /^\d{4}-\d{2}-\d{2}/.test(String(event.date || '')) ? String(event.date).slice(0, 10) : '';
@@ -86,7 +91,7 @@ function PublicVolunteerCallContent({ event, loadingEvent, effectiveGroupId, use
 
   const logoSrc = publicTheme?.logoUrl || '';
   const assoName = publicTheme?.associationName || '';
-  const coverImg = event.imageUrl || event.coverImage || '';
+  const coverImg = event.imageUrl || event.coverImageUrl || event.coverImage || '';
 
   return (
     <div className="min-h-screen w-full bg-[var(--public-bg,#F4ECD8)] text-[var(--public-text,#181716)] py-6 sm:py-10 px-4">
@@ -99,20 +104,20 @@ function PublicVolunteerCallContent({ event, loadingEvent, effectiveGroupId, use
         </div>
 
         <header className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
-          {coverImg && <img src={coverImg} alt={event.titre} className="w-full h-44 sm:h-56 object-cover bg-stone-100" />}
+          {coverImg && <img src={coverImg} alt={eventTitle} className="w-full h-44 sm:h-56 object-cover bg-stone-100" />}
           <div className="p-5 sm:p-6 flex flex-col gap-3">
             <div className="flex items-center gap-3">
               {logoSrc && <img src={logoSrc} alt={assoName} className="w-11 h-11 rounded-full object-contain border border-stone-200 bg-stone-50 p-0.5 shrink-0" />}
               <div className="min-w-0">
-                {assoName && <span className="text-xs font-extrabold uppercase tracking-widest text-[var(--public-secondary,#2D6A4F)] block">{assoName}</span>}
-                <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--public-primary,#8B2A1A)] leading-tight [font-family:var(--public-font-heading,sans-serif)]">{event.titre}</h1>
+                {assoName && <span translate="no" className="notranslate text-xs font-extrabold uppercase tracking-widest text-[var(--public-secondary,#2D6A4F)] block">{assoName}</span>}
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--public-primary,#8B2A1A)] leading-tight [font-family:var(--public-font-heading,sans-serif)]">{eventTitle}</h1>
               </div>
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-stone-600">
               {formattedDate && <span className="capitalize">📅 {formattedDate}</span>}
-              {event.lieu && <span>📍 {event.lieu}</span>}
+              {eventLieu && <span>📍 {eventLieu}</span>}
             </div>
-            {cfg.welcomeMessage && <p className="text-sm text-stone-700 bg-stone-50 border-l-4 border-[var(--public-secondary,#2D6A4F)] px-3.5 py-2.5 rounded-r-lg whitespace-pre-line">{cfg.welcomeMessage}</p>}
+            {welcomeMessage && <p className="text-sm text-stone-700 bg-stone-50 border-l-4 border-[var(--public-secondary,#2D6A4F)] px-3.5 py-2.5 rounded-r-lg whitespace-pre-line">{welcomeMessage}</p>}
           </div>
         </header>
 

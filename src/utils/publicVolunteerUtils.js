@@ -51,14 +51,17 @@ export function computePublicAnonymousShifts(event = {}) {
     byId.set(norm.id, {
       id: norm.id,
       nomTache: norm.nomTache,
+      nomTachePt: rawShift?.nomTachePt || '',
       dateJour: norm.dateJour,
       heureDebut: norm.heureDebut,
       heureFin: norm.heureFin,
       horaires: norm.horaires,
       quotaRequis,
       consigne: norm.consigne,
+      consignePt: rawShift?.consignePt || '',
       commissionId: norm.commissionId,
       commissionTitre: norm.commissionTitre,
+      commissionTitrePt: rawShift?.commissionTitrePt || '',
       inscritsCount,
       remaining,
       isFull: quotaRequis > 0 && remaining === 0

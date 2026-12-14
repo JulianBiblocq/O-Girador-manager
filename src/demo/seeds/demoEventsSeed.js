@@ -39,18 +39,31 @@ export function buildDemoEventsSeed() {
       groupId: DEMO_GROUP_ID,
       type: 'prestation',
       titre: 'Fête Maritime de la Ria — Grand Cortejo',
+      titrePt: 'Festa Marítima da Ria — Grande Cortejo',
       dateDebut: getRelativeIsoDateTime(14, '15:30:00'),
       dateFin: getRelativeIsoDateTime(14, '20:30:00'),
       date: getRelativeIsoDateTime(14, '15:30:00'),
       lieu: 'Cale de Pen Mané, Locoal-Mendon',
+      lieuPt: 'Cais de Pen Mané, Locoal-Mendon',
       description: 'Déambulation 45 min sur le port puis set scénique complet avec la section Danse.',
+      descriptionPt: 'Cortejo de 45 min pelo porto seguido de apresentação completa de palco com a ala de Dança.',
       status: 'confirme',
       isPublic: true,
       publierSurVitrine: true,
       includesPercussion: true,
       includesDance: true,
       enableCarpool: true,
+      imageUrl: DEMO_SVG_STAGE,
       coverImageUrl: DEMO_SVG_STAGE,
+      publicVolunteerConfig: {
+        enabled: true,
+        welcomeMessage: 'Merci pour votre coup de main sur le port ! Repas chaud et boissons offerts aux bénévoles de la Fête Maritime.',
+        welcomeMessagePt: 'Muito obrigado pela força no porto! Refeição quente e bebidas oferecidas aos voluntários da Festa Marítima.',
+        askDietary: true,
+        askTshirtSize: true,
+        askVehicle: true,
+        askAdultStatus: true
+      },
       budgetPrevisionnel: { recettes: 1450, depenses: 320, notes: 'Cachet Mairie + défraiement véhicules & collation' },
       feuilleDeRoute: [
         { heure: '15:30', activite: 'Rendez-vous Cale de Pen Mané & déchargement Alfaias' },
@@ -66,6 +79,50 @@ export function buildDemoEventsSeed() {
       volunteerSlots: [
         { id: 'slot_charge', label: 'Chargement remorque Alfaias (14h45)', max: 3, volunteers: ['demo_membre_yann', 'demo_user_malo'] },
         { id: 'slot_accueil', label: 'Loges, eau & ravitaillement troupe', max: 2, volunteers: ['demo_tresoriere_gaelle'] }
+      ],
+      volunteerShifts: [
+        {
+          id: 'demo_shift_charge_ria',
+          nomTache: 'Chargement & transport des Alfaias',
+          nomTachePt: 'Carregamento e transporte das Alfaias',
+          commissionTitre: 'Logistique & Remorque',
+          commissionTitrePt: 'Logística & Reboque',
+          heureDebut: '14:45',
+          heureFin: '15:30',
+          horaires: '14:45 - 15:30',
+          quotaRequis: 3,
+          inscrits: ['demo_membre_yann', 'demo_user_malo'],
+          consigne: 'Rendez-vous devant le Hangar avec des gants si possible.',
+          consignePt: 'Ponto de encontro em frente ao Hangar com luvas, se possível.'
+        },
+        {
+          id: 'demo_shift_loges_ria',
+          nomTache: 'Accueil troupe, loges & ravitaillement',
+          nomTachePt: 'Recepção do grupo, camarim e hidratação',
+          commissionTitre: 'Accueil & Bien-être',
+          commissionTitrePt: 'Acolhimento & Camarim',
+          heureDebut: '15:30',
+          heureFin: '18:00',
+          horaires: '15:30 - 18:00',
+          quotaRequis: 3,
+          inscrits: ['demo_tresoriere_gaelle'],
+          consigne: 'Préparer les gourdes, fruits frais et le coin vestiaire.',
+          consignePt: 'Preparar as garrafas de água, frutas frescas e o espaço de figurinos.'
+        },
+        {
+          id: 'demo_shift_cortejo_ria',
+          nomTache: 'Encadrement cortejo & repérage photo',
+          nomTachePt: 'Apoio ao cortejo e registro fotográfico',
+          commissionTitre: 'Communication & Sécurité',
+          commissionTitrePt: 'Comunicação & Segurança',
+          heureDebut: '17:00',
+          heureFin: '19:30',
+          horaires: '17:00 - 19:30',
+          quotaRequis: 2,
+          inscrits: [],
+          consigne: 'Accompagner le cortège sur les quais et sécuriser les passages.',
+          consignePt: 'Acompanhar o cortejo no cais e orientar a circulação do público.'
+        }
       ],
       isStageLayoutPublished: true,
       stageLayout: {

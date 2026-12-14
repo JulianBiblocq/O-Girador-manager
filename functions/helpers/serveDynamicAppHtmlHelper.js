@@ -6,9 +6,15 @@
 const { escapeHtmlMeta } = require("../seoDynamicHelper");
 
 /**
- * Injecte `<html lang="...">` et `<meta property="og:locale" content="..." />` dans un document HTML.
+ * Injecte `<html lang="...">`, `<meta property="og:locale" content="..." />` et ajuste
+ * sélectivement `translate` / `meta[name="google"]` (`allowTranslate = true` sur Mostrador :
+ * autorise la traduction navigateur tout en préservant `notranslate` sur Organizador privé).
  */
-function applyLocaleToHtml(htmlContent, localeInfo = { htmlLang: "fr", ogLocale: "fr_FR" }) {
+function applyLocaleToHtml(
+  htmlContent,
+  localeInfo = { htmlLang: "fr", ogLocale: "fr_FR" },
+  { allowTranslate = false } = {}
+) {
   const safeLang = escapeHtmlMeta(localeInfo?.htmlLang || "fr");
   const safeOgLocale = escapeHtmlMeta(localeInfo?.ogLocale || "fr_FR");
   let updated = String(htmlContent || "");
@@ -17,6 +23,15 @@ function applyLocaleToHtml(htmlContent, localeInfo = { htmlLang: "fr", ogLocale:
     updated = updated.replace(/(<html\b[^>]*\blang=)(?:"[^"]*"|'[^']*')/i, `$1"${safeLang}"`);
   } else {
     updated = updated.replace(/<html\b/i, `<html lang="${safeLang}"`);
+  }
+
+  if (allowTranslate) {
+    if (/<html\b[^>]*\btranslate=(?:"[^"]*"|'[^']*')/i.test(updated)) {
+      updated = updated.replace(/(<html\b[^>]*\btranslate=)(?:"[^"]*"|'[^']*')/i, '$1"yes"');
+    } else {
+      updated = updated.replace(/<html\b/i, '<html translate="yes"');
+    }
+    updated = updated.replace(/^\s*<meta\s+name=(?:"google"|'google')\s+content=(?:"notranslate"|'notranslate')\s*\/?>\s*\r?\n?/gim, "");
   }
 
   const ogLocaleTag = `<meta property="og:locale" content="${safeOgLocale}" />`;

@@ -17,6 +17,7 @@ export default function HeroHeaderAccordion({
 }) {
   const { t } = useTranslation();
   const publicTheme = formData.publicTheme || {};
+  const isMaracatu = String(formData.universeId || formData.universe || '').toLowerCase() === 'maracatu';
 
   const handleThemeChange = (field, value) => {
     const updatedTheme = {
@@ -47,7 +48,7 @@ export default function HeroHeaderAccordion({
             value={formData.nom || ''}
             onChange={(e) => handleChange('nom', e.target.value)}
             disabled={saving}
-            placeholder={t('vitrine.admin.content.heroHeaderAccordion.exGroupName')}
+            placeholder={t(isMaracatu ? 'vitrine.admin.content.heroHeaderAccordion.exGroupName' : 'vitrine.admin.content.heroHeaderAccordion.exGroupNameNeutral')}
             className="text-xs font-bold px-3 py-2 border border-encre-noire/30 rounded bg-white"
           />
         </div>
@@ -62,7 +63,7 @@ export default function HeroHeaderAccordion({
             value={publicTheme.publicCatchphrase || publicTheme.heroCatchphrase || ''}
             onChange={(e) => handleThemeChange('publicCatchphrase', e.target.value)}
             disabled={saving}
-            placeholder={t('vitrine.admin.content.heroHeaderAccordion.exLEnergiePercutanteEt')}
+            placeholder={t(isMaracatu ? 'vitrine.admin.content.heroHeaderAccordion.exLEnergiePercutanteEt' : 'vitrine.admin.content.heroHeaderAccordion.exCatchphraseNeutral')}
             className="text-xs font-medium px-3 py-2 border border-encre-noire/30 rounded bg-white"
           />
         </div>

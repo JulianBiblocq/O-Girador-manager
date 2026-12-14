@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTranslation } from '../LanguageContext';
 import PublicLanguageSwitcher from './PublicLanguageSwitcher';
+import PublicGiradorFooterBar from './PublicGiradorFooterBar';
 
 /**
  * Écran d'attente « En construction / Mode Brouillon » pour les visiteurs externes
@@ -44,7 +45,8 @@ export default function PublicMaintenancePage({
             />
           )}
           <span
-            className="text-base sm:text-lg font-bold uppercase tracking-wider text-stone-900"
+            translate="no"
+            className="notranslate text-base sm:text-lg font-bold uppercase tracking-wider text-stone-900"
             style={{ fontFamily: 'var(--public-font-heading, sans-serif)' }}
           >
             {associationName}
@@ -78,7 +80,7 @@ export default function PublicMaintenancePage({
             </h1>
             <p className="text-sm sm:text-base text-stone-600 font-medium leading-relaxed mt-1">
               {t('vitrine.public.maintenanceDescPrefix')}{' '}
-              <strong className="text-stone-900">{associationName}</strong>{' '}
+              <strong translate="no" className="notranslate text-stone-900">{associationName}</strong>{' '}
               {t('vitrine.public.maintenanceDescSuffix')}
             </p>
           </div>
@@ -95,8 +97,11 @@ export default function PublicMaintenancePage({
         </div>
       </main>
 
-      <footer className="relative z-10 w-full py-4 px-6 text-center text-xs text-stone-500 font-medium border-t border-stone-300/40 bg-[#FAF6EE]/80">
-        © {new Date().getFullYear()} {associationName} — {t('vitrine.public.poweredByPrefix')} O Girador
+      <footer className="relative z-10 w-full py-4 px-4 sm:px-6 text-center text-xs text-stone-500 font-medium border-t border-stone-300/40 bg-[#FAF6EE]/80">
+        <div className="mb-2">
+          © {new Date().getFullYear()} <span translate="no" className="notranslate">{associationName}</span>
+        </div>
+        <PublicGiradorFooterBar variant="light" />
       </footer>
     </div>
   );

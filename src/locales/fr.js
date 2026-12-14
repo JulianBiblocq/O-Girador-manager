@@ -7392,7 +7392,28 @@ export const fr = {
       "themeDemoDescription": "Aperçu en marque blanche : police titres {headingFont}, couleur primaire {primaryColor} et police texte {bodyFont}.",
       "themeDemoPrimaryBtn": "Bouton Primaire",
       "themeDemoSecondaryBtn": "Bouton Secondaire",
-      "themeDemoInspectorTitle": "Inspecteur des variables CSS dans le DOM :"
+      "themeDemoInspectorTitle": "Inspecteur des variables CSS dans le DOM :",
+      "notFoundTitle": "Association introuvable",
+      "notFoundDesc": "Nous n'avons pas pu trouver l'association correspondant à cette adresse. Vérifiez l'URL ou retournez à l'accueil.",
+      "notFoundMemberBtn": "Accéder à mon espace membre",
+      "notFoundHubBtn": "Retour au Hub",
+      "navAgendaShort": "Agenda",
+      "navProgrammerShort": "Nous Programmer",
+      "footerTryDemoBtn": "Tester la démo en direct",
+      "footerDiscoverEcosystemBtn": "Découvrir l'écosystème",
+      "footerTestOrganizadorBtn": "Tester l'espace de gestion (Organizador)",
+      "footerEquipGroupBtn": "Équiper mon groupe →",
+      "eventTypes": {
+        "prestation": "Prestation",
+        "concert": "Concert",
+        "repetition": "Répétition",
+        "atelier": "Atelier",
+        "stage": "Stage",
+        "festival": "Festival",
+        "carnaval": "Carnaval / Défilé",
+        "reunion": "Réunion",
+        "autre": "Événement"
+      }
     },
     admin: {
       saveSettings: "Enregistrer la configuration",
@@ -7400,6 +7421,7 @@ export const fr = {
       "general": {
         "tabPublicGeneral": {
           "seoTitlePlaceholderNeutral": "Ex : Collectif Musical & Percussions — Nom de votre association",
+          "seoDescPlaceholderNeutral": "Ex : Découvrez nos ateliers collectifs, nos prochaines dates de concerts et nos prestations scéniques.",
           "seoKeywordsHintNeutral": "Ex : percussions, batucada, collectif musical, concerts",
           "seoKeywordsPlaceholderNeutral": "percussions, musique collective, concerts, défilés, ateliers...",
           "statutDePublicationDeLa": "Statut de Publication de la Vitrine Publique",
@@ -7517,9 +7539,11 @@ export const fr = {
           "enTeteAccrocheHero": "En-tête & Accroche (Hero)",
           "titrePhraseDAccrocheVisuel": "Titre, phrase d'accroche, visuel de couverture et bouton d'action principal",
           "titrePrincipalDuSiteNom": "🏷️ Titre Principal du Site / Nom de l'Association",
-          "exGroupName": "Ex: Baque do Sol",
+          "exGroupName": "Ex : Baque do Sol",
+          "exGroupNameNeutral": "Ex : Collectif Percussions du Sud",
           "phraseDAccrocheHeroSection": "Phrase d'Accroche (Hero Section)",
-          "exLEnergiePercutanteEt": "Ex: L'énergie percutante et solaire du Maracatú brésilien !",
+          "exLEnergiePercutanteEt": "Ex : L'énergie percutante et solaire du Maracatu brésilien !",
+          "exCatchphraseNeutral": "Ex : L'énergie collective de nos rythmes et de nos prestations scéniques !",
           "imageDeCouvertureHeroBanniere": "Image de Couverture Hero (Bannière / Fond)",
           "nouvelleImage": "✓ Nouvelle image (",
           "ko": "Ko)",
@@ -7586,7 +7610,8 @@ export const fr = {
           "tarifPreferentiel": "Tarif préférentiel",
           "accesATousLesAteliers": "Accès à tous les ateliers de la semaine",
           "participationPrioritaireAuxStages": "Participation prioritaire aux stages",
-          "immersionTotaleDansLaCulture": "Immersion totale dans la culture Maracatu",
+          "immersionTotaleDansLaCulture": "Immersion totale dans la culture du collectif",
+          "immersionTotaleMaracatu": "Immersion totale dans la culture Maracatu",
           "leFichierSelectionneDoitEtre": "Le fichier sélectionné doit être une image (JPG, PNG, WebP...).",
           "uneErreurEstSurvenuePendant": "Une erreur est survenue pendant l'envoi de l'image.",
           "formulesDAdhesionCartesRecrutement": "🎫 Formules d'Adhésion & Cartes Recrutement",
@@ -12945,7 +12970,10 @@ export const fr = {
     "btnReset": "Réinitialiser",
     "btnResetting": "Réinitialisation...",
     "btnResetTitle": "Réinitialiser toutes les données de démonstration à leur état d'origine",
+    "btnEquipGroup": "Équiper mon groupe",
+    "btnEquipGroupShort": "Équiper",
+    "btnEquipGroupTitle": "Découvrir O Girador et équiper votre propre association sur Orquestrador",
     "btnExit": "Quitter",
-    "btnExitTitle": "Quitter le mode démo et revenir à la page de connexion"
+    "btnExitTitle": "Quitter le mode démo et découvrir O Girador (Orquestrador)"
   }
 };

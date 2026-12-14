@@ -4,6 +4,7 @@ import { buildGoogleCalendarUrl } from '../../utils/calendarUtils';
 import { isDemoMode } from '../../demo/demoManager';
 import { isCustomDomainHost } from '../../utils/tenantUtils';
 import { buildPublicVolunteerRelativeHref } from '../../utils/publicVolunteerUtils';
+import { resolveLocalizedField, resolvePublicEventTypeLabel } from '../../utils/publicLocalizedTextHelper';
 
 /**
  * Modale publique des détails d'un événement sur la Vitrine `Mostrador` (zéro fuite logistique interne).
@@ -23,8 +24,11 @@ export default function PublicEventDetails({ event, onClose }) {
     ? dateObj.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })
     : '';
 
-  const imageUrl = event.imageUrl || event.socialThumbnailUrl || '';
-  const defaultEventTypeLabel = t('vitrine.public.eventDefaultType');
+  const imageUrl = event.imageUrl || event.coverImageUrl || event.socialThumbnailUrl || '';
+  const eventTypeLabel = resolvePublicEventTypeLabel(event.type, t);
+  const eventTitle = resolveLocalizedField(event, 'titre', locale) || eventTypeLabel;
+  const eventDescription = resolveLocalizedField(event, 'description', locale);
+  const eventLocation = resolveLocalizedField(event, 'lieu', locale);
 
   const generateGoogleCalendarUrl = () => {
     if (isNaN(dateObj.getTime())) return '#';
@@ -33,8 +37,8 @@ export default function PublicEventDetails({ event, onClose }) {
 
   const mapsSearchUrl = event.latitude && event.longitude
     ? `https://www.google.com/maps/search/?api=1&query=${event.latitude},${event.longitude}`
-    : event.lieu
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.lieu)}`
+    : eventLocation
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(eventLocation)}`
       : null;
 
   return (
@@ -52,12 +56,12 @@ export default function PublicEventDetails({ event, onClose }) {
 
         {imageUrl && (
           <div className="w-full h-64 sm:h-80 overflow-hidden bg-stone-100 relative">
-            <img src={imageUrl} alt={event.titre} className="w-full h-full object-cover" />
+            <img src={imageUrl} alt={eventTitle} className="w-full h-full object-cover" />
             <span
               className="absolute bottom-4 left-4 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded text-white shadow-md backdrop-blur-md"
               style={{ backgroundColor: 'var(--public-secondary, #15803D)' }}
             >
-              {event.type || defaultEventTypeLabel}
+              {eventTypeLabel}
             </span>
           </div>
         )}
@@ -69,7 +73,7 @@ export default function PublicEventDetails({ event, onClose }) {
                 className="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded text-white"
                 style={{ backgroundColor: 'var(--public-secondary, #15803D)' }}
               >
-                {event.type || defaultEventTypeLabel}
+                {eventTypeLabel}
               </span>
             </div>
           )}
@@ -81,7 +85,7 @@ export default function PublicEventDetails({ event, onClose }) {
               color: 'var(--public-primary, #8B2A1A)'
             }}
           >
-            {event.titre}
+            {eventTitle}
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-stone-50 rounded-xl border border-stone-200/80">
@@ -100,14 +104,14 @@ export default function PublicEventDetails({ event, onClose }) {
               </div>
             </div>
 
-            {event.lieu && (
+            {eventLocation && (
               <div className="flex items-start gap-3">
                 <span className="text-xl">📍</span>
                 <div className="flex flex-col">
                   <span className="text-xs font-bold uppercase tracking-wider text-stone-500">
                     {t('vitrine.public.eventLocationLabel')}
                   </span>
-                  <span className="text-sm font-semibold text-stone-800">{event.lieu}</span>
+                  <span className="text-sm font-semibold text-stone-800">{eventLocation}</span>
                   {mapsSearchUrl && (
                     <a
                       href={mapsSearchUrl}
@@ -123,7 +127,7 @@ export default function PublicEventDetails({ event, onClose }) {
             )}
           </div>
 
-          {event.description && (
+          {eventDescription && (
             <div className="flex flex-col gap-2">
               <h3
                 className="text-xs font-bold uppercase tracking-wider text-stone-500"
@@ -135,7 +139,7 @@ export default function PublicEventDetails({ event, onClose }) {
                 className="text-sm sm:text-base text-stone-700 whitespace-pre-line leading-relaxed"
                 style={{ fontFamily: 'var(--public-font-body, sans-serif)' }}
               >
-                {event.description}
+                {eventDescription}
               </p>
             </div>
           )}

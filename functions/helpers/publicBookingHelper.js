@@ -15,6 +15,36 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const NOTIFY_ROLES = ["mestre", "admin", "bureau", "president", "président", "presidente", "présidente", "diffusion", "booking"];
 const NOTIFY_TAGS = ["diffusion", "booking", "production", "programmation", "bureau", "mestre", "admin", "président", "présidente"];
+const BOOKING_I18N = {
+  fr: {
+    rateLimit: "Trop de demandes envoyées. Merci de réessayer dans une heure.",
+    invalidGroup: "Identifiant d'association invalide.",
+    invalidFields: "Veuillez renseigner tous les champs obligatoires avec un format valide.",
+    assocNotFound: "Association introuvable.",
+    defaultType: "Prestation",
+    defaultEventName: (type) => `Prestation ${type}`,
+    notifTitle: "📅 Nouvelle demande de prestation (Vitrine)",
+    notifMessage: (org, evt, date) => `${org} pour ${evt} (${date})`
+  },
+  pt: {
+    rateLimit: "Muitos pedidos enviados. Tente novamente dentro de uma hora.",
+    invalidGroup: "Identificador da associação inválido.",
+    invalidFields: "Preencha todos os campos obrigatórios com um formato válido.",
+    assocNotFound: "Associação não encontrada.",
+    defaultType: "Apresentação",
+    defaultEventName: (type) => `Apresentação ${type}`,
+    notifTitle: "📅 Novo pedido de apresentação (Mostrador)",
+    notifMessage: (org, evt, date) => `${org} para ${evt} (${date})`
+  }
+};
+
+function resolveBookingLang(rawLocale, assocData = null, rawRequest = null) {
+  const cand = String(
+    rawLocale || assocData?.defaultLanguage || assocData?.language || rawRequest?.headers?.["accept-language"] || ""
+  ).trim().toLowerCase();
+  if (cand.startsWith("pt") || String(assocData?.currency || "").toUpperCase() === "BRL") return "pt";
+  return "fr";
+}
 
 /** Extrait une adresse IP exploitable depuis la requête brute (jamais de bucket partagé `'unknown'`). */
 function extractClientIp(rawRequest) {
@@ -34,18 +64,19 @@ function buildRateLimitBucketId(groupId, ip) {
 }
 
 /** Vérifie et incrémente le compteur transactionnel dans `_booking_rate_limits` (max 5 / heure par IP). */
-async function enforceBookingRateLimit(db, { groupId, ip, nowMs = Date.now() }) {
+async function enforceBookingRateLimit(db, { groupId, ip, nowMs = Date.now(), lang = "fr" }) {
   if (!ip) return { skipped: true };
   const bucketId = buildRateLimitBucketId(groupId, ip);
   const ref = db.collection("_booking_rate_limits").doc(bucketId);
   const cutoff = nowMs - RATE_LIMIT_WINDOW_MS;
+  const msgs = BOOKING_I18N[lang === "pt" ? "pt" : "fr"];
 
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const prevHits = snap.exists && Array.isArray(snap.data()?.hits) ? snap.data().hits : [];
     const recent = prevHits.filter((ts) => typeof ts === "number" && ts >= cutoff);
     if (recent.length >= RATE_LIMIT_MAX) {
-      throw new HttpsError("resource-exhausted", "Trop de demandes envoyées. Merci de réessayer dans une heure.");
+      throw new HttpsError("resource-exhausted", msgs.rateLimit);
     }
     recent.push(nowMs);
     tx.set(ref, { groupId, hits: recent, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
@@ -76,29 +107,33 @@ async function handlePublicBookingSubmission({ db, request, nowMs = Date.now() }
     return { success: true, accepted: true, filtered: true };
   }
 
+  const reqLang = resolveBookingLang(data.locale, null, request?.rawRequest);
+  const reqMsgs = BOOKING_I18N[reqLang];
   const cleanGroupId = cleanText(data.groupId, 80);
   const organizer = cleanText(data.organizer, 160);
   const contactEmail = cleanText(data.contactEmail, 160).toLowerCase();
   const contactPhone = cleanText(data.contactPhone, 40);
-  const eventType = cleanText(data.eventType || "Prestation", 60) || "Prestation";
-  const eventName = cleanText(data.eventName, 160) || `Prestation ${eventType}`;
+  const eventType = cleanText(data.eventType || reqMsgs.defaultType, 60) || reqMsgs.defaultType;
+  const eventName = cleanText(data.eventName, 160) || reqMsgs.defaultEventName(eventType);
   const date = cleanText(data.date, 20);
   const location = cleanText(data.location, 200);
   const notes = cleanText(data.message ?? data.notes, 2000);
 
   if (!cleanGroupId || !/^[a-zA-Z0-9_-]{2,80}$/.test(cleanGroupId)) {
-    throw new HttpsError("invalid-argument", "Identifiant d'association invalide.");
+    throw new HttpsError("invalid-argument", reqMsgs.invalidGroup);
   }
   if (!organizer || !contactEmail || !EMAIL_RE.test(contactEmail) || !date || !DATE_RE.test(date) || !location) {
-    throw new HttpsError("invalid-argument", "Veuillez renseigner tous les champs obligatoires avec un format valide.");
+    throw new HttpsError("invalid-argument", reqMsgs.invalidFields);
   }
 
   const assocSnap = await db.collection("associations").doc(cleanGroupId).get();
   if (!assocSnap.exists) {
-    throw new HttpsError("not-found", "Association introuvable.");
+    throw new HttpsError("not-found", reqMsgs.assocNotFound);
   }
 
-  await enforceBookingRateLimit(db, { groupId: cleanGroupId, ip: extractClientIp(request?.rawRequest), nowMs });
+  const assocLang = resolveBookingLang(assocSnap.data()?.defaultLanguage, assocSnap.data(), null);
+  const notifMsgs = BOOKING_I18N[assocLang];
+  await enforceBookingRateLimit(db, { groupId: cleanGroupId, ip: extractClientIp(request?.rawRequest), nowMs, lang: reqLang });
 
   const docRef = await db.collection("gigs_pipeline").add({
     groupId: cleanGroupId,
@@ -132,9 +167,9 @@ async function handlePublicBookingSubmission({ db, request, nowMs = Date.now() }
         db.collection("users").doc(uDoc.id).collection("in_app_notifications").add({
           groupId: cleanGroupId,
           type: "system",
-          titre: "📅 Nouvelle demande de prestation (Vitrine)",
-          title: "📅 Nouvelle demande de prestation (Vitrine)",
-          message: `${organizer} pour ${eventName} (${date})`,
+          titre: notifMsgs.notifTitle,
+          title: notifMsgs.notifTitle,
+          message: notifMsgs.notifMessage(organizer, eventName, date),
           targetUrl,
           link: targetUrl,
           icon: "📅",
@@ -161,6 +196,8 @@ function createSubmitPublicBookingRequest() {
 module.exports = {
   RATE_LIMIT_MAX,
   RATE_LIMIT_WINDOW_MS,
+  BOOKING_I18N,
+  resolveBookingLang,
   extractClientIp,
   buildRateLimitBucketId,
   enforceBookingRateLimit,

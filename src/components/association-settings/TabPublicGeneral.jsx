@@ -270,7 +270,7 @@ export default function TabPublicGeneral({ formData, handleChange, groupId, savi
             value={publicTheme.seoDescription || ''}
             onChange={(e) => handleThemeChange('seoDescription', e.target.value)}
             disabled={saving}
-            placeholder={t('vitrine.admin.general.tabPublicGeneral.exRetrouvezNosAteliersDe')}
+            placeholder={t(String(formData.universeId || formData.universe || '').toLowerCase() === 'maracatu' ? 'vitrine.admin.general.tabPublicGeneral.exRetrouvezNosAteliersDe' : 'vitrine.admin.general.tabPublicGeneral.seoDescPlaceholderNeutral')}
             className="text-xs font-medium px-3 py-2 border border-encre-noire/30 rounded bg-white resize-none"
           />
         </div>

@@ -3,12 +3,8 @@
  * comptes bancaires, kits logistiques et configuration complète de la Vitrine Mostrador.
  */
 
-import {
-  DEMO_GROUP_ID,
-  DEMO_SVG_BANNER,
-  DEMO_SVG_STAGE,
-  DEMO_SVG_COSTUME
-} from './demoSeedHelpers.js';
+import { DEMO_GROUP_ID } from './demoSeedHelpers.js';
+import { buildDemoMostradorPublicTheme } from './demoMostradorThemeSeed.js';
 
 export function buildDemoAssociationSeed() {
   return [
@@ -100,49 +96,7 @@ export function buildDemoAssociationSeed() {
       motDuMestre: "Bravo pour l'énergie du dernier filage ! On peaufine les appels de Baque Virado pour la Fête Maritime de la Ria.",
       motDuMestreAuteur: 'Mestre da Ria',
       motDuMestrePublie: true,
-      publicTheme: {
-        isPublished: true,
-        associationName: 'Maracatu Na Chuva',
-        primaryColor: '#c05621',
-        secondaryColor: '#2d6a4f',
-        backgroundColor: '#F4ECD8',
-        textColor: '#181716',
-        buttonBgColor: '#c05621',
-        buttonTextColor: '#FFFFFF',
-        headingFont: 'Oswald',
-        bodyFont: 'Roboto',
-        logoUrl: '/brandings/logo-nachuva-girador.svg',
-        publicHeroImage: DEMO_SVG_BANNER,
-        heroImageUrl: DEMO_SVG_BANNER,
-        galleryPhotos: [DEMO_SVG_BANNER, DEMO_SVG_STAGE, DEMO_SVG_COSTUME],
-        gallery: [DEMO_SVG_BANNER, DEMO_SVG_STAGE, DEMO_SVG_COSTUME],
-        galleryImages: [
-          { url: DEMO_SVG_STAGE, caption: 'Cortejo sur les quais de la Ria' },
-          { url: DEMO_SVG_COSTUME, caption: 'Atelier lutherie & costumes au Hangar' }
-        ],
-        publicCatchphrase: 'Quand le baque réchauffe le crachin',
-        heroCatchphrase: 'Quand le baque réchauffe le crachin',
-        publicDescription: "Troupe de Maracatu de Baque Virado & Danse basée à Locoal-Mendon (Ria d'Étel).",
-        aboutText: "Née sur les rives de la Ria d'Étel, Maracatu Na Chuva rassemble 20 batuqueiras, batuqueiros et danseuses autour des rythmes du Pernambouc.",
-        publicContactEmail: 'contact@maracatu-nachuva.bzh',
-        publicContactPhone: '06 01 02 03 04',
-        afficherVieAssociative: true,
-        afficherRecrutement: true,
-        afficherGalerie: true,
-        afficherAgenda: true,
-        enableOrganizerSection: true,
-        afficherNewsletter: true,
-        membershipTiers: [
-          { id: 'tier_plein', title: 'Adhésion Plein Tarif', price: '60 € / an', description: 'Répétitions hebdomadaires, prêt instrument au local et accès complet Organizador.' },
-          { id: 'tier_reduit', title: 'Tarif Réduit / Étudiant', price: '35 € / an', description: 'Même accès complet aux répétitions, ateliers et sorties publiques.' },
-          { id: 'tier_soutien', title: 'Membre Soutien & Amis', price: '20 € / an', description: 'Soutien à la lutherie artisanale et invitations aux concerts de la Ria.' }
-        ],
-        bureauMembres: [
-          { nom: 'Mestre da Ria', role: 'Direction artistique & Président' },
-          { nom: 'Gaëlle-Dandara Le Gall', role: 'Trésorière & Costumerie' },
-          { nom: 'Rozenn Le Guen', role: 'Secrétaire générale' }
-        ]
-      }
+      publicTheme: buildDemoMostradorPublicTheme()
     }
   ];
 }

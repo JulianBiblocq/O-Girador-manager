@@ -12,7 +12,7 @@ import {
   resetDemoData,
   exitDemoMode
 } from '../../demo/demoManager';
-import CordelButton from '../CordelButton';
+import DemoBannerActions from './DemoBannerActions';
 import { useTranslation } from '../LanguageContext';
 
 export default function DemoTopBanner({ isVitrine }) {
@@ -117,39 +117,15 @@ export default function DemoTopBanner({ isVitrine }) {
           })}
         </div>
 
-        {/* Actions globales : Mostrador ↔ Organizador, Réinitialiser & Quitter */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <CordelButton
-            variant="vert"
-            size="small"
-            onClick={handleToggleView}
-            className="text-[10px] py-0.5 px-2 font-bold uppercase tracking-wider cursor-pointer shadow-xs"
-            title={currentIsVitrine ? t('demoBanner.btnManagerTitle') : t('demoBanner.btnVitrineTitle')}
-          >
-            {currentIsVitrine ? `🛠️ ${t('demoBanner.btnManager')}` : `🌍 ${t('demoBanner.btnVitrine')}`}
-          </CordelButton>
-
-          <CordelButton
-            variant="ocre"
-            size="small"
-            onClick={handleReset}
-            disabled={resetting}
-            className="text-[10px] py-0.5 px-2 font-bold uppercase tracking-wider cursor-pointer"
-            title={t('demoBanner.btnResetTitle')}
-          >
-            🔄 {resetting ? t('demoBanner.btnResetting') : t('demoBanner.btnReset')}
-          </CordelButton>
-
-          <CordelButton
-            variant="rouge"
-            size="small"
-            onClick={exitDemoMode}
-            className="text-[10px] py-0.5 px-2 font-bold uppercase tracking-wider cursor-pointer"
-            title={t('demoBanner.btnExitTitle')}
-          >
-            🚪 {t('demoBanner.btnExit')}
-          </CordelButton>
-        </div>
+        {/* Actions globales : Mostrador ↔ Organizador, CTA Orquestrador, Réinitialiser & Quitter */}
+        <DemoBannerActions
+          currentIsVitrine={currentIsVitrine}
+          resetting={resetting}
+          onToggleView={handleToggleView}
+          onReset={handleReset}
+          onExit={exitDemoMode}
+          t={t}
+        />
       </div>
     </aside>
   );

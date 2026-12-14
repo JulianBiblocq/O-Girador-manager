@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from '../LanguageContext';
+import { resolveLocalizedField, resolvePublicEventTypeLabel } from '../../utils/publicLocalizedTextHelper';
 
 /**
  * Carte Billet Public (`PublicEventCard`) pour la vitrine `Mostrador`.
@@ -23,10 +24,13 @@ export default function PublicEventCard({ event, onClickDetails, isPast = false 
     ? dateObj.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })
     : '';
 
-  const imageUrl = event.imageUrl || event.socialThumbnailUrl || '';
+  const imageUrl = event.imageUrl || event.coverImageUrl || event.socialThumbnailUrl || '';
   const mediaDepotUrl = (event.lienDepotMedias || event.publicMediaFolderUrl || '').trim();
   const showMediaDepotButton = Boolean(isPastOrToday && mediaDepotUrl);
-  const defaultEventTypeLabel = t('vitrine.public.eventDefaultType');
+  const eventTypeLabel = resolvePublicEventTypeLabel(event.type, t);
+  const eventTitle = resolveLocalizedField(event, 'titre', locale) || eventTypeLabel;
+  const eventDescription = resolveLocalizedField(event, 'description', locale);
+  const eventLocation = resolveLocalizedField(event, 'lieu', locale);
 
   const handleMediaClick = (e) => {
     e.stopPropagation();
@@ -45,7 +49,7 @@ export default function PublicEventCard({ event, onClickDetails, isPast = false 
         <div className="w-full h-44 overflow-hidden bg-stone-100 relative">
           <img
             src={imageUrl}
-            alt={event.titre || defaultEventTypeLabel}
+            alt={eventTitle}
             className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ${isPast ? 'brightness-95 contrast-95' : ''}`}
           />
           <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
@@ -53,7 +57,7 @@ export default function PublicEventCard({ event, onClickDetails, isPast = false 
               className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded text-white shadow-xs backdrop-blur-xs"
               style={{ backgroundColor: isPast ? '#6B7280' : 'var(--public-secondary, #15803D)' }}
             >
-              {event.type || defaultEventTypeLabel}
+              {eventTypeLabel}
             </span>
 
             {isPast && (
@@ -73,7 +77,7 @@ export default function PublicEventCard({ event, onClickDetails, isPast = false 
                 className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded text-white"
                 style={{ backgroundColor: isPast ? '#6B7280' : 'var(--public-secondary, #15803D)' }}
               >
-                {event.type || defaultEventTypeLabel}
+                {eventTypeLabel}
               </span>
 
               {isPast && (
@@ -88,15 +92,15 @@ export default function PublicEventCard({ event, onClickDetails, isPast = false 
             className="text-lg font-bold text-stone-900 leading-tight group-hover:text-[var(--public-primary)] transition-colors"
             style={{ fontFamily: 'var(--public-font-heading, sans-serif)' }}
           >
-            {event.titre}
+            {eventTitle}
           </h3>
 
-          {event.description && (
+          {eventDescription && (
             <p
               className="text-xs text-stone-600 line-clamp-2 leading-relaxed"
               style={{ fontFamily: 'var(--public-font-body, sans-serif)' }}
             >
-              {event.description}
+              {eventDescription}
             </p>
           )}
         </div>
@@ -111,10 +115,10 @@ export default function PublicEventCard({ event, onClickDetails, isPast = false 
             </span>
           </div>
 
-          {event.lieu && (
+          {eventLocation && (
             <div className="flex items-center gap-2 text-xs text-stone-600">
               <span>📍</span>
-              <span className="truncate">{event.lieu}</span>
+              <span className="truncate">{eventLocation}</span>
             </div>
           )}
 

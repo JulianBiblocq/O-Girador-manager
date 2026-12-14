@@ -5,6 +5,7 @@ import {
   openVolunteerShiftGoogleCalendar,
   downloadVolunteerShiftsIcs
 } from '../../../utils/volunteerCalendarUtils';
+import PublicLanguageSwitcher from '../PublicLanguageSwitcher';
 
 /**
  * Écrans d'état en marque blanche de la page publique `/benevoles/:eventId` :
@@ -25,10 +26,13 @@ export default function PublicVolunteerStatusScreen({
   const selectedShifts = Array.isArray(summary?.selectedShifts) ? summary.selectedShifts : [];
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center px-4 py-10 bg-[var(--public-bg)] text-[var(--public-text)]">
+    <div className="min-h-screen w-full flex flex-col items-center justify-center px-4 py-10 bg-[var(--public-bg)] text-[var(--public-text)] relative">
+      <div className="w-full max-w-lg flex justify-end mb-3">
+        <PublicLanguageSwitcher />
+      </div>
       <div className="w-full max-w-lg bg-white rounded-2xl border border-stone-200 shadow-xl p-6 sm:p-8 text-center flex flex-col items-center gap-4">
         {logoSrc && <img src={logoSrc} alt={assoName} className="w-16 h-16 object-contain rounded-full border border-stone-200 bg-stone-50 p-1" />}
-        {assoName && <span className="text-xs font-extrabold uppercase tracking-widest text-[var(--public-secondary)]">{assoName}</span>}
+        {assoName && <span translate="no" className="notranslate text-xs font-extrabold uppercase tracking-widest text-[var(--public-secondary)]">{assoName}</span>}
 
         <div className="text-4xl select-none">{mode === 'confirmed' ? '🙌' : '🤝'}</div>
 

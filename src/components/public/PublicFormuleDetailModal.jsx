@@ -2,6 +2,7 @@ import React from 'react';
 import PublicRichText from './PublicRichText';
 import { useTranslation } from '../LanguageContext';
 import { resolvePublicFormuleTarifLabel } from '../../utils/vitrineUniverseDefaults';
+import { resolveLocalizedField } from '../../utils/publicLocalizedTextHelper';
 
 /**
  * Modale détaillée « En savoir plus » d'une formule d'adhésion sur `Mostrador`.
@@ -19,7 +20,11 @@ export default function PublicFormuleDetailModal({
 
   if (!formule) return null;
 
-  const formattedTarif = resolvePublicFormuleTarifLabel(formule.tarif, { currency, locale });
+  const fTitle = resolveLocalizedField(formule, 'titre', locale);
+  const fDesc = resolveLocalizedField(formule, 'description', locale);
+  const fDetailedDesc = resolveLocalizedField(formule, 'descriptionDetaillee', locale);
+  const fAvantages = resolveLocalizedField(formule, 'avantages', locale);
+  const formattedTarif = resolvePublicFormuleTarifLabel(resolveLocalizedField(formule, 'tarif', locale), { currency, locale });
   const modalImg = formule.modalImageUrl || formule.backgroundImageUrl || formule.imageUrl;
   const formulaLink = formule.lienHelloAsso?.trim() || formule.lien?.trim() || configuredLink;
   const formulaIsHelloAsso = formulaLink.toLowerCase().includes('helloasso');
@@ -27,7 +32,7 @@ export default function PublicFormuleDetailModal({
   const modalBtnLabel = formulaIsHelloAsso
     ? t('vitrine.public.recruitmentHelloAssoCta')
     : t('vitrine.public.recruitmentOnlineSignupCta');
-  const mailSubject = encodeURIComponent(`${t('vitrine.public.recruitmentMailSubjectPrefix')} - ${formule.titre || ''}`);
+  const mailSubject = encodeURIComponent(`${t('vitrine.public.recruitmentMailSubjectPrefix')} - ${fTitle || ''}`);
 
   return (
     <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-fade-in select-none">
@@ -44,7 +49,7 @@ export default function PublicFormuleDetailModal({
                 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-stone-900"
                 style={{ fontFamily: 'var(--public-font-heading, sans-serif)' }}
               >
-                {formule.titre}
+                {fTitle}
               </h3>
               {formattedTarif && (
                 <span className="text-xs font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded border border-amber-300 shrink-0 w-fit">
@@ -68,41 +73,41 @@ export default function PublicFormuleDetailModal({
         <div className="p-5 sm:p-7 flex flex-col gap-6 overflow-y-auto text-left">
           {modalImg && (
             <div className="relative w-full max-h-72 rounded-xl overflow-hidden border-2 border-stone-300 shadow-md bg-stone-900">
-              <img src={modalImg} alt={formule.titre} className="w-full h-full object-cover max-h-72" />
+              <img src={modalImg} alt={fTitle} className="w-full h-full object-cover max-h-72" />
             </div>
           )}
 
-          {formule.description && (
+          {fDesc && (
             <div className="flex flex-col gap-1.5">
               <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500">
                 {t('vitrine.public.formuleOverviewTitle')}
               </h4>
               <PublicRichText
-                content={formule.description}
+                content={fDesc}
                 className="text-sm sm:text-base font-semibold leading-relaxed text-stone-800"
               />
             </div>
           )}
 
-          {formule.descriptionDetaillee && (
+          {fDetailedDesc && (
             <div className="flex flex-col gap-1.5 p-4 bg-white border border-stone-300 rounded-xl shadow-xs">
               <h4 className="text-xs font-bold uppercase tracking-wider text-amber-900 border-b border-dashed border-stone-200 pb-1 flex items-center gap-1.5">
                 <span>📑 {t('vitrine.public.formuleDetailsTitle')}</span>
               </h4>
               <PublicRichText
-                content={formule.descriptionDetaillee}
+                content={fDetailedDesc}
                 className="text-xs sm:text-sm text-stone-700 leading-relaxed pt-1"
               />
             </div>
           )}
 
-          {Array.isArray(formule.avantages) && formule.avantages.length > 0 && (
+          {Array.isArray(fAvantages) && fAvantages.length > 0 && (
             <div className="flex flex-col gap-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500">
                 {t('vitrine.public.formuleIncludedTitle')}
               </h4>
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {formule.avantages.map((av, aIdx) => (
+                {fAvantages.map((av, aIdx) => (
                   <li key={aIdx} className="text-xs sm:text-sm font-medium text-stone-800 flex items-start gap-2 bg-white p-2.5 rounded-lg border border-stone-200 shadow-2xs">
                     <span className="text-emerald-700 font-black text-sm">✓</span>
                     <span>{av}</span>
