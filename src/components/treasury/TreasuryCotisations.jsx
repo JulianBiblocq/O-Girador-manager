@@ -223,7 +223,7 @@ export default function TreasuryCotisations({
   };
 
   return (
-    <div className="flex flex-col gap-6 w-full">
+    <div className="flex flex-col gap-6 w-full" data-tour="tour-treasury-cotisations">
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[3px_5px_4px_3px] text-[10px] font-black uppercase tracking-wider bg-cordel-wood text-white border border-[var(--theme-border)] shadow-[1px_1px_0px_0px_var(--theme-border)]">
           🔒 {t('treasury.badgeReservedTreasurer')}

@@ -855,7 +855,7 @@ export default function Forum({
   }
 
   return (
-    <div className="flex flex-col gap-3.5 text-left select-none">
+    <div className="flex flex-col gap-3.5 text-left select-none" data-tour="tour-forum-hub">
       <ForumMainTabsBar
         activeTab={activeTab} setActiveTab={setActiveTab} setIsAdding={setIsAdding}
         unreadDirectCount={unreadDirectCount} unreadGroupsCount={unreadGroupsCount}

@@ -27,7 +27,7 @@ export default function GuestLayoutShell({
         forceLight ? 'bg-cordel-bg-light' : 'bg-cordel-bg-dark'
       } text-encre-noire`}
     >
-      <header className="w-full h-14 border-b-2 border-cordel-master-dark/30 bg-cordel-bg-light flex items-center justify-between px-4 select-none shrink-0">
+      <header className="w-full min-h-14 py-2 border-b-2 border-cordel-master-dark/30 bg-cordel-bg-light flex items-center justify-between px-4 select-none shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <HeaderSealLogo
             associationData={associationData}
@@ -49,7 +49,7 @@ export default function GuestLayoutShell({
         <LanguageToggle />
       </header>
 
-      <main className="flex-1 w-full max-w-xl mx-auto px-4 flex flex-col">
+      <main className="flex-1 w-full max-w-xl mx-auto px-4 pt-4 pb-8 flex flex-col">
         {children}
       </main>
     </div>

@@ -1,26 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  XiloHome, 
-  XiloUser, 
-  XiloPeople, 
-  XiloMegaphone, 
-  XiloSettings, 
-  XiloCoin, 
-  XiloBox, 
-  XiloDrum, 
-  XiloChisel, 
-  XiloConsole, 
-  XiloSignOut,
-  XiloScroll,
-  XiloCalendar,
-  XiloCompass,
-  XiloHanger,
-  XiloCaixa,
-  XiloQuill,
-  XiloScissors,
-  XiloScale,
-  XiloGlobe
-} from './XiloIcons';
+import { XiloConsole, XiloSignOut } from './XiloIcons';
+import { getPoleIcon, buildAllMemberMenuItems } from './navigation/layoutShellMenuUtils';
+import GuidedToursHost from './guided-tour/GuidedToursHost';
+import { openGuidedToursLauncher } from '../hooks/useMultiStepTour';
 import { useTranslation } from './LanguageContext';
 import { usePresence } from '../hooks/usePresence';
 import { PresenceProvider } from '../context/PresenceContext';
@@ -266,115 +248,7 @@ function AuthenticatedLayoutShell({
 
   const canSendFeedback = currentProfile?.role === 'admin' || currentProfile?.role === 'mestre' || currentProfile?.role === 'super-admin' || currentProfile?.role === 'bureau' || currentProfile?.isSystemAdmin;
 
-  const allMemberMenuItems = [
-    { 
-      id: 'accueil', 
-      label: 'Accueil', 
-      labelKey: 'poles.tabAccueil', 
-      icon: <XiloHome size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('accueil', 'dashboard'); 
-        if (onNavigateToTab) onNavigateToTab('dashboard'); 
-      } 
-    },
-    { 
-      id: 'agenda', 
-      label: 'Agenda', 
-      labelKey: 'poles.tabAgenda', 
-      icon: <XiloCalendar size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'agenda'); 
-        if (onNavigateToTab) onNavigateToTab('agenda'); 
-      } 
-    },
-    { 
-      id: 'repertoire', 
-      label: 'Répertoire', 
-      labelKey: 'poles.tabRepertoire', 
-      icon: <XiloScroll size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'repertoire'); 
-        if (onNavigateToTab) onNavigateToTab('repertoire'); 
-      } 
-    },
-    { 
-      id: 'varal', 
-      label: 'Varal', 
-      labelKey: 'poles.tabVaral', 
-      icon: <XiloScroll size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'varal'); 
-        if (onNavigateToTab) onNavigateToTab('varal'); 
-      } 
-    },
-    { 
-      id: 'mon-parcours', 
-      label: 'Défis', 
-      labelKey: 'poles.tabParcours', 
-      icon: <XiloCompass size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'mon-parcours'); 
-        if (onNavigateToTab) onNavigateToTab('mon-parcours'); 
-      } 
-    },
-    { 
-      id: 'forum', 
-      label: 'Porte-voix', 
-      labelKey: 'poles.tabPorteVoix', 
-      icon: <XiloMegaphone size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'forum'); 
-        if (onNavigateToTab) onNavigateToTab('forum'); 
-      } 
-    },
-    { 
-      id: 'trombinoscope', 
-      label: 'Trombinoscope', 
-      labelKey: 'poles.tabTrombinoscope', 
-      icon: <XiloPeople size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'trombinoscope'); 
-        if (onNavigateToTab) onNavigateToTab('trombinoscope'); 
-      } 
-    },
-    { 
-      id: 'profil', 
-      label: 'Mon Profil', 
-      labelKey: 'poles.tabProfil', 
-      icon: <XiloUser size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'profil'); 
-        if (onNavigateToTab) onNavigateToTab('profil'); 
-      } 
-    },
-    { id: 'materiel', label: 'Instruments', labelKey: 'poles.tabMateriel', 
-      icon: <XiloCaixa size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'materiel'); 
-        if (onNavigateToTab) onNavigateToTab('materiel'); 
-      } 
-    },
-    { 
-      id: 'vestiaire', 
-      label: associationData?.wardrobeMemberMode === 'collective_workshop' ? 'Atelier Costumes' : 'Vestiaire', 
-      labelKey: associationData?.wardrobeMemberMode === 'collective_workshop' ? 'shellUi.costumeWorkshopTab' : 'poles.tabVestiaire', 
-      icon: associationData?.wardrobeMemberMode === 'collective_workshop' ? <XiloChisel size={12} /> : <XiloHanger size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'vestiaire'); 
-        if (onNavigateToTab) onNavigateToTab('vestiaire'); 
-      } 
-    },
-    { 
-      id: 'atelier', 
-      label: 'Atelier', 
-      labelKey: 'poles.tabAtelier', 
-      icon: <XiloChisel size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'atelier'); 
-        if (onNavigateToTab) onNavigateToTab('atelier'); 
-      } 
-    }
-  ];
+  const allMemberMenuItems = buildAllMemberMenuItems({ associationData, onNavigateToPole, onNavigateToTab });
 
   const memberMenuItems = allMemberMenuItems.filter(item => isModuleEnabled(item.id, 'mon-espace'));
 
@@ -396,42 +270,6 @@ function AuthenticatedLayoutShell({
       }
     }
   }, [isSimulating, simulationTarget, currentPole, currentTab]);
-
-  const getPoleIcon = (poleId, size = 12) => {
-    switch (poleId) {
-      case 'accueil':
-        return <XiloHome size={size} />;
-      case 'mon-espace':
-        return <XiloUser size={size} />;
-
-      case 'gouvernance':
-        return <XiloScale size={size} />;
-      case 'diffusion':
-        return <XiloMegaphone size={size} />;
-      case 'tresorerie':
-        return <XiloCoin size={size} />;
-      case 'secretariat':
-        return <XiloQuill size={size} />;
-      case 'logistique':
-        return <XiloBox size={size} />;
-      case 'lutherie':
-        return <XiloChisel size={size} />;
-      case 'costumerie':
-        return <XiloScissors size={size} />;
-      case 'studio':
-        return <XiloMegaphone size={size} />;
-      case 'pedagogie':
-        return <XiloScroll size={size} />;
-      case 'mestre':
-        return <XiloDrum size={size} />;
-      case 'vitrine':
-        return <XiloGlobe size={size} />;
-      case 'config':
-        return <XiloSettings size={size} />;
-      default:
-        return <XiloHome size={size} />;
-    }
-  };
 
   // Poles that are enabled in group configuration stay visible for discoverability
   const visiblePoles = polesList.filter(p => isPoleEnabled(p.id));
@@ -825,6 +663,15 @@ function AuthenticatedLayoutShell({
                   )}
 
                   <LanguageToggle className="min-h-[34px] px-2.5 border-2 border-encre-noire bg-cordel-bg-light hover:bg-white rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716]" />
+                  <button
+                    type="button"
+                    onClick={openGuidedToursLauncher}
+                    className="w-8 h-8 flex items-center justify-center rounded-[4px_6px_3px_5px] border-2 border-encre-noire/60 hover:border-encre-noire bg-cordel-bg-light hover:bg-white shadow-[1.5px_1.5px_0px_0px_#181716] cursor-pointer shrink-0"
+                    title={t('guidedTours.launcherTooltip')}
+                    aria-label={t('guidedTours.launcherAria')}
+                  >
+                    <span className="text-sm select-none">🧭</span>
+                  </button>
                 </div>
               </div>
             ) : (
@@ -1173,6 +1020,19 @@ function AuthenticatedLayoutShell({
         onClose={() => setIsFeedbackModalOpen(false)}
         profileData={profileData}
         associationName={effectiveAssocName}
+      />
+
+      <GuidedToursHost
+        profileData={currentProfile}
+        permissionsMatrice={permissionsMatrice}
+        userTags={userTags}
+        tagsDisponibles={tagsDisponibles}
+        isMasterKeyActive={isMasterKeyActive}
+        checkTabAccess={checkTabAccess}
+        currentPole={currentPole}
+        currentTab={currentTab}
+        onNavigateToPole={onNavigateToPole}
+        onNavigateToTab={onNavigateToTab}
       />
 
       {/* Modale de la Salle d'Attente Multijoueur (Lobby), Arène et Podium */}

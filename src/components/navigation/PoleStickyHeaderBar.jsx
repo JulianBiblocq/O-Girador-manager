@@ -6,6 +6,7 @@ import ViewSimulatorSelector from './ViewSimulatorSelector';
 import FeedbackButton from '../common/FeedbackButton';
 import LanguageToggle from '../common/LanguageToggle';
 import { InfoPoleHelpButton } from '../InfoPoleBanner';
+import { openGuidedToursLauncher } from '../../hooks/useMultiStepTour';
 import { HorizontalRibbonContainer } from './HorizontalTabRibbon';
 
 /**
@@ -82,6 +83,16 @@ export default function PoleStickyHeaderBar({
           )}
 
           <LanguageToggle className="min-h-[34px] px-2.5 border-2 border-encre-noire bg-cordel-bg-light hover:bg-white rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716]" />
+
+          <button
+            type="button"
+            onClick={openGuidedToursLauncher}
+            className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center p-0 rounded-[4px_6px_3px_5px] border-2 border-encre-noire/60 hover:border-encre-noire bg-cordel-bg-light hover:bg-white text-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer shrink-0"
+            title={t('guidedTours.launcherTooltip')}
+            aria-label={t('guidedTours.launcherAria')}
+          >
+            <span className="text-sm select-none">🧭</span>
+          </button>
 
           <InfoPoleHelpButton key={`help_btn_${poleId}_${currentTab || 'default'}`} currentPole={poleId} currentTab={currentTab} />
         </div>

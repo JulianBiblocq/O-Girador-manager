@@ -8,23 +8,43 @@ export const configGuidesPart2 = {
   'config-security': makeGuide({
     fr: {
       title: '🛡️ Droits d’accès & Sécurité',
-      description: 'Gestion des droits d’accès par badge sur chaque pôle et onglet, et du code PIN de secours administratif.',
+      description: 'Gestion des droits d’accès par badge sur chaque pôle et onglet, et organisation hiérarchique des responsabilités.',
       steps: [
-        'Créez vos badges dans l’onglet Badges (Trésorier, Secrétaire, Régie, Couture) avant de définir leurs accès.',
-        'Configurez ou renouvelez le code PIN de secours réservé aux cas d’urgence administrative.',
-        'Cochez dans les droits d’accès par badge quels responsables accèdent à chaque pôle et sous-onglet.'
+        'Créez d’abord vos badges (Trésorier, Secrétaire, Régie, Couture) dans l’onglet voisin Badges et consultez le guide d’héritage.',
+        'Cochez dans le tableau des droits d’accès quels badges peuvent ouvrir ou administrer chaque pôle et sous-onglet.'
       ]
     },
     pt: {
       title: '🛡️ Permissões e Segurança',
-      description: 'Gestão dos direitos de acesso por insígnia em cada polo e aba, e código PIN de acesso administrativo de emergência.',
+      description: 'Gestão dos direitos de acesso por insígnia em cada polo e aba, e organização hierárquica das responsabilidades.',
       steps: [
-        'Crie suas insígnias na aba Insígnias (Tesouraria, Secretaria, Logística, Figurino) antes de definir os acessos.',
-        'Configure ou renove o código PIN reservado para situações emergenciais da diretoria.',
-        'Defina nos direitos de acesso por insígnia quais responsáveis podem abrir cada polo e sub-aba.'
+        'Crie primeiro suas insígnias (Tesouraria, Secretaria, Logística, Figurino) na aba vizinha Insígnias e consulte o guia de herança.',
+        'Defina na matriz de permissões quais insígnias podem abrir ou administrar cada polo e sub-aba.'
       ]
     },
-    targets: ['config-security-guide', 'config-security-pin', 'config-security-matrix']
+    targets: ['config-security-guide', 'config-security-matrix']
+  }),
+
+  'config-badges': makeGuide({
+    fr: {
+      title: '🏷️ Badges, Héritages & Audit des Porteurs',
+      description: 'Création des badges avec libellés masculin/féminin, définition des héritages hiérarchiques et vérification des membres porteurs.',
+      steps: [
+        'Créez un badge en renseignant son libellé masculin et son libellé féminin (M/F) pour l’affichage accordé.',
+        'Cochez les héritages afin qu’un badge supérieur récupère automatiquement les permissions des badges parents.',
+        'Réordonnez vos badges, auditez les membres porteurs puis réglez leurs droits d’accès dans l’onglet voisin Droits d’accès & Sécurité.'
+      ]
+    },
+    pt: {
+      title: '🏷️ Insígnias, Heranças & Auditoria de Portadores',
+      description: 'Criação de insígnias com rótulos masculino/feminino, definição de heranças hierárquicas e auditoria dos integrantes portadores.',
+      steps: [
+        'Crie uma insígnia preenchendo os rótulos masculino e feminino (M/F) para concordância automática.',
+        'Marque as heranças para que uma insígnia superior herde automaticamente as permissões das insígnias base.',
+        'Reordene suas insígnias, audite os integrantes portadores e configure seus acessos na aba vizinha Permissões e Segurança.'
+      ]
+    },
+    targets: ['config-badges-create', 'config-badges-inherits', 'config-badges-list']
   }),
 
   'config-comms': makeGuide({

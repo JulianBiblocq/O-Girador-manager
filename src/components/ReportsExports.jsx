@@ -174,7 +174,7 @@ export default function ReportsExports({
   };
 
   return (
-    <div className={`flex flex-col text-left select-none w-full max-w-none ${isEmbedded ? 'gap-4' : 'gap-6'}`}>
+    <div className={`flex flex-col text-left select-none w-full max-w-none ${isEmbedded ? 'gap-4' : 'gap-6'}`} data-tour="tour-treasury-exports">
       {!isEmbedded && (
         <div className="flex justify-between items-center pb-2 border-b-2 border-dashed border-cordel-master-dark/30">
           <button

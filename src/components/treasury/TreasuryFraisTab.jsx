@@ -22,7 +22,7 @@ export default function TreasuryFraisTab({
   const [activeSubTab, setActiveSubTab] = useState('expenses'); // 'expenses' | 'km'
 
   return (
-    <div className="flex flex-col gap-5 text-left w-full">
+    <div className="flex flex-col gap-5 text-left w-full" data-tour="tour-treasury-expenses">
       {/* Barre de sous-onglets Frais */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-dashed border-cordel-master-dark/20 pb-3">
         <div className="flex gap-2">

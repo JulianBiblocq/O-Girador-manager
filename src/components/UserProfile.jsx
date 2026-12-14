@@ -150,7 +150,7 @@ export default function UserProfile({ user, profileData, associationName, enable
   const currentNiveau = profileData?.niveauMusique || profileData?.niveau;
 
   return (
-    <div className="flex flex-col gap-4 text-left w-full max-w-none">
+    <div className="flex flex-col gap-4 text-left w-full max-w-none" data-tour="tour-profil-section">
       <AgendaToastBanner toast={toast} onClose={clearToast} floating={true} />
       {/* Bannière d'alerte en cas de champs obligatoires manquants */}
       {missingKeys.length > 0 && (

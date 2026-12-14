@@ -47,7 +47,7 @@ export default function TreasuryDashboard({
   const { totalRecettes, totalDepenses, solde, engagementsAVenir, categoriesBreakdown } = normalizeDashboardBalance(rawBalance);
 
   return (
-    <div className="flex flex-col gap-3.5 w-full max-w-none">
+    <div className="flex flex-col gap-3.5 w-full max-w-none" data-tour="tour-treasury-dashboard">
       <div className="w-full text-xs text-[var(--theme-text)] opacity-85 border border-dashed border-cordel-master-dark/30 px-3.5 py-2.5 rounded-[6px_4px_8px_5px] bg-[var(--cordel-card-bg)] leading-snug flex flex-wrap items-center justify-between gap-2">
         <span>🪙 <strong>{t('treasury.dashboardTitle')}</strong> : {t('treasury.dashboardBannerDesc')}</span>
         {readOnly && (

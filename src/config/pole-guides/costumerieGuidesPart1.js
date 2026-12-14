@@ -9,7 +9,7 @@ export const costumerieGuidesPart1 = {
       title: '🥻 Pôle Costumerie & Artisanat Textile',
       description: 'Atelier de création vestimentaire, gestion des patrons, chantiers de couture, stock de tissus, mensurations et vestiaire de scène.',
       steps: [
-        'Concevez les modèles de tenues officielles par section (cortège, danse, Batuque).',
+        'Concevez les modèles de tenues officielles par section (musique, danse et scène).',
         'Pilotez les chantiers de coupe et de confection avec les couturiers bénévoles.',
         'Suivez l’attribution des pièces du vestiaire physique selon les mensurations des membres.'
       ]
@@ -18,7 +18,7 @@ export const costumerieGuidesPart1 = {
       title: '🥻 Polo Figurino & Artesanato Têxtil',
       description: 'Oficina de criação têxtil, gestão de moldes, mutirões de costura, estoque de tecidos, medidas corporais e acervo de trajes.',
       steps: [
-        'Defina os modelos de figurinos oficiais por ala (cortejo, dança, Batuque).',
+        'Defina os modelos de figurinos oficiais por ala (música, dança e palco).',
         'Coordene os projetos de corte e costura com a equipe voluntária.',
         'Acompanhe a entrega das peças físicas conforme a tabela de medidas dos integrantes.'
       ]
@@ -52,7 +52,7 @@ export const costumerieGuidesPart1 = {
       title: '🎨 Modèles de Costumes & Patrons',
       description: 'Catalogue des silhouettes officielles de la troupe détaillant les pièces obligatoires, ornements, métrages et patrons PDF.',
       steps: [
-        'Créez ou éditez les cartes de modèles par pupitre ou personnage du cortège.',
+        'Créez ou éditez les cartes de modèles par pupitre ou rôle de scène.',
         'Détaillez sur chaque carte les pièces obligatoires, métrages de tissu et fournitures.',
         'Attachez les patrons PDF gradués directement sur la carte du modèle.'
       ]
@@ -61,7 +61,7 @@ export const costumerieGuidesPart1 = {
       title: '🎨 Modelos de Figurinos & Moldes',
       description: 'Catálogo dos trajes oficiais da trupe detalhando peças obrigatórias, adereços, metragens de tecido e moldes em PDF.',
       steps: [
-        'Crie ou edite os cartões de modelos por naipe ou personagem do cortejo.',
+        'Crie ou edite os cartões de modelos por naipe ou papel de palco.',
         'Detalhe em cada cartão as peças obrigatórias, metragem de tecido e aviamentos.',
         'Anexe os moldes em PDF graduados diretamente no cartão do modelo.'
       ]

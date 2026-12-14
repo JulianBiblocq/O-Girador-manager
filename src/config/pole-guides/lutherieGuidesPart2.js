@@ -50,7 +50,7 @@ export const lutherieGuidesPart2 = {
   'varal-lutherie': makeGuide({
     fr: {
       title: '📜 Varal Lutherie & Tutoriels de Fabrication',
-      description: 'Bibliothèque illustrée des fiches d’atelier : montage de peaux, cordage d’alfaia, tressage d’agbê et consignes de sécurité.',
+      description: 'Bibliothèque illustrée des fiches d’atelier : montage de peaux, cordages, réglages techniques et consignes de sécurité.',
       steps: [
         'Rédigez et classez les tutoriels pas à pas par famille d’instrument.',
         'Précisez les outils, fournitures et temps estimés nécessaires pour chaque étape.',
@@ -59,7 +59,7 @@ export const lutherieGuidesPart2 = {
     },
     pt: {
       title: '📜 Varal de Luthieria & Tutoriais Técnicos',
-      description: 'Biblioteca ilustrada de guias práticos: encouramento, encordoamento de alfaia, trançado de xequerê e normas de segurança.',
+      description: 'Biblioteca ilustrada de guias práticos: montagem de peles, encordoamento, ajustes técnicos e normas de segurança.',
       steps: [
         'Elabore e organize os tutoriais passo a passo por família de instrumento.',
         'Liste ferramentas, materiais e tempo estimado necessários em cada etapa.',

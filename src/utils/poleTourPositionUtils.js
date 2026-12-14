@@ -1,6 +1,6 @@
 /**
- * Utilitaires de détection DOM et de calcul géométrique du parcours guidé (`PoleTourOverlay`)
- * respectant les variables sémantiques du Design System Cordel (< 120 lignes).
+ * Utilitaires de détection DOM (avec attente MutationObserver ~900 ms) et de calcul
+ * géométrique du parcours guidé (`PoleTourOverlay`), respectant les variables Cordel.
  */
 
 export const TOUR_SPOTLIGHT_PADDING = 6;
@@ -36,6 +36,77 @@ export function measureVisibleTargetRect(element) {
     bottom: rect.bottom,
     right: rect.right
   };
+}
+
+/**
+ * Attend l'apparition d'une cible DOM après changement de pôle/onglet (composants lazy)
+ * via `MutationObserver` jusqu'à `timeoutMs` (~900 ms), puis bascule gracieusement vers `null`.
+ */
+export function waitForTargetElement(targetKey, tabId, stepIndex, { timeoutMs = 900 } = {}) {
+  if (typeof document === 'undefined') {
+    return { promise: Promise.resolve({ element: null, rect: null }), cancel: () => {} };
+  }
+
+  const initialEl = findPoleTourTargetElement(targetKey, tabId, stepIndex);
+  const initialRect = measureVisibleTargetRect(initialEl);
+  if (initialEl && initialRect) {
+    return {
+      promise: Promise.resolve({ element: initialEl, rect: initialRect }),
+      cancel: () => {}
+    };
+  }
+
+  let settled = false;
+  let observer = null;
+  let timer = null;
+  let resolveFn = null;
+
+  const cleanup = () => {
+    if (observer) {
+      observer.disconnect();
+      observer = null;
+    }
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  const promise = new Promise((resolve) => {
+    resolveFn = resolve;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(result);
+    };
+
+    const tryResolve = () => {
+      const el = findPoleTourTargetElement(targetKey, tabId, stepIndex);
+      const rect = measureVisibleTargetRect(el);
+      if (el && rect) finish({ element: el, rect });
+    };
+
+    if (typeof MutationObserver !== 'undefined' && document.body) {
+      observer = new MutationObserver(tryResolve);
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    }
+
+    timer = setTimeout(() => {
+      const el = findPoleTourTargetElement(targetKey, tabId, stepIndex);
+      const rect = measureVisibleTargetRect(el);
+      finish({ element: el && rect ? el : null, rect });
+    }, timeoutMs);
+  });
+
+  const cancel = () => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    if (resolveFn) resolveFn({ element: null, rect: null });
+  };
+
+  return { promise, cancel };
 }
 
 /**

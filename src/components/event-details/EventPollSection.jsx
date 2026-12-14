@@ -142,12 +142,12 @@ export default function EventPollSection({
         <div className="flex items-center gap-2">
           <span className="text-xl animate-pulse">{isPupitreDispatch ? '🥁' : '📊'}</span>
           <div>
-            <h3 className="text-xs font-black uppercase tracking-wider text-cordel-wood">
+            <h3 className="text-xs font-black uppercase tracking-wider text-encre-noire bg-cordel-bg-light border border-encre-noire/35 px-2.5 py-0.5 rounded-[4px_6px_3px_5px] inline-block shadow-2xs">
               {isPupitreDispatch ? t('pollSection.titlePupitreDispatch') : t('pollSection.titleSingleWinner')}
             </h3>
-            <p className="text-[10px] font-semibold opacity-80 text-encre-noire">
+            <p className="text-[10px] font-bold text-encre-noire mt-1">
               {t('pollSection.currentSlotPrefix')}{' '}
-              <strong className="text-cordel-wood font-extrabold">
+              <strong className="text-encre-noire font-black underline decoration-encre-noire/40">
                 {t('pollSection.optionOfTotal', { index: event.optionIndex || 1, total: event.totalOptions || pollEvents.length || 1 })}
               </strong>
             </p>

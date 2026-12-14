@@ -141,6 +141,31 @@ export function resolveVitrineText(customValue, legacyDefaultFr, translatedFallb
 }
 
 /**
+ * Convertit une URL YouTube ou Vimeo classique en URL embed sécurisée pour iframe.
+ */
+export function getEmbedVideoUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  try {
+    if (url.includes('youtube.com/watch')) {
+      const videoId = new URL(url).searchParams.get('v');
+      return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+    }
+    if (url.includes('youtu.be/')) {
+      const videoId = url.split('youtu.be/')[1]?.split('?')[0];
+      return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+    }
+    if (url.includes('youtube.com/embed/')) return url;
+    if (url.includes('vimeo.com/')) {
+      const videoId = url.split('vimeo.com/')[1]?.split('?')[0];
+      return videoId ? `https://player.vimeo.com/video/${videoId}` : null;
+    }
+  } catch {
+    console.warn('Format URL vidéo non reconnu :', url);
+  }
+  return null;
+}
+
+/**
  * Formate un tarif de formule publique (numérique ou libellé libre) selon la devise de l'association
  * en mode 100 % anonyme via `formatCurrencyAmount`.
  */

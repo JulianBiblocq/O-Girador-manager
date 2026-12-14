@@ -76,7 +76,7 @@ const ForumThreadCard = React.memo(({
             )}
 
             {isUnread && (
-              <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-cordel-accent text-cordel-master-light animate-pulse">
+              <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--color-cordel-rouge)] text-[#F5EFE6] border border-encre-noire/40 shadow-2xs animate-pulse">
                 {unreadCount > 1 ? `${unreadCount} ${t('forum.newRepliesBadge', "nouveaux messages")}` : t('forum.newReplyBadge', "Nouveau message")}
               </span>
             )}

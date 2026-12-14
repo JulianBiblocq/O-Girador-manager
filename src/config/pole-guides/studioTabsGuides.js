@@ -93,7 +93,7 @@ export const studioTabsGuides = {
   'studio-lexique': makeGuide({
     fr: {
       title: '📖 Lexique Culturel, Mentions (@) & Hashtags',
-      description: 'Référentiel éditorial partagé garantissant un vocabulaire culturel juste (Batuque, Baque, Toada), des comptes @ vérifiés et des hashtags homogènes.',
+      description: 'Référentiel éditorial partagé garantissant un vocabulaire culturel juste (noms d’instruments, rythmes, chants et traditions), des comptes @ vérifiés et des hashtags homogènes.',
       steps: [
         'Enregistrez dans le carnet de mentions les identifiants @ des partenaires, photographes et nations amies.',
         'Définissez les équivalences culturelles recommandées afin d’éviter toute approximation lexicale dans vos publications.',
@@ -102,7 +102,7 @@ export const studioTabsGuides = {
     },
     pt: {
       title: '📖 Glossário Cultural, Menções (@) & Hashtags',
-      description: 'Referência editorial compartilhada garantindo vocabulário cultural fiel (Batuque, Baque, Toada), perfis @ corretos e hashtags padronizadas.',
+      description: 'Referência editorial compartilhada garantindo vocabulário cultural fiel (nomes de instrumentos, ritmos, cantos e tradições), perfis @ corretos e hashtags padronizadas.',
       steps: [
         'Cadastre no catálogo de menções os perfis @ de parceiros, fotógrafos e grupos amigos.',
         'Defina os termos culturais recomendados para preservar o rigor tradicional nas publicações.',

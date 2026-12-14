@@ -28,8 +28,8 @@ export const pedagogyGuide = makeDoubleViewGuide({
       {
         heading: { fr: '2. Sequenciador & Paliers de tempo progressifs', pt: '2. Sequenciador & Níveis progressivos de andamento' },
         text: {
-          fr: 'Lance Sequenciador depuis la fiche d’un morceau pour isoler ton instrument dans le Batuque et valider un par un tes paliers de tempo progressifs jusqu’à la cadence cible.',
-          pt: 'Inicie o Sequenciador direto da ficha da música para isolar seu instrumento no Batuque e validar etapa por etapa os níveis progressivos de andamento até a velocidade final.'
+          fr: 'Lance Sequenciador depuis la fiche d’un morceau pour isoler ton instrument dans l’ensemble et valider un par un tes paliers de tempo progressifs jusqu’à la cadence cible.',
+          pt: 'Inicie o Sequenciador direto da ficha da música para isolar seu instrumento no conjunto e validar etapa por etapa os níveis progressivos de andamento até a velocidade final.'
         }
       },
       {

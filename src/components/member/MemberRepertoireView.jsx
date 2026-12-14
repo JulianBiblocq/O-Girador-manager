@@ -80,7 +80,7 @@ export default function MemberRepertoireView({
   }, []);
 
   return (
-    <div className="flex flex-col gap-4 text-left select-none w-full max-w-none pb-8">
+    <div className="flex flex-col gap-4 text-left select-none w-full max-w-none pb-8" data-tour="tour-repertoire-list">
       <MemberRepertoireHeader
         onOpenSongbook={toadasList.length > 0 ? () => setSongbookOpen(true) : null}
       />

@@ -86,8 +86,8 @@ export const studioGuide = makeDoubleViewGuide({
         step: 5,
         title: { fr: 'Lexique culturel, mentions (@) & hashtags', pt: 'Glossário cultural, menções (@) & hashtags' },
         desc: {
-          fr: 'Dans « Lexique & Mentions », maintiens les comptes partenaires (@), les équivalences culturelles justes (Batuque, Baque, Toada) et les hashtags.',
-          pt: 'Em « Glossário & Menções », mantenha perfis parceiros (@), termos culturais corretos (Batuque, Baque, Toada) e hashtags padrão.'
+          fr: 'Dans « Lexique & Mentions », maintiens les comptes partenaires (@), les équivalences culturelles justes (instruments, rythmes et chants de votre tradition) et les hashtags.',
+          pt: 'Em « Glossário & Menções », mantenha perfis parceiros (@), termos culturais corretos (instrumentos, ritmos e cantos da sua tradição) e hashtags padrão.'
         }
       }
     ],

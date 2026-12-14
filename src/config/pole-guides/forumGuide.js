@@ -33,10 +33,10 @@ export const forumGuide = makeDoubleViewGuide({
         }
       },
       {
-        heading: { fr: '3. Bouton « + » : photos, documents, dictée vocale & sondages', pt: '3. Botão « + »: fotos, documentos, ditado por voz & enquetes' },
+        heading: { fr: '3. Bouton « + » : photos, documents, dictée vocale (15 s) & sondages', pt: '3. Botão « + »: fotos, documentos, ditado por voz (15 s) & enquetes' },
         text: {
-          fr: 'Depuis le bouton « + » de la barre d’écriture, envoie une photo automatiquement compressée, joins un document PDF, utilise la dictée vocale ou réponds aux sondages collectifs.',
-          pt: 'Pelo botão « + » da barra de mensagem, envie fotos com compressão automática, anexe documentos PDF, utilize o ditado por voz ou vote nas enquetes da trupe.'
+          fr: 'Depuis le bouton « + » de la barre d’écriture, envoie une photo automatiquement compressée, joins un document PDF, utilise la dictée vocale (15 s) ou réponds aux sondages collectifs.',
+          pt: 'Pelo botão « + » da barra de mensagem, envie fotos com compressão automática, anexe documentos PDF, utilize o ditado por voz (15 s) ou vote nas enquetes do grupo.'
         }
       },
       {

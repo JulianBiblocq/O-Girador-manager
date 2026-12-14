@@ -297,7 +297,7 @@ function VaralWidgetContent({
   };
 
   return (
-    <div className="flex flex-col gap-3 w-full max-w-none">
+    <div className="flex flex-col gap-3 w-full max-w-none" data-tour="tour-varal-ropes">
       {/* Barre de titre, bouton discret de cordes masquées (Admin/Mestre) et bouton d'ajout global */}
       <VaralHeaderBar
         title={t('widgetDocuments.title')}

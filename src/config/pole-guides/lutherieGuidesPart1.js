@@ -52,7 +52,7 @@ export const lutherieGuidesPart1 = {
       title: '📐 Modèles d’Instruments & Plans de Fabrication',
       description: 'Référentiel technique définissant pour chaque instrument la nomenclature des pièces, les étapes d’usinage et les fiches associées.',
       steps: [
-        'Parcourez la grille des modèles d’instruments (alfaias, caixas, agbês, gonguês, atabaques) et créez de nouveaux gabarits.',
+        'Parcourez la grille des modèles d’instruments (percussions, cordes, cuivres ou instruments de votre ensemble) et créez de nouveaux gabarits.',
         'Dépliez le plan technique d’un modèle pour configurer ses composants requis et ses étapes.',
         'Importez ou exportez un pack modèle complet depuis la grille pour mutualiser vos plans.'
       ]
@@ -61,7 +61,7 @@ export const lutherieGuidesPart1 = {
       title: '📐 Modelos de Instrumentos & Plantas Técnicas',
       description: 'Catálogo técnico definindo para cada instrumento a lista de componentes, etapas de preparo e tutoriais vinculados.',
       steps: [
-        'Navegue pela grade de modelos de instrumentos (alfaias, caixas, agbês, gonguês, atabaques) e crie novos padrões.',
+        'Navegue pela grade de modelos de instrumentos (percussão, cordas, sopros ou instrumentos do seu grupo) e crie novos padrões.',
         'Abra a planta técnica de um modelo para configurar suas peças obrigatórias e etapas.',
         'Importe ou exporte um pacote completo na grade para compartilhar seus modelos.'
       ]

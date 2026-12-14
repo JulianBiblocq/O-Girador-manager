@@ -4,14 +4,14 @@ import { makeGuide } from './guideHelpers.js';
 export const secretariatAndDiffusionGuides = {
   'export-annu': makeGuide({
     fr: {
-      title: '📄 Annuaire Adhérents & Exports Administratifs',
-      description: 'Registre central des membres actifs et archivés avec filtres multicritères, édition rapide des fiches et exports tableur.',
-      steps: ['Filtrez les membres par statut d’adhésion, pupitre, niveau ou badge de rôle.', 'Ouvrez une fiche pour compléter ses coordonnées, son pupitre ou ses justificatifs.', 'Exportez la sélection en CSV ou Excel pour vos démarches d’assurance et de préfecture.']
+      title: '📄 Annuaire Adhérents, Validation 1 Clic & Exports',
+      description: 'Registre central des membres actifs, en attente et archivés avec validation d’inscription en 1 clic, filtres multicritères, édition rapide et exports.',
+      steps: ['Validez en 1 clic les nouvelles inscriptions en attente et filtrez les membres par statut, pupitre, niveau ou badge.', 'Ouvrez une fiche pour compléter ses coordonnées, son pupitre ou ses justificatifs.', 'Exportez la sélection en CSV ou Excel pour vos démarches d’assurance et de préfecture.']
     },
     pt: {
-      title: '📄 Cadastro de Integrantes & Exportações',
-      description: 'Registro central de membros ativos e arquivados com filtros combinados, edição rápida de fichas e exportação em planilha.',
-      steps: ['Filtre integrantes por status de adesão, naipe, nível ou insígnia de função.', 'Abra uma ficha para atualizar contatos, naipe atribuído ou comprovantes.', 'Exporte a seleção em CSV ou Excel para seguros e formalidades administrativas.']
+      title: '📄 Cadastro de Integrantes, Aprovação 1 Clique & Exportações',
+      description: 'Registro central de membros ativos, pendentes e arquivados com aprovação em 1 clique, filtros combinados, edição rápida e exportação em planilha.',
+      steps: ['Aprove em 1 clique novas inscrições pendentes e filtre integrantes por status, naipe, nível ou insígnia.', 'Abra uma ficha para atualizar contatos, naipe atribuído ou comprovantes.', 'Exporte a seleção em CSV ou Excel para seguros e formalidades administrativas.']
     }
   }),
   'studio-events': makeGuide({

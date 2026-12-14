@@ -40,9 +40,13 @@ export default function HeaderSealLogo({
     sealSrc = '/og-girador-frame.svg';
   }
 
-  const dimensionClasses = size === 40
-    ? 'w-10 h-10 shrink-0 flex items-center justify-center'
-    : (size === 64 ? 'w-16 h-16 shrink-0 flex items-center justify-center' : 'w-20 h-20 shrink-0 flex items-center justify-center');
+  const dimensionClasses = size <= 36
+    ? 'w-9 h-9 shrink-0 flex items-center justify-center'
+    : size <= 44
+      ? 'w-10 h-10 shrink-0 flex items-center justify-center'
+      : size <= 68
+        ? 'w-16 h-16 shrink-0 flex items-center justify-center'
+        : 'w-20 h-20 shrink-0 flex items-center justify-center';
 
   return (
     <div

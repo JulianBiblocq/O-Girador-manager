@@ -53,7 +53,7 @@ export const vitrineGuidesPart1 = {
       description: 'Rédaction des sections narratives de Mostrador : origines du projet, filiation culturelle, Mestria et pupitres.',
       steps: [
         'Racontez l’histoire de l’association et la tradition culturelle portée par la troupe.',
-        'Présentez la direction artistique, le Batuque et la section chorégraphique.',
+        'Présentez la direction artistique, l’ensemble instrumental et la section chorégraphique.',
         'Structurez vos paragraphes et visuels pour offrir une lecture claire sur mobile.'
       ]
     },
@@ -62,7 +62,7 @@ export const vitrineGuidesPart1 = {
       description: 'Redação das seções institucionais do Mostrador: origens do grupo, linhagem cultural, Mestria e naipes.',
       steps: [
         'Conte a trajetória da associação e a tradição cultural celebrada pelo grupo.',
-        'Apresente a direção artística, o Batuque e a ala coreográfica aos visitantes.',
+        'Apresente a direção artística, o conjunto instrumental e a ala coreográfica aos visitantes.',
         'Organize textos e imagens para garantir leitura agradável no celular e no computador.'
       ]
     }
@@ -83,7 +83,7 @@ export const vitrineGuidesPart1 = {
       description: 'Materiais profissionais disponíveis no Mostrador para festivais, prefeituras e produtores culturais.',
       steps: [
         'Mantenha atualizados o portfólio artístico e a ficha técnica em PDF.',
-        'Detalhe os formatos de apresentação (cortejo, palco, oficina aberta) e tamanhos de formação.',
+        'Detalhe os formatos de apresentação (desfile, palco, oficina aberta) e tamanhos de formação.',
         'Confira o canal de contato de produção para receber pedidos de orçamento.'
       ]
     }

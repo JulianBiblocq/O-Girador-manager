@@ -20,6 +20,35 @@ export function buildDemoPedagogySeed() {
       etatValidation: 'valide',
       sequenceurId: 'demo_preset_luanda',
       toadaDocId: 'demo_doc_toada_ria',
+      nacao: 'Estrela Brilhante',
+      cultureDocId: 'demo_doc_culture_nations_mestres',
+      cultureDocIds: ['demo_doc_culture_nations_mestres'],
+      tracks: [
+        { name: 'Alfaia Marcante', instrument: 'Alfaia Marcante', steps: 'X . . . X . X . X . . . X . . .' }
+      ],
+      customQuestions: [
+        {
+          id: 'demo_q_luanda_1',
+          texte: 'Quel instrument lance l’appel initial dans Baque de Luanda ?',
+          bonneReponse: 'Le Gonguê suivi de la Caixa',
+          mauvaisesReponses: ['L’Agbê seul', 'Le Mineiro en solo', 'La flûte'],
+          feedback: 'L’appel est donné par le Gonguê et complété par la réponse de Caixa.'
+        },
+        {
+          id: 'demo_q_luanda_2',
+          texte: 'Sur quels temps l’Alfaia Marcante appuie-t-elle principalement le baque ?',
+          bonneReponse: 'Les temps 1 et 3',
+          mauvaisesReponses: ['Uniquement le temps 4', 'Les contretemps impairs uniquement', 'Un silence continu'],
+          feedback: 'L’assise de l’Alfaia Marcante porte l’ancrage sur les temps 1 et 3.'
+        },
+        {
+          id: 'demo_q_luanda_3',
+          texte: 'Quelle dynamique caractérise la section Virada & Chœur ?',
+          bonneReponse: 'Une montée dynamique sur Maré Cheia',
+          mauvaisesReponses: ['Un arrêt complet du chant', 'Une baisse progressive jusqu’au silence', 'Un tempo divisé par deux'],
+          feedback: 'La Virada prépare et soutient la montée du chœur sur Maré Cheia.'
+        }
+      ],
       structure: [
         { section: 'Appel Mestre', mesures: 2, notes: 'Appel gonguê + réponse caixa' },
         { section: 'Baque Principal', mesures: 8, notes: 'Marcante appuyé sur temps 1 et 3' },

@@ -24,33 +24,8 @@ import { canPreviewVitrineDraft } from '../utils/permissionUtils';
 import { isDemoMode } from '../demo/demoManager';
 import { buildOrganizadorMemberUrl } from '../utils/vitrineLockUtils';
 import { DEFAULT_VITRINE_TEXTS } from '../constants/associationPublicThemeDefaults';
-import { resolveVitrineText, resolveVitrineUniversePresets } from '../utils/vitrineUniverseDefaults';
+import { resolveVitrineText, resolveVitrineUniversePresets, getEmbedVideoUrl } from '../utils/vitrineUniverseDefaults';
 import { XiloMegaphone } from './XiloIcons';
-
-/**
- * Convertit une URL YouTube ou Vimeo classique en URL embed sécurisée pour iframe.
- */
-const getEmbedVideoUrl = (url) => {
-  if (!url || typeof url !== 'string') return null;
-  try {
-    if (url.includes('youtube.com/watch')) {
-      const videoId = new URL(url).searchParams.get('v');
-      return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
-    }
-    if (url.includes('youtu.be/')) {
-      const videoId = url.split('youtu.be/')[1]?.split('?')[0];
-      return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
-    }
-    if (url.includes('youtube.com/embed/')) return url;
-    if (url.includes('vimeo.com/')) {
-      const videoId = url.split('vimeo.com/')[1]?.split('?')[0];
-      return videoId ? `https://player.vimeo.com/video/${videoId}` : null;
-    }
-  } catch {
-    console.warn('Format URL vidéo non reconnu :', url);
-  }
-  return null;
-};
 
 /**
  * Page d'accueil Vitrine Publique (`Mostrador`, One-Page) 100 % accessible en mode anonyme,
@@ -180,6 +155,10 @@ export default function PublicHome({
   const showHeroCtaIcon = publicTheme?.showHeroCtaIcon !== false;
   const heroCtaIcon = publicTheme?.heroCtaIcon !== undefined ? publicTheme.heroCtaIcon : '📅';
   const afficherNewsletter = publicTheme?.afficherNewsletter !== false;
+  const galleryPhotos = Array.isArray(publicTheme?.galleryPhotos) && publicTheme.galleryPhotos.length > 0
+    ? publicTheme.galleryPhotos
+    : (Array.isArray(publicTheme?.gallery) ? publicTheme.gallery : []);
+  const showGallery = publicTheme?.afficherGalerie !== false && galleryPhotos.length > 0;
 
   const scrollToSection = (id) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
@@ -228,9 +207,9 @@ export default function PublicHome({
       >
         {/* EN-TÊTE / NAVIGATION */}
         <header className="sticky top-[var(--og-demo-banner-h,0px)] z-50 bg-[#faf6ee]/95 backdrop-blur-md border-b border-stone-200/80 shadow-xs transition-all">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+          <div className="max-w-6xl mx-auto px-3 sm:px-6 min-h-16 py-2 flex items-center justify-between gap-2 sm:gap-3">
             <div
-              className="flex items-center gap-3 cursor-pointer group select-none min-w-0"
+              className="flex items-center gap-2 sm:gap-3 cursor-pointer group select-none min-w-0 lg:shrink-0"
               onClick={() => scrollToSection('hero')}
             >
               {logoSrc && (
@@ -241,7 +220,7 @@ export default function PublicHome({
                 />
               )}
               <span
-                className="text-lg font-bold tracking-tight truncate"
+                className="text-sm sm:text-base lg:text-lg font-bold tracking-tight leading-tight whitespace-normal sm:whitespace-nowrap"
                 style={{
                   fontFamily: 'var(--public-font-heading, sans-serif)',
                   color: 'var(--public-primary, #8B2A1A)'
@@ -252,42 +231,42 @@ export default function PublicHome({
             </div>
 
             {/* Navigation Ordinateur */}
-            <nav className="hidden md:flex items-center gap-5">
+            <nav className="hidden lg:flex items-center gap-4 xl:gap-5">
               {publicTheme?.afficherPresentation !== false && (
-                <button type="button" onClick={() => scrollToSection('presentation')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer">
+                <button type="button" onClick={() => scrollToSection('presentation')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer whitespace-nowrap">
                   {titrePresentation}
                 </button>
               )}
               {publicTheme?.afficherRecrutement !== false && (
-                <button type="button" onClick={() => scrollToSection('recrutement')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer">
+                <button type="button" onClick={() => scrollToSection('recrutement')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer whitespace-nowrap">
                   {navRecrutementLabel}
                 </button>
               )}
-              {publicTheme?.afficherGalerie !== false && (
-                <button type="button" onClick={() => scrollToSection('galerie')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer">
+              {showGallery && (
+                <button type="button" onClick={() => scrollToSection('galerie')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer whitespace-nowrap">
                   {navGalerieLabel}
                 </button>
               )}
               {publicTheme?.afficherAgenda !== false && (
-                <button type="button" onClick={() => scrollToSection('agenda')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer">
+                <button type="button" onClick={() => scrollToSection('agenda')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer whitespace-nowrap">
                   {titreAgenda}
                 </button>
               )}
               {enableOrganizerSection && (
-                <button type="button" onClick={() => scrollToSection('programmer')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer">
+                <button type="button" onClick={() => scrollToSection('programmer')} className="text-xs font-bold uppercase tracking-wider text-stone-600 hover:text-[var(--public-primary,#8B2A1A)] transition-colors cursor-pointer whitespace-nowrap">
                   {titreProgrammer}
                 </button>
               )}
             </nav>
 
             {/* Bascule Langue, Espace Membre & Menu Mobile */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <PublicLanguageSwitcher />
 
               <a
                 href={memberSpaceHref}
                 onClick={handleMemberSpaceClick}
-                className="text-xs font-bold uppercase tracking-wider px-3 py-2 rounded-md border border-stone-300 text-stone-700 bg-stone-100 hover:bg-stone-200 transition-all cursor-pointer shadow-xs active:scale-95 flex items-center gap-1.5"
+                className="text-[11px] sm:text-xs font-bold uppercase tracking-wider px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-md border border-stone-300 text-stone-700 bg-stone-100 hover:bg-stone-200 transition-all cursor-pointer shadow-xs active:scale-95 flex items-center gap-1 whitespace-nowrap"
               >
                 <span>🔒 {t('vitrine.public.memberSpaceBtn')}</span>
               </a>
@@ -295,7 +274,7 @@ export default function PublicHome({
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
-                className="md:hidden p-2 rounded-md border border-stone-300 text-stone-700 hover:bg-stone-200 transition-all cursor-pointer flex items-center justify-center w-9 h-9 font-black text-sm"
+                className="lg:hidden p-2 rounded-md border border-stone-300 text-stone-700 hover:bg-stone-200 transition-all cursor-pointer flex items-center justify-center w-9 h-9 font-black text-sm"
                 aria-label={t('vitrine.public.mobileMenuAria')}
               >
                 {mobileMenuOpen ? '✕' : '☰'}
@@ -304,7 +283,7 @@ export default function PublicHome({
           </div>
 
           {mobileMenuOpen && (
-            <div className="md:hidden border-t border-stone-200 bg-[#faf6ee] p-4 flex flex-col gap-3 shadow-xl animate-fade-in text-left">
+            <div className="lg:hidden border-t border-stone-200 bg-[#faf6ee] p-4 flex flex-col gap-3 shadow-xl animate-fade-in text-left">
               {publicTheme?.afficherPresentation !== false && (
                 <button type="button" onClick={() => { scrollToSection('presentation'); setMobileMenuOpen(false); }} className="text-xs font-bold uppercase tracking-wider text-stone-700 hover:text-[var(--public-primary,#8B2A1A)] text-left py-1.5 border-b border-stone-200/60 cursor-pointer">
                   👉 {titrePresentation}
@@ -318,7 +297,7 @@ export default function PublicHome({
                   </span>
                 </button>
               )}
-              {publicTheme?.afficherGalerie !== false && (
+              {showGallery && (
                 <button type="button" onClick={() => { scrollToSection('galerie'); setMobileMenuOpen(false); }} className="text-xs font-bold uppercase tracking-wider text-stone-700 hover:text-[var(--public-primary,#8B2A1A)] text-left py-1.5 border-b border-stone-200/60 cursor-pointer">
                   📸 {navGalerieLabel}
                 </button>
@@ -464,8 +443,8 @@ export default function PublicHome({
 
         <PublicVieAssociativeSection publicTheme={publicTheme} />
         <PublicRecruitmentSection publicTheme={publicTheme} />
-        {publicTheme?.afficherGalerie !== false && (
-          <PublicPhotoGallery photos={publicTheme?.galleryPhotos} publicTheme={publicTheme} />
+        {showGallery && (
+          <PublicPhotoGallery photos={galleryPhotos} publicTheme={publicTheme} />
         )}
 
         {/* BLOC 3 — AGENDA PUBLIC */}

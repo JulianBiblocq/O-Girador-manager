@@ -112,7 +112,10 @@ export function buildDemoAssociationSeed() {
         headingFont: 'Oswald',
         bodyFont: 'Roboto',
         logoUrl: '/brandings/logo-nachuva-girador.svg',
+        publicHeroImage: DEMO_SVG_BANNER,
         heroImageUrl: DEMO_SVG_BANNER,
+        galleryPhotos: [DEMO_SVG_BANNER, DEMO_SVG_STAGE, DEMO_SVG_COSTUME],
+        gallery: [DEMO_SVG_BANNER, DEMO_SVG_STAGE, DEMO_SVG_COSTUME],
         galleryImages: [
           { url: DEMO_SVG_STAGE, caption: 'Cortejo sur les quais de la Ria' },
           { url: DEMO_SVG_COSTUME, caption: 'Atelier lutherie & costumes au Hangar' }

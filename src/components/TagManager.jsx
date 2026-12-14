@@ -312,7 +312,7 @@ export default function TagManager({
       )}
 
       {/* Barre « + Créer un nouveau badge » visible tout en haut dès l'ouverture */}
-      <CordelCard variant="default" useExtremeBorder={true} className="p-5">
+      <CordelCard variant="default" useExtremeBorder={true} className="p-5" data-tour="config-badges-create">
         <h3 className="panel-title text-sm font-bold text-cordel-wood mb-1">
           + {t('badges.createNewBarTitle') || t('tags.createLabel')}
         </h3>
@@ -356,7 +356,7 @@ export default function TagManager({
           </div>
 
           {tagsList.length > 0 && (
-            <div className="flex flex-col gap-1.5 mt-2 pt-3 border-t border-dashed border-cordel-master-dark/15">
+            <div data-tour="config-badges-inherits" className="flex flex-col gap-1.5 mt-2 pt-3 border-t border-dashed border-cordel-master-dark/15">
               <label className="text-[10px] uppercase font-extrabold tracking-wider text-cordel-wood flex items-center gap-1">
                 🔗 {t('tagManager.inheritsFromLabel')}
               </label>
@@ -412,7 +412,7 @@ export default function TagManager({
       <PermissionsGuideBox defaultOpen={false} />
 
       {/* Liste des étiquettes */}
-      <div className="flex flex-col gap-3">
+      <div data-tour="config-badges-list" className="flex flex-col gap-3">
         <h3 className="text-xs font-extrabold tracking-wider text-cordel-master-dark opacity-75 uppercase">
           {t('tagManager.availableTags')} ({tagsList.length})
         </h3>

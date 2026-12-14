@@ -50,13 +50,17 @@ if (!bannerCode.includes("=== 'false'") || !bannerCode.includes("isDirectlyHidde
 }
 console.log("  ✅ [PASS] InfoPoleBanner.jsx est calé sur l'état masqué par défaut.");
 
-console.log("\n📌 Étape 4 : Audit de MonParcoursGuideBanner.jsx");
-const parcoursPath = path.resolve('src/components/pedagogy/MonParcoursGuideBanner.jsx');
-const parcoursCode = fs.readFileSync(parcoursPath, 'utf-8');
-if (!parcoursCode.includes("!== 'false'")) {
-  throw new Error("MonParcoursGuideBanner.jsx doit initialiser isHidden à true par défaut.");
+console.log("\n📌 Étape 4 : Audit de memberSpaceGuides.js (remplaçant de l'orphelin MonParcoursGuideBanner)");
+const memberGuidesPath = path.resolve('src/config/pole-guides/memberSpaceGuides.js');
+const memberGuidesCode = fs.readFileSync(memberGuidesPath, 'utf-8');
+if (!memberGuidesCode.includes("'mon-parcours'") || !memberGuidesCode.includes('atelier')) {
+  throw new Error("memberSpaceGuides.js doit contenir mon-parcours et atelier.");
 }
-console.log("  ✅ [PASS] MonParcoursGuideBanner.jsx démarre masqué par défaut.");
+const isMonParcoursHidden = readHiddenState('mon-parcours', 'mon-espace');
+if (isMonParcoursHidden !== true) {
+  throw new Error(`usePoleGuide('mon-parcours') devrait démarrer masqué par défaut (reçu: ${isMonParcoursHidden})`);
+}
+console.log("  ✅ [PASS] mon-parcours est servi par InfoPoleBanner et démarre masqué par défaut.");
 
 console.log("\n📌 Étape 5 : Audit de Tooltip.jsx (ouverture sur clic et hover désactivé par défaut)");
 const tooltipPath = path.resolve('src/components/Tooltip.jsx');

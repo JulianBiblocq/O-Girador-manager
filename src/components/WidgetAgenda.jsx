@@ -810,7 +810,7 @@ export default function WidgetAgenda({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" data-tour="tour-agenda-list">
       {/* Barre de titre, bouton tiroir filtres mobile (Accueil) & actions */}
       <div className="flex flex-wrap justify-between items-center pl-1 pr-1 w-full gap-2">
         <div className="flex items-center gap-2 flex-wrap">

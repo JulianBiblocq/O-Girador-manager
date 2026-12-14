@@ -28,19 +28,19 @@ export const configGuidesPart1 = {
 
   'config-identity': makeGuide({
     fr: {
-      title: '🏛️ Identité Légale, Signatures & Bureau',
-      description: 'Informations statutaires officielles (raison sociale, siège, SIRET/RNA), signatures numérisées pour les reçus et composition du Bureau.',
+      title: '🏛️ Identité Légale, Devise, Langue & Bureau',
+      description: 'Informations statutaires officielles (raison sociale, siège, SIRET/RNA), devise (EUR/BRL), langue par défaut (FR/PT-BR), signatures numérisées et Bureau.',
       steps: [
-        'Complétez la dénomination officielle, le numéro d’immatriculation et l’adresse du siège social.',
+        'Complétez la dénomination officielle, le numéro d’immatriculation, la devise (EUR/BRL), la langue par défaut (FR/PT-BR) et le siège social.',
         'Importez les signatures officielles utilisées sur les attestations, devis et reçus.',
         'Renseignez la composition actuelle du Bureau et de la Direction artistique.'
       ]
     },
     pt: {
-      title: '🏛️ Identidade Legal, Assinaturas & Diretoria',
-      description: 'Dados estatutários oficiais (razão social, sede, registro), assinaturas digitalizadas para recibos e composição da Diretoria.',
+      title: '🏛️ Identidade Legal, Moeda, Idioma & Diretoria',
+      description: 'Dados estatutários oficiais (razão social, sede, registro), moeda (EUR/BRL), idioma padrão (FR/PT-BR), assinaturas e Diretoria.',
       steps: [
-        'Preencha a razão social oficial, o registro jurídico e o endereço da sede.',
+        'Preencha a razão social, o registro jurídico, a moeda (EUR/BRL), o idioma padrão (FR/PT-BR) e a sede.',
         'Envie as assinaturas oficiais utilizadas em declarações, orçamentos e recibos.',
         'Atualize a composição vigente da Diretoria e da Direção artística.'
       ]
@@ -50,21 +50,21 @@ export const configGuidesPart1 = {
 
   'config-profile': makeGuide({
     fr: {
-      title: '👥 Inscription, Champs Personnalisés & Pupitres',
-      description: 'Configuration de l’accueil des nouveaux membres, des questions sur mesure, des cycles annuels et de la nomenclature des pupitres.',
+      title: '👥 Inscription, Section Danse & Pupitres',
+      description: 'Configuration de l’accueil des nouveaux membres, des questions sur mesure, du toggle Section Danse et de la nomenclature des pupitres.',
       steps: [
-        'Activez ou rendez obligatoires les champs standards du formulaire d’inscription.',
+        'Activez ou rendez obligatoires les champs standards du formulaire d’inscription et réglez l’option Section Danse.',
         'Créez vos questions personnalisées propres au fonctionnement de votre association.',
-        'Choisissez votre univers musical et adaptez les noms et couleurs des pupitres du Batuque et de la danse.'
+        'Choisissez votre univers musical et adaptez les noms et couleurs des pupitres de l’ensemble instrumental et de la danse.'
       ]
     },
     pt: {
-      title: '👥 Inscrição, Campos Personalizados & Naipes',
-      description: 'Configuração do formulário de entrada de membros, perguntas sob medida, ciclos anuais e nomenclatura dos naipes.',
+      title: '👥 Inscrição, Ala de Dança & Naipes',
+      description: 'Configuração do formulário de entrada de membros, perguntas sob medida, opção Ala de Dança e nomenclatura dos naipes.',
       steps: [
-        'Ative ou torne obrigatórios os campos padrão da ficha de inscrição.',
+        'Ative ou torne obrigatórios os campos padrão da ficha de inscrição e configure a opção Ala de Dança.',
         'Crie perguntas personalizadas específicas para a realidade da sua associação.',
-        'Escolha seu universo musical e personalize nomes e cores dos naipes do Batuque e da dança.'
+        'Escolha seu universo musical e personalize nomes e cores dos naipes do conjunto instrumental e da dança.'
       ]
     },
     targets: ['config-profile-form-accordion', 'config-profile-custom-fields', 'config-profile-pupitres']
