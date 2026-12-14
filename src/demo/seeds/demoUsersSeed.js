@@ -6,6 +6,7 @@
 
 import { DEMO_GROUP_ID, getCurrentMonthBirthday } from './demoSeedHelpers.js';
 import { buildDemoExtraMembersSeed } from './demoExtraMembersSeed.js';
+import { buildDemoXyloAvatarDataUri } from './demoAvatarHelper.js';
 
 function makeMember({
   id, prenom, nom, surnom = '', role = 'membre', isMestre = false, isNew = false,
@@ -43,7 +44,7 @@ function makeMember({
     afficherDateNaissance,
     vehicule: hasCar,
     placesVoiture: carSeats,
-    photoURL: '/brandings/logo-nachuva-girador.svg',
+    photoURL: buildDemoXyloAvatarDataUri(prenom, nom, id),
     ...extra
   };
 }
@@ -61,9 +62,9 @@ export function buildDemoUsersSeed() {
       id: 'demo_tresoriere_gaelle', prenom: 'Gaëlle-Dandara', nom: 'Le Gall', surnom: 'Dandara',
       role: 'bureau', genre: 'femme', niveau: 'alaise', cotisation: 'paye',
       instrumentPrincipal: 'Danse', instrumentsJoues: ['Danse', 'Agbê'],
-      tags: ['bureau', 'tresorier', 'costumerie', 'danseur'], hasCar: true, carSeats: 3,
+      tags: ['bureau', 'tresorier', 'danseur'], hasCar: true, carSeats: 3,
       dateNaissance: getCurrentMonthBirthday(1988, 12), afficherDateNaissance: true,
-      extra: { mensurations: { tailleHaut: 'M', tailleBas: 'M', pointure: '38' } }
+      extra: { tailleTshirt: 'M', taillePantalon: '38', mensurations: { tailleHaut: 'M', tailleBas: '38', pointure: '38' } }
     }),
     makeMember({
       id: 'demo_membre_yann', prenom: 'Yann-Bento', nom: 'Guégan', surnom: 'Bento',
@@ -72,12 +73,16 @@ export function buildDemoUsersSeed() {
       tags: ['batuqueiro', 'covoit'], hasCar: true, carSeats: 4,
       dateNaissance: getCurrentMonthBirthday(1992, 22), afficherDateNaissance: true,
       extra: {
+        tailleTshirt: 'L',
+        taillePantalon: '42',
         mensurations: { tailleHaut: 'L', tailleBas: '42', tourTete: '58', pointure: '43' },
-        wardrobeChecklist: {
-          piece_coiffe_bandana: true,
-          piece_chemise_maracatu: true,
-          piece_pantalon_lin: true,
-          piece_ceinture_cordel: true
+        userCostumeChecklist: {
+          demo_costume_batuque: {
+            piece_coiffe_bandana: true,
+            piece_chemise_maracatu: true,
+            piece_pantalon_lin: true,
+            piece_ceinture_cordel: true
+          }
         },
         quizHistory: [
           { date: '2026-10-12T18:00:00.000Z', theme: 'toadas', score: 4, total: 4, targetId: 'demo_doc_toada_ria', passed: true }

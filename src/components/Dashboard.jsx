@@ -223,7 +223,7 @@ export default function Dashboard({
       {Boolean(
         profileData?.isNew === false &&
         (profileData?.pratiquePercussion !== false) &&
-        (!profileData?.instrument || profileData.instrument === 'En attente' || profileData.instrumentPrincipal === 'En attente') &&
+        (!(profileData?.instrumentPrincipal || profileData?.instrument) || profileData.instrument === 'En attente' || profileData.instrumentPrincipal === 'En attente') &&
         (!profileData?.voeuPrincipal && (!Array.isArray(profileData?.voeuxInstruments) || profileData.voeuxInstruments.filter(Boolean).length === 0))
       ) && (
         <InstrumentReminderBanner onNavigateToView={onNavigateToView} />

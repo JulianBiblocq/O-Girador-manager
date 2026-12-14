@@ -54,18 +54,18 @@ export function buildDemoAssociationSeed() {
         { id: 'covoit', nomM: 'Covoiturage', nomF: 'Covoiturage' }
       ],
       permissionsMatrice: {
-        gouvernance: { read: ['mestre', 'bureau'], write: ['mestre', 'bureau'] },
-        tresorerie: { read: ['mestre', 'bureau', 'tresorier'], write: ['mestre', 'tresorier'] },
-        secretariat: { read: ['mestre', 'bureau', 'secretaire'], write: ['mestre', 'bureau', 'secretaire'] },
-        diffusion: { read: ['mestre', 'bureau'], write: ['mestre', 'bureau'] },
-        logistique: { read: ['mestre', 'bureau', 'lutherie'], write: ['mestre', 'lutherie'] },
-        lutherie: { read: ['mestre', 'lutherie'], write: ['mestre', 'lutherie'] },
-        costumerie: { read: ['mestre', 'bureau', 'costumerie'], write: ['mestre', 'costumerie'] },
-        studio: { read: ['mestre', 'bureau'], write: ['mestre', 'bureau'] },
-        pedagogie: { read: ['mestre', 'referent'], write: ['mestre', 'referent'] },
-        mestre: { read: ['mestre'], write: ['mestre'] },
-        vitrine: { read: ['mestre', 'bureau'], write: ['mestre', 'bureau'] },
-        config: { read: ['mestre', 'bureau'], write: ['mestre'] }
+        gouvernance: ['mestre', 'bureau'],
+        tresorerie: ['mestre', 'tresorier'],
+        secretariat: ['mestre', 'secretaire'],
+        diffusion: ['mestre', 'referent'],
+        logistique: ['mestre', 'lutherie'],
+        lutherie: ['mestre', 'lutherie'],
+        costumerie: ['mestre', 'costumerie'],
+        studio: ['mestre', 'secretaire'],
+        pedagogie: ['mestre', 'referent'],
+        mestre: ['mestre'],
+        vitrine: ['mestre', 'secretaire'],
+        config: ['mestre']
       },
       instrumentsDisponibles: [
         'Alfaia Marcante', 'Alfaia Meião', 'Alfaia Repique',

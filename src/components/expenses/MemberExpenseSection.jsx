@@ -4,7 +4,7 @@ import CordelButton from '../CordelButton';
 import ExpenseClaimModal from './ExpenseClaimModal';
 import MemberExpenseHistoryList from './MemberExpenseHistoryList';
 import { useExpenseClaims } from '../../hooks/useExpenseClaims';
-import { getCurrentSeason, getSeasonOptions, isPastSeason, DEFAULT_SEASON_START_MONTH } from '../../utils/seasonUtils';
+import { getCurrentSeason, getSeasonFromDate, getSeasonOptions, isPastSeason, DEFAULT_SEASON_START_MONTH } from '../../utils/seasonUtils';
 import { useTranslation } from '../LanguageContext';
 
 /**
@@ -44,18 +44,23 @@ export default function MemberExpenseSection({ groupId, currentUser, profileData
   }, [currentSeason]);
 
   const seasonOptions = useMemo(() => {
-    const claimSeasons = claims.map((c) => c.saison).filter(Boolean);
+    const claimSeasons = claims
+      .map((c) => c.saison || (c.dateDepense ? getSeasonFromDate(c.dateDepense, effectiveStartMonth) : null))
+      .filter(Boolean);
     return getSeasonOptions(currentSeason, claimSeasons);
-  }, [claims, currentSeason]);
+  }, [claims, currentSeason, effectiveStartMonth]);
 
   const { totalRembourseSaison, totalEnAttente, notesFiltrees } = useMemo(() => {
     let rembSaison = 0;
     let enAttenteTotal = 0;
 
+    const resolveClaimSeason = (c) =>
+      c.saison || (c.dateDepense ? getSeasonFromDate(c.dateDepense, effectiveStartMonth) : selectedSeason);
+
     claims.forEach((c) => {
       const montant = parseFloat(c.montant) || 0;
       const isUnpaid = c.status === 'pending' || c.status === 'approved';
-      if (c.saison === selectedSeason && c.status === 'reimbursed') {
+      if (resolveClaimSeason(c) === selectedSeason && c.status === 'reimbursed') {
         rembSaison += montant;
       }
       if (isUnpaid) {
@@ -64,9 +69,10 @@ export default function MemberExpenseSection({ groupId, currentUser, profileData
     });
 
     const filtered = claims.filter((c) => {
-      if (c.saison === selectedSeason) return true;
+      const claimSeason = resolveClaimSeason(c);
+      if (claimSeason === selectedSeason) return true;
       const isUnpaid = c.status === 'pending' || c.status === 'approved';
-      return isUnpaid && isPastSeason(c.saison, selectedSeason);
+      return isUnpaid && isPastSeason(claimSeason, selectedSeason);
     });
 
     return {
@@ -74,7 +80,7 @@ export default function MemberExpenseSection({ groupId, currentUser, profileData
       totalEnAttente: enAttenteTotal,
       notesFiltrees: filtered
     };
-  }, [claims, selectedSeason]);
+  }, [claims, selectedSeason, effectiveStartMonth]);
 
   const handleCreateClaim = async (claimData) => {
     await addExpenseClaim({

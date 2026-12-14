@@ -5,6 +5,7 @@
  */
 
 import { DEMO_GROUP_ID, getRelativeDateOnly } from './demoSeedHelpers.js';
+import { getSeasonFromDate, DEFAULT_SEASON_START_MONTH } from '../../utils/seasonUtils.js';
 
 export function buildDemoTreasurySeed() {
   const transactions = [
@@ -20,6 +21,8 @@ export function buildDemoTreasurySeed() {
     { id: 'demo_tx_10', groupId: DEMO_GROUP_ID, date: getRelativeDateOnly(-2), type: 'recette', categorie: 'Prestations', libelle: 'Acompte Prestation — Fête Maritime de la Ria', montant: 450.00, compteId: 'acc_courant', modePaiement: 'Virement' }
   ];
 
+  const claimDateYann = getRelativeDateOnly(-5);
+  const claimDateMalo = getRelativeDateOnly(-11);
   const expenseClaims = [
     {
       id: 'demo_claim_yann_km',
@@ -28,12 +31,14 @@ export function buildDemoTreasurySeed() {
       userName: 'Yann-Bento Guégan',
       type: 'km',
       libelle: 'Indemnités kilométriques — Transport remorque Alfaias (Auray ↔ Locoal)',
-      dateDepense: getRelativeDateOnly(-5),
+      motif: 'Indemnités kilométriques — Transport remorque Alfaias (Auray ↔ Locoal)',
+      dateDepense: claimDateYann,
+      saison: getSeasonFromDate(claimDateYann, DEFAULT_SEASON_START_MONTH),
       distanceKm: 64,
       montant: 34.56,
       statut: 'en_attente',
       status: 'pending',
-      createdAt: `${getRelativeDateOnly(-5)}T18:20:00.000Z`
+      createdAt: `${claimDateYann}T18:20:00.000Z`
     },
     {
       id: 'demo_claim_malo_lutherie',
@@ -42,11 +47,13 @@ export function buildDemoTreasurySeed() {
       userName: 'Malo Kergourlay',
       type: 'achat',
       libelle: 'Vernis marin & papier abrasif pour atelier Alfaia #07',
-      dateDepense: getRelativeDateOnly(-11),
+      motif: 'Vernis marin & papier abrasif pour atelier Alfaia #07',
+      dateDepense: claimDateMalo,
+      saison: getSeasonFromDate(claimDateMalo, DEFAULT_SEASON_START_MONTH),
       montant: 42.80,
       statut: 'validee',
       status: 'approved',
-      createdAt: `${getRelativeDateOnly(-11)}T16:00:00.000Z`
+      createdAt: `${claimDateMalo}T16:00:00.000Z`
     }
   ];
 

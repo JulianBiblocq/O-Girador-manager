@@ -54,24 +54,23 @@ export function getTagId(tag) {
 /**
  * Recherche l'objet étiquette correspondant dans la liste tagsDisponibles par identifiant ou nom.
  */
+const foldTagKey = (val) =>
+  String(val || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 export function findTagObject(tagKey, tagsDisponibles = []) {
   if (!tagKey) return null;
   const keyStr = typeof tagKey === 'string' ? tagKey : getTagId(tagKey);
-  if (!keyStr) return null;
+  const foldedKey = foldTagKey(keyStr);
+  if (!foldedKey) return null;
 
   for (const item of tagsDisponibles) {
     if (typeof item === 'string') {
-      if (item.toLowerCase() === keyStr.toLowerCase()) {
-        return { id: item, nomM: item, nomF: item };
+      if (foldTagKey(item) === foldedKey) {
+        return { id: item, nomM: item, nomF: item, inheritsFrom: [] };
       }
     } else if (item && typeof item === 'object') {
-      const itemId = item.id || item.nomM || item.name || item.nom || '';
-      if (
-        itemId.toLowerCase() === keyStr.toLowerCase() ||
-        (item.nomM && item.nomM.toLowerCase() === keyStr.toLowerCase()) ||
-        (item.nomF && item.nomF.toLowerCase() === keyStr.toLowerCase()) ||
-        (item.name && item.name.toLowerCase() === keyStr.toLowerCase())
-      ) {
+      const candidates = [item.id, item.nomM, item.nomF, item.name, item.nom];
+      if (candidates.some((c) => c && foldTagKey(c) === foldedKey)) {
         return normalizeTag(item);
       }
     }
@@ -149,20 +148,18 @@ export function resolveEffectiveUserTags(userTags = [], tagsDisponibles = []) {
     }
   });
 
-  // Dictionnaire pour une recherche rapide des badges par identifiant/nom
+  // Dictionnaire pour une recherche rapide insensible à la casse, aux accents et au genre
   const tagMap = new Map();
   if (Array.isArray(tagsDisponibles)) {
     tagsDisponibles.forEach(item => {
-      if (item) {
-        const id = getTagId(item);
-        if (id) {
-          tagMap.set(id.toLowerCase(), item);
-        }
-        if (typeof item === 'object') {
-          if (item.nomM) tagMap.set(item.nomM.toLowerCase(), item);
-          if (item.nomF) tagMap.set(item.nomF.toLowerCase(), item);
-        }
-      }
+      if (!item) return;
+      const keys = typeof item === 'string'
+        ? [item]
+        : [item.id, item.nomM, item.nomF, item.name, item.nom];
+      keys.forEach((k) => {
+        const folded = foldTagKey(k);
+        if (folded) tagMap.set(folded, item);
+      });
     });
   }
 
@@ -171,21 +168,25 @@ export function resolveEffectiveUserTags(userTags = [], tagsDisponibles = []) {
 
   while (queue.length > 0) {
     const currentTagId = queue.shift();
-    const currentLower = currentTagId.toLowerCase();
+    const currentFolded = foldTagKey(currentTagId);
 
-    if (visited.has(currentLower)) continue;
-    visited.add(currentLower);
+    if (!currentFolded || visited.has(currentFolded)) continue;
+    visited.add(currentFolded);
     effectiveTagIds.add(currentTagId);
 
-    // Recherche de l'objet badge dans tagsDisponibles pour vérifier les héritages (inheritsFrom)
-    const tagObj = tagMap.get(currentLower);
-    if (tagObj && typeof tagObj === 'object' && Array.isArray(tagObj.inheritsFrom)) {
-      tagObj.inheritsFrom.forEach(parentTagId => {
-        const parentId = getTagId(parentTagId);
-        if (parentId && !visited.has(parentId.toLowerCase())) {
-          queue.push(parentId);
-        }
-      });
+    // Recherche de l'objet badge dans tagsDisponibles pour résoudre l'ID canonique et inheritsFrom
+    const tagObj = tagMap.get(currentFolded);
+    if (tagObj && typeof tagObj === 'object') {
+      const canonicalId = getTagId(tagObj);
+      if (canonicalId) effectiveTagIds.add(canonicalId);
+      if (Array.isArray(tagObj.inheritsFrom)) {
+        tagObj.inheritsFrom.forEach(parentTagId => {
+          const parentId = getTagId(parentTagId);
+          if (parentId && !visited.has(foldTagKey(parentId))) {
+            queue.push(parentId);
+          }
+        });
+      }
     }
   }
 

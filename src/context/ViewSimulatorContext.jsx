@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
+import React, { createContext, useContext, useState, useMemo, useEffect, useCallback } from 'react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { isDemoMode } from '../demo/demoManager';
@@ -13,7 +13,40 @@ import { resolveEffectiveUserTags } from '../utils/tagUtils';
  */
 const ViewSimulatorContext = createContext(null);
 
-export function ViewSimulatorProvider({ children, realProfileData, tagsDisponibles = [], groupId }) {
+export function ViewSimulatorProvider({
+  children,
+  realProfileData: propRealProfileData = null,
+  tagsDisponibles: propTagsDisponibles = [],
+  groupId: propGroupId = null
+}) {
+  const [syncedSource, setSyncedSource] = useState({
+    realProfileData: null,
+    tagsDisponibles: [],
+    groupId: null
+  });
+  const syncSimulatorSource = useCallback((nextSource) => {
+    setSyncedSource((prev) => {
+      if (
+        prev.realProfileData === nextSource.realProfileData &&
+        prev.tagsDisponibles === nextSource.tagsDisponibles &&
+        prev.groupId === nextSource.groupId
+      ) {
+        return prev;
+      }
+      return {
+        realProfileData: nextSource.realProfileData ?? null,
+        tagsDisponibles: Array.isArray(nextSource.tagsDisponibles) ? nextSource.tagsDisponibles : [],
+        groupId: nextSource.groupId ?? null
+      };
+    });
+  }, []);
+
+  const realProfileData = propRealProfileData || syncedSource.realProfileData;
+  const tagsDisponibles = (Array.isArray(propTagsDisponibles) && propTagsDisponibles.length > 0)
+    ? propTagsDisponibles
+    : syncedSource.tagsDisponibles;
+  const groupId = propGroupId || syncedSource.groupId;
+
   // État d'activation du simulateur
   const [isSimulating, setIsSimulating] = useState(false);
 
@@ -102,6 +135,8 @@ export function ViewSimulatorProvider({ children, realProfileData, tagsDisponibl
         avatar: u.avatar || u.photoURL || '',
         photoURL: u.photoURL || u.avatar || '',
         role: u.role || 'membre',
+        roleOfficiel: u.roleOfficiel || null,
+        isMestre: Boolean(u.isMestre) || String(u.role || '').toLowerCase() === 'mestre',
         tags: Array.isArray(u.tags) ? u.tags : [],
         statutActuel: u.statutActuel || 'actif',
         instrumentPrincipal: u.instrumentPrincipal || u.pupitrePrincipal || '',
@@ -124,6 +159,8 @@ export function ViewSimulatorProvider({ children, realProfileData, tagsDisponibl
         nom: simulationTarget.label || 'Étiquette',
         surnom: '',
         role: simulationTarget.role || 'membre',
+        roleOfficiel: null,
+        isMestre: false,
         tags: Array.isArray(simulationTarget.tags) ? simulationTarget.tags : [simulationTarget.label],
         statutActuel: 'actif',
         instrumentPrincipal: 'Pupitre simulé',
@@ -144,6 +181,8 @@ export function ViewSimulatorProvider({ children, realProfileData, tagsDisponibl
       nom: 'Standard',
       surnom: '',
       role: 'membre',
+      roleOfficiel: null,
+      isMestre: false,
       tags: [],
       statutActuel: 'actif',
       instrumentPrincipal: 'Pupitre',
@@ -160,28 +199,25 @@ export function ViewSimulatorProvider({ children, realProfileData, tagsDisponibl
    */
   const effectiveUserTags = useMemo(() => {
     if (!effectiveProfile) return [];
-    return resolveEffectiveUserTags(effectiveProfile.tags || [], tagsDisponibles);
+    const baseTags = [
+      ...(Array.isArray(effectiveProfile.tags) ? effectiveProfile.tags : []),
+      ...(effectiveProfile.roleOfficiel ? [effectiveProfile.roleOfficiel] : [])
+    ];
+    return resolveEffectiveUserTags(baseTags, tagsDisponibles);
   }, [effectiveProfile, tagsDisponibles]);
 
-  /**
-   * Active le mode simulation avec la cible fournie
-   * @param {Object} target { type: 'standard' | 'tag' | 'user', label: string, role?: string, tags?: string[], simulatedUser?: object }
-   */
-  const startSimulation = (target) => {
+  const startSimulation = useCallback((target) => {
     if (!target) return;
     setSimulationTarget(target);
     setIsSimulating(true);
-  };
+  }, []);
 
-  /**
-   * Désactive le mode simulation et restaure la vue administrateur réelle
-   */
-  const stopSimulation = () => {
+  const stopSimulation = useCallback(() => {
     setIsSimulating(false);
     setSimulationTarget(null);
-  };
+  }, []);
 
-  const contextValue = {
+  const contextValue = useMemo(() => ({
     isSimulating,
     simulationTarget,
     effectiveProfile,
@@ -191,8 +227,13 @@ export function ViewSimulatorProvider({ children, realProfileData, tagsDisponibl
     availableMembers,
     loadingMembers,
     startSimulation,
-    stopSimulation
-  };
+    stopSimulation,
+    syncSimulatorSource
+  }), [
+    isSimulating, simulationTarget, effectiveProfile, effectiveUserTags,
+    realProfileData, tagsDisponibles, availableMembers, loadingMembers,
+    startSimulation, stopSimulation, syncSimulatorSource
+  ]);
 
   return (
     <ViewSimulatorContext.Provider value={contextValue}>
@@ -218,7 +259,8 @@ export function useViewSimulator() {
       availableMembers: [],
       loadingMembers: false,
       startSimulation: () => {},
-      stopSimulation: () => {}
+      stopSimulation: () => {},
+      syncSimulatorSource: () => {}
     };
   }
   return ctx;

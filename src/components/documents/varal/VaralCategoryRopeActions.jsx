@@ -71,24 +71,31 @@ export default function VaralCategoryRopeActions({
         </button>
       )}
 
-      {/* Filtres thématiques spécifiques à la Culture */}
+      {/* Filtres thématiques spécifiques à la Culture (icône + libellé court lisible sans survol) */}
       {category.id === 'Culture' && (
         <div className="flex flex-wrap gap-1 items-center bg-[#fdfaf2] border border-encre-noire/20 p-1 rounded-md shadow-sm md:ml-2">
-          {CULTURE_THEMES.map((theme) => (
-            <button
-              key={theme.id}
-              type="button"
-              onClick={() => onSelectCultureFilter(theme.id)}
-              className={`text-[12px] md:text-sm px-1.5 py-1 rounded flex items-center justify-center transition-all cursor-pointer ${
-                cultureFilter === theme.id
-                  ? 'bg-cordel-wood text-[#fdfaf2] shadow-[1px_1px_0px_0px_#181716] scale-110 z-10'
-                  : 'text-cordel-master-dark hover:bg-neutral-200 opacity-80 hover:opacity-100'
-              }`}
-              title={theme.labelKey ? t(theme.labelKey) : theme.label}
-            >
-              {theme.icon}
-            </button>
-          ))}
+          {CULTURE_THEMES.map((theme) => {
+            const label = theme.labelKey ? t(theme.labelKey) : theme.label;
+            const isSelected = cultureFilter === theme.id;
+            return (
+              <button
+                key={theme.id}
+                type="button"
+                aria-pressed={isSelected}
+                aria-label={label}
+                onClick={() => onSelectCultureFilter(theme.id)}
+                className={`text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded flex items-center gap-1 transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-cordel-wood text-[#fdfaf2] shadow-[1px_1px_0px_0px_#181716] z-10'
+                    : 'text-cordel-master-dark hover:bg-neutral-200 opacity-85 hover:opacity-100'
+                }`}
+                title={label}
+              >
+                <span className="text-xs leading-none">{theme.icon}</span>
+                <span className={isSelected ? 'inline' : 'hidden sm:inline'}>{label}</span>
+              </button>
+            );
+          })}
         </div>
       )}
     </>

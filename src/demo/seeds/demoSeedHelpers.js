@@ -32,6 +32,16 @@ export const getRelativeIsoDateTime = (daysOffset = 0, timeStr = '19:30:00') => 
 export const getRelativeDateOnly = (daysOffset = 0) =>
   getRelativeIsoDateTime(daysOffset, '12:00:00').slice(0, 10);
 
+/**
+ * Calcule le décalage en jours du prochain jour de la semaine souhaité (`0=Dim`..`6=Sam`)
+ * situé au moins à `minDaysAhead` jours dans le futur.
+ */
+export const getNextWeekdayOffset = (targetWeekday = 6, minDaysAhead = 14) => {
+  const base = new Date(Date.now() + minDaysAhead * 86400000);
+  const delta = (targetWeekday - base.getDay() + 7) % 7;
+  return minDaysAhead + delta;
+};
+
 /** Retourne une date de naissance `YYYY-MM-DD` tombant durant le mois courant. */
 export const getCurrentMonthBirthday = (birthYear = 1990, dayOfMonth = 15) => {
   const now = new Date();

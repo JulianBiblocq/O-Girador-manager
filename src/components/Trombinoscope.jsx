@@ -272,17 +272,13 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
   const hasEnOrientation = useMemo(() => (regularByPupitre['en-orientation'] || []).length > 0, [regularByPupitre]);
   const hasActiveFilter = Boolean(searchQuery.trim() || filterInstrument !== 'all' || filterTag !== 'all');
 
-  const handleContactUser = useCallback((memberId) => {
-    if (onContactUser) onContactUser(memberId);
-  }, [onContactUser]);
+  const handleContactUser = useCallback((memberId) => onContactUser?.(memberId), [onContactUser]);
 
   const handleEditPhoto = useCallback((photoURL) => {
     const currentPhoto = photoURL || profileData?.photoURL || user?.photoURL;
-    if (!currentPhoto) {
-      if (fileInputRef.current) {
-        fileInputRef.current.click();
-        return;
-      }
+    if (!currentPhoto && fileInputRef.current) {
+      fileInputRef.current.click();
+      return;
     }
     setSelectedImage(currentPhoto || null);
     setShowEditor(true);
@@ -293,14 +289,16 @@ export default function Trombinoscope({ user, profileData, groupId: propGroupId,
       <AgendaToastBanner toast={toast} onClose={clearToast} floating={true} />
 
       {/* Header */}
-      <div className="text-center py-2 border-b-2 border-dashed border-cordel-master-dark/30 flex justify-between items-center">
-        <CordelButton variant="default" onClick={onBack} className="px-3 py-1 text-xs select-none">
-          ← {t('common.back')}
-        </CordelButton>
+      <div className={`text-center py-2 border-b-2 border-dashed border-cordel-master-dark/30 flex items-center ${onBack ? 'justify-between' : 'justify-center'}`}>
+        {onBack && (
+          <CordelButton variant="default" onClick={onBack} className="px-3 py-1 text-xs select-none">
+            ← {t('common.back')}
+          </CordelButton>
+        )}
         <span className="panel-title text-xl font-extrabold tracking-wider text-cordel-wood flex items-center gap-1.5 select-none">
           <XiloPeople size={18} /> {t('trombinoscope.title')}
         </span>
-        <div className="w-16"></div>
+        {onBack && <div className="w-16" />}
       </div>
 
       {/* Info / Group badge */}

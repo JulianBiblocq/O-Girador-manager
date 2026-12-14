@@ -8,7 +8,9 @@ import LayoutShell from './components/LayoutShell';
 import { TerminologyProvider } from './components/TerminologyContext';
 import { useTranslation } from './components/LanguageContext';
 import { LicenseProvider } from './context/LicenseContext';
-import { ViewSimulatorProvider } from './context/ViewSimulatorContext';
+import { ViewSimulatorProvider, useViewSimulator } from './context/ViewSimulatorContext';
+import { computeAppPoleAccessFlags } from './utils/appPoleAccessFlags';
+import { POLES_CONFIG } from './config/appPolesConfig';
 import { cleanUrlParams } from './utils/urlCleanupUtils';
 import {
   resolveCaFinancesAccess,
@@ -30,7 +32,7 @@ import { lazyWithRetry } from './utils/pwaUtils';
 import { resolveEffectiveUserTags } from './utils/tagUtils';
 import { canManageMembersOrTags } from './utils/memberLifecycleAccessUtils';
 import { buildNormalizedProfileFromSnapshot, evaluateProfileSnapshotAction, runProfileSnapshotMigrations } from './utils/profileSnapshotUtils';
-import { canAccessPole, canAccessTabPermission, canAccessMestre, canPublishAnnonces } from './utils/permissionUtils';
+import { canAccessPole, canAccessTabPermission, canPublishAnnonces } from './utils/permissionUtils';
 import PendingValidationScreen from './components/auth/PendingValidationScreen';
 import ArchivedAccountScreen from './components/auth/ArchivedAccountScreen';
 import ProfileNetworkRetryScreen, { hasKnownCompletedProfile, markKnownCompletedProfile, clearKnownCompletedProfile, checkIsProfileComplete } from './components/auth/ProfileNetworkRetryScreen';
@@ -93,177 +95,15 @@ const MonParcours = lazyWithRetry(() => import('./components/pedagogy/MonParcour
 const MonAtelier = lazyWithRetry(() => import('./components/profile/MonAtelier'));
 const MemberRepertoireView = lazyWithRetry(() => import('./components/member/MemberRepertoireView'));
 
-const POLES_CONFIG = [
-  {
-    id: 'accueil',
-    label: 'Accueil',
-    labelKey: 'poles.accueil',
-    tabs: []
-  },
-  {
-    id: 'mon-espace',
-    label: 'Espace',
-    labelKey: 'poles.mon-espace',
-    tabs: [
-      { id: 'profil', label: 'Profil', labelKey: 'tabProfil' },
-      { id: 'mon-parcours', label: 'Défis', labelKey: 'tabParcours' },
-      { id: 'agenda', label: 'Agenda', labelKey: 'tabAgenda' },
-      { id: 'repertoire', label: 'Répertoire', labelKey: 'tabRepertoire' },
-      { id: 'atelier', label: 'Atelier', labelKey: 'tabAtelier' },
-      { id: 'materiel', label: 'Instruments', labelKey: 'tabMateriel' },
-      { id: 'vestiaire', label: 'Vestiaire', labelKey: 'tabVestiaire' },
-      { id: 'trombinoscope', label: 'Trombinoscope', labelKey: 'tabTrombinoscope' },
-      { id: 'forum', label: 'Porte-voix', labelKey: 'tabForum' },
-      { id: 'varal', label: 'Varal', labelKey: 'tabVaral' }
-    ]
-  },
-  {
-    id: 'gouvernance',
-    label: 'Gouvernance',
-    labelKey: 'poles.gouvernance',
-    defaultTab: 'ca-reunions',
-    tabs: [
-      { id: 'ca-reunions', label: 'Réunions & PV', labelKey: 'tabCaReunions' },
-      { id: 'ca-reports', label: 'Bilans & Rapports AG', labelKey: 'tabCaReports' },
-      { id: 'ca-documents', label: 'Registre & Statuts', labelKey: 'tabCaDocuments' },
-      { id: 'ca-finances', label: 'Synthèse Financière', labelKey: 'tabCaFinances' },
-      { id: 'ca-prestations', label: 'Dates & Engagements', labelKey: 'tabCaPrestations' }
-    ]
-  },
-  {
-    id: 'secretariat',
-    label: 'Secrétariat',
-    labelKey: 'poles.secretariat',
-    tabs: [
-      { id: 'export-annu', label: 'Annuaire & Exports', labelKey: 'tabExportAnnu' },
-      { id: 'studio-events', label: 'Registre des dates', labelKey: 'tabStudioEvents' },
-      { id: 'varal-secretariat', label: 'Documents officiels', labelKey: 'tabVaralSecretariat' },
-      { id: 'secretariat-documents', label: 'Chartes, Santé & Liens', labelKey: 'tabSecretariatDocuments' }
-    ]
-  },
-  {
-    id: 'diffusion',
-    label: 'Diffusion',
-    labelKey: 'poles.diffusion',
-    tabs: [
-      { id: 'gigs-pipeline', label: 'Prestations & Contacts CRM', labelKey: 'tabGigsPipeline' }
-    ]
-  },
-  {
-    id: 'tresorerie',
-    label: 'Trésorerie',
-    labelKey: 'poles.tresorerie',
-    tabs: [
-      { id: 'dashboard-finance', label: 'Synthèse', labelKey: 'tabDashboard' },
-      { id: 'cotisations', label: 'Cotisations', labelKey: 'tabCotisations' },
-      { id: 'events-finances', label: 'Événements', labelKey: 'tabEvents' },
-      { id: 'operations-diverses', label: 'Opérations', labelKey: 'tabOperations' },
-      { id: 'frais-km', label: 'Frais', labelKey: 'tabFraisKm' },
-      { id: 'reports-exports', label: 'Exports', labelKey: 'tabReports' }
-    ]
-  },
-  {
-    id: 'logistique',
-    label: 'Logistique',
-    labelKey: 'poles.logistique',
-    tabs: [
-      { id: 'inventory', label: 'Parc Instruments & Cautions', labelKey: 'tabInventory' },
-      { id: 'orders', label: 'Commandes Groupées', labelKey: 'tabOrders' },
-      { id: 'logistics-carpool', label: 'Convois & Flotte Véhicules', labelKey: 'tabLogisticsCarpool' },
-      { id: 'logistics-kits', label: 'Malles Régie & Trousses Secours', labelKey: 'tabLogisticsKits' }
-    ]
-  },
-  {
-    id: 'lutherie',
-    label: 'Lutherie',
-    labelKey: 'poles.lutherie',
-    tabs: [
-      { id: 'inventory-projects', label: 'Établi & chantiers', labelKey: 'tabInventoryProjects' },
-      { id: 'instrument-models', label: "Modèles d'instruments", labelKey: 'tabInstrumentModels' },
-      { id: 'inventory-parts', label: 'Pièces détachées', labelKey: 'tabInventoryParts' },
-      { id: 'inventory-supplies', label: 'Matières premières', labelKey: 'tabInventorySupplies' },
-      { id: 'workshop-tools', label: 'Outillage', labelKey: 'tabWorkshopTools' },
-      { id: 'varal-lutherie', label: 'Varal Lutherie', labelKey: 'tabVaralLutherie' }
-    ]
-  },
-  {
-    id: 'costumerie',
-    label: 'Costumerie',
-    labelKey: 'poles.costumerie',
-    tabs: [
-      { id: 'wardrobe-projects', label: 'Établi de confection', labelKey: 'tabWardrobeProjects' },
-      { id: 'wardrobe-models', label: 'Modèles & Patrons', labelKey: 'tabWardrobeModels' },
-      { id: 'wardrobe-pieces', label: 'Vestiaire physique', labelKey: 'tabWardrobePieces' },
-      { id: 'wardrobe-supplies', label: 'Tissus & Mercerie', labelKey: 'tabWardrobeSupplies' },
-      { id: 'wardrobe-tools', label: 'Machines & Outils', labelKey: 'tabWardrobeTools' },
-      { id: 'wardrobe-sizes', label: 'Tailles & Mensurations', labelKey: 'tabWardrobeSizes' },
-      { id: 'varal-costumerie', label: 'Varal Costumerie', labelKey: 'tabVaralCostumerie' }
-    ]
-  },
-  {
-    id: 'studio',
-    label: 'Studio',
-    labelKey: 'poles.studio',
-    tabs: [
-      { id: 'studio-social', label: 'Réseaux & Médias', labelKey: 'tabStudioSocial' },
-      { id: 'newsletter', label: "Lettres d'info", labelKey: 'tabNewsletter' },
-      { id: 'varal-photos', label: 'Médiathèque Photos', labelKey: 'tabVaralPhotos' },
-      { id: 'studio-communication', label: 'Communication & Brevo', labelKey: 'tabStudioCommunication' },
-      { id: 'studio-lexique', label: 'Lexique & Mentions', labelKey: 'tabStudioLexique' }
-    ]
-  },
-  {
-    id: 'pedagogie',
-    label: 'Pédagogie',
-    labelKey: 'poles.pedagogie',
-    tabs: [
-      { id: 'varal-manager', label: 'Varal', labelKey: 'tabVaralManager' },
-      { id: 'mestre-pedagogy-qcm', label: 'Défis', labelKey: 'tabMestrePedagogyQcm' },
-      { id: 'mestre-pedagogy-dashboard', label: 'Suivi et Analyse', labelKey: 'tabMestrePedagogyDashboard' }
-    ]
-  },
-  {
-    id: 'mestre',
-    label: 'Mestria',
-    labelKey: 'poles.mestre',
-    tabs: [
-      { id: 'mestre-repertoire', label: '📜 Répertoire', labelKey: 'tabMestreRepertoire' },
-      { id: 'mestre-orientation', label: 'Casting & Orientation', labelKey: 'tabMestreOrientation' },
-      { id: 'mestre-stage-layout', label: 'Plan de Scène', labelKey: 'tabMestreStage' },
-      { id: 'mestre-mot-mestre', label: 'Annonces du Mestre', labelKey: 'tabMestreMotMestre' }
-    ]
-  },
-  {
-    id: 'vitrine',
-    label: 'Vitrine',
-    labelKey: 'poles.vitrine',
-    tabs: [
-      { id: 'vitrine-general', label: 'Général & SEO', labelKey: 'tabVitrineGeneral' },
-      { id: 'vitrine-presentation', label: 'Présentation', labelKey: 'tabVitrinePresentation' },
-      { id: 'vitrine-organisateur', label: 'Organisateur & Technique', labelKey: 'tabVitrineOrganisateur' },
-      { id: 'vitrine-galerie', label: 'Galerie Photo', labelKey: 'tabVitrineGalerie' },
-      { id: 'vitrine-recrutement', label: 'Recrutement & Vie Associative', labelKey: 'tabVitrineRecrutement' },
-      { id: 'vitrine-reseaux', label: 'Réseaux & Newsletter', labelKey: 'tabVitrineReseaux' },
-      { id: 'vitrine-apparence', label: 'Apparence', labelKey: 'tabVitrineApparence' }
-    ]
-  },
-  {
-    id: 'config',
-    label: 'Configuration',
-    labelKey: 'poles.config',
-    tabs: [
-      { id: 'config-identity', label: 'Identité légale & Juridique', labelKey: 'tabConfigIdentity' },
-      { id: 'config-profile', label: 'Inscription, Profils & Pupitres', labelKey: 'tabConfigProfile' },
-      { id: 'config-agenda', label: 'Agenda & Lieux', labelKey: 'tabConfigAgenda' },
-      { id: 'config-badges', label: 'Badges', labelKey: 'tabConfigBadges' },
-      { id: 'config-security', label: "Droits d'accès & Sécurité", labelKey: 'tabConfigSecurity' },
-      { id: 'config-comms', label: 'Communication, E-mails & Automatisations', labelKey: 'tabConfigComms' },
-      { id: 'config-modules', label: 'Modules, Apparence & Médias', labelKey: 'tabConfigModules' }
-    ]
-  }
-];
-
 export default function App() {
+  return (
+    <ViewSimulatorProvider>
+      <AppContent />
+    </ViewSimulatorProvider>
+  );
+}
+
+function AppContent() {
   useAppUpdate();
 
   // Gestion du routage dynamique (/ vitrine public, /app espace membre, /login connexion)
@@ -354,13 +194,35 @@ export default function App() {
     return false;
   });
 
+  const {
+    isSimulating,
+    effectiveProfile: simulatedProfile,
+    effectiveUserTags: simulatedTags,
+    syncSimulatorSource
+  } = useViewSimulator();
+
+  useEffect(() => {
+    syncSimulatorSource({
+      realProfileData: profileData,
+      tagsDisponibles,
+      groupId: profileData?.groupId || null
+    });
+  }, [profileData, tagsDisponibles, syncSimulatorSource]);
+
+  const activeProfile = isSimulating && simulatedProfile ? simulatedProfile : profileData;
+  const effectiveBreakGlassActive = isSimulating ? false : breakGlassActive;
   const isPlatformSuperAdmin = isSystemSuperAdminIdentity(profileData, user);
   const isSystemOrSuperAdminOrMestre = Boolean(
     isPlatformSuperAdmin ||
     profileData?.canViewAll ||
     ['mestre', 'admin'].includes((profileData?.role || '').toLowerCase())
   );
-  const isMasterKeyActive = isPlatformSuperAdmin && breakGlassActive;
+  const activeIsSystemOrSuperAdminOrMestre = Boolean(
+    (!isSimulating && isPlatformSuperAdmin) ||
+    (!isSimulating && activeProfile?.canViewAll) ||
+    ['mestre', 'admin'].includes((activeProfile?.role || '').toLowerCase())
+  );
+  const isMasterKeyActive = !isSimulating && isPlatformSuperAdmin && effectiveBreakGlassActive;
 
   const handleToggleBreakGlass = () => {
     setBreakGlassActive(prev => {
@@ -1146,7 +1008,9 @@ export default function App() {
     }
   };
 
-  const userTags = resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles);
+  const userTags = (isSimulating && simulatedProfile)
+    ? simulatedTags
+    : resolveEffectiveUserTags(profileData?.tags || [], tagsDisponibles);
 
   const [accessDeniedToast, setAccessDeniedToast] = useState(false);
 
@@ -1157,16 +1021,9 @@ export default function App() {
     isSystemSuperAdminIdentity(profileData, user)
   );
 
-  const effectiveProfileData = profileData || (isPrivilegedUser
+  const effectiveProfileData = activeProfile || (isPrivilegedUser
     ? buildFounderEmergencyProfile({ currentUser: user, resolvedTenantId: urlGroupId, associationName })
     : null);
-
-  const hasAccessMestre = isMasterKeyActive || 
-    effectiveProfileData?.role === 'mestre' || 
-    effectiveProfileData?.role === 'super-admin' || 
-    effectiveProfileData?.role === 'admin' || 
-    effectiveProfileData?.isSystemAdmin === true ||
-    canAccessMestre(effectiveProfileData, permissionsMatrice, userTags);
 
   const memberTabsVisibility = associationData?.memberTabsVisibility || {};
   const mestriaRbacProps = {
@@ -1176,12 +1033,12 @@ export default function App() {
     breakGlassActive: isMasterKeyActive
   };
   const associationSettingsBaseProps = {
-    groupId: profileData?.groupId,
+    groupId: activeProfile?.groupId || profileData?.groupId,
     associationData,
     user,
-    role: profileData?.role,
-    isSystemAdmin: profileData?.isSystemAdmin,
-    profileData,
+    role: activeProfile?.role,
+    isSystemAdmin: activeProfile?.isSystemAdmin,
+    profileData: effectiveProfileData,
     permissionsMatrice,
     effectiveUserTags: userTags,
     breakGlassActive: isMasterKeyActive,
@@ -1195,9 +1052,9 @@ export default function App() {
     }
   }, [associationData?.defaultLanguage, applyAssociationDefaultLanguage]);
   const canAccessMembersAdmin = Boolean(
-    profileData?.isSystemAdmin === true ||
+    (!isSimulating && profileData?.isSystemAdmin === true) ||
     isMasterKeyActive ||
-    canManageMembersOrTags({ profileData: effectiveProfileData, permissionsMatrice, tagsDisponibles, effectiveUserTags: userTags, targetGroupId: profileData?.groupId || urlGroupId, breakGlassActive: isMasterKeyActive })
+    canManageMembersOrTags({ profileData: effectiveProfileData, permissionsMatrice, tagsDisponibles, effectiveUserTags: userTags, targetGroupId: activeProfile?.groupId || urlGroupId, breakGlassActive: isMasterKeyActive })
   );
 
   // Vérification unifiée d'activation SaaS (Niveaux 1 et 2 via moduleAccessUtils)
@@ -1211,7 +1068,8 @@ export default function App() {
     permissionsMatrice,
     userTags,
     isMasterKeyActive,
-    breakGlassActive
+    isSimulating,
+    breakGlassActive: effectiveBreakGlassActive
   });
 
   // Garde de routage réactif global (Niveaux SaaS + RBAC sur tous les pôles et onglets)
@@ -1226,7 +1084,7 @@ export default function App() {
     };
     if (!currentPole || currentPole === 'accueil') {
       if (currentTab === 'system-admin' && !canAccessMembersAdmin) return denyAccessToHome();
-      if (currentTab === 'tag-manager' && !(canAccessMembersAdmin || canAccessTabPermission('config-security', 'config', profileData, permissionsMatrice, userTags))) {
+      if (currentTab === 'tag-manager' && !(canAccessMembersAdmin || canAccessTabPermission('config-security', 'config', effectiveProfileData, permissionsMatrice, userTags, isMasterKeyActive, tagsDisponibles))) {
         return denyAccessToHome();
       }
       return;
@@ -1252,14 +1110,14 @@ export default function App() {
     }
 
     if (currentTab === 'tag-manager' || currentTab === 'config-badges') {
-      if (!(canAccessMembersAdmin || (isModuleEnabled('config-badges', 'config') && (canAccessTabPermission('config-badges', 'config', profileData, permissionsMatrice, userTags) || canAccessTabPermission('config-security', 'config', profileData, permissionsMatrice, userTags))))) {
+      if (!(canAccessMembersAdmin || (isModuleEnabled('config-badges', 'config') && (canAccessTabPermission('config-badges', 'config', effectiveProfileData, permissionsMatrice, userTags, isMasterKeyActive, tagsDisponibles) || canAccessTabPermission('config-security', 'config', effectiveProfileData, permissionsMatrice, userTags, isMasterKeyActive, tagsDisponibles))))) {
         return denyAccessToHome();
       }
       return;
     }
 
     if (currentTab === 'mestre-categories') {
-      if (!(isModuleEnabled('mestre-orientation', 'mestre') && (isMasterKeyActive || canAccessTabPermission('mestre-orientation', 'mestre', profileData, permissionsMatrice, userTags)))) {
+      if (!(isModuleEnabled('mestre-orientation', 'mestre') && (isMasterKeyActive || canAccessTabPermission('mestre-orientation', 'mestre', effectiveProfileData, permissionsMatrice, userTags, isMasterKeyActive, tagsDisponibles)))) {
         setCurrentPole('accueil');
         setCurrentTab('dashboard');
       }
@@ -1268,11 +1126,11 @@ export default function App() {
 
     const canViewTab = (tabId, poleId) =>
       isModuleEnabled(tabId, poleId) &&
-      (isMasterKeyActive || canAccessTabPermission(tabId, poleId, profileData, permissionsMatrice, userTags));
+      (isMasterKeyActive || canAccessTabPermission(tabId, poleId, effectiveProfileData, permissionsMatrice, userTags, isMasterKeyActive, tagsDisponibles));
 
     const isTabAllowed = currentTab
       ? canViewTab(currentTab, currentPole)
-      : (isMasterKeyActive || canAccessPole(currentPole, profileData, permissionsMatrice, userTags));
+      : (isMasterKeyActive || canAccessPole(currentPole, effectiveProfileData, permissionsMatrice, userTags, isMasterKeyActive, tagsDisponibles));
 
     if (!isTabAllowed) {
       const poleObj = POLES_CONFIG.find(p => p.id === currentPole);
@@ -1292,11 +1150,12 @@ export default function App() {
   // Déclenché à la fin de l'onboarding : redirection automatique et fluide vers le tableau de bord adhérent
   const handleOnboardingComplete = () => {
     markKnownCompletedProfile(user?.uid);
+    const demoQuery = isDemoMode() ? '?demo=true&app=organizador' : '';
     setCurrentRoute('/app');
     setCurrentPole('accueil');
     setCurrentTab('dashboard');
     if (typeof window !== 'undefined') {
-      window.history.pushState({ currentPole: 'accueil', currentTab: 'dashboard' }, '', '/app');
+      window.history.pushState({ currentPole: 'accueil', currentTab: 'dashboard' }, '', `/app${demoQuery}`);
       window.dispatchEvent(new PopStateEvent('popstate', { state: { currentPole: 'accueil', currentTab: 'dashboard' } }));
     }
   };
@@ -1482,36 +1341,40 @@ export default function App() {
   // 5. Utilisateur connecté avec profil valide -> Rendu de l'Espace Membre Privé (/app)
 
   const checkTabAccess = (tabId, poleId) => {
-    // 0. Strict Global Feature Basculer vérifier (Hides & blocks for EVERYONE including super-admin if OFF)
     if (!isModuleEnabled(tabId, poleId)) return false;
-
-    // Master Key Bypass ONLY if Break-Glass Technical Intervention Mode is ACTIVE
     if (isMasterKeyActive) return true;
-
-    // Centralized access rule vérifier by roles and tags
-    return canAccessTabPermission(tabId, poleId, profileData, permissionsMatrice, userTags);
+    return canAccessTabPermission(tabId, poleId, effectiveProfileData, permissionsMatrice, userTags, effectiveBreakGlassActive, tagsDisponibles);
   };
 
-  const hasAccessDiffusion = isMasterKeyActive || canAccessPole('diffusion', profileData, permissionsMatrice, userTags) || checkTabAccess('gigs-pipeline', 'diffusion');
-  const hasAccessTresorerie = isMasterKeyActive || canAccessPole('tresorerie', profileData, permissionsMatrice, userTags) || checkTabAccess('dashboard-finance', 'tresorerie') || checkTabAccess('cotisations', 'tresorerie') || checkTabAccess('events-finances', 'tresorerie') || checkTabAccess('operations-diverses', 'tresorerie') || checkTabAccess('frais-km', 'tresorerie') || checkTabAccess('reports-exports', 'tresorerie');
-  const hasAccessLogistique = isMasterKeyActive || canAccessPole('logistique', profileData, permissionsMatrice, userTags) || checkTabAccess('inventory', 'logistique') || checkTabAccess('logistics-kits', 'logistique') || checkTabAccess('logistics-carpool', 'logistique') || checkTabAccess('orders', 'logistique') || checkTabAccess('orders-manager', 'logistique');
-  const hasAccessLutherie = isMasterKeyActive || canAccessPole('lutherie', profileData, permissionsMatrice, userTags) || checkTabAccess('instrument-models', 'lutherie') || checkTabAccess('inventory-projects', 'lutherie') || checkTabAccess('inventory-parts', 'lutherie') || checkTabAccess('inventory-supplies', 'lutherie') || checkTabAccess('workshop-tools', 'lutherie') || checkTabAccess('varal-lutherie', 'lutherie');
-  const hasAccessCostumerie = isMasterKeyActive || canAccessPole('costumerie', profileData, permissionsMatrice, userTags) || checkTabAccess('wardrobe-projects', 'costumerie') || checkTabAccess('wardrobe-models', 'costumerie') || checkTabAccess('wardrobe-pieces', 'costumerie') || checkTabAccess('wardrobe-supplies', 'costumerie') || checkTabAccess('wardrobe-tools', 'costumerie') || checkTabAccess('wardrobe-sizes', 'costumerie') || checkTabAccess('varal-costumerie', 'costumerie');
-  const hasAccessStudio = isMasterKeyActive || canAccessPole('studio', profileData, permissionsMatrice, userTags) || checkTabAccess('studio-social', 'studio') || checkTabAccess('newsletter', 'studio') || checkTabAccess('varal-photos', 'studio') || checkTabAccess('studio-communication', 'studio') || checkTabAccess('studio-lexique', 'studio');
-  const hasAccessPedagogie = isMasterKeyActive || canAccessPole('pedagogie', profileData, permissionsMatrice, userTags) || checkTabAccess('mestre-pedagogy-dashboard', 'pedagogie') || checkTabAccess('varal-manager', 'pedagogie') || checkTabAccess('mestre-pedagogy-qcm', 'pedagogie');
-  const hasAccessVitrine = isSystemOrSuperAdminOrMestre || isMasterKeyActive || canAccessPole('vitrine', profileData, permissionsMatrice, userTags) || checkTabAccess('vitrine-general', 'vitrine') || checkTabAccess('vitrine-editor', 'vitrine');
-  const hasAccessConfig = isSystemOrSuperAdminOrMestre || isMasterKeyActive || canAccessPole('config', profileData, permissionsMatrice, userTags) || checkTabAccess('config-identity', 'config') || checkTabAccess('config-profile', 'config') || checkTabAccess('config-agenda', 'config') || checkTabAccess('config-security', 'config') || checkTabAccess('config-comms', 'config') || checkTabAccess('config-modules', 'config');
+  const {
+    hasAccessDiffusion,
+    hasAccessTresorerie,
+    hasAccessLogistique,
+    hasAccessLutherie,
+    hasAccessCostumerie,
+    hasAccessStudio,
+    hasAccessPedagogie,
+    hasAnyUnlockedAdminPole
+  } = computeAppPoleAccessFlags({
+    profileData: effectiveProfileData,
+    permissionsMatrice,
+    userTags,
+    tagsDisponibles,
+    isMasterKeyActive,
+    isSystemOrSuperAdminOrMestre: activeIsSystemOrSuperAdminOrMestre,
+    checkTabAccess,
+    polesConfig: POLES_CONFIG
+  });
   const caFinancesBridge = resolveCaFinancesAccess({ hasAccessTresorerie, hasAccessGouvernance: checkTabAccess('ca-finances', 'gouvernance') });
   const caPrestationsBridge = resolveCaPrestationsAccess({ hasAccessDiffusion, hasAccessGouvernance: checkTabAccess('ca-prestations', 'gouvernance') });
 
   const handleNavigateToPole = (poleId, targetTab = null) => {
     if (poleId !== 'accueil' && poleId !== 'mon-espace') {
-      let isAllowed = canAccessPole(poleId, profileData, permissionsMatrice, userTags);
-      
+      let isAllowed = canAccessPole(poleId, effectiveProfileData, permissionsMatrice, userTags, effectiveBreakGlassActive, tagsDisponibles);
       if (!isAllowed) {
         const activePoleObj = POLES_CONFIG.find(p => p.id === poleId);
         if (activePoleObj && activePoleObj.tabs) {
-          isAllowed = activePoleObj.tabs.some(tab => canAccessTabPermission(tab.id, poleId, profileData, permissionsMatrice, userTags));
+          isAllowed = activePoleObj.tabs.some(tab => canAccessTabPermission(tab.id, poleId, effectiveProfileData, permissionsMatrice, userTags, effectiveBreakGlassActive, tagsDisponibles));
         }
       }
 
@@ -1782,7 +1645,7 @@ export default function App() {
       }
 
       cleanUrlParams(['eventId', 'threadId']);
-      window.history.pushState({ currentPole: resolved.poleId, currentTab: resolved.tabId }, '', basePath);
+      window.history.pushState({ currentPole: resolved.poleId, currentTab: resolved.tabId }, '', isDemoMode() ? `${basePath}?demo=true&app=organizador` : basePath);
 
       if (resolved.scrollToId) {
         setTimeout(() => {
@@ -1800,15 +1663,12 @@ export default function App() {
     }
   };
 
+  const memberBackHandler = hasAnyUnlockedAdminPole ? () => handleNavigateToPole('accueil') : null;
+
   return (
     <TerminologyProvider majoriteFeminine={majoriteFeminine} universeId={associationData?.universeId || associationData?.universe || ''} associationConfig={associationData}>
-      <ViewSimulatorProvider
-        realProfileData={profileData}
-        tagsDisponibles={tagsDisponibles}
-        groupId={profileData?.groupId}
-      >
         <LicenseProvider groupId={profileData?.groupId} associationSettings={associationData}>
-          <div style={brandingStyle} className="min-h-[100dvh] flex flex-col w-full relative">
+          <div style={brandingStyle} className="h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col w-full relative">
             {isDemoMode() && <DemoTopBanner />}
             {accessDeniedToast && (
               <div className="fixed top-4 right-4 z-50 bg-amber-900 text-amber-100 font-extrabold text-xs px-4 py-3 rounded-[6px_10px_8px_12px] border-2 border-amber-600 shadow-[3px_3px_0px_0px_#181716] flex items-center gap-2 animate-bounce">
@@ -1888,50 +1748,50 @@ export default function App() {
                 ) : currentTab === 'profil' ? (
                   <UserProfile 
                     user={user} 
-                    profileData={profileData} 
+                    profileData={effectiveProfileData} 
                     associationName={associationName}
                     enabledModules={enabledModules}
-                    onBack={() => handleNavigateToPole('accueil')} 
+                    onBack={memberBackHandler} 
                   />
                 ) : (currentTab === 'mon-parcours' && isModuleEnabled('mon-parcours', 'mon-espace')) ? (
                   <MonParcours 
-                    profileData={profileData}
+                    profileData={effectiveProfileData}
                     sequenceurUrl={sequenceurUrl}
                     enabledModules={enabledModules}
                   />
                 ) : currentTab === 'agenda' ? (
                   <WidgetAgenda 
-                    role={profileData?.role} 
-                    isSystemAdmin={profileData?.isSystemAdmin} 
-                    groupId={profileData?.groupId} 
+                    role={effectiveProfileData?.role} 
+                    isSystemAdmin={effectiveProfileData?.isSystemAdmin} 
+                    groupId={effectiveProfileData?.groupId} 
                     user={user} 
-                    profileData={profileData} 
+                    profileData={effectiveProfileData} 
                     onNavigateToView={handleNavigateToView} 
                     isFullPage={true}
                   />
                 ) : (currentTab === 'repertoire' && isModuleEnabled('repertoire', 'mon-espace')) ? (
                   <MemberRepertoireView
-                    groupId={profileData?.groupId}
+                    groupId={effectiveProfileData?.groupId}
                     user={user}
-                    profileData={profileData}
+                    profileData={effectiveProfileData}
                     sequenceurUrl={sequenceurUrl}
                   />
                 ) : (currentTab === 'atelier' && isModuleEnabled('atelier', 'mon-espace')) ? (
                   <MonAtelier 
                     user={user} 
-                    profileData={profileData} 
+                    profileData={effectiveProfileData} 
                     enabledModules={enabledModules}
                     permissionsMatrice={permissionsMatrice}
                     effectiveUserTags={userTags}
                     tagsDisponibles={tagsDisponibles}
-                    breakGlassActive={breakGlassActive}
-                    onBack={() => handleNavigateToPole('accueil')} 
+                    breakGlassActive={effectiveBreakGlassActive}
+                    onBack={memberBackHandler} 
                   />
                 ) : (currentTab === 'materiel' && isModuleEnabled('materiel', 'mon-espace')) ? (
                   <UserMateriel 
                     user={user} 
-                    profileData={profileData} 
-                    onBack={() => handleNavigateToPole('accueil')} 
+                    profileData={effectiveProfileData} 
+                    onBack={memberBackHandler} 
                   />
                 ) : (currentTab === 'vestiaire' && isModuleEnabled('vestiaire', 'mon-espace')) ? (
                   (associationData?.wardrobeMemberMode === 'disabled' && !hasAccessCostumerie) ? (
@@ -1950,19 +1810,19 @@ export default function App() {
                   ) : (
                     <MonVestiaire 
                       user={user}
-                      userId={user?.uid} 
-                      groupId={profileData?.groupId} 
-                      userChecklist={profileData?.userCostumeChecklist || {}} 
-                      userSection={profileData?.instrument || ''} 
-                      userEmail={user?.email || ''}
-                      onBack={() => handleNavigateToPole('accueil')} 
+                      userId={effectiveProfileData?.uid || user?.uid} 
+                      groupId={effectiveProfileData?.groupId} 
+                      userChecklist={effectiveProfileData?.userCostumeChecklist || {}} 
+                      userSection={effectiveProfileData?.instrument || effectiveProfileData?.instrumentPrincipal || ''} 
+                      userEmail={effectiveProfileData?.email || user?.email || ''}
+                      onBack={memberBackHandler} 
                       wardrobeMemberMode={associationData?.wardrobeMemberMode || 'personal'}
                       associationData={associationData}
-                      profileData={profileData}
+                      profileData={effectiveProfileData}
                       permissionsMatrice={permissionsMatrice}
                       effectiveUserTags={userTags}
                       tagsDisponibles={tagsDisponibles}
-                      breakGlassActive={breakGlassActive}
+                      breakGlassActive={effectiveBreakGlassActive}
                       onNavigateToTab={(tab) => handleNavigateToView(tab)}
                       onNavigateToPole={(pole, tab) => handleNavigateToPole(pole, tab)}
                     />
@@ -1970,9 +1830,9 @@ export default function App() {
                 ) : (currentTab === 'trombinoscope' && isModuleEnabled('trombinoscope', 'mon-espace')) ? (
                   <Trombinoscope 
                     user={user} 
-                    profileData={profileData} 
-                    groupId={profileData?.groupId || urlGroupId}
-                    onBack={() => handleNavigateToPole('accueil')} 
+                    profileData={effectiveProfileData} 
+                    groupId={effectiveProfileData?.groupId || urlGroupId}
+                    onBack={memberBackHandler} 
                     onContactUser={(otherUserId) => {
                       setActivePrivateChatUserId(otherUserId);
                       handleNavigateToView('forum');
@@ -1982,8 +1842,11 @@ export default function App() {
                   <ErrorBoundary title={t('lot9Ui.forumDiscussionsTitle')}>
                     <Forum 
                       user={user} 
-                      profileData={profileData} 
-                      onBack={() => handleNavigateToPole('accueil')} 
+                      profileData={effectiveProfileData} 
+                      permissionsMatrice={permissionsMatrice}
+                      tagsDisponibles={tagsDisponibles}
+                      effectiveUserTags={userTags}
+                      onBack={memberBackHandler} 
                       activePrivateChatUserId={activePrivateChatUserId}
                       initialConversationId={activeConversationId}
                       initialPrivateMessage={initialPrivateMessage}
@@ -1994,7 +1857,7 @@ export default function App() {
                         setInitialPrivateMessage('');
                         cleanUrlParams(['conversationId', 'chatUserId']);
                       }}
-                      breakGlassActive={breakGlassActive}
+                      breakGlassActive={effectiveBreakGlassActive}
                       onNavigateToView={handleNavigateToView}
                     />
                   </ErrorBoundary>
@@ -2029,13 +1892,13 @@ export default function App() {
                   />
                 ) : (TREASURY_SUB_TABS.includes(currentTab) && checkTabAccess(currentTab, 'tresorerie')) ? (
                   <TreasuryManager 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
+                    groupId={effectiveProfileData?.groupId}
+                    role={effectiveProfileData?.role}
+                    isSystemAdmin={effectiveProfileData?.isSystemAdmin}
                     hasAccessTresorerie={hasAccessTresorerie}
                     checkTabAccess={checkTabAccess}
                     allowedTreasuryTabs={TREASURY_SUB_TABS.filter((tabId) => checkTabAccess(tabId, 'tresorerie'))}
-                    profileData={profileData}
+                    profileData={effectiveProfileData}
                     initialTab={currentTab}
                     onBack={() => handleNavigateToPole('accueil')} 
                   />
@@ -2457,7 +2320,7 @@ export default function App() {
                     installPromptAvailable={installPromptAvailable}
                     onTriggerInstall={triggerInstallPrompt}
                     permissionsMatrice={permissionsMatrice}
-                    breakGlassActive={breakGlassActive}
+                    breakGlassActive={effectiveBreakGlassActive}
                     tagsDisponibles={tagsDisponibles}
                   />
                 )}
@@ -2488,7 +2351,7 @@ export default function App() {
                     effectiveProfileData || profileData,
                     permissionsMatrice,
                     userTags,
-                    breakGlassActive
+                    effectiveBreakGlassActive
                   )}
                   onClose={clearShareTarget}
                   onNavigateToView={handleNavigateToView}
@@ -2498,7 +2361,6 @@ export default function App() {
             <ReloadPrompt />
           </div>
         </LicenseProvider>
-      </ViewSimulatorProvider>
     </TerminologyProvider>
   );
 }

@@ -4,7 +4,7 @@
  * Vitrine Mostrador ↔ Organizador, la réinitialisation et la sortie (100 % FR | PT-BR).
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   DEMO_PERSONAS,
   getActiveDemoPersonaKey,
@@ -19,6 +19,21 @@ export default function DemoTopBanner({ isVitrine }) {
   const { t } = useTranslation();
   const [resetting, setResetting] = useState(false);
   const [activePersona, setActivePersona] = useState(() => getActiveDemoPersonaKey());
+  const bannerRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const syncHeight = () => {
+      const h = bannerRef.current ? bannerRef.current.offsetHeight : 0;
+      document.documentElement.style.setProperty('--og-demo-banner-h', `${h}px`);
+    };
+    syncHeight();
+    window.addEventListener('resize', syncHeight);
+    return () => {
+      window.removeEventListener('resize', syncHeight);
+      document.documentElement.style.setProperty('--og-demo-banner-h', '0px');
+    };
+  }, []);
 
   const currentIsVitrine = isVitrine !== undefined
     ? isVitrine
@@ -33,9 +48,9 @@ export default function DemoTopBanner({ isVitrine }) {
     setActivePersona(personaKey);
     if (typeof window === 'undefined') return;
     if (currentIsVitrine) {
-      window.location.href = '/demo?app=organizador';
+      window.location.href = '/demo?demo=true&app=organizador';
     } else {
-      window.location.reload();
+      window.location.href = '/demo?demo=true&app=organizador';
     }
   };
 
@@ -46,19 +61,22 @@ export default function DemoTopBanner({ isVitrine }) {
     setActivePersona('mestre');
     setTimeout(() => {
       setResetting(false);
-      window.location.reload();
+      window.location.href = '/demo?demo=true&app=organizador';
     }, 250);
   };
 
   const handleToggleView = () => {
-    window.location.href = currentIsVitrine ? '/demo?app=organizador' : '/demo?app=mostrador';
+    window.location.href = currentIsVitrine
+      ? '/demo?demo=true&app=organizador'
+      : '/demo?demo=true&app=mostrador';
   };
 
   return (
     <aside
+      ref={bannerRef}
       role="status"
       aria-label={t('demoBanner.ariaLabel')}
-      className="sticky top-0 z-50 w-full bg-[#f4ecd8] border-b-2 border-encre-noire text-encre-noire px-2.5 sm:px-3 py-1.5 shadow-xs select-none transition-all"
+      className="sticky top-0 z-[110] shrink-0 w-full bg-[#f4ecd8] border-b-2 border-encre-noire text-encre-noire px-2.5 sm:px-3 py-1.5 shadow-xs select-none transition-all"
     >
       <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
         {/* Identité de la démo */}

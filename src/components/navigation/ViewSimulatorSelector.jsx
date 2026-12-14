@@ -142,9 +142,7 @@ export default function ViewSimulatorSelector() {
     };
   }, [isOpen]);
 
-  if (!isAuthorized) {
-    return null;
-  }
+  if (!isAuthorized) return null;
 
   // 1. Activation de la simulation Adhérent standard
   const handleSimulateStandard = () => {
@@ -163,15 +161,15 @@ export default function ViewSimulatorSelector() {
     if (!selectedTagId) return;
 
     const tagObj = tagsDisponibles.find(t => {
-      const id = typeof t === 'string' ? t : (t.id || t.nomM);
+      const id = typeof t === 'string' ? t : (t.id || t.name || t.nomM || t.nomF);
       return id === selectedTagId;
     });
 
     const tagLabel = tagObj
-      ? (typeof tagObj === 'string' ? tagObj : (tagObj.nomM || tagObj.id))
+      ? (typeof tagObj === 'string' ? tagObj : (tagObj.nomM || tagObj.name || tagObj.nomF || tagObj.id))
       : selectedTagId;
 
-    const tagIdentifier = typeof tagObj === 'string' ? tagObj : (tagObj?.id || selectedTagId);
+    const tagIdentifier = typeof tagObj === 'string' ? tagObj : (tagObj?.id || tagObj?.name || tagObj?.nomM || selectedTagId);
 
     startSimulation({
       type: 'tag',
@@ -308,10 +306,11 @@ export default function ViewSimulatorSelector() {
                   >
                     <option value="">{t('lot9Ui.simChooseBadgePlaceholder')}</option>
                     {tagsDisponibles.map((tag) => {
-                      const tagId = typeof tag === 'string' ? tag : (tag.id || tag.nomM);
+                      const tagId = typeof tag === 'string' ? tag : (tag.id || tag.name || tag.nomM || tag.nomF);
+                      const baseM = typeof tag === 'string' ? tag : (tag.nomM || tag.name || tag.id);
                       const tagLabel = typeof tag === 'string'
                         ? tag
-                        : (tag.nomF && tag.nomF !== tag.nomM ? `${tag.nomM} / ${tag.nomF}` : tag.nomM);
+                        : (tag.nomF && tag.nomF !== baseM ? `${baseM} / ${tag.nomF}` : baseM);
                       return (
                         <option key={tagId} value={tagId}>
                           {tagLabel}

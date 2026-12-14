@@ -244,44 +244,25 @@ function AuthenticatedLayoutShell({
   const checkTabAccess = (tabId, poleId) => {
     if (!isModuleEnabled(tabId, poleId)) return false;
     if (isMasterKeyActive) return true;
-    return canAccessTabPermission(tabId, poleId, currentProfile, permissionsMatrice, userTags, effectiveBreakGlassActive);
+    return canAccessTabPermission(tabId, poleId, currentProfile, permissionsMatrice, userTags, effectiveBreakGlassActive, tagsDisponibles);
   };
 
   // En mode simulation, les prérogatives réelles du Super-Administrateur racine sont neutralisées
   const effectiveIsSuperAdmin = !isSimulating && realIsSuperAdmin;
   const effectiveMasterKey = !isSimulating && isMasterKeyActive;
 
-  const isAdministrativeUser = effectiveMasterKey || 
+  const isAdministrativeUser = effectiveMasterKey ||
                                effectiveIsSuperAdmin ||
-                               currentProfile?.role === 'bureau' || 
-                               currentProfile?.role === 'ca' || 
                                currentProfile?.role === 'mestre' ||
                                currentProfile?.role === 'admin' ||
                                currentProfile?.role === 'super-admin' ||
                                currentProfile?.isSystemAdmin === true ||
                                polesList.some(pole => pole.id !== 'accueil' && pole.id !== 'mon-espace' && isPoleUnlocked(pole.id));
 
-  // Détection explicite du mode simulation d'un adhérent / membre
-  const isSimulatingMember = Boolean(
-    isSimulating && (
-      simulationTarget?.type === 'standard' ||
-      simulationTarget?.role === 'membre' ||
-      ['membre', 'adherent', 'eleve'].includes(String(currentProfile?.role || '').toLowerCase()) ||
-      !['admin', 'super-admin', 'mestre', 'bureau', 'ca'].includes(String(currentProfile?.role || '').toLowerCase())
-    ) && (
-      currentProfile?.role !== 'admin' &&
-      currentProfile?.role !== 'super-admin' &&
-      currentProfile?.role !== 'mestre' &&
-      currentProfile?.role !== 'bureau' &&
-      currentProfile?.role !== 'ca' &&
-      currentProfile?.isSystemAdmin !== true
-    )
-  );
-
   // Basculement strict de la barre latérale :
-  // N'affiche les Pôles administratifs que pour les profils gestionnaires réels ou simulés.
-  // Pour un adhérent standard ou en simulation de membre, affiche directement la liste plate memberMenuItems.
-  const showAdminPoles = isAdministrativeUser && !isSimulatingMember;
+  // Affiche les Pôles administratifs dès qu'au moins un pôle métier est déverrouillé (réel ou simulé par badge/membre).
+  // Pour un adhérent standard sans aucun pôle délégué, affiche directement la liste plate memberMenuItems.
+  const showAdminPoles = isAdministrativeUser;
 
   const canSendFeedback = currentProfile?.role === 'admin' || currentProfile?.role === 'mestre' || currentProfile?.role === 'super-admin' || currentProfile?.role === 'bureau' || currentProfile?.isSystemAdmin;
 
@@ -297,26 +278,6 @@ function AuthenticatedLayoutShell({
       } 
     },
     { 
-      id: 'profil', 
-      label: 'Mon Profil', 
-      labelKey: 'poles.tabProfil', 
-      icon: <XiloUser size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'profil'); 
-        if (onNavigateToTab) onNavigateToTab('profil'); 
-      } 
-    },
-    { 
-      id: 'trombinoscope', 
-      label: 'Trombinoscope', 
-      labelKey: 'poles.tabTrombinoscope', 
-      icon: <XiloPeople size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'trombinoscope'); 
-        if (onNavigateToTab) onNavigateToTab('trombinoscope'); 
-      } 
-    },
-    { 
       id: 'agenda', 
       label: 'Agenda', 
       labelKey: 'poles.tabAgenda', 
@@ -324,26 +285,6 @@ function AuthenticatedLayoutShell({
       onClick: () => { 
         if (onNavigateToPole) onNavigateToPole('mon-espace', 'agenda'); 
         if (onNavigateToTab) onNavigateToTab('agenda'); 
-      } 
-    },
-    { 
-      id: 'forum', 
-      label: 'Porte-voix', 
-      labelKey: 'poles.tabPorteVoix', 
-      icon: <XiloMegaphone size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'forum'); 
-        if (onNavigateToTab) onNavigateToTab('forum'); 
-      } 
-    },
-    { 
-      id: 'varal', 
-      label: 'Varal', 
-      labelKey: 'poles.tabVaral', 
-      icon: <XiloScroll size={12} />, 
-      onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'varal'); 
-        if (onNavigateToTab) onNavigateToTab('varal'); 
       } 
     },
     { 
@@ -357,6 +298,16 @@ function AuthenticatedLayoutShell({
       } 
     },
     { 
+      id: 'varal', 
+      label: 'Varal', 
+      labelKey: 'poles.tabVaral', 
+      icon: <XiloScroll size={12} />, 
+      onClick: () => { 
+        if (onNavigateToPole) onNavigateToPole('mon-espace', 'varal'); 
+        if (onNavigateToTab) onNavigateToTab('varal'); 
+      } 
+    },
+    { 
       id: 'mon-parcours', 
       label: 'Défis', 
       labelKey: 'poles.tabParcours', 
@@ -367,13 +318,33 @@ function AuthenticatedLayoutShell({
       } 
     },
     { 
-      id: 'atelier', 
-      label: 'Atelier', 
-      labelKey: 'poles.tabAtelier', 
-      icon: <XiloChisel size={12} />, 
+      id: 'forum', 
+      label: 'Porte-voix', 
+      labelKey: 'poles.tabPorteVoix', 
+      icon: <XiloMegaphone size={12} />, 
       onClick: () => { 
-        if (onNavigateToPole) onNavigateToPole('mon-espace', 'atelier'); 
-        if (onNavigateToTab) onNavigateToTab('atelier'); 
+        if (onNavigateToPole) onNavigateToPole('mon-espace', 'forum'); 
+        if (onNavigateToTab) onNavigateToTab('forum'); 
+      } 
+    },
+    { 
+      id: 'trombinoscope', 
+      label: 'Trombinoscope', 
+      labelKey: 'poles.tabTrombinoscope', 
+      icon: <XiloPeople size={12} />, 
+      onClick: () => { 
+        if (onNavigateToPole) onNavigateToPole('mon-espace', 'trombinoscope'); 
+        if (onNavigateToTab) onNavigateToTab('trombinoscope'); 
+      } 
+    },
+    { 
+      id: 'profil', 
+      label: 'Mon Profil', 
+      labelKey: 'poles.tabProfil', 
+      icon: <XiloUser size={12} />, 
+      onClick: () => { 
+        if (onNavigateToPole) onNavigateToPole('mon-espace', 'profil'); 
+        if (onNavigateToTab) onNavigateToTab('profil'); 
       } 
     },
     { id: 'materiel', label: 'Instruments', labelKey: 'poles.tabMateriel', 
@@ -391,6 +362,16 @@ function AuthenticatedLayoutShell({
       onClick: () => { 
         if (onNavigateToPole) onNavigateToPole('mon-espace', 'vestiaire'); 
         if (onNavigateToTab) onNavigateToTab('vestiaire'); 
+      } 
+    },
+    { 
+      id: 'atelier', 
+      label: 'Atelier', 
+      labelKey: 'poles.tabAtelier', 
+      icon: <XiloChisel size={12} />, 
+      onClick: () => { 
+        if (onNavigateToPole) onNavigateToPole('mon-espace', 'atelier'); 
+        if (onNavigateToTab) onNavigateToTab('atelier'); 
       } 
     }
   ];
@@ -480,13 +461,13 @@ function AuthenticatedLayoutShell({
   }
 
   return (
-    <div className={`min-h-[100dvh] h-[100dvh] max-h-[100dvh] w-full max-w-full m-0 rounded-none border-0 ${forceLight ? 'bg-cordel-bg-light' : 'bg-cordel-bg-dark'} ${isBirthdayMonth ? 'theme-birthday-month' : ''} flex flex-col items-stretch justify-stretch p-0 overflow-hidden`}>
+    <div className={`flex-1 min-h-0 w-full max-w-full m-0 rounded-none border-0 ${forceLight ? 'bg-cordel-bg-light' : 'bg-cordel-bg-dark'} flex flex-col items-stretch justify-stretch p-0 overflow-hidden`}>
       <SubscriptionBanner licenseInfo={licenseInfo} profileData={currentProfile} />
       {/* Bannière persistante d'avertissement du mode simulation */}
       <SimulationBanner />
 
       {/* Conteneur principal sans cadre ni marge externe sur mobile (< 768px) */}
-      <div className="w-full max-w-full h-full max-h-full m-0 rounded-none border-0 overflow-hidden flex flex-col lg:flex-row relative bg-cordel-bg-light text-encre-noire">
+      <div className={`w-full max-w-full flex-1 min-h-0 m-0 rounded-none border-0 overflow-hidden flex flex-col lg:flex-row relative bg-cordel-bg-light text-encre-noire ${isBirthdayMonth ? 'theme-birthday-month' : ''}`}>
         
         {/* Bandeau supérieur Mobile : sticky z-40 pour laisser les modales z-50 au-dessus */}
         <div className="lg:hidden w-full h-16 landscape:h-12 border-b-2 sm:border-b-4 border-cordel-master-dark bg-cordel-bg-light flex items-center px-3 sm:px-4 justify-between select-none shrink-0 sticky top-0 z-40">
@@ -876,6 +857,7 @@ function AuthenticatedLayoutShell({
                 checkTabAccess={checkTabAccess}
                 onNavigateToTab={onNavigateToTab}
                 isPrivileged={isPrivileged}
+                hideTabsRibbon={!showAdminPoles && currentPole === 'mon-espace'}
                 t={t}
               />
             )}
@@ -916,15 +898,19 @@ function AuthenticatedLayoutShell({
 
         {/* Sliding Navigation Drawer (Mobile & Tablet overlay) */}
         {isDrawerOpen && (
-          <div className="lg:hidden fixed inset-0 z-[100] flex">
+          <div
+            className="lg:hidden fixed inset-x-0 bottom-0 z-[100] flex"
+            style={{ top: 'calc(var(--og-demo-banner-h, 0px) + var(--og-sim-banner-h, 0px))' }}
+          >
             {/* Backdrop overlay */}
             <div 
-              className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-300"
+              className="fixed inset-x-0 bottom-0 bg-black/40 backdrop-blur-xs transition-opacity duration-300"
+              style={{ top: 'calc(var(--og-demo-banner-h, 0px) + var(--og-sim-banner-h, 0px))' }}
               onClick={() => setIsDrawerOpen(false)}
             />
             
             {/* Drawer sheet container */}
-            <div className="relative flex flex-col w-64 max-w-xs h-[100dvh] max-h-[100dvh] pb-safe bg-cordel-bg-light border-r-4 border-cordel-master-dark p-6 z-10 shadow-2xl animate-slide-in select-none text-left">
+            <div className="relative flex flex-col w-64 max-w-xs h-full max-h-full pb-safe bg-cordel-bg-light border-r-4 border-cordel-master-dark p-6 z-10 shadow-2xl animate-slide-in select-none text-left">
               {/* Close Button */}
               <button
                 type="button"

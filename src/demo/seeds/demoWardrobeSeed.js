@@ -43,7 +43,7 @@ export function buildDemoWardrobeSeed() {
     { id: 'demo_wp_4', groupId: DEMO_GROUP_ID, type: 'Jupe Circulaire Baiana', taille: 'M', etat: 'Neuf', statut: 'emprunte', emprunteurId: 'demo_tresoriere_gaelle', emprunteurNom: 'Gaëlle-Dandara Le Gall' },
     { id: 'demo_wp_5', groupId: DEMO_GROUP_ID, type: 'Jupe Circulaire Baiana', taille: 'S', etat: 'Bon', statut: 'emprunte', emprunteurId: 'demo_user_solene', emprunteurNom: 'Solène Tanguy' },
     { id: 'demo_wp_6', groupId: DEMO_GROUP_ID, type: 'Chemise Coton Na Chuva', taille: 'M', etat: 'Bon', statut: 'local', emprunteurId: '' },
-    { id: 'demo_wp_7', groupId: DEMO_GROUP_ID, type: 'Coiffe / Bandana Ocre Brodé', taille: 'M', etat: 'Neuf', statut: 'local', emprunteurId: '' },
+    { id: 'demo_wp_7', groupId: DEMO_GROUP_ID, type: 'Coiffe / Bandana Ocre Brodé', taille: 'M', etat: 'Neuf', statut: 'emprunte', emprunteurId: 'demo_membre_yann', emprunteurNom: 'Yann-Bento Guégan' },
     { id: 'demo_wp_8', groupId: DEMO_GROUP_ID, type: 'Cape Pluie Toile Cirée Jaune', taille: 'XL', etat: 'Moyen', statut: 'reparation', emprunteurId: '' }
   ];
 

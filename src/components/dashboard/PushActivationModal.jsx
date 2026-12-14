@@ -10,11 +10,12 @@ import { hasSignedPushContract } from '../../utils/pushDiagnosticsUtils';
 import { detectPushTutorialDevice, openPushTutorialModal } from './PushTutorialModal';
 import PushGuidedBlockerSteps from './PushGuidedBlockerSteps';
 import { useTranslation } from '../LanguageContext';
+import { isDemoMode } from '../../demo/demoManager';
 
 const SNOOZE_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
 function shouldAutoOpenPushModal({ uid, profileData, hasFcmTokens, isExplicitlyOptedOut, isContractRecovery, permission }) {
-  if (!uid || !profileData) return false;
+  if (!uid || !profileData || isDemoMode()) return false;
   const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
   if (params?.get('setup-push') === '1') return true;
   if (isExplicitlyOptedOut || (hasFcmTokens && permission === 'granted')) return false;

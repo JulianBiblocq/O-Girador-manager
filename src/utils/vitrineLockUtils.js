@@ -99,7 +99,7 @@ export function resolveIsVitrineMode({ hostname = '', pathname = '', search = ''
 /** Construit l'URL officielle du bouton "Espace Membre" de la Vitrine vers Organizador. */
 export function buildOrganizadorMemberUrl(groupId, { isLocal = false, isDemo = false, eventId = '' } = {}) {
   const eidParam = eventId ? `&eventId=${encodeURIComponent(eventId)}&tab=program` : '';
-  if (isDemo) return `/demo?app=organizador${eidParam}`;
+  if (isDemo) return `/demo?demo=true&app=organizador${eidParam}`;
   const cleanGroup = String(groupId || '').trim();
   if (isLocal) {
     return cleanGroup

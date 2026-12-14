@@ -1,15 +1,29 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useViewSimulator } from '../../context/ViewSimulatorContext';
 import { useTranslation } from '../LanguageContext';
 
 /**
  * Bannière d'alerte persistante (Mode Test / Impersonation).
- * Fixée tout en haut de l'écran lorsque la simulation est active.
- * Conforme aux règles d'avertissement Cordel (fond kraft/ambré, bordure sombre, ombres franches).
+ * Publie sa hauteur dans `--og-sim-banner-h` afin qu'aucun tiroir ou overlay ne la recouvre.
  */
 export default function SimulationBanner() {
   const { t } = useTranslation();
   const { isSimulating, simulationTarget, effectiveProfile, stopSimulation } = useViewSimulator();
+  const bannerRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const syncHeight = () => {
+      const h = isSimulating && bannerRef.current ? bannerRef.current.offsetHeight : 0;
+      document.documentElement.style.setProperty('--og-sim-banner-h', `${h}px`);
+    };
+    syncHeight();
+    window.addEventListener('resize', syncHeight);
+    return () => {
+      window.removeEventListener('resize', syncHeight);
+      document.documentElement.style.setProperty('--og-sim-banner-h', '0px');
+    };
+  }, [isSimulating, simulationTarget]);
 
   if (!isSimulating || !simulationTarget) {
     return null;
@@ -17,11 +31,11 @@ export default function SimulationBanner() {
 
   // Formatage des détails des badges simulés
   const tagsSummary = effectiveProfile?.tags && effectiveProfile.tags.length > 0
-    ? effectiveProfile.tags.map(tag => (typeof tag === 'string' ? tag : (tag.nomM || tag.id))).join(', ')
+    ? effectiveProfile.tags.map(tag => (typeof tag === 'string' ? tag : (tag.nomM || tag.name || tag.id))).join(', ')
     : t('lot9Ui.simBannerNoBadge');
 
   return (
-    <div className="sticky top-0 z-[9999] w-full bg-amber-100 border-b-2 border-amber-900 text-amber-950 px-3.5 py-2 shadow-md flex items-center justify-between gap-3 select-none animate-fadeIn">
+    <div ref={bannerRef} className="shrink-0 z-[105] w-full bg-amber-100 border-b-2 border-amber-900 text-amber-950 px-3.5 py-2 shadow-md flex items-center justify-between gap-3 select-none animate-fadeIn">
       {/* Informations sur la vue simulée */}
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <span className="text-base shrink-0 animate-pulse" title={t('lot9Ui.simBannerActiveTitle')}>

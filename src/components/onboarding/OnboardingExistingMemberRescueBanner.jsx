@@ -95,22 +95,24 @@ export default function OnboardingExistingMemberRescueBanner({
   };
 
   return (
-    <div className="mb-6 p-3.5 bg-[var(--cordel-paper,#fef3c7)] border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] rounded-[var(--theme-border-radius,8px)] shadow-[3px_3px_0px_0px_var(--theme-shadow-color,#181716)] text-left">
-      <p className="text-xs font-black uppercase tracking-wider text-[var(--color-cordel-rouge,#8b2a1a)] mb-1 flex items-center gap-1.5">
-        <span>🔑</span>
-        <span>{t('onboardingUi.rescueTitle')}</span>
-      </p>
-      {user?.email && (
-        <p className="text-[11px] font-bold text-[var(--cordel-text,#181716)]/80 mb-2.5">
-          {t('onboardingUi.rescueCurrentSession')} <span className="underline">{user.email}</span>
+    <div className="mb-4 px-3 py-2 bg-[var(--cordel-paper,#fef3c7)]/70 border border-dashed border-[var(--theme-border-color,#181716)]/45 rounded-[var(--theme-border-radius,8px)] text-left flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+        <p className="text-[11px] font-black uppercase tracking-wider text-[var(--color-cordel-rouge,#8b2a1a)] flex items-center gap-1.5">
+          <span>🔑</span>
+          <span>{t('onboardingUi.rescueTitle')}</span>
         </p>
-      )}
-      <div className="flex flex-col sm:flex-row gap-2">
+        {user?.email && (
+          <p className="text-[10px] font-semibold text-[var(--cordel-text,#181716)]/75 truncate max-w-full">
+            {t('onboardingUi.rescueCurrentSession')} <span className="underline">{user.email}</span>
+          </p>
+        )}
+      </div>
+      <div className="flex items-center gap-2 flex-wrap">
         <button
           type="button"
           onClick={handleReloadProfile}
           disabled={reloading || signingOut}
-          className="flex-1 py-2 px-3 bg-[var(--color-cordel-vert,#2d6a4f)] text-white font-black text-[11px] uppercase tracking-wider rounded border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)] active:translate-y-0.5 cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+          className="py-1 px-2.5 bg-[var(--color-cordel-vert,#2d6a4f)] text-white font-black text-[10px] uppercase tracking-wider rounded border border-[var(--theme-border-color,#181716)] cursor-pointer flex items-center gap-1 disabled:opacity-60"
         >
           <span>🔄</span>
           <span>{reloading ? t('onboardingUi.rescueChecking') : t('onboardingUi.rescueReloadProfile')}</span>
@@ -119,14 +121,14 @@ export default function OnboardingExistingMemberRescueBanner({
           type="button"
           onClick={handleSwitchAccount}
           disabled={reloading || signingOut}
-          className="flex-1 py-2 px-3 bg-[var(--color-cordel-rouge,#8b2a1a)] text-white font-black text-[11px] uppercase tracking-wider rounded border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] shadow-[2px_2px_0px_0px_var(--theme-shadow-color,#181716)] active:translate-y-0.5 cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+          className="py-1 px-2.5 bg-white/90 hover:bg-white text-[var(--color-cordel-rouge,#8b2a1a)] font-black text-[10px] uppercase tracking-wider rounded border border-[var(--color-cordel-rouge,#8b2a1a)]/50 cursor-pointer flex items-center gap-1 disabled:opacity-60"
         >
           <span>🚪</span>
           <span>{signingOut ? t('onboardingUi.rescueSigningOut') : t('onboardingUi.rescueSwitchAccount')}</span>
         </button>
       </div>
       {feedbackMsg && (
-        <p className="mt-2.5 p-2 rounded bg-[var(--cordel-bg,#f4ecd8)] border border-[var(--color-cordel-ocre,#c05621)] text-[10.5px] font-bold text-[var(--color-cordel-rouge,#8b2a1a)] leading-snug">
+        <p className="mt-1 p-1.5 rounded bg-[var(--cordel-bg,#f4ecd8)] border border-[var(--color-cordel-ocre,#c05621)] text-[10px] font-bold text-[var(--color-cordel-rouge,#8b2a1a)] leading-snug">
           ⚠️ {feedbackMsg}
         </p>
       )}

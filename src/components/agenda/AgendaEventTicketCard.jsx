@@ -20,6 +20,23 @@ function isSameCalendarDay(dateA, dateB) {
   return String(dateA).slice(0, 10) === String(dateB).slice(0, 10);
 }
 
+function translateAgendaEventType(rawType, t) {
+  const key = String(rawType || '').trim().toLowerCase();
+  const map = {
+    prestation: 'widgetAgenda.typePrestation',
+    repetition: 'widgetAgenda.typeRepetition',
+    stage: 'widgetAgenda.typeStage',
+    atelier: 'widgetAgenda.typeAtelier',
+    reunion: 'widgetAgenda.typeReunion',
+    autre: 'agendaUi.eventTypeAutre'
+  };
+  if (map[key] && typeof t === 'function') {
+    const translated = t(map[key]);
+    if (translated && translated !== map[key]) return translated;
+  }
+  return rawType || '';
+}
+
 /**
  * Billet cranté d'événement pour la grille Agenda (Accueil et Page dédiée).
  * Assure un contraste optimal en crème clair (#F5EFE6) sur les billets vert foncé (Répétition)
@@ -110,7 +127,7 @@ export default function AgendaEventTicketCard({
           <div className="flex justify-between items-center mt-1.5 border-t border-dashed border-encre-noire/15 pt-1.5 gap-2">
             <div className="flex flex-col items-start gap-1">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className={`text-[8px] uppercase tracking-widest font-black ${isDarkGreenTicket ? 'text-[#F5EFE6]/85' : 'opacity-65'}`}>{event.type}</span>
+                <span className={`text-[8px] uppercase tracking-widest font-black ${isDarkGreenTicket ? 'text-[#F5EFE6]/85' : 'opacity-65'}`}>{translateAgendaEventType(event.type, t)}</span>
                 <EventDisciplineBadges event={event} />
                 <ReunionPrivacyBadge event={event} />
                 {effectiveTemporalTab === 'past' && (

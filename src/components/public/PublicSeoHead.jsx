@@ -1,20 +1,24 @@
-import React, { useEffect } from 'react';
-import { Helmet } from 'react-helmet-async';
+import { useEffect } from 'react';
 import { useTranslation } from '../LanguageContext';
 import { isCustomDomainHost } from '../../utils/tenantUtils';
 import { resolveVitrineUniversePresets } from '../../utils/vitrineUniverseDefaults';
 
 /**
- * Synchronise une balise `<meta>` unique dans `document.head` sans interférer avec `data-rh` (`react-helmet-async`).
+ * Supprime un nœud DOM uniquement s'il est encore rattaché à un parent valide.
+ */
+function safeDetachNode(el) {
+  if (el && el.parentNode) {
+    el.parentNode.removeChild(el);
+  }
+}
+
+/**
+ * Synchronise une balise `<meta>` unique dans `document.head` de façon idempotente
+ * sans collision DOM avec `react-helmet-async` lors des transitions de montage.
  */
 function upsertSingleMetaTag(attrKey, attrVal, content) {
-  if (typeof document === 'undefined' || content === undefined || content === null) return;
+  if (typeof document === 'undefined' || !document.head || content === undefined || content === null) return;
   const selector = `meta[${attrKey}="${attrVal}"]`;
-  const helmetManaged = document.head.querySelector(`${selector}[data-rh="true"]`);
-  if (helmetManaged) {
-    document.head.querySelectorAll(`${selector}:not([data-rh])`).forEach((el) => el.remove());
-    return;
-  }
   const existing = Array.from(document.head.querySelectorAll(selector));
   if (existing.length === 0) {
     const meta = document.createElement('meta');
@@ -24,19 +28,14 @@ function upsertSingleMetaTag(attrKey, attrVal, content) {
     return;
   }
   existing[0].setAttribute('content', String(content));
-  existing.slice(1).forEach((el) => el.remove());
+  existing.slice(1).forEach(safeDetachNode);
 }
 
 /**
  * Synchronise la balise `<link rel="canonical">` unique dans `document.head`.
  */
 function upsertCanonicalLink(href) {
-  if (typeof document === 'undefined' || !href) return;
-  const helmetManaged = document.head.querySelector('link[rel="canonical"][data-rh="true"]');
-  if (helmetManaged) {
-    document.head.querySelectorAll('link[rel="canonical"]:not([data-rh])').forEach((el) => el.remove());
-    return;
-  }
+  if (typeof document === 'undefined' || !document.head || !href) return;
   const existing = Array.from(document.head.querySelectorAll('link[rel="canonical"]'));
   if (existing.length === 0) {
     const link = document.createElement('link');
@@ -46,7 +45,7 @@ function upsertCanonicalLink(href) {
     return;
   }
   existing[0].setAttribute('href', href);
-  existing.slice(1).forEach((el) => el.remove());
+  existing.slice(1).forEach(safeDetachNode);
 }
 
 /**
@@ -66,7 +65,7 @@ function resolveClientCanonicalUrl() {
 }
 
 /**
- * Synchronisation SEO côté client (`react-helmet-async` + dédoublonnage `<head>`) pour la Vitrine (`Mostrador`).
+ * Synchronisation SEO côté client (dédoublonnage `<head>` sûr) pour la Vitrine (`Mostrador`).
  * Respecte l'univers culturel (`universeId`), `hasAssociationDanceSection` et la locale active (`FR` | `PT-BR`).
  */
 export default function PublicSeoHead({ publicTheme = {}, associationName = '', branding = {} }) {
@@ -95,16 +94,23 @@ export default function PublicSeoHead({ publicTheme = {}, associationName = '', 
   const siteName = cleanName || 'O Girador';
 
   useEffect(() => {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || !document.head) return;
     document.documentElement.lang = htmlLang;
     document.title = displayTitle;
     upsertSingleMetaTag('name', 'title', displayTitle);
     upsertSingleMetaTag('name', 'description', displayDescription);
+    upsertSingleMetaTag('name', 'keywords', finalKeywords);
+    upsertSingleMetaTag('name', 'generator', 'O Girador');
+    upsertSingleMetaTag('name', 'author', 'O Girador');
+    upsertSingleMetaTag('property', 'og:type', 'website');
     upsertSingleMetaTag('property', 'og:locale', ogLocale);
     upsertSingleMetaTag('property', 'og:site_name', siteName);
     upsertSingleMetaTag('property', 'og:title', displayTitle);
     upsertSingleMetaTag('property', 'og:description', displayDescription);
     upsertSingleMetaTag('property', 'og:image', ogImage);
+    upsertSingleMetaTag('property', 'og:image:secure_url', ogImage);
+    upsertSingleMetaTag('property', 'og:image:alt', displayTitle);
+    upsertSingleMetaTag('name', 'twitter:card', 'summary_large_image');
     upsertSingleMetaTag('name', 'twitter:title', displayTitle);
     upsertSingleMetaTag('name', 'twitter:description', displayDescription);
     upsertSingleMetaTag('name', 'twitter:image', ogImage);
@@ -119,31 +125,7 @@ export default function PublicSeoHead({ publicTheme = {}, associationName = '', 
       const apple = document.querySelector('link[rel="apple-touch-icon"]');
       if (apple) apple.setAttribute('href', faviconUrl);
     }
-  }, [displayTitle, displayDescription, ogImage, faviconUrl, siteName, canonicalUrl, htmlLang, ogLocale]);
+  }, [displayTitle, displayDescription, finalKeywords, ogImage, faviconUrl, siteName, canonicalUrl, htmlLang, ogLocale]);
 
-  return (
-    <Helmet prioritizeSeoTags htmlAttributes={{ lang: htmlLang }}>
-      <title>{displayTitle}</title>
-      <meta name="title" content={displayTitle} />
-      <meta name="description" content={displayDescription} />
-      <meta name="keywords" content={finalKeywords} />
-      <meta name="generator" content="O Girador" />
-      <meta name="author" content="O Girador" />
-      {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
-      <meta property="og:type" content="website" />
-      <meta property="og:locale" content={ogLocale} />
-      <meta property="og:site_name" content={siteName} />
-      <meta property="og:title" content={displayTitle} />
-      <meta property="og:description" content={displayDescription} />
-      <meta property="og:image" content={ogImage} />
-      <meta property="og:image:secure_url" content={ogImage} />
-      <meta property="og:image:alt" content={displayTitle} />
-      {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
-      <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:title" content={displayTitle} />
-      <meta name="twitter:description" content={displayDescription} />
-      <meta name="twitter:image" content={ogImage} />
-      {canonicalUrl && <meta name="twitter:url" content={canonicalUrl} />}
-    </Helmet>
-  );
+  return null;
 }

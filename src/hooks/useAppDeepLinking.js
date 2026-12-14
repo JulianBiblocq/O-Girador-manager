@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { isLockedVitrineHost } from '../utils/vitrineLockUtils';
 import { resolveInternalDestination, extractDeepLinkTarget } from '../utils/megaphoneNavigationUtils';
+import { isDemoMode } from '../demo/demoManager';
 
 /**
  * Hook dédié au Deep Linking interne (cold load, popstate navigateur et clic notification FCM).
@@ -95,6 +96,11 @@ export function useAppDeepLinking({
             document.getElementById(resolved.scrollToId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }, 150);
         }
+      }
+
+      // Préserver impérativement ?demo=true lors de toute réécriture /demo -> /app
+      if (isDemoMode() || rawPath.startsWith('/demo')) {
+        searchParams.set('demo', 'true');
       }
 
       setCurrentRoute('/app');

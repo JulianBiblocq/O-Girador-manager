@@ -4,7 +4,7 @@ import { db, auth } from '../firebase';
 import { isDemoMode } from '../demo/demoManager';
 import { saveForumChannel } from '../services/commsStudioVitrineService';
 import { buildDefaultForumChannels, seedDefaultForumChannels } from '../utils/forumChannelSeedingHelper';
-import { isBlockedByOnboardingSas } from '../utils/lot6PoleAccessUtils';
+import { isBlockedByOnboardingSas, canManageForumChannelsClient } from '../utils/commsStudioVitrineAccessUtils';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import ThreadView from './ThreadView';
@@ -38,9 +38,11 @@ import ForumChannelsManager from './ForumChannelsManager';
 import ChannelTreeItem from './forum/ChannelTreeItem';
 import TerracottaMegaphoneIcon from './TerracottaMegaphoneIcon';
 import { isForbiddenMegaphone, stripForbiddenMegaphones } from '../utils/sanitizeIcons';
+import { buildChannelBreadcrumbPath, normalizeForumTabKey, collectDescendantChannelIds, resolveChannelDisplayName } from '../utils/forumChannelBreadcrumb';
 
 export default function Forum({
-  user, profileData, activePrivateChatUserId, initialPrivateMessage = '',
+  user, profileData, permissionsMatrice = null, tagsDisponibles: propTagsDisponibles = [], effectiveUserTags: propEffectiveUserTags = [],
+  activePrivateChatUserId, initialPrivateMessage = '',
   onClearActivePrivateChat, breakGlassActive = false, initialTab = 'discussions',
   initialThreadId = null, initialConversationId = null, onNavigateToView = null
 }) {
@@ -129,19 +131,9 @@ export default function Forum({
     }
   };
   
-  // Normalisation de l'onglet actif : 'discussions', 'direct' (repli sur 'inbox' historique), 'groups'
-  const resolveTab = (tab) => {
-    if (tab === 'inbox') return 'direct';
-    if (tab === 'groups') return 'groups';
-    return tab || 'discussions';
-  };
-  const [activeTab, setActiveTab] = useState(resolveTab(initialTab));
-  
-  // Synchronisation de l'onglet actif si initialTab est passé en navigation directe
+  const [activeTab, setActiveTab] = useState(() => normalizeForumTabKey(initialTab));
   useEffect(() => {
-    if (initialTab) {
-      setActiveTab(resolveTab(initialTab));
-    }
+    if (initialTab) setActiveTab(normalizeForumTabKey(initialTab));
   }, [initialTab]);
   const [mobileView, setMobileView] = useState('channels'); // 'channels' (Écran 1) ou 'discussion' (Écran 2)
   const [privateMessages, setPrivateMessages] = useState([]);
@@ -153,7 +145,15 @@ export default function Forum({
     setMobileView('discussion');
   }, []);
 
-  const isModeratorOrAdmin = isUserModeratorOrAdmin(profileData);
+  const isModeratorOrAdmin = isUserModeratorOrAdmin(profileData, breakGlassActive, propEffectiveUserTags, propTagsDisponibles);
+  const canManageForumChannels = !isSasBlocked && canManageForumChannelsClient({
+    profileData,
+    permissionsMatrice,
+    tagsDisponibles: propTagsDisponibles,
+    effectiveUserTags: propEffectiveUserTags,
+    targetGroupId: profileData?.groupId,
+    breakGlassActive
+  });
 
   // Hook de gestion des discussions privées et des groupes multi-membres
   const {
@@ -429,19 +429,11 @@ export default function Forum({
 
   const activeChannelThreads = useMemo(() => {
     if (!activeChannelId) return [];
-    // Récupération récursive de tous les identifiants de sous-salons descendants
-    const getDescendantChannelIds = (cId) => {
-      const kids = channels.filter(c => c.parentId === cId);
-      return [cId, ...kids.flatMap(k => getDescendantChannelIds(k.id))];
-    };
-    const scopeChannelIds = new Set(getDescendantChannelIds(activeChannelId));
+    const scopeChannelIds = new Set(collectDescendantChannelIds(channels, activeChannelId));
     const activeChan = channels.find(c => c.id === activeChannelId);
-
-    return accessibleThreads.filter(t => {
-      if (t.channelId) return scopeChannelIds.has(t.channelId);
-      if (activeChan && activeChan.name === (t.categorie || 'Général')) return true;
-      return false;
-    });
+    return accessibleThreads.filter((t) =>
+      t.channelId ? scopeChannelIds.has(t.channelId) : Boolean(activeChan && activeChan.name === (t.categorie || 'Général'))
+    );
   }, [accessibleThreads, activeChannelId, channels]);
 
   // Carte des statistiques de non-lus calculée en cascade pour l'arborescence des salons
@@ -929,13 +921,15 @@ export default function Forum({
                       ⚙️ {translate('forum.manageChannels', 'Gérer')}
                     </button>
                   )}
-                  <button
-                    type="button" onClick={() => setIsCreatingChannel(true)}
-                    className="text-[9px] font-black uppercase text-cordel-wood hover:underline cursor-pointer flex items-center gap-0.5 shrink-0"
-                    title={t('forumExtra.createChannelTooltip', 'Créer un salon ou un sous-dossier')}
-                  >
-                    ➕ {t('forumExtra.addChannelShort', 'Salon')}
-                  </button>
+                  {canManageForumChannels && (
+                    <button
+                      type="button" onClick={() => setIsCreatingChannel(true)}
+                      className="text-[9px] font-black uppercase text-cordel-wood hover:underline cursor-pointer flex items-center gap-0.5 shrink-0"
+                      title={t('forumExtra.createChannelTooltip', 'Créer un salon ou un sous-dossier')}
+                    >
+                      ➕ {t('forumExtra.addChannelShort', 'Salon')}
+                    </button>
+                  )}
                 </div>
               </div>
               <div className="flex flex-col gap-1 min-w-0">
@@ -972,44 +966,30 @@ export default function Forum({
               />
             ) : (
               <div className="flex flex-col gap-4">
-                {(() => {
-                  const path = [];
-                  let current = channels.find((c) => c.id === activeChannelId);
-                  while (current) {
-                    path.unshift(current);
-                    if (!current.parentId) break;
-                    current = channels.find((c) => c.id === current.parentId);
-                  }
-                  return (
-                    <div className="flex items-center gap-1.5 text-xs font-black text-cordel-wood uppercase tracking-wider select-none flex-wrap bg-white/40 p-2 rounded border border-dashed border-cordel-master-dark/15">
-                      <span className="text-encre-noire flex items-center gap-1">
-                        <XiloMegaphone size={12} className="text-cordel-wood" /> {translate('forum.title', 'Porte-voix')}
-                      </span>
-                      {path.map((item, idx) => {
-                        const rawItemName = (item.name === 'Général' || item.name === 'Geral') ? t('forum.defaultChannelGeneral') : item.name;
-                        return (
-                          <React.Fragment key={item.id}>
-                            <span className="opacity-40 text-encre-noire">/</span>
-                            <button type="button" onClick={() => handleSelectChannel(item.id)} className={`hover:underline inline-flex items-center gap-1 ${idx === path.length - 1 ? 'text-encre-noire font-extrabold' : 'text-cordel-wood'}`}>
-                              {isForbiddenMegaphone(item.icon) && <TerracottaMegaphoneIcon className="w-4 h-4 inline-block shrink-0" />}
-                              {stripForbiddenMegaphones(rawItemName).trim() || rawItemName}
-                            </button>
-                          </React.Fragment>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
+                <div className="flex items-center gap-1.5 text-xs font-black text-cordel-wood uppercase tracking-wider select-none flex-wrap bg-white/40 p-2 rounded border border-dashed border-cordel-master-dark/15">
+                  <span className="text-encre-noire flex items-center gap-1">
+                    <XiloMegaphone size={12} className="text-cordel-wood" /> {translate('forum.title', 'Porte-voix')}
+                  </span>
+                  {buildChannelBreadcrumbPath(channels, activeChannelId).map((item, idx, path) => (
+                    <React.Fragment key={item.id}>
+                      <span className="opacity-40 text-encre-noire">/</span>
+                      <button type="button" onClick={() => handleSelectChannel(item.id)} className={`hover:underline inline-flex items-center gap-1 ${idx === path.length - 1 ? 'text-encre-noire font-extrabold' : 'text-cordel-wood'}`}>
+                        {isForbiddenMegaphone(item.icon) && <TerracottaMegaphoneIcon className="w-4 h-4 inline-block shrink-0" />}
+                        {stripForbiddenMegaphones(resolveChannelDisplayName(item, t)).trim() || resolveChannelDisplayName(item, t)}
+                      </button>
+                    </React.Fragment>
+                  ))}
+                </div>
 
                 <div className="flex justify-between items-center px-1 select-none flex-wrap gap-2">
                   <h2 className="panel-title text-sm font-extrabold text-cordel-master-dark opacity-80 uppercase flex items-center gap-1.5">
                     {activeChannel ? (
-                      <>{isForbiddenMegaphone(activeChannel.icon) || isForbiddenMegaphone(activeChannel.name) ? <TerracottaMegaphoneIcon className="w-4 h-4 inline-block shrink-0" /> : '📂'} <span>{stripForbiddenMegaphones((activeChannel.name === 'Général' || activeChannel.name === 'Geral') ? t('forum.defaultChannelGeneral') : activeChannel.name).trim()}</span></>
+                      <>{isForbiddenMegaphone(activeChannel.icon) || isForbiddenMegaphone(activeChannel.name) ? <TerracottaMegaphoneIcon className="w-4 h-4 inline-block shrink-0" /> : '📂'} <span>{stripForbiddenMegaphones(resolveChannelDisplayName(activeChannel, t)).trim()}</span></>
                     ) : t('forum.threadsList')}
                   </h2>
 
                   <div className="flex items-center gap-2">
-                    {!isSasBlocked && (
+                    {canManageForumChannels && (
                       <CordelButton variant="default" onClick={() => setIsCreatingChannel(true)} className="text-xs px-2.5 py-1.5 font-bold uppercase tracking-wider" title={t('forumExtra.newChannelTooltip', 'Créer une nouvelle catégorie ou un salon')}>
                         + {t('forumExtra.newChannelBtn', 'Nouveau Salon / Dossier')}
                       </CordelButton>

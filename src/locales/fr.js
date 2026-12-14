@@ -117,7 +117,7 @@ export const fr = {
   login: {
     title: "O Girador",
     gateway: "Porte d'Entrée",
-    welcomeDesc: "Accédez à la console d'administration et de gestion pour votre groupe de maracatu.",
+    welcomeDesc: "Connectez-vous pour retrouver votre groupe, vos répétitions, votre répertoire et la vie associative.",
     loginGoogle: "Se connecter avec Google",
     orEmail: "ou par email",
     email: "Adresse Email",

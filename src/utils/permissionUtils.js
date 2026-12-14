@@ -7,31 +7,19 @@ import { getTagId, findTagObject, resolvePupitreForInstrument, resolveEffectiveU
 import { getEffectiveMemberTags, getCanonicalTagKey, isMemberCaOrBureau } from './memberUtils.js';
 import { evaluateCanManageAgendaEvent, evaluateAgendaCreationAccess } from './eventManagementAccessUtils.js';
 import { evaluateCanManageReunions } from './reunionAccessUtils.js';
+import {
+  buildNormalizedUserTagSet,
+  extractMatriceEntryList,
+  matchesMatriceAllowedList,
+  hasExplicitSubTabRules
+} from './permissionTagMatcher.js';
 
 /**
- * Agrège et normalise les étiquettes effectives d'un membre (incluant héritage récursif `inheritsFrom`
- * et fonctions du Bureau) tout en filtrant les étiquettes système réservées.
+ * Agrège et normalise les étiquettes effectives d'un membre (incluant héritage récursif `inheritsFrom`,
+ * variantes genre/accents et rôle Bureau/CA) tout en filtrant les étiquettes système réservées.
  */
 function collectNormalizedUserTags(profileData, effectiveUserTags = [], tagsDisponibles = []) {
-  const baseTags = [
-    ...(Array.isArray(effectiveUserTags) ? effectiveUserTags : []),
-    ...(Array.isArray(profileData?.tags) ? profileData.tags : []),
-    ...(profileData?.roleOfficiel ? [profileData.roleOfficiel] : [])
-  ];
-  const resolved = Array.isArray(tagsDisponibles) && tagsDisponibles.length > 0
-    ? resolveEffectiveUserTags(baseTags, tagsDisponibles)
-    : baseTags;
-  const expanded = Array.isArray(tagsDisponibles) && tagsDisponibles.length > 0
-    ? resolved.flatMap((tagEntry) => {
-        const found = findTagObject(tagEntry, tagsDisponibles);
-        return found ? [tagEntry, found.id, found.nomM, found.nomF] : [tagEntry];
-      })
-    : resolved;
-  return Array.from(new Set(
-    expanded
-      .map((t) => (typeof t === 'string' ? t.toLowerCase().trim() : String(t?.id || t?.nomM || t?.nomF || '').toLowerCase().trim()))
-      .filter((t) => t && t !== 'super-admin' && t !== 'superadmin')
-  ));
+  return Array.from(buildNormalizedUserTagSet(profileData, effectiveUserTags, tagsDisponibles));
 }
 
 /**
@@ -133,39 +121,29 @@ export function getAgendaCreationAccess(profileData, permissionsMatrice = null, 
  * @param {boolean} breakGlassActive Mode intervention d'urgence actif
  * @returns {boolean} true si l'utilisateur est autorisé à consulter la vitrine non publiée
  */
-export function canPreviewVitrineDraft(profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false) {
+export function canPreviewVitrineDraft(profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false, tagsDisponibles = []) {
   if (!profileData) return false;
-
-  if (breakGlassActive && isSuperAdminProfile(profileData)) {
-    return true;
-  }
+  if (breakGlassActive && isSuperAdminProfile(profileData)) return true;
 
   const systemRole = (profileData.role || '').toLowerCase();
-  if (systemRole === 'mestre' || systemRole === 'bureau' || systemRole === 'ca' || systemRole === 'admin') {
-    return true;
-  }
+  if (systemRole === 'mestre' || systemRole === 'admin') return true;
 
-  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
-
-  const DEFAULT_ALLOWED_KEYWORDS = ['bureau', 'président', 'présidente', 'présidence', 'admin', 'direction', 'ca'];
-  if (userTagsList.some(ut => DEFAULT_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)))) {
-    return true;
-  }
-
+  const userTagSet = buildNormalizedUserTagSet(profileData, effectiveUserTags, tagsDisponibles);
   if (permissionsMatrice && typeof permissionsMatrice === 'object') {
     const allowedTags = [
-      ...(permissionsMatrice['vitrine-preview'] || []),
-      ...(permissionsMatrice['vitrine'] || []),
-      ...(permissionsMatrice['vitrine-edit'] || []),
-      ...(permissionsMatrice['public-theme'] || [])
-    ].map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomF || t.nomM || '').toLowerCase()));
-
-    if (allowedTags.length > 0 && userTagsList.some(ut => allowedTags.includes(ut))) {
-      return true;
+      ...extractMatriceEntryList(permissionsMatrice['vitrine-preview']),
+      ...extractMatriceEntryList(permissionsMatrice['vitrine']),
+      ...extractMatriceEntryList(permissionsMatrice['vitrine-edit']),
+      ...extractMatriceEntryList(permissionsMatrice['public-theme'])
+    ];
+    if (allowedTags.length > 0) {
+      return matchesMatriceAllowedList(userTagSet, allowedTags, tagsDisponibles);
     }
   }
 
-  return false;
+  const userTagsList = Array.from(userTagSet);
+  const DEFAULT_ALLOWED_KEYWORDS = ['bureau', 'président', 'présidente', 'présidence', 'admin', 'direction', 'ca'];
+  return userTagsList.some(ut => DEFAULT_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)));
 }
 
 /**
@@ -177,42 +155,28 @@ export function canPreviewVitrineDraft(profileData, permissionsMatrice = null, e
  * @param {boolean} breakGlassActive Mode intervention d'urgence actif
  * @returns {boolean} true si l'utilisateur peut configurer et administrer la vitrine
  */
-export function canEditVitrine(profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false) {
+export function canEditVitrine(profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false, tagsDisponibles = []) {
   if (!profileData) return false;
-
-  if (breakGlassActive && isSuperAdminProfile(profileData)) {
-    return true;
-  }
+  if (breakGlassActive && isSuperAdminProfile(profileData)) return true;
 
   const systemRole = (profileData.role || '').toLowerCase();
-  if (systemRole === 'mestre' || systemRole === 'bureau' || systemRole === 'admin') {
-    return true;
-  }
+  if (systemRole === 'mestre' || systemRole === 'admin') return true;
 
-  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
-
+  const userTagSet = buildNormalizedUserTagSet(profileData, effectiveUserTags, tagsDisponibles);
   if (permissionsMatrice && typeof permissionsMatrice === 'object') {
     const allowedTags = [
-      ...(permissionsMatrice['vitrine-edit'] || []),
-      ...(permissionsMatrice['vitrine'] || []),
-      ...(permissionsMatrice['public-theme'] || [])
-    ].map(t => (typeof t === 'string' ? t.toLowerCase().trim() : (t.id || t.nomF || t.nomM || '').toLowerCase().trim()));
-
+      ...extractMatriceEntryList(permissionsMatrice['vitrine-edit']),
+      ...extractMatriceEntryList(permissionsMatrice['vitrine']),
+      ...extractMatriceEntryList(permissionsMatrice['public-theme'])
+    ];
     if (allowedTags.length > 0) {
-      return userTagsList.some(ut => allowedTags.includes(ut));
+      return matchesMatriceAllowedList(userTagSet, allowedTags, tagsDisponibles);
     }
   }
 
-  if (systemRole === 'ca') {
-    return true;
-  }
-
+  const userTagsList = Array.from(userTagSet);
   const DEFAULT_ALLOWED_KEYWORDS = ['bureau', 'président', 'présidente', 'présidence', 'admin', 'direction', 'ca', 'vitrine', 'webmaster'];
-  if (userTagsList.some(ut => DEFAULT_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)))) {
-    return true;
-  }
-
-  return false;
+  return userTagsList.some(ut => DEFAULT_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)));
 }
 
 /**
@@ -224,37 +188,27 @@ export function canEditVitrine(profileData, permissionsMatrice = null, effective
  * @param {boolean} breakGlassActive Mode intervention d'urgence actif
  * @returns {boolean} true si l'utilisateur peut accéder au Pôle Diffusion
  */
-export function canAccessDiffusion(profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false) {
+export function canAccessDiffusion(profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false, tagsDisponibles = []) {
   if (!profileData) return false;
-
-  if (breakGlassActive && isSuperAdminProfile(profileData)) {
-    return true;
-  }
+  if (breakGlassActive && isSuperAdminProfile(profileData)) return true;
 
   const systemRole = (profileData.role || '').toLowerCase();
-  if (systemRole === 'mestre' || systemRole === 'bureau' || systemRole === 'ca' || systemRole === 'admin') {
-    return true;
-  }
+  if (systemRole === 'mestre' || systemRole === 'admin') return true;
 
-  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
-
-  const DEFAULT_ALLOWED_KEYWORDS = ['bureau', 'président', 'présidente', 'présidence', 'admin', 'direction', 'ca', 'diffusion', 'booking', 'trésorier', 'secrétaire'];
-  if (userTagsList.some(ut => DEFAULT_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)))) {
-    return true;
-  }
-
+  const userTagSet = buildNormalizedUserTagSet(profileData, effectiveUserTags, tagsDisponibles);
   if (permissionsMatrice && typeof permissionsMatrice === 'object') {
     const allowedTags = [
-      ...(permissionsMatrice['diffusion'] || []),
-      ...(permissionsMatrice['gigs-pipeline'] || [])
-    ].map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomF || t.nomM || '').toLowerCase()));
-
-    if (allowedTags.length > 0 && userTagsList.some(ut => allowedTags.includes(ut))) {
-      return true;
+      ...extractMatriceEntryList(permissionsMatrice['diffusion']),
+      ...extractMatriceEntryList(permissionsMatrice['gigs-pipeline'])
+    ];
+    if (allowedTags.length > 0) {
+      return matchesMatriceAllowedList(userTagSet, allowedTags, tagsDisponibles);
     }
   }
 
-  return false;
+  const userTagsList = Array.from(userTagSet);
+  const DEFAULT_ALLOWED_KEYWORDS = ['bureau', 'président', 'présidente', 'présidence', 'admin', 'direction', 'ca', 'diffusion', 'booking', 'trésorier', 'secrétaire'];
+  return userTagsList.some(ut => DEFAULT_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)));
 }
 
 /**
@@ -272,44 +226,30 @@ export function canAccessDiffusion(profileData, permissionsMatrice = null, effec
  * @param {boolean} breakGlassActive Mode intervention d'urgence actif
  * @returns {boolean} true si l'accès à la Mestria est accordé
  */
-export function canAccessMestre(profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false) {
+export function canAccessMestre(profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false, tagsDisponibles = []) {
   if (!profileData) return false;
+  if (breakGlassActive && isSuperAdminProfile(profileData)) return true;
 
-  // 1. Mode Intervention (Break-Glass) : Passe-partout complet pour Super-Admin
-  if (breakGlassActive && isSuperAdminProfile(profileData)) {
-    return true;
-  }
-
-  // 2. Le rôle 'mestre' ou 'admin' conserve son accès direct légitime à sa direction artistique
   const systemRole = (profileData.role || '').toLowerCase();
-  if (systemRole === 'mestre' || systemRole === 'admin') {
-    return true;
-  }
+  if (systemRole === 'mestre' || systemRole === 'admin') return true;
 
-  // 3. Badges de l'utilisateur (mots-clés artistiques : mestre, mestria, chef de pupitre...)
-  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
-
-  const MESTRE_ALLOWED_KEYWORDS = ['mestre', 'direction', 'artistique', 'scène', 'scene', 'chef de pupitre', 'mestria'];
-  if (userTagsList.some(ut => MESTRE_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)))) {
-    return true;
-  }
-
-  // 4. Matrice des permissions Firestore de l'association
+  const userTagSet = buildNormalizedUserTagSet(profileData, effectiveUserTags, tagsDisponibles);
   if (permissionsMatrice && typeof permissionsMatrice === 'object') {
     const mestreTags = [
-      ...(permissionsMatrice['mestre'] || []),
-      ...(permissionsMatrice['mestre-repertoire'] || []),
-      ...(permissionsMatrice['mestre-orientation'] || []),
-      ...(permissionsMatrice['mestre-stage-layout'] || []),
-      ...(permissionsMatrice['mestre-mot-mestre'] || [])
-    ].map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomF || t.nomM || '').toLowerCase()));
-
-    if (mestreTags.length > 0 && userTagsList.some(ut => mestreTags.includes(ut))) {
-      return true;
+      ...extractMatriceEntryList(permissionsMatrice['mestre']),
+      ...extractMatriceEntryList(permissionsMatrice['mestre-repertoire']),
+      ...extractMatriceEntryList(permissionsMatrice['mestre-orientation']),
+      ...extractMatriceEntryList(permissionsMatrice['mestre-stage-layout']),
+      ...extractMatriceEntryList(permissionsMatrice['mestre-mot-mestre'])
+    ];
+    if (mestreTags.length > 0) {
+      return matchesMatriceAllowedList(userTagSet, mestreTags, tagsDisponibles);
     }
   }
 
-  return false;
+  const userTagsList = Array.from(userTagSet);
+  const MESTRE_ALLOWED_KEYWORDS = ['mestre', 'direction', 'artistique', 'scène', 'scene', 'chef de pupitre', 'mestria'];
+  return userTagsList.some(ut => MESTRE_ALLOWED_KEYWORDS.some(kw => matchesAllowedKeyword(ut, kw)));
 }
 
 /**
@@ -444,59 +384,43 @@ export const POLE_ALLOWED_KEYWORDS = {
  */
 export function canAccessPole(poleId, profileData, permissionsMatrice = null, effectiveUserTags = [], breakGlassActive = false, tagsDisponibles = []) {
   if (!profileData) return false;
-
-  // Pôles publics Espace Membre : toujours déverrouillés
   if (poleId === 'accueil' || poleId === 'mon-espace') return true;
+  if (breakGlassActive && isSuperAdminProfile(profileData)) return true;
 
-  // Mode Intervention (Break-Glass) : Passe-partout technique complet pour le Super-Admin
-  if (breakGlassActive && isSuperAdminProfile(profileData)) {
-    return true;
-  }
-
-  // Rôle Administrateur ou Bureau de l'association
+  // Seul le rôle administrateur technique déverrouille d'office tous les pôles.
+  // Le rôle 'bureau' ne déverrouille JAMAIS les 12 pôles : il est arbitré par ses badges et permissionsMatrice.
   const systemRole = (profileData.role || '').toLowerCase();
-  if (systemRole === 'admin' || systemRole === 'bureau') {
+  if (systemRole === 'admin') return true;
+  if (systemRole === 'mestre' && (poleId === 'mestre' || poleId === 'vitrine' || poleId === 'config')) {
     return true;
   }
 
-  // Rôle Mestre : accès direct garanti aux pôles Mestria, Vitrine et Configuration
-  if (systemRole === 'mestre') {
-    if (poleId === 'mestre' || poleId === 'vitrine' || poleId === 'config') {
-      return true;
-    }
-  }
-
-  // Traitement spécifique Mestria
   if (poleId === 'mestre') {
-    return canAccessMestre(profileData, permissionsMatrice, effectiveUserTags, breakGlassActive);
+    return canAccessMestre(profileData, permissionsMatrice, effectiveUserTags, breakGlassActive, tagsDisponibles);
   }
-
-  // Traitement spécifique Vitrine (accessible à Mestre, Bureau, CA, Admin ou tags Direction/Bureau/Vitrine)
   if (poleId === 'vitrine') {
-    return canEditVitrine(profileData, permissionsMatrice, effectiveUserTags, breakGlassActive);
+    return canEditVitrine(profileData, permissionsMatrice, effectiveUserTags, breakGlassActive, tagsDisponibles);
   }
 
-  const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags, tagsDisponibles);
+  const userTagSet = buildNormalizedUserTagSet(profileData, effectiveUserTags, tagsDisponibles);
 
   // 1. Matrice des permissions Firestore de l'association (clé globale du pôle)
   if (permissionsMatrice && typeof permissionsMatrice === 'object') {
-    const poleTags = permissionsMatrice[poleId];
-    if (Array.isArray(poleTags) && poleTags.length > 0) {
-      const formattedPoleTags = poleTags.map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomF || t.nomM || '').toLowerCase()));
-      if (userTagsList.some(ut => formattedPoleTags.includes(ut))) {
-        return true;
-      }
+    const poleTags = extractMatriceEntryList(permissionsMatrice[poleId]);
+    if (poleTags.length > 0) {
+      return matchesMatriceAllowedList(userTagSet, poleTags, tagsDisponibles);
+    }
+    // Si le pôle est vide mais que des sous-onglets portent une règle explicite,
+    // on laisse l'arbitrage fin par sous-onglet sans accorder tout le pôle par défaut.
+    if (hasExplicitSubTabRules(poleId, permissionsMatrice, TAB_TO_POLE_MAP)) {
       return false;
     }
   }
 
-  // 2. Badges / Étiquettes autorisées par mots-clés par défaut (fallback si aucune matrice)
+  // 2. Fallback par mots-clés canoniques uniquement lorsqu'aucune restriction explicite n'a été posée
+  const userTagsList = Array.from(userTagSet);
   const allowedKeywords = POLE_ALLOWED_KEYWORDS[poleId] || [];
-  if (allowedKeywords.length > 0 && userTagsList.some(ut => allowedKeywords.some(kw => matchesAllowedKeyword(ut, kw)))) {
-    return true;
-  }
-
-  return false;
+  return allowedKeywords.length > 0 && userTagsList.some(ut => allowedKeywords.some(kw => matchesAllowedKeyword(ut, kw)));
 }
 
 /**
@@ -510,12 +434,13 @@ export function canAccessPole(poleId, profileData, permissionsMatrice = null, ef
  * @param {boolean} breakGlassActiveArg Mode intervention d'urgence actif
  * @returns {boolean} true si l'accès à l'onglet est autorisé
  */
-export function canAccessTabPermission(tabId, poleIdOrProfile, profileDataArg = null, permissionsMatriceArg = null, effectiveUserTagsArg = [], breakGlassActiveArg = false) {
+export function canAccessTabPermission(tabId, poleIdOrProfile, profileDataArg = null, permissionsMatriceArg = null, effectiveUserTagsArg = [], breakGlassActiveArg = false, tagsDisponiblesArg = []) {
   let poleId = poleIdOrProfile;
   let profileData = profileDataArg;
   let permissionsMatrice = permissionsMatriceArg;
   let effectiveUserTags = effectiveUserTagsArg;
   let breakGlassActive = breakGlassActiveArg;
+  const tagsDisponibles = Array.isArray(tagsDisponiblesArg) ? tagsDisponiblesArg : [];
 
   // Surcharge : si le 2e argument est un objet profil (poleId omis par l'appelant)
   if (poleIdOrProfile && typeof poleIdOrProfile === 'object' && !Array.isArray(poleIdOrProfile)) {
@@ -527,72 +452,48 @@ export function canAccessTabPermission(tabId, poleIdOrProfile, profileDataArg = 
   }
 
   if (!profileData) return false;
-
-  // Onglets publics Espace Membre : toujours autorisés
   if (['profil', 'mon-parcours', 'agenda', 'atelier', 'materiel', 'vestiaire', 'trombinoscope', 'forum', 'dashboard', 'varal', 'repertoire'].includes(tabId)) {
     return true;
   }
+  if (breakGlassActive && isSuperAdminProfile(profileData)) return true;
 
-  // Mode Intervention (Break-Glass) : Passe-partout complet pour Super-Admin
-  if (breakGlassActive && isSuperAdminProfile(profileData)) {
-    return true;
-  }
-
-  // Rôle Administrateur ou Bureau de l'association
   const systemRole = (profileData.role || '').toLowerCase();
-  if (systemRole === 'admin' || systemRole === 'bureau') {
+  if (systemRole === 'admin') return true;
+
+  if ((poleId === 'mestre' || tabId.startsWith('mestre-')) && canAccessMestre(profileData, permissionsMatrice, effectiveUserTags, breakGlassActive, tagsDisponibles)) {
     return true;
   }
-
-  // Si c'est le pôle mestre ou un onglet de direction artistique, vérifier canAccessMestre
-  if (poleId === 'mestre' || tabId.startsWith('mestre-')) {
-    if (canAccessMestre(profileData, permissionsMatrice, effectiveUserTags, breakGlassActive)) {
-      return true;
-    }
+  if ((poleId === 'vitrine' || tabId.startsWith('vitrine-') || tabId === 'vitrine-editor') && (systemRole === 'mestre' || canEditVitrine(profileData, permissionsMatrice, effectiveUserTags, breakGlassActive, tagsDisponibles))) {
+    return true;
   }
-
-  // Si c'est le pôle vitrine ou un sous-onglet vitrine
-  if (poleId === 'vitrine' || tabId.startsWith('vitrine-') || tabId === 'vitrine-editor') {
-    if (systemRole === 'mestre' || canEditVitrine(profileData, permissionsMatrice, effectiveUserTags, breakGlassActive)) {
-      return true;
-    }
+  if ((poleId === 'config' || tabId.startsWith('config-') || tabId === 'system-admin' || tabId === 'tag-manager') && (systemRole === 'mestre' || canAccessPole('config', profileData, permissionsMatrice, effectiveUserTags, breakGlassActive, tagsDisponibles))) {
+    return true;
   }
-
-  // Si c'est le pôle configuration ou un sous-onglet de configuration
-  if (poleId === 'config' || tabId.startsWith('config-') || tabId === 'system-admin' || tabId === 'tag-manager') {
-    if (systemRole === 'mestre' || canAccessPole('config', profileData, permissionsMatrice, effectiveUserTags, breakGlassActive)) {
-      return true;
-    }
-  }
-
-  // Si c'est le pôle gouvernance ou un sous-onglet délibératif du CA
   if (poleId === 'gouvernance' || tabId.startsWith('ca-')) {
-    if (canAccessPole('gouvernance', profileData, permissionsMatrice, effectiveUserTags, breakGlassActive)) {
-      return true;
-    }
-    if (tabId === 'ca-reunions' && canManageReunions(profileData, permissionsMatrice, effectiveUserTags, breakGlassActive)) {
-      return true;
-    }
+    if (canAccessPole('gouvernance', profileData, permissionsMatrice, effectiveUserTags, breakGlassActive, tagsDisponibles)) return true;
+    if (tabId === 'ca-reunions' && canManageReunions(profileData, permissionsMatrice, effectiveUserTags, breakGlassActive)) return true;
   }
 
-  // 1. Si l'utilisateur possède les droits d'administration globaux sur le pôle parent, accorder l'accès
-  if (poleId && canAccessPole(poleId, profileData, permissionsMatrice, effectiveUserTags, breakGlassActive)) {
+  // 1. Droits d'administration globaux sur le pôle parent
+  if (poleId && canAccessPole(poleId, profileData, permissionsMatrice, effectiveUserTags, breakGlassActive, tagsDisponibles)) {
     return true;
   }
 
-  // 2. Vérification spécifique par onglet dans la matrice de permissions
+  // 2. Vérification spécifique par onglet (et alias historiques) dans la matrice de permissions
   if (permissionsMatrice && typeof permissionsMatrice === 'object') {
-    let tabTags = permissionsMatrice[tabId];
-    if ((!tabTags || tabTags.length === 0) && tabId === 'secretariat-reports') {
-      tabTags = permissionsMatrice['activity-reports'];
-    } else if ((!tabTags || tabTags.length === 0) && tabId === 'activity-reports') {
-      tabTags = permissionsMatrice['secretariat-reports'];
-    }
-    if (Array.isArray(tabTags) && tabTags.length > 0) {
-      const userTagsList = collectNormalizedUserTags(profileData, effectiveUserTags);
-
-      const formattedTabTags = tabTags.map(t => (typeof t === 'string' ? t.toLowerCase() : (t.id || t.nomF || t.nomM || '').toLowerCase()));
-      if (userTagsList.some(ut => formattedTabTags.includes(ut))) {
+    const aliasMap = {
+      'secretariat-reports': ['activity-reports'],
+      'activity-reports': ['secretariat-reports'],
+      orders: ['orders-manager'],
+      'orders-manager': ['orders'],
+      'config-badges': ['tag-manager'],
+      'wardrobe-projects': ['wardrobe-couture'],
+      'wardrobe-pieces': ['wardrobe-inventory']
+    };
+    const candidateKeys = [tabId, ...(aliasMap[tabId] || [])];
+    const userTagSet = buildNormalizedUserTagSet(profileData, effectiveUserTags, tagsDisponibles);
+    for (const key of candidateKeys) {
+      if (matchesMatriceAllowedList(userTagSet, permissionsMatrice[key], tagsDisponibles)) {
         return true;
       }
     }

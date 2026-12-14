@@ -74,7 +74,7 @@ export default function CostumeVisualizer({ costume, checklist = {}, onSelectPie
       </div>
 
       {/* Canvas Container for Silhouette and Anchors */}
-      <div className="relative w-[340px] h-[440px] flex items-center justify-center overflow-hidden">
+      <div className="relative w-full max-w-[380px] h-[440px] flex items-center justify-center overflow-visible">
         {/* SVG Silhouette - Human Line Art in Woodcut Cordel Style */}
         <svg 
           viewBox="0 0 200 320" 
@@ -147,17 +147,17 @@ export default function CostumeVisualizer({ costume, checklist = {}, onSelectPie
                     key={piece.id}
                     type="button"
                     onClick={() => onSelectPiece && onSelectPiece(piece)}
-                    className={`px-2.5 py-1 rounded-full text-[9.5px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-md cursor-pointer active:scale-95 ${
+                    className={`px-2.5 py-1 rounded-full text-[9.5px] font-black uppercase tracking-wide flex items-center gap-1.5 transition-all shadow-md cursor-pointer active:scale-95 ${
                       isChecked
                         ? 'bg-emerald-700 text-white border-2 border-emerald-950 shadow-[1.5px_1.5px_0px_0px_#064e3b]'
                         : 'bg-cordel-bg-light text-encre-noire border-2 border-dashed border-cordel-wood animate-pulse hover:bg-white'
                     }`}
                     title={t('wardrobeUi.clickPieceMarkerTitle', { name: piece.name })}
                   >
-                    <span>{isChecked ? '✓' : '○'}</span>
-                    <span className="truncate max-w-[110px]">{piece.name}</span>
+                    <span className="shrink-0">{isChecked ? '✓' : '○'}</span>
+                    <span className="max-w-[180px] whitespace-normal leading-tight text-center">{piece.name}</span>
                     {piece.isMandatory !== false && (
-                      <span className="text-[8px] text-amber-400 font-bold">★</span>
+                      <span className="text-[8px] text-amber-400 font-bold shrink-0">★</span>
                     )}
                   </button>
                 );

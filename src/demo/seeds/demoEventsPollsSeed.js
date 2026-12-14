@@ -3,18 +3,21 @@
  * réunions CA (en attente de relecture) & AG, et commissions d'événement.
  */
 
-import { DEMO_GROUP_ID, getRelativeIsoDateTime } from './demoSeedHelpers.js';
+import { DEMO_GROUP_ID, getRelativeIsoDateTime, getNextWeekdayOffset } from './demoSeedHelpers.js';
 
 export function buildDemoEventsPollsAndReunionsSeed() {
+  const nextSaturdayOffset = getNextWeekdayOffset(6, 14);
+  const nextSundayOffset = nextSaturdayOffset + 1;
+
   const pollAndReunionEvents = [
     {
       id: 'demo_poll_slot_1',
       groupId: DEMO_GROUP_ID,
       type: 'atelier',
       titre: 'Atelier Technique par Pupitre — Option Samedi',
-      dateDebut: getRelativeIsoDateTime(21, '14:00:00'),
-      dateFin: getRelativeIsoDateTime(21, '17:00:00'),
-      date: getRelativeIsoDateTime(21, '14:00:00'),
+      dateDebut: getRelativeIsoDateTime(nextSaturdayOffset, '14:00:00'),
+      dateFin: getRelativeIsoDateTime(nextSaturdayOffset, '17:00:00'),
+      date: getRelativeIsoDateTime(nextSaturdayOffset, '14:00:00'),
       lieu: "Hangar de l'Isthme",
       status: 'sondage',
       isPoll: true,
@@ -35,9 +38,9 @@ export function buildDemoEventsPollsAndReunionsSeed() {
       groupId: DEMO_GROUP_ID,
       type: 'atelier',
       titre: 'Atelier Technique par Pupitre — Option Dimanche',
-      dateDebut: getRelativeIsoDateTime(22, '10:30:00'),
-      dateFin: getRelativeIsoDateTime(22, '13:30:00'),
-      date: getRelativeIsoDateTime(22, '10:30:00'),
+      dateDebut: getRelativeIsoDateTime(nextSundayOffset, '10:30:00'),
+      dateFin: getRelativeIsoDateTime(nextSundayOffset, '13:30:00'),
+      date: getRelativeIsoDateTime(nextSundayOffset, '10:30:00'),
       lieu: "Hangar de l'Isthme",
       status: 'sondage',
       isPoll: true,

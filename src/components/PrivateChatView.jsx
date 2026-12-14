@@ -457,7 +457,7 @@ export default function PrivateChatView({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col h-[100dvh] max-h-[100dvh] overflow-hidden overscroll-contain w-full bg-cordel-bg text-left select-none">
+    <div className="fixed inset-x-0 bottom-0 og-fixed-below-banners z-[95] flex flex-col overflow-hidden overscroll-contain w-full bg-cordel-bg text-left select-none">
       {/* 1. En-tête de la discussion (shrink-0) */}
       <PrivateChatHeader
         isGroup={isGroup} isGeneralGroup={isGeneralGroup} headerTitle={headerTitle}

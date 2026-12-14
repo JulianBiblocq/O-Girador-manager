@@ -227,7 +227,7 @@ export default function PublicHome({
         }}
       >
         {/* EN-TÊTE / NAVIGATION */}
-        <header className="sticky top-0 z-50 bg-[#faf6ee]/95 backdrop-blur-md border-b border-stone-200/80 shadow-xs transition-all">
+        <header className="sticky top-[var(--og-demo-banner-h,0px)] z-50 bg-[#faf6ee]/95 backdrop-blur-md border-b border-stone-200/80 shadow-xs transition-all">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
             <div
               className="flex items-center gap-3 cursor-pointer group select-none min-w-0"

@@ -100,7 +100,7 @@ export default function PrivateChatComposer({
           voiceDictation={voiceDictation}
         />
 
-        {voiceDictation?.isListening && (
+        {voiceDictation && (
           <VoiceDictationButton
             size="md"
             speech={voiceDictation}

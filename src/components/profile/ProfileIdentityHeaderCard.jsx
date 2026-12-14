@@ -6,6 +6,27 @@ import { resolveCategory } from '../../utils/categoryUtils';
 import { getInstrumentIconPath } from '../../utils/instrumentUtils';
 import { useTerminologyContext } from '../TerminologyContext';
 
+function translateProfileLevelLabel(rawLevel, t) {
+  const norm = String(rawLevel || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const keyMap = {
+    decouverte: 'pedagogy.stageDecouverte',
+    pratique: 'pedagogy.stagePratique',
+    alaise: 'pedagogy.stageAlaise',
+    referent: 'pedagogy.stageReferent',
+    debutant: 'userProfile.levelBeginner',
+    confirme: 'userProfile.levelConfirmSimple'
+  };
+  if (keyMap[norm] && typeof t === 'function') {
+    const translated = t(keyMap[norm]);
+    if (translated && translated !== keyMap[norm]) return translated;
+  }
+  return resolveCategory(rawLevel);
+}
+
 /**
  * Carte d'identité principale en haut de la page « Mon Profil ».
  * S'étend sur toute la largeur du conteneur (w-full) avec avatar, nom, rôle,
@@ -53,12 +74,12 @@ export default function ProfileIdentityHeaderCard({
           <div className="absolute bottom-0 -right-2 z-10 flex flex-col gap-1 items-end pointer-events-none select-none max-w-[130px]">
             {currentNiveau && currentNiveau !== 'aucun' && (
               <span className="theme-stamp-badge theme-stamp-badge-ocre text-[7.5px] font-black uppercase tracking-wider -rotate-[4deg] shadow-xs">
-                🎵 {resolveCategory(currentNiveau)}
+                🎵 {translateProfileLevelLabel(currentNiveau, t)}
               </span>
             )}
             {hasDanceSection && profileData?.niveauDanse && profileData.niveauDanse !== 'aucun' && (
               <span className="theme-stamp-badge theme-stamp-badge-ocre text-[7.5px] font-black uppercase tracking-wider rotate-[2deg] shadow-xs">
-                💃 {resolveCategory(profileData.niveauDanse)}
+                💃 {translateProfileLevelLabel(profileData.niveauDanse, t)}
               </span>
             )}
           </div>
