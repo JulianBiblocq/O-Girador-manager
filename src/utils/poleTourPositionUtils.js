@@ -1,142 +1,88 @@
 /**
- * Utilitaires de détection DOM (avec attente MutationObserver ~900 ms) et de calcul
- * géométrique du parcours guidé (`PoleTourOverlay`), respectant les variables Cordel.
+ * Calcul géométrique strictement borné au viewport pour le parcours guidé (`PoleTourOverlay`).
+ * Ré-exporte les utilitaires DOM depuis `poleTourDomUtils.js`.
  */
+
+export {
+  findPoleTourTargetElement,
+  measureVisibleTargetRect,
+  waitForTargetElement
+} from './poleTourDomUtils.js';
 
 export const TOUR_SPOTLIGHT_PADDING = 6;
 
 /**
- * Recherche dans le DOM l'élément porteur de l'attribut `data-tour` de l'étape courante,
- * avec repli sur la convention `${tabId}-step-${stepIndex + 1}`.
+ * Lit la hauteur cumulée des bannières fixes supérieures (démo / simulation).
  */
-export function findPoleTourTargetElement(targetKey, tabId, stepIndex) {
-  if (typeof document === 'undefined') return null;
-  let element = null;
-  if (targetKey) {
-    element = document.querySelector(`[data-tour="${targetKey}"]`);
-  }
-  if (!element && tabId) {
-    element = document.querySelector(`[data-tour="${tabId}-step-${stepIndex + 1}"]`);
-  }
-  return element;
+export function readFixedBannersHeight() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
+  const styles = window.getComputedStyle(document.documentElement);
+  const demoHeight = parseFloat(styles.getPropertyValue('--og-demo-banner-h')) || 0;
+  const simHeight = parseFloat(styles.getPropertyValue('--og-sim-banner-h')) || 0;
+  return Math.max(0, demoHeight) + Math.max(0, simHeight);
 }
 
 /**
- * Mesure les coordonnées visibles d'un élément DOM ; retourne `null` s'il est masqué ou replié.
+ * Calcule le halo découpé (spotlight) et le placement en pixels strictement borné au viewport.
  */
-export function measureVisibleTargetRect(element) {
-  if (!element || typeof element.getBoundingClientRect !== 'function') return null;
-  const rect = element.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) return null;
-  return {
-    top: rect.top,
-    left: rect.left,
-    width: rect.width,
-    height: rect.height,
-    bottom: rect.bottom,
-    right: rect.right
-  };
-}
+export function computePoleTourLayout({
+  targetFound,
+  targetRect,
+  cardSize = null,
+  viewport = null,
+  fixedBannerHeight = null,
+  padding = TOUR_SPOTLIGHT_PADDING
+}) {
+  const viewportW = viewport?.width ?? (typeof window !== 'undefined' ? window.innerWidth : 1024);
+  const viewportH = viewport?.height ?? (typeof window !== 'undefined' ? window.innerHeight : 768);
+  const bannerH = typeof fixedBannerHeight === 'number'
+    ? Math.max(0, fixedBannerHeight)
+    : readFixedBannersHeight();
+  const margin = 16;
+  const gap = 14;
 
-/**
- * Attend l'apparition d'une cible DOM après changement de pôle/onglet (composants lazy)
- * via `MutationObserver` jusqu'à `timeoutMs` (~900 ms), puis bascule gracieusement vers `null`.
- */
-export function waitForTargetElement(targetKey, tabId, stepIndex, { timeoutMs = 900 } = {}) {
-  if (typeof document === 'undefined') {
-    return { promise: Promise.resolve({ element: null, rect: null }), cancel: () => {} };
-  }
+  const isTargeted = Boolean(targetFound && targetRect);
+  const popoverWidth = Math.max(240, Math.min(isTargeted ? 390 : 420, viewportW - margin * 2));
+  const cardWidth = cardSize?.width > 0
+    ? Math.min(cardSize.width, Math.max(240, viewportW - margin * 2))
+    : popoverWidth;
+  const cardHeight = cardSize?.height > 0
+    ? Math.min(cardSize.height, Math.max(120, viewportH - margin * 2))
+    : 280;
 
-  const initialEl = findPoleTourTargetElement(targetKey, tabId, stepIndex);
-  const initialRect = measureVisibleTargetRect(initialEl);
-  if (initialEl && initialRect) {
-    return {
-      promise: Promise.resolve({ element: initialEl, rect: initialRect }),
-      cancel: () => {}
-    };
-  }
+  const minTop = margin + bannerH;
+  const maxTop = Math.max(minTop, viewportH - cardHeight - margin);
+  const maxLeft = Math.max(margin, viewportW - cardWidth - margin);
 
-  let settled = false;
-  let observer = null;
-  let timer = null;
-  let resolveFn = null;
-
-  const cleanup = () => {
-    if (observer) {
-      observer.disconnect();
-      observer = null;
-    }
-    if (timer) {
-      clearTimeout(timer);
-      timer = null;
-    }
-  };
-
-  const promise = new Promise((resolve) => {
-    resolveFn = resolve;
-    const finish = (result) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve(result);
-    };
-
-    const tryResolve = () => {
-      const el = findPoleTourTargetElement(targetKey, tabId, stepIndex);
-      const rect = measureVisibleTargetRect(el);
-      if (el && rect) finish({ element: el, rect });
-    };
-
-    if (typeof MutationObserver !== 'undefined' && document.body) {
-      observer = new MutationObserver(tryResolve);
-      observer.observe(document.body, { childList: true, subtree: true, attributes: true });
-    }
-
-    timer = setTimeout(() => {
-      const el = findPoleTourTargetElement(targetKey, tabId, stepIndex);
-      const rect = measureVisibleTargetRect(el);
-      finish({ element: el && rect ? el : null, rect });
-    }, timeoutMs);
-  });
-
-  const cancel = () => {
-    if (settled) return;
-    settled = true;
-    cleanup();
-    if (resolveFn) resolveFn({ element: null, rect: null });
-  };
-
-  return { promise, cancel };
-}
-
-/**
- * Calcule le style du halo découpé (spotlight) et le placement adaptatif de l'infobulle Cordel.
- */
-export function computePoleTourLayout({ targetFound, targetRect, padding = TOUR_SPOTLIGHT_PADDING }) {
-  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1024;
-  const viewportH = typeof window !== 'undefined' ? window.innerHeight : 768;
-
-  if (!targetFound || !targetRect) {
+  if (!isTargeted) {
+    const centeredTop = minTop + Math.max(0, (viewportH - minTop - margin - cardHeight) / 2);
+    const top = Math.round(Math.max(minTop, Math.min(centeredTop, maxTop)));
+    const left = Math.round(Math.max(margin, Math.min((viewportW - cardWidth) / 2, maxLeft)));
     return {
       spotlightStyle: null,
       placementClass: 'popover-centered',
       popoverStyle: {
         position: 'fixed',
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
-        width: `${Math.min(420, viewportW - 32)}px`,
+        top: `${top}px`,
+        left: `${left}px`,
+        width: `${popoverWidth}px`,
         zIndex: 9999
       }
     };
   }
 
+  const targetLeft = typeof targetRect.left === 'number' ? targetRect.left : 0;
+  const targetWidth = typeof targetRect.width === 'number' ? targetRect.width : viewportW;
+  const targetHeight = typeof targetRect.height === 'number'
+    ? targetRect.height
+    : Math.max(0, targetRect.bottom - targetRect.top);
+
   const spotlightStyle = {
     position: 'fixed',
     top: `${targetRect.top - padding}px`,
-    left: `${targetRect.left - padding}px`,
-    width: `${targetRect.width + padding * 2}px`,
-    height: `${targetRect.height + padding * 2}px`,
+    left: `${targetLeft - padding}px`,
+    width: `${targetWidth + padding * 2}px`,
+    height: `${targetHeight + padding * 2}px`,
     borderRadius: '8px',
     boxShadow: '0 0 0 9999px color-mix(in srgb, var(--color-encre-noire, #181716) 74%, transparent)',
     border: '2px dashed var(--color-cordel-ocre)',
@@ -145,33 +91,30 @@ export function computePoleTourLayout({ targetFound, targetRect, padding = TOUR_
     transition: 'top 0.22s ease-out, left 0.22s ease-out, width 0.22s ease-out, height 0.22s ease-out'
   };
 
-  const popoverWidth = Math.min(390, viewportW - 24);
-  const spaceBelow = viewportH - (targetRect.bottom + padding);
-  const spaceAbove = targetRect.top - padding;
-  let idealLeft = targetRect.left + targetRect.width / 2 - popoverWidth / 2;
-  idealLeft = Math.max(12, Math.min(idealLeft, viewportW - popoverWidth - 12));
+  const belowTop = targetRect.bottom + gap;
+  const aboveTop = targetRect.top - cardHeight - gap;
+  let placementClass = 'popover-inset';
+  let rawTop = minTop + 12;
 
-  if (spaceBelow >= 220 || spaceBelow > spaceAbove) {
-    return {
-      spotlightStyle,
-      placementClass: 'popover-below',
-      popoverStyle: {
-        position: 'fixed',
-        top: `${Math.min(targetRect.bottom + padding + 12, viewportH - 240)}px`,
-        left: `${idealLeft}px`,
-        width: `${popoverWidth}px`,
-        zIndex: 9999
-      }
-    };
+  if (belowTop >= minTop && belowTop + cardHeight <= viewportH - margin) {
+    placementClass = 'popover-below';
+    rawTop = belowTop;
+  } else if (aboveTop >= minTop && aboveTop + cardHeight <= viewportH - margin) {
+    placementClass = 'popover-above';
+    rawTop = aboveTop;
   }
+
+  const top = Math.round(Math.max(minTop, Math.min(rawTop, maxTop)));
+  const idealLeft = targetLeft + targetWidth / 2 - cardWidth / 2;
+  const left = Math.round(Math.max(margin, Math.min(idealLeft, maxLeft)));
 
   return {
     spotlightStyle,
-    placementClass: 'popover-above',
+    placementClass,
     popoverStyle: {
       position: 'fixed',
-      bottom: `${Math.max(12, viewportH - (targetRect.top - padding) + 12)}px`,
-      left: `${idealLeft}px`,
+      top: `${top}px`,
+      left: `${left}px`,
       width: `${popoverWidth}px`,
       zIndex: 9999
     }

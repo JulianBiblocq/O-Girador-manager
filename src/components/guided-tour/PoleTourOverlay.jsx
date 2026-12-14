@@ -70,12 +70,13 @@ export default function PoleTourOverlay({
     if (currentStepIndex > 0) setStepIndex(currentStepIndex - 1);
   }, [currentStepIndex, setStepIndex]);
 
-  const { targetRect, targetFound, isWaitingTarget } = usePoleTourTracker({
+  const { targetRect, targetFound, isWaitingTarget, cardSize, viewport } = usePoleTourTracker({
     isOpen,
     totalSteps,
     currentTargetKey,
     activeTabId,
     currentStepIndex,
+    popoverRef,
     onNext: handleNext,
     onPrev: handlePrev,
     onClose
@@ -86,8 +87,12 @@ export default function PoleTourOverlay({
   const sourceMeta = isFullTour ? fullTour : guide;
   const guideTitle = resolveLocalizedGuideText(sourceMeta.title || sourceMeta.titre, isPt) || t('poleGuides.tourDefaultTitle');
   const guideDescription = resolveLocalizedGuideText(sourceMeta.description, isPt);
-  const stepLocationLabel = isFullTour && activeTabId ? t('guidedTours.stepLocation', { tab: activeTabId }) : '';
-  const { spotlightStyle, popoverStyle, placementClass } = computePoleTourLayout({ targetFound, targetRect });
+  const { spotlightStyle, popoverStyle, placementClass } = computePoleTourLayout({
+    targetFound,
+    targetRect,
+    cardSize,
+    viewport
+  });
 
   return createPortal(
     <div className="fixed inset-0 select-none z-[9999] pointer-events-auto">
@@ -102,7 +107,8 @@ export default function PoleTourOverlay({
         placementClass={placementClass}
         guideTitle={guideTitle}
         guideDescription={guideDescription}
-        stepLocationLabel={stepLocationLabel}
+        stepTabId={isFullTour ? activeTabId : ''}
+        stepPoleId={isFullTour ? (activeStepMeta?.pole || '') : ''}
         currentStepText={currentStepText}
         currentStepIndex={currentStepIndex}
         totalSteps={totalSteps}

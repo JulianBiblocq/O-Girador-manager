@@ -8,8 +8,8 @@ export const pedagogyGuide = makeDoubleViewGuide({
   poleName: { fr: 'Pédagogie & Répertoire', pt: 'Pedagogia & Repertório' },
   title: { fr: '🎶 Pédagogie, Répertoire & Entraînement', pt: '🎶 Pedagogia, Repertório & Treinamento' },
   description: {
-    fr: 'Explore les morceaux de la saison, travaille tes pupitres avec Sequenciador, Cantador et Dançador, et consolide ton aisance.',
-    pt: 'Explore o repertório da temporada, pratique seus naipes com Sequenciador, Cantador e Dançador, e fortaleça seu conforto musical.'
+    fr: 'Explore les morceaux de la saison, travaille tes pupitres avec Sequenciador, Cantador et Dançador, et consolide ton niveau d’aisance.',
+    pt: 'Explore o repertório da temporada, pratique seus naipes com Sequenciador, Cantador e Dançador, e fortaleça seu nível de conforto musical.'
   },
   memberGuide: {
     title: { fr: 'Comment travailler le répertoire et progresser ?', pt: 'Como estudar o repertório e evoluir?' },

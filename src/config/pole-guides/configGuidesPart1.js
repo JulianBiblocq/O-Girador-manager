@@ -51,7 +51,7 @@ export const configGuidesPart1 = {
   'config-profile': makeGuide({
     fr: {
       title: '👥 Inscription, Section Danse & Pupitres',
-      description: 'Configuration de l’accueil des nouveaux membres, des questions sur mesure, du toggle Section Danse et de la nomenclature des pupitres.',
+      description: 'Configuration de l’accueil des nouveaux membres, des questions sur mesure, de l’interrupteur Section Danse et de la nomenclature des pupitres.',
       steps: [
         'Activez ou rendez obligatoires les champs standards du formulaire d’inscription et réglez l’option Section Danse.',
         'Créez vos questions personnalisées propres au fonctionnement de votre association.',

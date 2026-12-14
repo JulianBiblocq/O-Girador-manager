@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 import { POLE_GUIDES } from '../src/config/poleGuides.js';
 import { FULL_TOURS_DEFINITIONS, getAvailableFullTours } from '../src/config/fullToursConfig.js';
+import { computePoleTourLayout } from '../src/utils/poleTourPositionUtils.js';
 import { buildDemoAssociationSeed } from '../src/demo/seeds/demoAssociationSeed.js';
 import { buildDemoUsersSeed } from '../src/demo/seeds/demoUsersSeed.js';
 import { buildDemoPedagogySeed } from '../src/demo/seeds/demoPedagogySeed.js';
@@ -153,6 +154,7 @@ const ceilings = [
   ['src/components/guided-tour/InfoPoleBannerBody.jsx', 145],
   ['src/config/welcomeTourSteps.js', 145],
   ['src/utils/poleTourPositionUtils.js', 145],
+  ['src/utils/poleTourDomUtils.js', 145],
   ['src/App.jsx', 2147],
   ['src/components/LayoutShell.jsx', 1118],
   ['src/components/InfoPoleBanner.jsx', 303],
@@ -163,4 +165,46 @@ for (const [rel, maxUseful] of ceilings) {
   assert.ok(useful <= maxUseful, `${rel} dépasse son plafond (${useful} > ${maxUseful})`);
 }
 
-console.log(`✅ [test_help_guides_and_full_tours] 100 % PASS | ${domTargets.size} cibles DOM | 4 parcours RBAC Double Vue | QCM Luanda=${luandaQuestions.length}Q | ${Object.keys(frFlat).length} clés i18n FR===PT`);
+// 8. Bornage viewport infaillible sur cible géante (1440x900, cardHeight=290)
+const giantLayout = computePoleTourLayout({
+  targetFound: true,
+  targetRect: { top: 140, bottom: 1300 },
+  cardSize: { width: 390, height: 290 },
+  viewport: { width: 1440, height: 900 },
+  fixedBannerHeight: 0
+});
+const giantTop = parseFloat(giantLayout.popoverStyle.top);
+assert.ok(giantTop >= 16 && giantTop + 290 <= 884, `Clamp cible géante hors bornes (top=${giantTop})`);
+assert.equal(giantLayout.placementClass, 'popover-inset', 'Cible géante doit basculer en encart intérieur haut');
+
+const bannerLayout = computePoleTourLayout({
+  targetFound: true,
+  targetRect: { top: 140, bottom: 1300 },
+  cardSize: { width: 390, height: 290 },
+  viewport: { width: 1440, height: 900 },
+  fixedBannerHeight: 44
+});
+const bannerTop = parseFloat(bannerLayout.popoverStyle.top);
+assert.ok(bannerTop >= 60 && bannerTop + 290 <= 884, `Clamp avec bannières fixes hors bornes (top=${bannerTop})`);
+assert.equal(bannerLayout.popoverStyle.transform, undefined, 'Aucun translateY/transform ne doit être appliqué');
+
+// 9. Zéro anglicisme « toggle » dans guides/parcours et zéro « (ton|votre|son) aisance »
+const guideTextFiles = [
+  ...walkFiles(path.join(REPO_ROOT, 'src/config/pole-guides')),
+  path.join(REPO_ROOT, 'src/config/fullToursConfig.js'),
+  path.join(REPO_ROOT, 'src/config/welcomeTourSteps.js')
+];
+for (const filePath of guideTextFiles) {
+  const txt = fs.readFileSync(filePath, 'utf8');
+  assert.equal(/\b(toggle|switch|dropdown|pop-?up)\b/i.test(txt), false, `Anglicisme détecté dans ${path.relative(REPO_ROOT, filePath)}`);
+}
+const aisanceTextFiles = [
+  ...walkFiles(path.join(REPO_ROOT, 'src/config')),
+  path.join(REPO_ROOT, 'src/locales/fr.js')
+];
+for (const filePath of aisanceTextFiles) {
+  const txt = fs.readFileSync(filePath, 'utf8');
+  assert.equal(/\b(ton|votre|son)\s+aisance\b/i.test(txt), false, `Formulation « (ton|votre|son) aisance » détectée dans ${path.relative(REPO_ROOT, filePath)}`);
+}
+
+console.log(`✅ [test_help_guides_and_full_tours] 100 % PASS | ${domTargets.size} cibles DOM | 4 parcours RBAC Double Vue | QCM Luanda=${luandaQuestions.length}Q | ${Object.keys(frFlat).length} clés i18n FR===PT | Clamp géant top=${giantTop}px`);
