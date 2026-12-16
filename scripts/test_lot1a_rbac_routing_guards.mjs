@@ -112,7 +112,10 @@ assert.strictEqual(TAB_TO_POLE_MAP['studio-communication'], 'studio', 'studio-co
 assert.strictEqual(TAB_TO_POLE_MAP['studio-lexique'], 'studio', 'studio-lexique dans TAB_TO_POLE_MAP');
 assert.strictEqual(TAB_TO_POLE_MAP['config-agenda'], 'config', 'config-agenda dans TAB_TO_POLE_MAP');
 
-const tabSecurityCode = fs.readFileSync('src/components/association-settings/TabSecurity.jsx', 'utf8');
+const tabSecurityCode =
+  fs.readFileSync('src/components/association-settings/TabSecurity.jsx', 'utf8') +
+  '\n' +
+  fs.readFileSync('src/components/admin/security/securityPermissionPolesConfig.js', 'utf8');
 assert(!tabSecurityCode.includes("name.includes('ca')"), 'TabSecurity ne doit plus utiliser name.includes("ca")');
 assert(/['"]config-agenda['"]/.test(tabSecurityCode), 'TabSecurity doit exposer config-agenda');
 assert(!/['"]mestre-events['"]/.test(tabSecurityCode), 'TabSecurity ne doit plus exposer mestre-events');

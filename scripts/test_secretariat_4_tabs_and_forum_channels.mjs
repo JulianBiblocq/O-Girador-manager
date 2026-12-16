@@ -38,9 +38,12 @@ removedTabs.forEach(tabId => {
 
 console.log("✅ Test 1 validé : Onglets du Secrétariat conformes dans POLES_CONFIG.\n");
 
-// 2. TabSecurity.jsx
+// 2. TabSecurity.jsx + securityPolesOrgConfig.js
 console.log("▶️ Test 2 : Vérification de la matrice RBAC dans TabSecurity.jsx...");
-const tabSecurityCode = fs.readFileSync('src/components/association-settings/TabSecurity.jsx', 'utf8');
+const tabSecurityCode =
+  fs.readFileSync('src/components/association-settings/TabSecurity.jsx', 'utf8') +
+  '\n' +
+  fs.readFileSync('src/components/admin/security/securityPolesOrgConfig.js', 'utf8');
 const rbacMatch = tabSecurityCode.match(/id:\s*['"]secretariat['"],[\s\S]*?tabs:\s*(\[[\s\S]*?\])\s*\},/);
 assert(rbacMatch, "Le pôle secretariat doit être défini dans PERMISSION_POLES (TabSecurity.jsx)");
 const rbacTabs = (new Function(`return ${rbacMatch[1]}`))();

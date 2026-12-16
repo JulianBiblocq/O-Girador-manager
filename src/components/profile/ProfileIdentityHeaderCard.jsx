@@ -1,31 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import XiloAvatar from '../XiloAvatar';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
-import { resolveCategory } from '../../utils/categoryUtils';
+import ProfileAvatarActionsBar from './ProfileAvatarActionsBar';
+import { translateProfileLevelLabel } from '../../utils/userProfileFormUtils';
 import { getInstrumentIconPath } from '../../utils/instrumentUtils';
 import { useTerminologyContext } from '../TerminologyContext';
-
-function translateProfileLevelLabel(rawLevel, t) {
-  const norm = String(rawLevel || '')
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-  const keyMap = {
-    decouverte: 'pedagogy.stageDecouverte',
-    pratique: 'pedagogy.stagePratique',
-    alaise: 'pedagogy.stageAlaise',
-    referent: 'pedagogy.stageReferent',
-    debutant: 'userProfile.levelBeginner',
-    confirme: 'userProfile.levelConfirmSimple'
-  };
-  if (keyMap[norm] && typeof t === 'function') {
-    const translated = t(keyMap[norm]);
-    if (translated && translated !== keyMap[norm]) return translated;
-  }
-  return resolveCategory(rawLevel);
-}
 
 /**
  * Carte d'identité principale en haut de la page « Mon Profil ».
@@ -39,7 +19,7 @@ export default function ProfileIdentityHeaderCard({
   fullName,
   roleLabel,
   currentNiveau,
-  hasCustomPhoto,
+  hasCustomPhoto: _hasCustomPhoto,
   deduplicatedTags = [],
   uploadingPhoto,
   saving,
@@ -49,9 +29,27 @@ export default function ProfileIdentityHeaderCard({
   handleStartEdit,
   onOpenLightbox,
   t,
-  translate
+  translate: _translate
 }) {
   const { hasDanceSection } = useTerminologyContext();
+  const [localPhotoPatch, setLocalPhotoPatch] = useState(null);
+  const activePatch =
+    localPhotoPatch &&
+    localPhotoPatch.basePhotoURL === profileData?.photoURL &&
+    localPhotoPatch.baseOptOut === profileData?.noTrombiPhoto
+      ? localPhotoPatch
+      : null;
+
+  const effectiveIsOptOut = activePatch?.noTrombiPhoto !== undefined
+    ? Boolean(activePatch.noTrombiPhoto)
+    : Boolean(profileData?.noTrombiPhoto);
+  const resolvedAvatarSrc = effectiveIsOptOut
+    ? ''
+    : activePatch?.photoURL !== undefined
+      ? activePatch.photoURL
+      : (profileData?.photoURL !== undefined ? profileData.photoURL : (user?.photoURL || ''));
+  const effectiveHasCustomPhoto = Boolean(resolvedAvatarSrc);
+
   const instrumentsList =
     profileData?.instrumentsJoues && profileData.instrumentsJoues.length > 0
       ? profileData.instrumentsJoues
@@ -67,10 +65,10 @@ export default function ProfileIdentityHeaderCard({
       <div className="flex flex-col sm:flex-row items-center gap-4 flex-1 min-w-0">
         <div
           className="relative inline-block cursor-pointer group hover:scale-105 transition-transform shrink-0"
-          onClick={() => hasCustomPhoto && onOpenLightbox()}
+          onClick={() => effectiveHasCustomPhoto && onOpenLightbox()}
           title={t('userProfile.photoEnlargeTitle')}
         >
-          <XiloAvatar src={profileData?.photoURL || user?.photoURL} name={fullName} size={100} />
+          <XiloAvatar src={resolvedAvatarSrc} name={fullName} size={100} />
           <div className="absolute bottom-0 -right-2 z-10 flex flex-col gap-1 items-end pointer-events-none select-none max-w-[130px]">
             {currentNiveau && currentNiveau !== 'aucun' && (
               <span className="theme-stamp-badge theme-stamp-badge-ocre text-[7.5px] font-black uppercase tracking-wider -rotate-[4deg] shadow-xs">
@@ -144,24 +142,16 @@ export default function ProfileIdentityHeaderCard({
 
       {/* Droite : Actions Photo & Bouton Modifier mon profil */}
       <div className="flex flex-col items-center xl:items-end gap-2 w-full xl:w-auto xl:min-w-[260px] shrink-0 border-t xl:border-t-0 border-dashed border-cordel-master-dark/15 pt-3 xl:pt-0">
-        {!hasCustomPhoto && (
-          <div className="bg-cordel-bg-light/90 border border-dashed border-cordel-master-dark/25 p-2 rounded-[6px] text-center xl:text-right w-full max-w-md">
-            <p className="text-[10px] text-cordel-master-dark font-semibold leading-relaxed">
-              💡 <span className="font-extrabold text-cordel-wood">{t('userProfile.photoTipTitle')}</span> {t('userProfile.photoTipDesc')}
-            </p>
-          </div>
-        )}
-
-        <div className="flex flex-wrap justify-center xl:justify-end gap-2">
-          <label className="relative overflow-hidden text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-1.5 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 select-none">
-            📸 {uploadingPhoto ? '⏳ ' + t('userProfile.uploading') : t('userProfile.changePhoto')}
-            <input type="file" accept="image/*" disabled={uploadingPhoto || saving} onChange={handlePhotoSelected} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-          </label>
-          <label className="relative overflow-hidden text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-1.5 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 select-none">
-            📷 {t('userProfile.takePhoto')}
-            <input type="file" accept="image/*" capture="user" disabled={uploadingPhoto || saving} onChange={handlePhotoSelected} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-          </label>
-        </div>
+        <ProfileAvatarActionsBar
+          targetUid={profileData?.uid || profileData?.id || user?.uid}
+          hasCustomPhoto={effectiveHasCustomPhoto}
+          isOptOut={effectiveIsOptOut}
+          uploadingPhoto={uploadingPhoto}
+          saving={saving}
+          handlePhotoSelected={handlePhotoSelected}
+          onLocalPhotoPatch={(patch) => setLocalPhotoPatch((prev) => ({ ...(prev || {}), ...patch, basePhotoURL: profileData?.photoURL, baseOptOut: profileData?.noTrombiPhoto }))}
+          t={t}
+        />
 
         {!isEditing && (
           <CordelButton

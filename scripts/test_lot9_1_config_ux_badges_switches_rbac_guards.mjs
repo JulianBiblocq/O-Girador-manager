@@ -154,7 +154,10 @@ await step('1.1 `config-badges` présent juste avant `config-security` dans POLE
   const idxSecApp = appSrc.indexOf("id: 'config-security'");
   assert.ok(idxBadgesApp > 0 && idxSecApp > idxBadgesApp, 'config-badges doit précéder config-security dans POLES_CONFIG');
 
-  const secSrc = readSrc('src/components/association-settings/TabSecurity.jsx');
+  const secSrc =
+    readSrc('src/components/association-settings/TabSecurity.jsx') +
+    '\n' +
+    readSrc('src/components/admin/security/securityPermissionPolesConfig.js');
   const idxBadgesSec = secSrc.indexOf('id: "config-badges"');
   const idxSecSec = secSrc.indexOf('id: "config-security"');
   assert.ok(idxBadgesSec > 0 && idxSecSec > idxBadgesSec, 'config-badges doit précéder config-security dans PERMISSION_POLES');

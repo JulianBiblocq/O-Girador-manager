@@ -1,13 +1,11 @@
 import React, { useMemo } from 'react';
 import XiloAvatar from '../XiloAvatar';
 import MemberDetailCardContent from './MemberDetailCardContent';
-import { filterUserAssignedTags } from '../../utils/tagUtils';
+import MemberPhotoControlBar from './MemberPhotoControlBar';
+import { collectUniqueMemberTags } from './trombiStudioHelpers';
 import {
-  getEffectiveMemberTags,
   isDefaultMemberBadge,
-  isInstitutionalTag,
   isPedagogicalTag,
-  getCanonicalTagKey,
   resolveMemberLevel,
   resolvePedagogicalRoles
 } from './trombinoscopeUtils';
@@ -21,22 +19,12 @@ import {
 export default function MemberDetailModal({
   member, isOpen, onClose, isOnline = false, isCurrentUser = false,
   fieldsConfig = {}, tagsDisponibles = [], majoriteFeminine = false,
-  getPupitreName = (i) => i, onContactUser, onEditPhoto, t = (k) => k, tRole = (r) => r, locale = 'fr'
+  getPupitreName = (i) => i, studio = null, onContactUser, t = (k) => k, tRole = (r) => r, locale = 'fr'
 }) {
   // Tags valides du membre calculés avec expansion automatique et déduplication canonique
   const validTags = useMemo(() => {
     if (!member) return [];
-    const effectiveTags = getEffectiveMemberTags(member);
-    const assignedFromConfig = filterUserAssignedTags(effectiveTags, tagsDisponibles);
-    const seen = new Set();
-    const resultList = [];
-    const addTag = (tag) => {
-      const key = getCanonicalTagKey(tag);
-      if (key && !seen.has(key)) { seen.add(key); resultList.push(tag); }
-    };
-    assignedFromConfig.forEach(addTag);
-    (Array.isArray(member.tags) ? member.tags : []).forEach(addTag);
-    effectiveTags.forEach((tag) => { if (isInstitutionalTag(tag)) addTag(tag); });
+    const resultList = collectUniqueMemberTags(member, tagsDisponibles);
     const { isMestreBatucada, isMestreDanse } = resolvePedagogicalRoles(member);
 
     return resultList.filter((tag) => {
@@ -116,16 +104,6 @@ export default function MemberDetailModal({
                 <span className="w-1.5 h-1.5 bg-white rounded-full animate-ping" />
               </span>
             )}
-            {isCurrentUser && onEditPhoto && (
-              <button
-                type="button"
-                onClick={() => { onEditPhoto(photoURL); onClose(); }}
-                className="absolute -top-1 -right-1 z-30 w-7 h-7 rounded-full bg-encre-noire text-white border border-white flex items-center justify-center text-xs hover:scale-110 shadow-xs cursor-pointer"
-                title={t('trombinoscope.editPhotoFilter')}
-              >
-                📸
-              </button>
-            )}
           </div>
 
           {/* Identité */}
@@ -173,6 +151,9 @@ export default function MemberDetailModal({
               );
             })()}
           </div>
+
+          {/* Contrôle du portrait (Élève/Parent ou Mode Studio unitaire) */}
+          <MemberPhotoControlBar member={member} studio={studio} t={t} />
 
           {/* Contenu détaillé (Musique, Coordonnées, Tags, Action) */}
           <MemberDetailCardContent

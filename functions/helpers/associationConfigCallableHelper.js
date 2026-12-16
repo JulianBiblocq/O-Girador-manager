@@ -9,6 +9,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore } = require("firebase-admin/firestore");
 const { isActiveMemberRecord } = require("./associationEmailGuardHelper");
 const { executeSaveConfigSection } = require("./associationConfigSectionsHelper");
+const { executeSaveSetupGuideProgress } = require("./setupGuideProgressHelper");
 const {
   executeCreateAutomationRule,
   executeUpdateAutomationRule,
@@ -18,6 +19,7 @@ const {
 
 const ACTION_HANDLERS = {
   save_config_section: executeSaveConfigSection,
+  save_setup_guide_progress: executeSaveSetupGuideProgress,
   create_automation_rule: executeCreateAutomationRule,
   update_automation_rule: executeUpdateAutomationRule,
   delete_automation_rule: executeDeleteAutomationRule,

@@ -22,6 +22,7 @@ import { simulateDemoMemberLifecycle } from './demoMemberLifecycleSimulator.js';
 import { simulateDemoMestriaPedagogy } from './demoMestriaPedagogySimulator.js';
 import { simulateDemoCommsStudioVitrine } from './demoCommsStudioVitrineSimulator.js';
 import { simulateDemoAssociationConfig } from './demoAssociationConfigSimulator.js';
+import { simulateDemoTrombinoscopePhoto } from './demoTrombinoscopePhotoHandler.js';
 
 export * from '@firebase/functions';
 
@@ -132,6 +133,9 @@ export function simulateDemoCallable(functionName, payload = {}) {
 
     case 'manageAssociationConfig':
       return simulateDemoAssociationConfig(payload);
+
+    case 'manageTrombinoscopePhoto':
+      return simulateDemoTrombinoscopePhoto(payload);
 
     case 'createStripePortalSession':
       return {

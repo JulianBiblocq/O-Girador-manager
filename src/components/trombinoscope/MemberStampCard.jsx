@@ -1,5 +1,7 @@
 import React from 'react';
 import XiloAvatar from '../XiloAvatar';
+import StampStudioOverlay from './StampStudioOverlay';
+import { areMemberStampPropsEqual, isMemberBureauOrCa } from './trombiStudioHelpers';
 import {
   formatBirthdayShort,
   isDefaultMemberBadge,
@@ -15,6 +17,7 @@ function MemberStampCard({
   isCurrentUser = false,
   canSeePushStatus = false,
   pupitreColor = '#181716',
+  studio = null,
   onClick,
   onEditPhoto,
   t = (key) => key,
@@ -29,9 +32,7 @@ function MemberStampCard({
   const isBirthdateConsent = Boolean(member.afficherDateNaissance ?? member.publierDateNaissance);
   const formattedBirthday = (isBirthdateConsent && member.dateNaissance) ? formatBirthdayShort(member.dateNaissance, locale) : null;
   const { isMestreBatucada, isMestreDanse, pedagogicalTitle } = resolvePedagogicalRoles(member);
-  const memberTags = Array.isArray(member.tags) ? member.tags : [];
-  const isBureauOrCA = ['bureau', 'ca', 'admin', 'super-admin', 'president', 'tresorier', 'secretaire'].includes(role) ||
-    memberTags.some((tg) => /bureau|ca|president|président|tresorier|trésorier/i.test(String(tg).replace(/\./g, '')));
+  const isBureauOrCA = isMemberBureauOrCa(role, member.tags);
 
   return (
     <div
@@ -96,19 +97,24 @@ function MemberStampCard({
           </span>
         )}
 
-        {/* Bouton direct pour changer sa propre photo (Utilisateur connecté) */}
-        {isCurrentUser && onEditPhoto && (
+        {/* Bouton direct pour changer sa propre photo (hors Mode Studio) */}
+        {isCurrentUser && onEditPhoto && !(studio?.studioMode && studio?.canAccessStudio) && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onEditPhoto(photoURL);
+              onEditPhoto(photoURL, member);
             }}
             className="absolute bottom-1 right-1 z-25 w-5 h-5 rounded-full bg-encre-noire text-white border border-white/60 flex items-center justify-center text-[9px] hover:scale-110 active:scale-95 shadow-xs"
             title={t('trombinoscope.editPhotoFilter')}
           >
             📸
           </button>
+        )}
+
+        {/* Calque d'actions rapides du Mode Studio */}
+        {studio?.studioMode && studio?.canAccessStudio && (
+          <StampStudioOverlay member={member} studio={studio} t={t} />
         )}
       </div>
 
@@ -164,21 +170,4 @@ function MemberStampCard({
   );
 }
 
-const arePropsEqual = (p, n) => (
-  p.member.id === n.member.id && p.isOnline === n.isOnline && p.isCurrentUser === n.isCurrentUser &&
-  p.canSeePushStatus === n.canSeePushStatus && p.locale === n.locale &&
-  Boolean(p.member.fcmTokens?.length) === Boolean(n.member.fcmTokens?.length) &&
-  p.pupitreColor === n.pupitreColor && p.member.photoURL === n.member.photoURL &&
-  p.member.prenom === n.member.prenom && p.member.nom === n.member.nom && p.member.surnom === n.member.surnom &&
-  p.member.role === n.member.role && p.member.instrument === n.member.instrument &&
-  p.member.instrumentPrincipal === n.member.instrumentPrincipal &&
-  p.member.primaryPupitreId === n.member.primaryPupitreId &&
-  p.member.niveau === n.member.niveau && p.member.level === n.member.level &&
-  p.member.isLeadSinger === n.member.isLeadSinger && p.member.isDependent === n.member.isDependent &&
-  p.member.dateNaissance === n.member.dateNaissance &&
-  p.member.afficherDateNaissance === n.member.afficherDateNaissance &&
-  JSON.stringify(p.member.tags) === JSON.stringify(n.member.tags) &&
-  JSON.stringify(p.member.secondaryBadges) === JSON.stringify(n.member.secondaryBadges)
-);
-
-export default React.memo(MemberStampCard, arePropsEqual);
+export default React.memo(MemberStampCard, areMemberStampPropsEqual);

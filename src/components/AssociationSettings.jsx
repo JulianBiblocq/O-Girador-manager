@@ -4,6 +4,10 @@ import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
 import { useTranslation } from './LanguageContext';
 import AssociationSettingsTabRouter from './association-settings/AssociationSettingsTabRouter';
+import {
+  AssociationSettingsGuideHeader,
+  AssociationSettingsSaveChrome
+} from './association-settings/AssociationSettingsConfigChrome';
 import { canEditVitrine, canAccessTabPermission } from '../utils/permissionUtils';
 import { canManageMembersOrTags } from '../utils/memberLifecycleAccessUtils';
 import { resolveConfigSaveScope } from '../utils/associationConfigSavePayloadHelper';
@@ -54,27 +58,27 @@ export default function AssociationSettings({
   const targetConfigTab = MODE_TO_CONFIG_TAB[mode] || null;
   const canAccessBadges = Boolean(
     targetConfigTab === 'config-badges' &&
-    canManageMembersOrTags({
-      profileData: effectiveProfile,
-      permissionsMatrice,
-      tagsDisponibles: associationData?.tagsDisponibles || [],
-      effectiveUserTags,
-      targetGroupId: groupId,
-      breakGlassActive
-    })
+      canManageMembersOrTags({
+        profileData: effectiveProfile,
+        permissionsMatrice,
+        tagsDisponibles: associationData?.tagsDisponibles || [],
+        effectiveUserTags,
+        targetGroupId: groupId,
+        breakGlassActive
+      })
   );
   const isAuthorized = mode === 'public-theme-only'
     ? hasVitrinePermission
     : Boolean(
         canAccessBadges ||
-        canAccessTabPermission(
-          targetConfigTab || 'config-identity',
-          'config',
-          effectiveProfile,
-          permissionsMatrice,
-          effectiveUserTags,
-          breakGlassActive
-        )
+          canAccessTabPermission(
+            targetConfigTab || 'config-identity',
+            'config',
+            effectiveProfile,
+            permissionsMatrice,
+            effectiveUserTags,
+            breakGlassActive
+          )
       );
 
   const settings = useAssociationSettings(groupId, isAuthorized, onBack, t, associationData, {
@@ -120,65 +124,45 @@ export default function AssociationSettings({
 
   return (
     <div className="flex flex-col gap-4 text-left select-none w-full max-w-none min-w-0">
+      <AssociationSettingsGuideHeader mode={mode} t={t} />
+
       {settings.loading && !isBadgesTab ? (
         <div className="flex justify-center items-center py-12">
           <span className="text-xs uppercase tracking-widest font-black animate-pulse opacity-60">⏳</span>
         </div>
       ) : (
         <div className="flex flex-col gap-3 w-full">
-          <div className="flex flex-col gap-3 w-full">
-            <AssociationSettingsTabRouter
-              activeSettingsTab={activeSettingsTab}
-              vitrineSubTab={vitrineSubTab}
-              formData={settings.formData}
-              associationData={associationData}
-              handleChange={settings.handleChange}
-              filesState={settings}
-              uploadingLogo={settings.uploadingLogo}
-              groupId={groupId}
-              saving={settings.saving}
-              t={t}
-              mode={mode}
-              user={user}
-              role={role}
-              isSystemAdmin={isSystemAdmin}
-              profileData={effectiveProfile}
-              permissionsMatrice={permissionsMatrice}
-              effectiveUserTags={effectiveUserTags}
-              onBack={onBack}
-              onReopenOnboarding={onReopenOnboarding}
-              onSyncCombinedSeal={settings.handleSyncCombinedSeal}
-              onNavigateToView={onNavigateToView}
-            />
+          <AssociationSettingsTabRouter
+            activeSettingsTab={activeSettingsTab}
+            vitrineSubTab={vitrineSubTab}
+            formData={settings.formData}
+            associationData={associationData}
+            handleChange={settings.handleChange}
+            filesState={settings}
+            uploadingLogo={settings.uploadingLogo}
+            groupId={groupId}
+            saving={settings.saving}
+            t={t}
+            mode={mode}
+            user={user}
+            role={role}
+            isSystemAdmin={isSystemAdmin}
+            profileData={effectiveProfile}
+            permissionsMatrice={permissionsMatrice}
+            effectiveUserTags={effectiveUserTags}
+            onBack={onBack}
+            onReopenOnboarding={onReopenOnboarding}
+            onSyncCombinedSeal={settings.handleSyncCombinedSeal}
+            onNavigateToView={onNavigateToView}
+          />
 
-            {!isBadgesTab && (
-              <>
-                <div className="h-24" />
-                <div className="fixed bottom-0 left-0 lg:left-60 right-0 z-50 bg-[var(--cordel-bg)] py-3.5 border-t-2 border-encre-noire shadow-[0_-4px_10px_rgba(0,0,0,0.05)] flex justify-center">
-                  <div className="w-full max-w-none px-4 sm:px-6 lg:px-8">
-                    <CordelButton
-                      variant="ocre"
-                      useExtremeBorder={true}
-                      onClick={() => settings.handleSave(saveScope)}
-                      disabled={settings.saving}
-                      className="w-full py-3 font-bold uppercase tracking-widest text-xs"
-                    >
-                      {settings.saving
-                        ? (t('vitrine.admin.savingSettings') || t('common.saving') || 'Enregistrement...')
-                        : (t('vitrine.admin.saveSettings') || 'Enregistrer la configuration')}
-                    </CordelButton>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {settings.toastMessage && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[100] bg-emerald-900 text-white font-black text-xs px-6 py-3 rounded-lg shadow-[3px_3px_0px_0px_#181716] border-2 border-encre-noire flex items-center gap-2.5 select-none animate-fade-in">
-          <span className="text-base">✅</span>
-          <span>{settings.toastMessage}</span>
+          <AssociationSettingsSaveChrome
+            showSaveBar={!isBadgesTab}
+            saving={settings.saving}
+            onSave={() => settings.handleSave(saveScope)}
+            toastMessage={settings.toastMessage}
+            t={t}
+          />
         </div>
       )}
     </div>

@@ -11517,7 +11517,11 @@ export const fr = {
     wish2Label: "🥈 Vœu 2 (Secondaire)",
     wish3Label: "🥉 Vœu 3 (Tertiaire)",
     wishOptionalPlaceholder: "-- Optionnel --",
-    wishPrimaryPlaceholder: "-- Choix principal --"
+    wishPrimaryPlaceholder: "-- Choix principal --",
+    removeMyPhotoBtn: "Retirer ma photo",
+    removeMyPhotoConfirmMsg: "Voulez-vous vraiment retirer votre portrait du trombinoscope ? Votre silhouette par défaut sera immédiatement affichée.",
+    optOutProfileLabel: "Je ne souhaite pas apparaître en photo dans le trombinoscope",
+    optOutProfileConfirmMsg: "En activant cette option, votre portrait actuel sera immédiatement retiré du trombinoscope."
   },
   trombiUi: {
     backupShortBadge: "Secours",
@@ -11544,7 +11548,43 @@ export const fr = {
     resetFiltersTitle: "Réinitialiser tous les filtres",
     tagBoard: "C.A.",
     tagBureau: "Bureau",
-    youFallback: "Vous"
+    youFallback: "Vous",
+    simulationWriteBlocked: "Action bloquée en mode Simulateur de vue (aucune écriture réelle).",
+    studioModeToggle: "Mode Studio",
+    studioModeActiveLabel: "Mode Studio actif",
+    studioMissingFilter: "Sans photo ({count})",
+    studioMobileHint: "Objectif arrière sur mobile ou import de fichiers",
+    studioBtnPhoto: "Photo",
+    studioBtnFile: "Fichier",
+    studioSetNoPhotoTitle: "Ne souhaite pas de photo",
+    studioRetakeTitle: "Refaire la photo",
+    studioReplaceFileTitle: "Remplacer par un fichier",
+    studioRemoveTitle: "Retirer la photo",
+    studioPersonalPhotoBadge: "Photo perso",
+    studioNoPhotoBadge: "Sans photo",
+    studioUnlockNoPhotoTitle: "Annuler le statut sans photo",
+    portraitAddedBy: "Portrait ajouté par {name}",
+    photographerFallback: "un photographe du groupe",
+    btnTakeOrChangePhoto: "Prendre / Changer",
+    btnImportPhoto: "Importer",
+    btnRemovePhoto: "Retirer la photo",
+    btnStudioShoot: "Photographier",
+    btnRemoveShort: "Retirer",
+    btnMarkNoPhoto: "Sans photo",
+    btnUnlockNoPhoto: "Autoriser la photo",
+    personalPhotoProtectedHint: "Portrait personnel protégé (lecture seule)",
+    optOutToggleLabel: "Rester sans photo dans le trombinoscope",
+    optOutToggleSubtext: "Ce réglage concerne uniquement l'annuaire interne de la troupe, indépendamment du droit à l'image public.",
+    removePhotoConfirmTitle: "Retirer le portrait",
+    removePhotoConfirmMsg: "Voulez-vous vraiment retirer le portrait de {name} du trombinoscope ?",
+    removePhotoConfirmBtn: "Oui, retirer la photo",
+    optOutWithPhotoConfirmTitle: "Passer en statut « Sans photo »",
+    optOutWithPhotoConfirmMsg: "Le portrait actuel de {name} sera immédiatement retiré du trombinoscope. Continuer ?",
+    optOutWithPhotoConfirmBtn: "Oui, retirer et verrouiller",
+    photoRemovedSuccess: "Portrait retiré du trombinoscope.",
+    optOutEnabledSuccess: "Statut « Sans photo » activé.",
+    optOutDisabledSuccess: "Statut « Sans photo » levé.",
+    photoActionError: "Impossible de mettre à jour le portrait pour le moment."
   },
   adminMembersUi: {
     actionsValidationHeading: "Actions & Validation",
@@ -12953,6 +12993,11 @@ export const fr = {
     authAlreadyRegisteredLink: "Déjà inscrit ? Connectez-vous ici →"
   },
 
+  security: {
+    permTrombinoscopePhoto: "Gérer les photos du Trombinoscope (Mode Studio)",
+    permTrombinoscopePhotoDesc: "Autorise à ajouter, remplacer ou masquer un portrait dans le Trombinoscope (Mode Studio), sans ouvrir le pôle Studio."
+  },
+
   demoBanner: {
     "ariaLabel": "Mode Démonstration",
     "brandLabel": "Démo Maracatu Na Chuva",
@@ -12979,5 +13024,28 @@ export const fr = {
     "btnEquipGroupTitle": "Découvrir O Girador et équiper votre propre association sur Orquestrador",
     "btnExit": "Quitter",
     "btnExitTitle": "Quitter le mode démo et découvrir O Girador (Orquestrador)"
+  },
+  "setupGuide": {
+    "homeCardTitle": "Guide de mise en route de l'association",
+    "homeCardSubtitle": "Suivez les 5 étapes essentielles pour préparer vos modules, vos pupitres, vos médias et les accès du Bureau.",
+    "progressLabel": "{done} / {total} démarches complétées",
+    "openGuideBtn": "Ouvrir le Guide (5 étapes)",
+    "openGuideShortBtn": "Ouvrir le Guide",
+    "quickWizardBtn": "Assistant rapide",
+    "hideCardBtn": "Masquer",
+    "hideCardTooltip": "Masquer cette carte sur votre accueil (reste toujours accessible depuis Guides et Configuration)",
+    "restoreHomeCardBtn": "Réafficher sur l'accueil",
+    "launcherBannerTitle": "Guide complet de mise en route (5 sous-onglets & liste de contrôle)",
+    "launcherBannerDesc": "Fiches pratiques, pas-à-pas Photos / E-mails et progression partagée entre responsables du Bureau.",
+    "configHeaderBtn": "Guide de mise en route",
+    "modalTitle": "Guide de mise en route de l'association",
+    "closeBtn": "Fermer le guide",
+    "checklistTitle": "Liste de contrôle de cette étape",
+    "sharedBureauHint": "Partagée avec tout le Bureau",
+    "savingLabel": "Enregistrement…",
+    "simulationReadOnlyNotice": "Mode aperçu actif : les cases cochées ici restent locales et ne sont pas enregistrées.",
+    "directActionsTitle": "Aller directement à l'écran concerné",
+    "prevStepBtn": "Étape précédente",
+    "nextStepBtn": "Étape suivante"
   }
 };

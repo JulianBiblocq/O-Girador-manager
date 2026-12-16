@@ -36,7 +36,7 @@ import { canAccessPole, canAccessTabPermission, canPublishAnnonces } from './uti
 import PendingValidationScreen from './components/auth/PendingValidationScreen';
 import ArchivedAccountScreen from './components/auth/ArchivedAccountScreen';
 import ProfileNetworkRetryScreen, { hasKnownCompletedProfile, markKnownCompletedProfile, clearKnownCompletedProfile, checkIsProfileComplete } from './components/auth/ProfileNetworkRetryScreen';
-import { ensureDualCombinedSealsIfMissing } from './utils/sealStorageSync';
+import { useOnboardingWizardTrigger } from './hooks/useOnboardingWizardTrigger';
 import { isMemberArchived } from './utils/memberUtils';
 import { useTenantContext } from './context/TenantContext';
 import DemoTopBanner from './components/demo/DemoTopBanner';
@@ -317,8 +317,6 @@ function AppContent() {
   }, [profileData]);
 
   const [associationData, setAssociationData] = useState(null);
-  const [showOnboardingWizard, setShowOnboardingWizard] = useState(false);
-  const [hasTriggeredOnboardingAuto, setHasTriggeredOnboardingAuto] = useState(false);
 
   // Détection stricte et verrouillage inconditionnel du mode Vitrine Publique (Mostrador)
   const isVitrineMode = useMemo(() => {
@@ -502,16 +500,12 @@ function AppContent() {
     };
   }, [profileData?.groupId, profileData?.uid, user?.uid, urlGroupId, appMode, loginSelectedGroupId, isVitrineMode]);
 
-  // Déclenchement automatique de l'assistant d'onboarding uniquement pour une association neuve non encore configurée
-  useEffect(() => {
-    const hasConfiguredIdentity = Boolean(associationData?.branding?.logoUrl || associationData?.logoUrl || associationData?.combinedLogoUrl || associationData?.customDomains?.length);
-    if (!isVitrineMode && user && isAdministrativeUser && associationData) {
-      ensureDualCombinedSealsIfMissing(associationData.id, associationData, true);
-      if (associationData.onboardingCompleted === false && !hasConfiguredIdentity && !hasTriggeredOnboardingAuto) {
-        setShowOnboardingWizard(true); setHasTriggeredOnboardingAuto(true);
-      }
-    }
-  }, [isVitrineMode, user, isAdministrativeUser, associationData, hasTriggeredOnboardingAuto]);
+  const { showOnboardingWizard, setShowOnboardingWizard } = useOnboardingWizardTrigger({
+    isVitrineMode,
+    user,
+    isAdministrativeUser,
+    associationData
+  });
 
   // Titre dynamique multi-associations ("Organizador — [Asso]" ou "Organizador") et manifest HTTPS dynamique
   const resolvedManifestGroupId = useMemo(() => {
@@ -1354,6 +1348,7 @@ function AppContent() {
     hasAccessCostumerie,
     hasAccessStudio,
     hasAccessPedagogie,
+    hasAccessConfig,
     hasAnyUnlockedAdminPole
   } = computeAppPoleAccessFlags({
     profileData: effectiveProfileData,
@@ -1367,6 +1362,7 @@ function AppContent() {
   });
   const caFinancesBridge = resolveCaFinancesAccess({ hasAccessTresorerie, hasAccessGouvernance: checkTabAccess('ca-finances', 'gouvernance') });
   const caPrestationsBridge = resolveCaPrestationsAccess({ hasAccessDiffusion, hasAccessGouvernance: checkTabAccess('ca-prestations', 'gouvernance') });
+  const effectiveHasAccessConfig = Boolean(hasAccessConfig && isPoleEnabled('config'));
 
   const handleNavigateToPole = (poleId, targetTab = null) => {
     if (poleId !== 'accueil' && poleId !== 'mon-espace') {
@@ -1725,6 +1721,7 @@ function AppContent() {
               isBirthdayMonth={isUserBirthdayMonth}
               enableIndividualProgression={associationData?.enableIndividualProgression || false}
               features={features}
+              hasAccessConfig={effectiveHasAccessConfig}
             >
               <React.Suspense fallback={
                 <div className="flex-1 flex flex-col justify-center items-center py-12">
@@ -2322,6 +2319,8 @@ function AppContent() {
                     permissionsMatrice={permissionsMatrice}
                     breakGlassActive={effectiveBreakGlassActive}
                     tagsDisponibles={tagsDisponibles}
+                    hasAccessConfig={effectiveHasAccessConfig}
+                    associationData={associationData}
                   />
                 )}
                 </ErrorBoundary>

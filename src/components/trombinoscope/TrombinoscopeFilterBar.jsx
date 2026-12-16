@@ -1,5 +1,6 @@
 import React from 'react';
 import CordelCard from '../CordelCard';
+import TrombiStudioBar from './TrombiStudioBar';
 
 /**
  * Barre de recherche et de filtrage unifiée du Trombinoscope.
@@ -18,10 +19,13 @@ export default function TrombinoscopeFilterBar({
   availableFilterTags,
   hasActiveFilter,
   totalFilteredCount,
+  studio = null,
   t
 }) {
   return (
-    <CordelCard
+    <div className="flex flex-col gap-2">
+      <TrombiStudioBar studio={studio} t={t} />
+      <CordelCard
       variant="default"
       useExtremeBorder={false}
       className="p-2 sm:p-2.5 bg-cordel-bg flex flex-col md:flex-row md:items-center gap-2 md:gap-3 select-none"
@@ -113,6 +117,7 @@ export default function TrombinoscopeFilterBar({
         </div>
       )}
     </CordelCard>
+    </div>
   );
 }
 

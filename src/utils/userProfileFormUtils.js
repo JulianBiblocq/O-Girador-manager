@@ -1,4 +1,5 @@
 import { buildProfileVehicleFields } from './carpoolBulkyUtils.js';
+import { resolveCategory } from './categoryUtils.js';
 
 /**
  * Formate l'adresse postale complète d'un profil adhérent à partir des champs structurés ou hérités.
@@ -122,4 +123,32 @@ export function translateVehicleTypeLabel(rawType, t = (k) => k) {
     'Van / Utilitaire': 'profileUi.vehicleTypeVan'
   };
   return map[rawType] ? t(map[rawType]) : rawType;
+}
+
+/**
+ * Traduit un niveau musical ou chorégraphique de profil adhérent.
+ *
+ * @param {string} rawLevel Niveau brut stocké dans Firestore
+ * @param {Function} t Fonction de traduction bilingue
+ * @returns {string} Libellé traduit
+ */
+export function translateProfileLevelLabel(rawLevel, t) {
+  const norm = String(rawLevel || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const keyMap = {
+    decouverte: 'pedagogy.stageDecouverte',
+    pratique: 'pedagogy.stagePratique',
+    alaise: 'pedagogy.stageAlaise',
+    referent: 'pedagogy.stageReferent',
+    debutant: 'userProfile.levelBeginner',
+    confirme: 'userProfile.levelConfirmSimple'
+  };
+  if (keyMap[norm] && typeof t === 'function') {
+    const translated = t(keyMap[norm]);
+    if (translated && translated !== keyMap[norm]) return translated;
+  }
+  return resolveCategory(rawLevel);
 }

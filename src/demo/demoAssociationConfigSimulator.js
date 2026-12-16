@@ -19,6 +19,10 @@ import {
   canManageConfigSectionClient
 } from '../utils/associationConfigAccessUtils.js';
 import { makeDemoError } from './demoLutherieSimulatorHelper.js';
+import {
+  SETUP_GUIDE_CONFIG_SECTIONS,
+  sanitizeSetupGuideCheckedIds
+} from '../config/setup-guide/setupGuideConstants.js';
 
 const DEMO_SECTION_WHITELISTS = {
   'config-identity': new Set([
@@ -81,7 +85,7 @@ export function simulateDemoAssociationConfig(payload = {}) {
   if (!isSysAdmin && !isActiveLot6Profile(profile)) {
     throw makeDemoError('permission-denied', 'Compte bloqué dans le sas ou inactif (Mode Démo).');
   }
-  const groupId = String(payload?.groupId || profile?.groupId || '').trim();
+  const groupId = String(payload?.groupId || payload?.assocId || profile?.groupId || '').trim();
   if (!isSysAdmin && (!groupId || normalizeLot6Token(groupId) !== normalizeLot6Token(profile?.groupId))) {
     throw makeDemoError('permission-denied', 'Association cible non autorisée (Mode Démo).');
   }
@@ -94,6 +98,24 @@ export function simulateDemoAssociationConfig(payload = {}) {
     targetGroupId: groupId,
     serverMode: true
   };
+
+  if (action === 'save_setup_guide_progress') {
+    const canSaveGuide =
+      isExecutiveConfigSupervisorClient(ctx) ||
+      SETUP_GUIDE_CONFIG_SECTIONS.some((sec) => canManageConfigSectionClient({ ...ctx, section: sec }));
+    if (!canSaveGuide) {
+      throw makeDemoError('permission-denied', 'Droits de Configuration requis pour le guide (Mode Démo).');
+    }
+    const rawIds = payload?.setupGuideProgress?.checkedIds ?? payload?.checkedIds;
+    const checkedIds = sanitizeSetupGuideCheckedIds(rawIds);
+    const setupGuideProgress = {
+      checkedIds,
+      updatedAt: new Date().toISOString(),
+      updatedBy: demoUser?.uid || profile?.uid || 'demo'
+    };
+    setDemoDoc('associations', groupId, { setupGuideProgress }, { merge: true });
+    return { ok: true, demo: true, groupId, checkedIds };
+  }
 
   if (action === 'save_config_section') {
     const section = String(payload?.section || '').trim();

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getPoleIcon, buildAllMemberMenuItems } from './navigation/layoutShellMenuUtils';
 import GuidedToursHost from './guided-tour/GuidedToursHost';
+import { useCombinedLogoUrl } from '../hooks/useCombinedLogoUrl';
 import { useTranslation } from './LanguageContext';
 import { usePresence } from '../hooks/usePresence';
 import { PresenceProvider } from '../context/PresenceContext';
@@ -78,6 +79,7 @@ function AuthenticatedLayoutShell({
   isBirthdayMonth = false,
   onStartDirectChat = null,
   features = null,
+  hasAccessConfig = null,
   children
 }) {
   const { urls } = useTenantContext();
@@ -87,21 +89,10 @@ function AuthenticatedLayoutShell({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isLogoTilting, setIsLogoTilting] = useState(false);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
-  const [combinedLogoUrl, setCombinedLogoUrl] = useState(null);
+  const combinedLogoUrl = useCombinedLogoUrl();
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
   const licenseInfo = useLicenseGuard(associationData);
-
-  React.useEffect(() => {
-    // Vérifie si le logo combiné a déjà été généré par App.jsx
-    const favicon = document.querySelector('link#favicon') || document.querySelector('link[rel="icon"]');
-    if (favicon && favicon.href && favicon.href.startsWith('data:image')) {
-      setCombinedLogoUrl(favicon.href);
-    }
-    const handleLogoReady = (e) => setCombinedLogoUrl(e.detail);
-    window.addEventListener('combined-logo-ready', handleLogoReady);
-    return () => window.removeEventListener('combined-logo-ready', handleLogoReady);
-  }, []);
 
   const handleLogoClick = () => {
     setIsLogoTilting(true);
@@ -934,6 +925,8 @@ function AuthenticatedLayoutShell({
 
       <GuidedToursHost
         profileData={currentProfile}
+        associationData={associationData}
+        hasAccessConfig={hasAccessConfig !== null ? Boolean(hasAccessConfig) : isPoleUnlocked('config')}
         permissionsMatrice={permissionsMatrice}
         userTags={userTags}
         tagsDisponibles={tagsDisponibles}

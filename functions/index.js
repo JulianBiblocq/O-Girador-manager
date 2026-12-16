@@ -354,6 +354,7 @@ exports.manageMemberLifecycle = require("./helpers/memberLifecycleCallableHelper
 exports.manageMestriaPedagogy = require("./helpers/mestriaPedagogyCallableHelper").createManageMestriaPedagogy();
 exports.manageCommsStudioVitrine = require("./helpers/commsStudioVitrineCallableHelper").createManageCommsStudioVitrine();
 exports.manageAssociationConfig = require("./helpers/associationConfigCallableHelper").createManageAssociationConfig();
+exports.manageTrombinoscopePhoto = require("./src/trombinoscopePhotoCallableHelper").createManageTrombinoscopePhoto();
 exports.exportNewsletter = require("./helpers/exportNewsletterHelper").createExportNewsletter(newsletterApiKeySecret);
 
 /**

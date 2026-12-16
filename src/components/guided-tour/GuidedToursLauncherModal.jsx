@@ -2,16 +2,22 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from '../LanguageContext';
 import { resolveLocalizedGuideText } from '../../config/poleGuides';
+import SetupGuideLauncherBanner from '../setup-guide/SetupGuideLauncherBanner';
 
 /**
- * Modale Cordel de sélection des 4 parcours guidés complets multi-onglets,
+ * Modale Cordel de sélection des parcours guidés complets multi-onglets,
  * filtrés en Double Vue stricte selon les droits effectifs de l'utilisateur.
  */
 export default function GuidedToursLauncherModal({
   isOpen,
   availableTours = [],
   onSelectTour,
-  onClose
+  onClose,
+  hasAccessConfig = false,
+  groupId = null,
+  uid = null,
+  associationData = null,
+  onOpenSetupGuide = null
 }) {
   const { t, locale, i18n } = useTranslation();
   const activeLang = (typeof i18n !== 'undefined' && i18n?.language) || locale || 'fr';
@@ -68,6 +74,15 @@ export default function GuidedToursLauncherModal({
         </div>
 
         <div className="p-4 sm:p-5 overflow-y-auto space-y-3">
+          <SetupGuideLauncherBanner
+            hasAccessConfig={hasAccessConfig}
+            groupId={groupId}
+            uid={uid}
+            associationData={associationData}
+            onOpenSetupGuide={onOpenSetupGuide}
+            onCloseLauncher={onClose}
+          />
+
           <p className="text-xs text-encre-noire/80 font-medium leading-relaxed">
             {t('guidedTours.launcherSubtitle')}
           </p>

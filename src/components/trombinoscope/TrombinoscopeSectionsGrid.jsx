@@ -18,6 +18,7 @@ export default function TrombinoscopeSectionsGrid({
   user,
   canSeePushStatus,
   getColorForInstrument,
+  studio = null,
   onSelectMember,
   onEditPhoto,
   t,
@@ -50,6 +51,7 @@ export default function TrombinoscopeSectionsGrid({
                 isCurrentUser={Boolean(user?.uid && member.id === user.uid)}
                 canSeePushStatus={canSeePushStatus}
                 pupitreColor="var(--color-cordel-marron, #8b2a1a)"
+                studio={studio}
                 onClick={onSelectMember}
                 onEditPhoto={onEditPhoto}
                 t={t}
@@ -92,6 +94,7 @@ export default function TrombinoscopeSectionsGrid({
                   isCurrentUser={Boolean(user?.uid && member.id === user.uid)}
                   canSeePushStatus={canSeePushStatus}
                   pupitreColor={getColorForInstrument(sec.colorKey, 'solid') || '#181716'}
+                  studio={studio}
                   onClick={onSelectMember}
                   onEditPhoto={onEditPhoto}
                   t={t}
@@ -124,6 +127,7 @@ export default function TrombinoscopeSectionsGrid({
                 isCurrentUser={Boolean(user?.uid && member.id === user.uid)}
                 canSeePushStatus={canSeePushStatus}
                 pupitreColor={getColorForInstrument(member.instrumentPrincipal || member.instrument || 'Renfort', 'solid') || '#181716'}
+                studio={studio}
                 onClick={onSelectMember}
                 onEditPhoto={onEditPhoto}
                 t={t}
@@ -155,6 +159,7 @@ export default function TrombinoscopeSectionsGrid({
                 isCurrentUser={Boolean(user?.uid && member.id === user.uid)}
                 canSeePushStatus={canSeePushStatus}
                 pupitreColor="var(--color-cordel-ocre, #c05621)"
+                studio={studio}
                 onClick={onSelectMember}
                 onEditPhoto={onEditPhoto}
                 t={t}

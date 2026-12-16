@@ -11517,7 +11517,11 @@ export const pt = {
     wish2Label: "🥈 2ª Opção (Secundária)",
     wish3Label: "🥉 3ª Opção (Terciária)",
     wishOptionalPlaceholder: "-- Opcional --",
-    wishPrimaryPlaceholder: "-- Escolha principal --"
+    wishPrimaryPlaceholder: "-- Escolha principal --",
+    removeMyPhotoBtn: "Remover minha foto",
+    removeMyPhotoConfirmMsg: "Deseja realmente remover seu retrato do mural da tropa? Sua silhueta padrão será exibida imediatamente.",
+    optOutProfileLabel: "Não desejo aparecer com foto no mural da tropa",
+    optOutProfileConfirmMsg: "Ao ativar esta opção, seu retrato atual será removido imediatamente do mural da tropa."
   },
   trombiUi: {
     backupShortBadge: "Apoio",
@@ -11544,7 +11548,43 @@ export const pt = {
     resetFiltersTitle: "Limpar todos os filtros",
     tagBoard: "Conselho",
     tagBureau: "Diretoria",
-    youFallback: "Você"
+    youFallback: "Você",
+    simulationWriteBlocked: "Ação bloqueada no modo Simulador de visão (nenhuma gravação real).",
+    studioModeToggle: "Modo Estúdio",
+    studioModeActiveLabel: "Modo Estúdio ativo",
+    studioMissingFilter: "Sem foto ({count})",
+    studioMobileHint: "Câmera traseira no celular ou envio de arquivos",
+    studioBtnPhoto: "Foto",
+    studioBtnFile: "Arquivo",
+    studioSetNoPhotoTitle: "Não deseja ter foto",
+    studioRetakeTitle: "Refazer a foto",
+    studioReplaceFileTitle: "Substituir por arquivo",
+    studioRemoveTitle: "Remover foto",
+    studioPersonalPhotoBadge: "Foto própria",
+    studioNoPhotoBadge: "Sem foto",
+    studioUnlockNoPhotoTitle: "Cancelar bloqueio sem foto",
+    portraitAddedBy: "Retrato adicionado por {name}",
+    photographerFallback: "um fotógrafo do grupo",
+    btnTakeOrChangePhoto: "Tirar / Trocar",
+    btnImportPhoto: "Importar",
+    btnRemovePhoto: "Remover foto",
+    btnStudioShoot: "Fotografar",
+    btnRemoveShort: "Remover",
+    btnMarkNoPhoto: "Sem foto",
+    btnUnlockNoPhoto: "Permitir foto",
+    personalPhotoProtectedHint: "Retrato pessoal protegido (somente leitura)",
+    optOutToggleLabel: "Ficar sem foto no mural da tropa",
+    optOutToggleSubtext: "Esta preferência vale apenas para o diretório interno do grupo, independentemente do termo público de imagem.",
+    removePhotoConfirmTitle: "Remover retrato",
+    removePhotoConfirmMsg: "Deseja realmente remover o retrato de {name} do mural da tropa?",
+    removePhotoConfirmBtn: "Sim, remover foto",
+    optOutWithPhotoConfirmTitle: "Ativar modo « Sem foto »",
+    optOutWithPhotoConfirmMsg: "O retrato atual de {name} será removido imediatamente do mural da tropa. Continuar?",
+    optOutWithPhotoConfirmBtn: "Sim, remover e bloquear",
+    photoRemovedSuccess: "Retrato removido do mural da tropa.",
+    optOutEnabledSuccess: "Preferência « Sem foto » ativada.",
+    optOutDisabledSuccess: "Preferência « Sem foto » desativada.",
+    photoActionError: "Não foi possível atualizar o retrato no momento."
   },
   adminMembersUi: {
     actionsValidationHeading: "Ações e Aprovação",
@@ -12953,6 +12993,11 @@ export const pt = {
     authAlreadyRegisteredLink: "Já tem conta? Entre aqui →"
   },
 
+  security: {
+    permTrombinoscopePhoto: "Gerenciar fotos do Trombinoscópio (Modo Estúdio)",
+    permTrombinoscopePhotoDesc: "Autoriza adicionar, substituir ou ocultar um retrato no Trombinoscópio (Modo Estúdio), sem abrir o polo Estúdio."
+  },
+
   demoBanner: {
     "ariaLabel": "Modo Demonstração",
     "brandLabel": "Demo Maracatu Na Chuva",
@@ -12979,5 +13024,28 @@ export const pt = {
     "btnEquipGroupTitle": "Conhecer o O Girador e equipar sua associação no Orquestrador",
     "btnExit": "Sair",
     "btnExitTitle": "Sair do modo demonstração e conhecer o O Girador (Orquestrador)"
+  },
+  "setupGuide": {
+    "homeCardTitle": "Guia de configuração da associação",
+    "homeCardSubtitle": "Siga as 5 etapas essenciais para preparar módulos, naipes, mídias e permissões da Diretoria.",
+    "progressLabel": "{done} / {total} etapas concluídas",
+    "openGuideBtn": "Abrir o Guia (5 etapas)",
+    "openGuideShortBtn": "Abrir o Guia",
+    "quickWizardBtn": "Assistente rápido",
+    "hideCardBtn": "Ocultar",
+    "hideCardTooltip": "Ocultar este cartão do seu início (permanece sempre acessível em Guias e Configuração)",
+    "restoreHomeCardBtn": "Exibir novamente no início",
+    "launcherBannerTitle": "Guia completo de configuração (5 abas e lista de controle)",
+    "launcherBannerDesc": "Orientações práticas, passo a passo de Fotos / E-mails e progresso compartilhado pela Diretoria.",
+    "configHeaderBtn": "Guia de configuração",
+    "modalTitle": "Guia de configuração da associação",
+    "closeBtn": "Fechar o guia",
+    "checklistTitle": "Lista de controle desta etapa",
+    "sharedBureauHint": "Compartilhada com toda a Diretoria",
+    "savingLabel": "Salvando…",
+    "simulationReadOnlyNotice": "Modo de visualização ativo: as marcações feitas aqui ficam apenas em tela e não são salvas.",
+    "directActionsTitle": "Ir diretamente para a tela correspondente",
+    "prevStepBtn": "Etapa anterior",
+    "nextStepBtn": "Próxima etapa"
   }
 };
