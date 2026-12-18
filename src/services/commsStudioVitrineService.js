@@ -79,3 +79,21 @@ export const saveStudioSettings = ({ groupId, assocPatch = null, credentialsPatc
 /** Sauvegarde les champs Vitrine Admin autorisés (`publicTheme`, SEO, domaines, branding public). */
 export const saveVitrineSettings = ({ groupId, assocPatch, credentialsPatch = null }, invoker) =>
   callManageCommsStudioVitrine({ action: 'save_vitrine_settings', groupId, assocPatch, credentialsPatch }, invoker);
+
+// --- D. Circuit de validation pair-à-pair Studio Social ---
+
+/** Enregistre la configuration du circuit de validation Studio (`reviewerTags`, salon, mode, délai). */
+export const saveStudioValidationConfig = ({ groupId, studioValidationConfig }, invoker) =>
+  callManageCommsStudioVitrine({ action: 'save_studio_validation_config', groupId, studioValidationConfig }, invoker);
+
+/** Soumet ou met à jour sans doublon une proposition Studio Social dans le salon Porte-Voix dédié. */
+export const submitStudioValidation = (payload, invoker) =>
+  callManageCommsStudioVitrine({ action: 'submit_studio_validation', ...payload }, invoker);
+
+/** Exécute une décision de revue (`approve`, `force_approve`, `request_retouche`). */
+export const reviewStudioValidation = ({ groupId, threadId, decision, note = '' }, invoker) =>
+  callManageCommsStudioVitrine({ action: 'review_studio_validation', groupId, threadId, decision, note }, invoker);
+
+/** Déclenche l'auto-validation opportuniste d'une publication dont l'échéance est dépassée. */
+export const autoValidateStudioPublication = ({ groupId, threadId }, invoker) =>
+  callManageCommsStudioVitrine({ action: 'auto_validate_studio_publication', groupId, threadId }, invoker);

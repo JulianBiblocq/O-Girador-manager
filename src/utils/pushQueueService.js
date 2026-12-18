@@ -71,7 +71,7 @@ export async function dispatchInAppAndPushNotification({
 
   try {
     notifId = await createInAppNotification({
-      userId: recipientId,
+      recipientId,
       groupId,
       type,
       titre: displayTitle,

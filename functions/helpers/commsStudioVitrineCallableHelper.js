@@ -21,6 +21,14 @@ const {
   executeSaveStudioSettings,
   executeSaveVitrineSettings
 } = require("./studioVitrineSettingsActionsHelper");
+const {
+  executeSaveStudioValidationConfig,
+  executeSubmitStudioValidation,
+  executeReviewStudioValidation
+} = require("./studioValidationActionsHelper");
+const {
+  executeAutoValidateStudioPublication
+} = require("./studioValidationAutoCronHelper");
 
 const ACTION_HANDLERS = {
   // A. Salons Porte-Voix (`forum_channels`)
@@ -38,7 +46,13 @@ const ACTION_HANDLERS = {
 
   // C. Studio & Vitrine Admin (`associations/{groupId}` en liste blanche)
   save_studio_settings: executeSaveStudioSettings,
-  save_vitrine_settings: executeSaveVitrineSettings
+  save_vitrine_settings: executeSaveVitrineSettings,
+
+  // D. Circuit de validation pair-à-pair Studio Social
+  save_studio_validation_config: executeSaveStudioValidationConfig,
+  submit_studio_validation: executeSubmitStudioValidation,
+  review_studio_validation: executeReviewStudioValidation,
+  auto_validate_studio_publication: executeAutoValidateStudioPublication
 };
 
 /**

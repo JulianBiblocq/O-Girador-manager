@@ -75,6 +75,24 @@ const ForumThreadCard = React.memo(({
               </span>
             )}
 
+            {thread.validationData && (
+              <span
+                className={`text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded border ${
+                  thread.validationData.statut === 'approuve'
+                    ? 'bg-emerald-50 text-[var(--color-cordel-vert)] border-emerald-400'
+                    : thread.validationData.statut === 'retouche_demandee'
+                    ? 'bg-red-50 text-[var(--color-cordel-rouge)] border-red-300'
+                    : 'bg-amber-50 text-[var(--color-cordel-ocre)] border-amber-400'
+                }`}
+              >
+                {thread.validationData.statut === 'approuve'
+                  ? t('commsUi.threadBadgeApproved', '✅ Publi validée')
+                  : thread.validationData.statut === 'retouche_demandee'
+                  ? t('commsUi.threadBadgeRetouche', '💬 Retouche demandée')
+                  : t('commsUi.threadBadgePending', '⏳ À valider')}
+              </span>
+            )}
+
             {isUnread && (
               <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--color-cordel-rouge)] text-[#F5EFE6] border border-encre-noire/40 shadow-2xs animate-pulse">
                 {unreadCount > 1 ? `${unreadCount} ${t('forum.newRepliesBadge', "nouveaux messages")}` : t('forum.newReplyBadge', "Nouveau message")}

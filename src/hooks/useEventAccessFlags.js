@@ -182,7 +182,28 @@ export function useEventAccessFlags({
     [profileData, permissionsMatrice, effectiveUserTags, tagsDisponibles, eventGroupId, pollMode, eventType]
   );
 
-  return { hasFinanceAccess, canManageEventCarpool, canManageEventWardrobe, canManageStageLayout, canManagePoll, canDeletePoll };
+  const canAccessStudioSocial = useMemo(() => {
+    if (isAuthorized) return true;
+    return canAccessTabPermission(
+      'studio-social',
+      'studio',
+      profileData,
+      permissionsMatrice,
+      effectiveUserTags,
+      false,
+      tagsDisponibles
+    );
+  }, [isAuthorized, profileData, permissionsMatrice, effectiveUserTags, tagsDisponibles]);
+
+  return {
+    hasFinanceAccess,
+    canManageEventCarpool,
+    canManageEventWardrobe,
+    canManageStageLayout,
+    canManagePoll,
+    canDeletePoll,
+    canAccessStudioSocial
+  };
 }
 
 export { evaluateCanManagePoll, evaluateCanDeletePoll };

@@ -12,7 +12,6 @@ import { resolveLocalizedField } from '../../../utils/publicLocalizedTextHelper'
 import PublicVolunteerStatusScreen from './PublicVolunteerStatusScreen';
 import PublicVolunteerShiftsSelector from './PublicVolunteerShiftsSelector';
 import PublicVolunteerFormFields from './PublicVolunteerFormFields';
-import PublicLanguageSwitcher from '../PublicLanguageSwitcher';
 
 function PublicVolunteerCallContent({ event, loadingEvent, effectiveGroupId, user, navigateToRoute }) {
   const { publicTheme } = usePublicThemeContext();
@@ -100,7 +99,6 @@ function PublicVolunteerCallContent({ event, loadingEvent, effectiveGroupId, use
           <button type="button" onClick={handleOpenMemberSpace} className="flex-1 px-4 py-2.5 rounded-xl bg-white/85 border border-stone-300 text-xs font-bold text-stone-700 hover:bg-white transition-colors text-center cursor-pointer shadow-2xs">
             🔑 {t('agenda.volunteerPublicAlreadyMemberBanner')}
           </button>
-          <PublicLanguageSwitcher />
         </div>
 
         <header className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">

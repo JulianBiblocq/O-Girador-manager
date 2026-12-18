@@ -1,20 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../LanguageContext';
 import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import InstagramPreviewCard from './preview/InstagramPreviewCard';
 import FacebookPreviewGrid from './preview/FacebookPreviewGrid';
+import { buildStudioPreviewMeta } from './preview/studioPreviewLabels';
 
 /**
  * Composant de prévisualisation interactif du Studio Social avec 3 vues :
- * 1. Carrousel Instagram
- * 2. Mosaïque Facebook
- * 3. Affiche Cordel Canvas xilogravura
+ * 1. Carrousel Instagram (export / copie / partage multi-photos)
+ * 2. Mosaïque Facebook (export / copie / partage multi-photos)
+ * 3. Affiche Cordel Canvas 1080×1080 (compatible événement lié et Publication libre)
  */
 export default function StudioSocialPreview({
   mediaList = [],
   branding = null,
   selectedEvent = null,
+  isFreeMode = false,
   publicationText = '',
   canvasRef,
   canvasError,
@@ -24,46 +26,54 @@ export default function StudioSocialPreview({
   onDownload,
   onCopyImage,
   onShare,
-  onSendForValidation
+  onSendForValidation,
+  validationBar = null,
+  facebookLayout = null,
+  onChangeFacebookLayout = null
 }) {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState('instagram'); // 'instagram' | 'facebook' | 'canvas'
+  const [activeTab, setActiveTab] = useState('instagram');
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+
+  useEffect(() => {
+    if (mediaList.length === 0) {
+      setActivePhotoIndex(0);
+    } else if (activePhotoIndex >= mediaList.length) {
+      setActivePhotoIndex(mediaList.length - 1);
+    }
+  }, [mediaList.length, activePhotoIndex]);
+
+  const { downloadLabel, copyLabel, submitLabel, previewTabs } = buildStudioPreviewMeta({
+    activeTab,
+    mediaList,
+    activePhotoIndex,
+    imageCopied,
+    sendingValidation,
+    isUploading,
+    selectedEvent,
+    t
+  });
 
   return (
-    <CordelCard variant="default" useExtremeBorder={true} className="p-4 w-full flex flex-col gap-3 items-center">
+    <CordelCard data-tour="studio-social-preview-validation" variant="default" useExtremeBorder={true} className="p-4 w-full flex flex-col gap-3 items-center">
       {/* Onglets de commutation du type d'aperçu */}
       <div className="flex items-center justify-between w-full border-b-2 border-dashed border-cordel-master-dark/25 pb-2">
         <span className="text-[10px] uppercase font-black tracking-wider text-cordel-master-dark">
           {t('studio.communication.apercuReseauxSociaux')}
         </span>
         <div className="flex gap-1 bg-cordel-bg p-0.5 rounded border border-encre-noire/30 text-[10px] font-bold">
-          <button
-            type="button"
-            onClick={() => setActiveTab('instagram')}
-            className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-              activeTab === 'instagram' ? 'bg-cordel-wood text-white shadow-xs' : 'text-stone-600 hover:bg-stone-200'
-            }`}
-          >
-            {t('studio.communication.insta')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('facebook')}
-            className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-              activeTab === 'facebook' ? 'bg-cordel-wood text-white shadow-xs' : 'text-stone-600 hover:bg-stone-200'
-            }`}
-          >
-            {t('studio.communication.facebook')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('canvas')}
-            className={`px-2 py-1 rounded transition-colors cursor-pointer ${
-              activeTab === 'canvas' ? 'bg-cordel-wood text-white shadow-xs' : 'text-stone-600 hover:bg-stone-200'
-            }`}
-          >
-            {t('studio.communication.afficheCordel')}
-          </button>
+          {previewTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-2 py-1 rounded transition-colors cursor-pointer ${
+                activeTab === tab.id ? 'bg-cordel-wood text-white shadow-xs' : 'text-stone-600 hover:bg-stone-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -75,6 +85,8 @@ export default function StudioSocialPreview({
             branding={branding}
             selectedEvent={selectedEvent}
             publicationText={publicationText}
+            activeIndex={activePhotoIndex}
+            onActiveIndexChange={setActivePhotoIndex}
           />
         )}
 
@@ -83,10 +95,14 @@ export default function StudioSocialPreview({
             mediaList={mediaList}
             branding={branding}
             publicationText={publicationText}
+            facebookLayout={facebookLayout}
+            onChangeFacebookLayout={onChangeFacebookLayout}
+            activeIndex={activePhotoIndex}
+            onSelectPhoto={setActivePhotoIndex}
           />
         )}
 
-        {/* Le Canvas reste toujours présent dans le DOM (pour permettre l'export/copie/partage) */}
+        {/* Le Canvas reste toujours monté dans le DOM pour l'export/copie/partage et la validation Forum */}
         <div className={`flex-col items-center gap-2 w-full max-w-[380px] ${activeTab === 'canvas' ? 'flex' : 'hidden'}`}>
           <div className="relative aspect-square w-full border-4 border-encre-noire rounded-lg overflow-hidden bg-white shadow-lg">
             <canvas
@@ -95,7 +111,7 @@ export default function StudioSocialPreview({
               height={1080}
               className="w-full h-full object-cover bg-neutral-100"
             />
-            {!selectedEvent && (
+            {!selectedEvent && !isFreeMode && (
               <div className="absolute inset-0 flex items-center justify-center bg-black/15 backdrop-blur-xs select-none">
                 <span className="text-xs font-black uppercase tracking-wider text-center p-4 bg-white/90 rounded border border-encre-noire shadow-md">
                   {t('studio.communication.veuillezSelectionnerUnEvenementPour')}
@@ -111,57 +127,49 @@ export default function StudioSocialPreview({
         </div>
       </div>
 
-      {/* Panneau d'action d'export et de validation vers le Forum */}
+      {/* Panneau d'action d'export (Multi-Photos ou Canvas) et validation Forum */}
       <div className="flex flex-col gap-2 w-full max-w-[380px] pt-2 border-t-2 border-dashed border-cordel-master-dark/20">
         <div className="grid grid-cols-3 gap-2 w-full">
           <CordelButton
-            onClick={onDownload}
+            onClick={() => onDownload(activeTab)}
             variant="default"
             useExtremeBorder={true}
-            className="text-[11px] py-2 font-bold uppercase tracking-wider px-1 text-center"
-            title={t('studio.communication.telechargerLAfficheCordelAu')}
+            className="text-[10px] leading-tight py-2 font-bold uppercase tracking-wider px-1 text-center"
+            title={downloadLabel}
           >
-            {t('studio.communication.telecharger')}
+            {downloadLabel}
           </CordelButton>
 
           <CordelButton
-            onClick={onCopyImage}
-            variant={imageCopied ? "vert" : "default"}
+            onClick={() => onCopyImage(activeTab, activePhotoIndex)}
+            variant={imageCopied ? 'vert' : 'default'}
             useExtremeBorder={true}
-            className="text-[11px] py-2 font-bold uppercase tracking-wider px-1 text-center"
-            title={t('studio.communication.copierLeVisuelPngDans')}
+            className="text-[10px] leading-tight py-2 font-bold uppercase tracking-wider px-1 text-center"
+            title={copyLabel}
           >
-            {imageCopied ? t('studio.communication.copiee') : t('studio.communication.studioSocialPreview_copier')}
+            {copyLabel}
           </CordelButton>
-          
+
           <CordelButton
-            onClick={onShare}
+            onClick={() => onShare(activeTab)}
             variant="ocre"
             useExtremeBorder={true}
-            className="text-[11px] py-2 font-bold uppercase tracking-wider px-1 text-center"
+            className="text-[10px] leading-tight py-2 font-bold uppercase tracking-wider px-1 text-center"
           >
             {t('studio.communication.partager')}
           </CordelButton>
         </div>
 
+        {validationBar}
+
         <CordelButton
           onClick={onSendForValidation}
-          variant={selectedEvent?.statutPublication === 'approuve' ? "vert" : "jaune"}
+          variant={selectedEvent?.statutPublication === 'approuve' ? 'vert' : 'jaune'}
           useExtremeBorder={true}
           disabled={sendingValidation || isUploading || (mediaList.length === 0 && !publicationText)}
           className="w-full text-xs py-2.5 font-black uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-[2px_2px_0px_0px_#181716]"
         >
-          {sendingValidation ? (
-            t('studio.communication.envoiAuForumEnCours')
-          ) : isUploading ? (
-            t('studio.communication.televersementDesPhotos', { defaultValue: "⏳ Téléversement des photos..." })
-          ) : selectedEvent?.statutPublication === 'approuve' ? (
-            t('studio.communication.dejaApprouveRevision', { defaultValue: "✅ Déjà approuvé (Renvoyer révision)" })
-          ) : selectedEvent?.statutPublication === 'en_attente' ? (
-            t('studio.communication.enAttenteForum', { defaultValue: "⏳ En attente (Renvoyer au Forum)" })
-          ) : (
-            t('studio.communication.soumettreValidationForum', { defaultValue: "💬 Soumettre pour validation (Forum)" })
-          )}
+          {submitLabel}
         </CordelButton>
       </div>
     </CordelCard>

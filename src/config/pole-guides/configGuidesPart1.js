@@ -29,19 +29,19 @@ export const configGuidesPart1 = {
   'config-identity': makeGuide({
     fr: {
       title: '🏛️ Identité Légale, Devise, Langue & Bureau',
-      description: 'Informations statutaires officielles (raison sociale, siège, SIRET/RNA), devise (EUR/BRL), langue par défaut (FR/PT-BR), signatures numérisées et Bureau.',
+      description: 'Informations statutaires officielles (raison sociale, siège, SIRET/RNA), devise (EUR/BRL), langue par défaut (FR/PT-BR), état des signatures officielles et Bureau.',
       steps: [
         'Complétez la dénomination officielle, le numéro d’immatriculation, la devise (EUR/BRL), la langue par défaut (FR/PT-BR) et le siège social.',
-        'Importez les signatures officielles utilisées sur les attestations, devis et reçus.',
+        'Suivez en lecture seule l’état des signatures officielles (et réinitialisez-les au changement de mandat) : chaque titulaire (Présidence ou Trésorerie) dépose sa signature sécurisée à l’aveugle dans Mon Profil et contrôle son apposition document par document.',
         'Renseignez la composition actuelle du Bureau et de la Direction artistique.'
       ]
     },
     pt: {
       title: '🏛️ Identidade Legal, Moeda, Idioma & Diretoria',
-      description: 'Dados estatutários oficiais (razão social, sede, registro), moeda (EUR/BRL), idioma padrão (FR/PT-BR), assinaturas e Diretoria.',
+      description: 'Dados estatutários oficiais (razão social, sede, registro), moeda (EUR/BRL), idioma padrão (FR/PT-BR), status das assinaturas oficiais e Diretoria.',
       steps: [
         'Preencha a razão social, o registro jurídico, a moeda (EUR/BRL), o idioma padrão (FR/PT-BR) e a sede.',
-        'Envie as assinaturas oficiais utilizadas em declarações, orçamentos e recibos.',
+        'Acompanhe em somente leitura o status das assinaturas oficiais (com redefinição na troca de mandato): cada titular (Presidência ou Tesouraria) deposita sua assinatura protegida às cegas em Meu Perfil e controla a aplicação documento por documento.',
         'Atualize a composição vigente da Diretoria e da Direção artística.'
       ]
     },

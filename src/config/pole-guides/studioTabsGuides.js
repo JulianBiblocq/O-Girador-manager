@@ -8,22 +8,30 @@ export const studioTabsGuides = {
   'studio-social': makeGuide({
     fr: {
       title: '📱 Réseaux & Médias : Atelier de Publications',
-      description: 'Rédaction assistée des annonces Instagram et Facebook avec insertion en un clic des dates, mentions (@), lexique culturel et hashtags.',
+      description: 'Préparation complète des publications Instagram, Facebook et Affiche Cordel : événements à venir, rétrospectives passées ou posts libres, carrousel multi-photos, mise en forme Unicode et validation entre pairs.',
       steps: [
-        'Sélectionnez un événement à promouvoir ou partez d’une publication libre.',
-        'Insérez les mentions partenaires, les termes culturels vérifiés et les hashtags habituels.',
-        'Copiez le texte formaté et préparez le visuel associé pour vos réseaux sociaux.'
+        'Choisissez le sujet (À venir, Passés par saison ou Publication libre) : annoncez une prochaine date, publiez une rétrospective de la répétition ou du concert de la veille (texte adapté sans horaire dépassé, accessible aussi en 1 clic depuis une fiche de l’Agenda via « Préparer la publication »), ou rédigez un post libre.',
+        'Assemblez un carrousel multi-photos : importez plusieurs clichés ou piochez dans la médiathèque, définissez la photo de couverture et ordonnez votre carrousel.',
+        'Soignez la légende (Unicode & Lexique) : appliquez le Gras/Italique compatible réseaux sociaux, insérez emojis, @mentions partenaires, termes du lexique et hashtags officiels sans écraser votre brouillon.',
+        'Prévisualisez, faites valider entre pairs et exportez : vérifiez le rendu Instagram / Facebook / Affiche Cordel, soumettez au salon Porte-Voix dédié (validation par les coéquipiers porteurs du même badge — à 100 % ou dès le 1er accord — avec délai d’auto-validation paramétrable via ⚙️ Régler le circuit, rappel sur leur Accueil et option de forçage), puis copiez la légende et partagez ou téléchargez toutes les photos en 1 clic.'
       ]
     },
     pt: {
       title: '📱 Redes & Mídias: Oficina de Publicações',
-      description: 'Redação prática de postagens para Instagram e Facebook com inserção rápida de datas, menções (@), glossário cultural e hashtags.',
+      description: 'Preparação completa de postagens para Instagram, Facebook e Cartaz Cordel: eventos futuros, retrospectivas de datas passadas ou publicações livres, carrossel multifotos, formatação Unicode e validação entre pares.',
       steps: [
-        'Selecione um evento para divulgar ou inicie uma publicação livre.',
-        'Insira menções de parceiros, termos culturais recomendados e hashtags oficiais.',
-        'Copie o texto formatado e prepare a arte correspondente para as redes sociais.'
+        'Escolha o assunto (Próximos, Passados por temporada ou Publicação livre): divulgue uma próxima data, publique uma retrospectiva do ensaio ou show da véspera (texto adaptado sem horário já vencido, acessível também em 1 clique pela ficha da Programação via « Preparar publicação »), ou redija um post livre.',
+        'Monte um carrossel multifotos: importe várias imagens ou escolha no acervo de fotos, defina a foto de capa e ordene o carrossel.',
+        'Capriche na legenda (Unicode e Glossário): aplique Negrito/Itálico compatível com redes sociais, insira emojis, @menções de parceiros, termos do glossário e hashtags oficiais sem sobrescrever seu rascunho.',
+        'Pré-visualize, valide entre pares e exporte: confira o visual Instagram / Facebook / Cartaz Cordel, envie ao canal dedicado do Porta-Voz (validação pelos colegas com a mesma insígnia — 100 % ou já no 1º acordo — com prazo de autovalidação configurável em ⚙️ Ajustar circuito, lembrete na Tela Inicial e opção de aprovação forçada), depois copie a legenda e compartilhe ou baixe todas as fotos em 1 clique.'
       ]
-    }
+    },
+    targets: [
+      'studio-social-mode-selector',
+      'studio-social-media-manager',
+      'studio-social-caption-editor',
+      'studio-social-preview-validation'
+    ]
   }),
 
   newsletter: makeGuide({

@@ -58,3 +58,27 @@ export function resolveEffectiveLanguage({
 
   return { locale: 'fr', source: 'fallback', hasExplicitPreference: false };
 }
+
+/**
+ * Résout la langue source homogène d'une vitrine publique `Mostrador` (hors Mode Démo) :
+ * 1. Paramètre d'URL `?lang=` explicite
+ * 2. Langue de l'association (`defaultLanguage` / `language` / `locale`)
+ * 3. Devise brésilienne (`BRL` ➔ `'pt'`)
+ * 4. Français (`'fr'`)
+ * Ignore volontairement `localStorage` et `navigator.language` afin que la page reste
+ * 100 % monolingue pour la traduction automatique du navigateur.
+ */
+export function resolvePublicAssociationLocale({ urlSearch = '', assocData = null } = {}) {
+  const fromUrl = extractUrlLanguage(urlSearch);
+  if (fromUrl) return fromUrl;
+
+  const fromAssoc = normalizeSupportedLanguage(
+    assocData?.defaultLanguage || assocData?.language || assocData?.locale
+  );
+  if (fromAssoc) return fromAssoc;
+
+  const currency = String(assocData?.currency || assocData?.devise || '').trim().toUpperCase();
+  if (currency === 'BRL') return 'pt';
+
+  return 'fr';
+}

@@ -17,7 +17,6 @@ import PublicSeoHead from './public/PublicSeoHead';
 import PublicWatermarkLogo from './public/PublicWatermarkLogo';
 import PublicMaintenancePage from './public/PublicMaintenancePage';
 import PublicBookingModal from './public/PublicBookingModal';
-import PublicLanguageSwitcher from './public/PublicLanguageSwitcher';
 import PublicSocialLinksList from './public/PublicSocialLinksList';
 import PublicGiradorFooterBar from './public/PublicGiradorFooterBar';
 import TenantNotFound from './TenantNotFound';
@@ -268,10 +267,8 @@ export default function PublicHome({
               )}
             </nav>
 
-            {/* Bascule Langue, Espace Membre & Menu Mobile */}
+            {/* Espace Membre & Menu Mobile */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              <PublicLanguageSwitcher />
-
               <a
                 href={memberSpaceHref}
                 onClick={handleMemberSpaceClick}

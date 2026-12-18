@@ -665,7 +665,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   // Simulation adhérent locale supprimée — le simulateur global de la barre de navigation le remplace
   const isAuthorized = rawIsAuthorized;
 
-  const { hasFinanceAccess, canManageEventCarpool, canManageEventWardrobe, canManageStageLayout, canManagePoll, canDeletePoll } = useEventAccessFlags({
+  const { hasFinanceAccess, canManageEventCarpool, canManageEventWardrobe, canManageStageLayout, canManagePoll, canDeletePoll, canAccessStudioSocial } = useEventAccessFlags({
     profileData, permissionsMatrice, effectiveUserTags, tagsDisponibles, isAuthorized, eventGroupId: resolvedGroupId, event: activeEvent || event
   });
 
@@ -1008,7 +1008,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
     const newUrl = `${window.location.pathname}?eventId=${event.id}`;
     window.history.pushState({}, '', newUrl);
     if (onNavigateToView) {
-      onNavigateToView('studio-social');
+      onNavigateToView('studio-social', { eventId: event.id });
     }
   };
 
@@ -1346,7 +1346,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   }, [clearCommissionsHubUrlParams, setShowCommissionsHub]);
 
   const hasMoreOptions = Boolean(
-    rawIsAuthorized ||
+    canAccessStudioSocial ||
     hasQrCode ||
     isAuthorized
   );
@@ -1552,31 +1552,31 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                       )}
 
                       {(((activeEvent || event)?.isPoll || (activeEvent || event)?.status === 'sondage' || Boolean((activeEvent || event)?.pollGroupId)) ? canDeletePoll : isAuthorized) && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsSendContractModalOpen(true);
-                              setIsMoreMenuOpen(false);
-                            }}
-                            className="w-full px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-emerald-50 cursor-pointer text-left flex items-center gap-2"
-                          >
-                            <span>📄</span>
-                            <span>{t('eventDetailsUi.sendContractBrevoLabel')}</span>
-                          </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsSendContractModalOpen(true);
+                            setIsMoreMenuOpen(false);
+                          }}
+                          className="w-full px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-emerald-50 cursor-pointer text-left flex items-center gap-2"
+                        >
+                          <span>📄</span>
+                          <span>{t('eventDetailsUi.sendContractBrevoLabel')}</span>
+                        </button>
+                      )}
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handlePreparePublication();
-                              setIsMoreMenuOpen(false);
-                            }}
-                            className="w-full px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-orange-50 cursor-pointer text-left flex items-center gap-2"
-                          >
-                            <XiloMegaphone size={14} className="text-cordel-wood shrink-0" />
-                            <span>{t('eventDetailsUi.preparePublicationLabel')}</span>
-                          </button>
-                        </>
+                      {!((activeEvent || event)?.isPoll || (activeEvent || event)?.status === 'sondage') && canAccessStudioSocial && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handlePreparePublication();
+                            setIsMoreMenuOpen(false);
+                          }}
+                          className="w-full px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-orange-50 cursor-pointer text-left flex items-center gap-2"
+                        >
+                          <XiloMegaphone size={14} className="text-cordel-wood shrink-0" />
+                          <span>{t('eventDetailsUi.preparePublicationLabel')}</span>
+                        </button>
                       )}
 
                       {(((activeEvent || event)?.isPoll || (activeEvent || event)?.status === 'sondage' || Boolean((activeEvent || event)?.pollGroupId)) ? canDeletePoll : isAuthorized) && (

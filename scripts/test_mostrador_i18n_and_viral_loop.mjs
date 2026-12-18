@@ -19,7 +19,9 @@ const { buildDemoEventsSeed } = await import(`file:///${path.join(ROOT, 'src/dem
 const { getDefaultPublicFormules } = await import(`file:///${path.join(ROOT, 'src/utils/recruitmentFormulesDefaults.js').replace(/\\/g, '/')}`);
 const { resolveLocalizedField, resolvePublicEventTypeLabel } = await import(`file:///${path.join(ROOT, 'src/utils/publicLocalizedTextHelper.js').replace(/\\/g, '/')}`);
 const { computePublicAnonymousShifts } = await import(`file:///${path.join(ROOT, 'src/utils/publicVolunteerUtils.js').replace(/\\/g, '/')}`);
+const { resolvePublicAssociationLocale } = await import(`file:///${path.join(ROOT, 'src/utils/languageResolutionUtils.js').replace(/\\/g, '/')}`);
 const { applyLocaleToHtml } = require(path.join(ROOT, 'functions/helpers/serveDynamicAppHtmlHelper.js'));
+const { resolveDynamicSeoLocale } = require(path.join(ROOT, 'functions/helpers/serveDynamicAppSeoHelper.js'));
 const { BOOKING_I18N, resolveBookingLang } = require(path.join(ROOT, 'functions/helpers/publicBookingHelper.js'));
 
 function walk(dir, exts = /\.(js|jsx)$/) {
@@ -115,11 +117,77 @@ const maracatuFormules = getDefaultPublicFormules(true, trFr, 'maracatu');
 assert.ok(JSON.stringify(maracatuFormules).toLowerCase().includes('maracatu'), 'Formules Maracatu doivent conserver la mention Maracatu');
 assert.equal(resolvePublicEventTypeLabel('prestation', trPt), 'Apresentação');
 
-// 3. Levée sélective de notranslate en SSR (Mostrador vs Organizador)
+// 3. Levée sélective de notranslate + langue source homogène Mostrador (client & SSR) + retrait PublicLanguageSwitcher
+const switcherFile = path.join(ROOT, 'src/components/public/PublicLanguageSwitcher.jsx');
+assert.equal(fs.existsSync(switcherFile), false, 'PublicLanguageSwitcher.jsx orphelin doit être supprimé');
+
+const viewsWithoutSwitcher = [
+  'src/components/PublicHome.jsx',
+  'src/components/public/PublicMaintenancePage.jsx',
+  'src/components/public/volunteers/PublicVolunteerCallPage.jsx',
+  'src/components/public/volunteers/PublicVolunteerStatusScreen.jsx',
+  'src/components/TenantNotFound.jsx'
+];
+for (const rel of viewsWithoutSwitcher) {
+  const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  assert.ok(!src.includes('PublicLanguageSwitcher'), `PublicLanguageSwitcher encore présent dans ${rel}`);
+}
+
+const tenantNotFoundSrc = fs.readFileSync(path.join(ROOT, 'src/components/TenantNotFound.jsx'), 'utf8');
+assert.ok(tenantNotFoundSrc.includes("setAttribute('translate', 'yes')"), 'TenantNotFound doit lever notranslate (translate="yes")');
+assert.ok(tenantNotFoundSrc.includes('translate="no"') && tenantNotFoundSrc.includes('O Girador'), 'TenantNotFound doit protéger la marque O Girador');
+
+const langCtxSrc = fs.readFileSync(path.join(ROOT, 'src/components/LanguageContext.jsx'), 'utf8');
+const forcedFnMatch = langCtxSrc.match(/const setForcedPublicLocale\s*=\s*useCallback\([\s\S]*?\},\s*\[\]\);/);
+assert.ok(forcedFnMatch, 'setForcedPublicLocale doit être exposé par LanguageContext');
+assert.ok(!forcedFnMatch[0].includes('localStorage'), 'setForcedPublicLocale ne doit jamais écrire dans localStorage');
+
+const publicThemeProviderSrc = fs.readFileSync(path.join(ROOT, 'src/components/PublicThemeProvider.jsx'), 'utf8');
+assert.ok(publicThemeProviderSrc.includes('isDemoMode()'), 'PublicThemeProvider doit distinguer le Mode Démo');
+assert.ok(publicThemeProviderSrc.includes('setForcedPublicLocale?.(null)'), 'PublicThemeProvider doit libérer forcedPublicLocale en Mode Démo et au démontage');
+assert.ok(publicThemeProviderSrc.includes('resolvePublicAssociationLocale'), 'PublicThemeProvider doit résoudre la langue source de l association');
+
+// Résolution client + SSR : vitrine française reste FR même sur navigateur/Accept-Language PT-BR
+assert.equal(resolvePublicAssociationLocale({ urlSearch: '', assocData: { currency: 'EUR' } }), 'fr');
+assert.equal(resolvePublicAssociationLocale({ urlSearch: '', assocData: { defaultLanguage: 'fr', currency: 'EUR' } }), 'fr');
+assert.equal(resolvePublicAssociationLocale({ urlSearch: '', assocData: { defaultLanguage: 'pt', currency: 'EUR' } }), 'pt');
+assert.equal(resolvePublicAssociationLocale({ urlSearch: '', assocData: { currency: 'BRL' } }), 'pt');
+assert.equal(resolvePublicAssociationLocale({ urlSearch: '?lang=pt', assocData: { defaultLanguage: 'fr', currency: 'EUR' } }), 'pt');
+
+const ssrFrWithPtHeader = resolveDynamicSeoLocale({
+  query: {},
+  assocData: { nom: 'Collectif FR', currency: 'EUR' },
+  acceptLanguage: 'pt-BR,pt;q=0.9'
+});
+assert.deepEqual(ssrFrWithPtHeader, { htmlLang: 'fr', ogLocale: 'fr_FR', isPt: false });
+
+const ssrBrByCurrency = resolveDynamicSeoLocale({
+  query: {},
+  assocData: { nom: 'Nação BR', currency: 'BRL' },
+  acceptLanguage: 'fr-FR'
+});
+assert.deepEqual(ssrBrByCurrency, { htmlLang: 'pt-BR', ogLocale: 'pt_BR', isPt: true });
+
+const ssrBrByDefaultLang = resolveDynamicSeoLocale({
+  query: {},
+  assocData: { nom: 'Baque BR', defaultLanguage: 'pt', currency: 'EUR' },
+  acceptLanguage: 'fr-FR'
+});
+assert.deepEqual(ssrBrByDefaultLang, { htmlLang: 'pt-BR', ogLocale: 'pt_BR', isPt: true });
+
+const ssrNoAssocFallbackHeader = resolveDynamicSeoLocale({
+  query: {},
+  assocData: null,
+  acceptLanguage: 'pt-BR,pt;q=0.9'
+});
+assert.deepEqual(ssrNoAssocFallbackHeader, { htmlLang: 'pt-BR', ogLocale: 'pt_BR', isPt: true });
+
 const sampleHtml = '<!doctype html>\n<html lang="fr" translate="no">\n<head>\n  <meta name="google" content="notranslate" />\n  <meta property="og:type" content="website" />\n</head>\n<body></body></html>';
-const mostradorHtml = applyLocaleToHtml(sampleHtml, { htmlLang: 'pt-BR', ogLocale: 'pt_BR' }, { allowTranslate: true });
-assert.ok(mostradorHtml.includes('translate="yes"'), 'Mostrador SSR doit définir translate="yes"');
-assert.ok(!mostradorHtml.includes('notranslate'), 'Mostrador SSR doit retirer meta google notranslate');
+const mostradorFrHtml = applyLocaleToHtml(sampleHtml, ssrFrWithPtHeader, { allowTranslate: true });
+assert.ok(mostradorFrHtml.includes('<html lang="fr" translate="yes">'), 'Vitrine FR SSR doit produire <html lang="fr" translate="yes">');
+assert.ok(!mostradorFrHtml.includes('notranslate'), 'Mostrador SSR doit retirer meta google notranslate');
+const mostradorPtHtml = applyLocaleToHtml(sampleHtml, ssrBrByCurrency, { allowTranslate: true });
+assert.ok(mostradorPtHtml.includes('<html lang="pt-BR" translate="yes">'), 'Vitrine BR SSR doit produire <html lang="pt-BR" translate="yes">');
 const organizadorHtml = applyLocaleToHtml(sampleHtml, { htmlLang: 'fr', ogLocale: 'fr_FR' }, { allowTranslate: false });
 assert.ok(organizadorHtml.includes('translate="no"'), 'Organizador SSR doit conserver translate="no"');
 assert.ok(organizadorHtml.includes('content="notranslate"'), 'Organizador SSR doit conserver meta google notranslate');

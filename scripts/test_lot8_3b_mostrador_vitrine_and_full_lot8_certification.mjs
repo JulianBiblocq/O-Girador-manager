@@ -161,7 +161,6 @@ const LOT83B_NEW_SUBMODULES = [
   'functions/helpers/serveDynamicAppSeoHelper.js',
   'functions/helpers/serveDynamicAppHtmlHelper.js',
   'src/utils/vitrineUniverseDefaults.js',
-  'src/components/public/PublicLanguageSwitcher.jsx',
   'src/components/public/PublicSocialLinksList.jsx',
   'src/components/public/PublicPhotoLightbox.jsx',
   'src/components/public/PublicFormuleDetailModal.jsx',
@@ -341,8 +340,11 @@ test('2.2 serveDynamicAppSeoHelper : résolution FR / PT-BR (?lang, BRL, Accept-
   const locBrl = resolveDynamicSeoLocale({ query: {}, assocData: { currency: 'BRL' }, acceptLanguage: 'en-US' });
   assert.deepEqual(locBrl, { htmlLang: 'pt-BR', ogLocale: 'pt_BR', isPt: true });
 
-  const locHeaderPt = resolveDynamicSeoLocale({ query: {}, assocData: { currency: 'EUR' }, acceptLanguage: 'pt-BR,pt;q=0.9,fr;q=0.8' });
-  assert.deepEqual(locHeaderPt, { htmlLang: 'pt-BR', ogLocale: 'pt_BR', isPt: true });
+  const locAssocFrIgnoreHeader = resolveDynamicSeoLocale({ query: {}, assocData: { currency: 'EUR' }, acceptLanguage: 'pt-BR,pt;q=0.9,fr;q=0.8' });
+  assert.deepEqual(locAssocFrIgnoreHeader, { htmlLang: 'fr', ogLocale: 'fr_FR', isPt: false });
+
+  const locHeaderPtNoAssoc = resolveDynamicSeoLocale({ query: {}, assocData: null, acceptLanguage: 'pt-BR,pt;q=0.9,fr;q=0.8' });
+  assert.deepEqual(locHeaderPtNoAssoc, { htmlLang: 'pt-BR', ogLocale: 'pt_BR', isPt: true });
 
   const locDefaultFr = resolveDynamicSeoLocale({ query: {}, assocData: { nom: 'Collectif FR', currency: 'EUR' }, acceptLanguage: '' });
   assert.deepEqual(locDefaultFr, { htmlLang: 'fr', ogLocale: 'fr_FR', isPt: false });

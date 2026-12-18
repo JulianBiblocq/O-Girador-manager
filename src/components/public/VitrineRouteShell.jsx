@@ -124,7 +124,7 @@ export default function VitrineRouteShell({
   };
 
   return (
-    <PublicThemeProvider groupId={publicGroupId}>
+    <PublicThemeProvider groupId={publicGroupId} assocData={associationData}>
       {isDemoMode() && <DemoTopBanner isVitrine={isDemoVitrine} />}
       <PublicHome
         groupId={publicGroupId}

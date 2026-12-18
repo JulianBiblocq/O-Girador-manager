@@ -40,19 +40,26 @@ function parseLocaleCandidate(raw) {
 }
 
 /**
- * Résout la langue active (`?lang=` > config association / devise `BRL` > `Accept-Language` > `'fr'`).
+ * Résout la langue active :
+ * - Avec un document `assocData` : `?lang=` > `defaultLanguage` / `language` / `locale` > devise `BRL` (`pt-BR`) > `'fr'`
+ *   (sans retomber sur `Accept-Language`, afin de garantir une vitrine 100 % homogène dans la langue source du groupe).
+ * - Sans `assocData` : `?lang=` > `Accept-Language` > `'fr'`.
  */
 function resolveDynamicSeoLocale({ query = {}, assocData = null, acceptLanguage = "" } = {}) {
   const fromQuery = parseLocaleCandidate(query?.lang || query?.locale);
   if (fromQuery) return fromQuery;
 
-  const fromAssoc = parseLocaleCandidate(
-    assocData?.defaultLanguage || assocData?.language || assocData?.locale
-  );
-  if (fromAssoc) return fromAssoc;
+  if (assocData && typeof assocData === "object") {
+    const fromAssoc = parseLocaleCandidate(
+      assocData.defaultLanguage || assocData.language || assocData.locale
+    );
+    if (fromAssoc) return fromAssoc;
 
-  const currency = String(assocData?.currency || assocData?.devise || "").trim().toUpperCase();
-  if (currency === "BRL") return { htmlLang: "pt-BR", ogLocale: "pt_BR", isPt: true };
+    const currency = String(assocData.currency || assocData.devise || "").trim().toUpperCase();
+    if (currency === "BRL") return { htmlLang: "pt-BR", ogLocale: "pt_BR", isPt: true };
+
+    return { htmlLang: "fr", ogLocale: "fr_FR", isPt: false };
+  }
 
   for (const part of String(acceptLanguage || "").split(",")) {
     const candidate = parseLocaleCandidate(part.split(";")[0]);

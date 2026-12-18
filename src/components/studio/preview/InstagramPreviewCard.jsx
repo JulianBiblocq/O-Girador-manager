@@ -8,15 +8,28 @@ export default function InstagramPreviewCard({
   mediaList = [],
   branding = null,
   selectedEvent = null,
-  publicationText = ''
+  publicationText = '',
+  activeIndex,
+  onActiveIndexChange
 }) {
   const { t } = useTranslation();
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [internalIndex, setInternalIndex] = useState(0);
 
-  const photos = mediaList.length > 0 
-    ? mediaList 
+  const photos = mediaList.length > 0
+    ? mediaList
     : [{ id: 'empty', url: null, name: t('studio.communication.vide') }];
+  const rawIndex = typeof activeIndex === 'number' ? activeIndex : internalIndex;
+  const currentIndex = Math.min(Math.max(rawIndex, 0), photos.length - 1);
   const currentPhoto = photos[currentIndex] || photos[0];
+
+  const updateIndex = (nextIdx) => {
+    const clamped = Math.min(Math.max(nextIdx, 0), photos.length - 1);
+    if (typeof onActiveIndexChange === 'function') {
+      onActiveIndexChange(clamped);
+    } else {
+      setInternalIndex(clamped);
+    }
+  };
 
   const assocName = branding?.nom || t('common.association', { defaultValue: 'Notre Association' });
   const logoUrl = branding?.logoUrl || '/og-girador-frame.svg';
@@ -63,7 +76,7 @@ export default function InstagramPreviewCard({
             <button
               type="button"
               disabled={currentIndex === 0}
-              onClick={() => setCurrentIndex(prev => Math.max(0, prev - 1))}
+              onClick={() => updateIndex(currentIndex - 1)}
               className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center font-bold text-xs disabled:opacity-0 transition-opacity cursor-pointer"
             >
               ‹
@@ -71,7 +84,7 @@ export default function InstagramPreviewCard({
             <button
               type="button"
               disabled={currentIndex === photos.length - 1}
-              onClick={() => setCurrentIndex(prev => Math.min(photos.length - 1, prev + 1))}
+              onClick={() => updateIndex(currentIndex + 1)}
               className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center font-bold text-xs disabled:opacity-0 transition-opacity cursor-pointer"
             >
               ›

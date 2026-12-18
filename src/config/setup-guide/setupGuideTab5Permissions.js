@@ -40,8 +40,8 @@ export const setupGuideTab5Permissions = {
         pt: '2. Marcar apenas os polos ou abas necessários'
       },
       body: {
-        fr: "Dans Configuration > Droits d'accès & Sécurité, ouvrez la Trésorerie au trésorier ou le Studio à l'équipe communication sans leur donner accès à toute la Configuration ni surcharger leur barre de navigation.",
-        pt: 'Em Configuração > Permissões e Segurança, libere a Tesouraria para a tesouraria ou o Estúdio para a equipe de comunicação sem dar acesso a toda a Configuração nem poluir o menu.'
+        fr: "Dans Configuration > Droits d'accès & Sécurité, ouvrez la Trésorerie au trésorier ou le Studio à l'équipe communication sans leur donner accès à toute la Configuration ni surcharger leur barre de navigation. Ces mêmes Badges pilotent aussi les circuits collaboratifs ciblés, comme la validation pair-à-pair des publications du Studio Social entre coéquipiers porteurs du même Badge sur le Porte-Voix.",
+        pt: 'Em Configuração > Permissões e Segurança, libere a Tesouraria para a tesouraria ou o Estúdio para a equipe de comunicação sem dar acesso a toda a Configuração nem poluir o menu. Essas mesmas Insígnias também orientam circuitos colaborativos direcionados, como a validação entre pares das publicações do Studio Social entre colegas com a mesma Insígnia no Porta-Voz.'
       }
     },
     {

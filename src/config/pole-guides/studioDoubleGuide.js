@@ -54,8 +54,8 @@ export const studioGuide = makeDoubleViewGuide({
         step: 1,
         title: { fr: 'Réseaux & Médias : publications prêtes à diffuser', pt: 'Redes & Mídias: postagens prontas para publicar' },
         desc: {
-          fr: 'Dans « Réseaux & Médias », compose tes textes d’annonce enrichis des mentions, hashtags et termes culturels recommandés.',
-          pt: 'Em « Redes & Mídias », redija chamadas de divulgação com menções, hashtags e vocabulário cultural adequado.'
+          fr: 'Dans « Réseaux & Médias », prépare des annonces (à venir, rétrospectives passées ou posts libres) avec carrousel multi-photos, mise en forme Unicode et lexique. Soumets ensuite le brouillon au circuit de validation pair-à-pair par badge sur le Porte-Voix (unanimité ou 1er accord, délai d’auto-validation réglable) avant d’exporter en 1 clic.',
+          pt: 'Em « Redes & Mídias », prepare publicações (próximos eventos, retrospectivas passadas ou posts livres) com carrossel multifotos, formatação Unicode e glossário. Envie depois o rascunho ao circuito de validação entre pares por insígnia no Porta-Voz (unanimidade ou 1º acordo, prazo de autovalidação ajustável) antes de exportar em 1 clique.'
         }
       },
       {

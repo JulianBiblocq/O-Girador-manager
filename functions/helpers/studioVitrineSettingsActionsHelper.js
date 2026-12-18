@@ -13,6 +13,7 @@ const {
 } = require("./commsStudioVitrinePolicyHelper");
 
 const STUDIO_ALLOWED_ASSOC_FIELDS = new Set([
+  "studioValidationConfig",
   "studioLexiqueConfig",
   "studioSocialTags",
   "studioLexique",

@@ -84,12 +84,14 @@ export async function renderStudioSocialCanvas({
     ctx.strokeRect(15, 15, canvas.width - 30, canvas.height - 30);
   }
 
-  const gradient = ctx.createLinearGradient(0, canvas.height * 0.4, 0, canvas.height);
-  gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  gradient.addColorStop(0.35, 'rgba(0, 0, 0, 0.7)');
-  gradient.addColorStop(1, 'rgba(0, 0, 0, 0.95)');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, canvas.height * 0.4, canvas.width, canvas.height * 0.6);
+  if (selectedEvent) {
+    const gradient = ctx.createLinearGradient(0, canvas.height * 0.4, 0, canvas.height);
+    gradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    gradient.addColorStop(0.35, 'rgba(0, 0, 0, 0.7)');
+    gradient.addColorStop(1, 'rgba(0, 0, 0, 0.95)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, canvas.height * 0.4, canvas.width, canvas.height * 0.6);
+  }
 
   let logoImg = null;
   if (logoUrl) {
@@ -137,9 +139,12 @@ export async function renderStudioSocialCanvas({
 
     ctx.font = '600 26px Roboto, system-ui, sans-serif';
     ctx.fillStyle = '#e5e7eb';
-    const dateObj = new Date(selectedEvent.date);
+    const rawDate = selectedEvent.dateDebut || selectedEvent.date || '';
+    const dateObj = typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawDate.trim())
+      ? new Date(...rawDate.trim().split('-').map((n, idx) => (idx === 1 ? parseInt(n, 10) - 1 : parseInt(n, 10))))
+      : new Date(rawDate);
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    let dateString = `📅 ${dateObj.toLocaleDateString(intlLocale, options)}`;
+    let dateString = !isNaN(dateObj.getTime()) ? `📅 ${dateObj.toLocaleDateString(intlLocale, options)}` : '';
     if (selectedEvent.horairesPassages) {
       dateString += ` (${selectedEvent.horairesPassages})`;
     } else {

@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import CordelCard from './CordelCard';
+import React, { useState } from 'react';
 import CordelButton from './CordelButton';
 import { useTranslation } from './LanguageContext';
 import { useThreadData } from '../hooks/useThreadData';
 import usePoll from '../hooks/usePoll';
 import useHardwareBack from '../hooks/useHardwareBack';
+import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import ThreadHeader from './forum/thread/ThreadHeader';
 import ThreadValidationCard from './forum/thread/ThreadValidationCard';
+import ThreadStateFallback from './forum/thread/ThreadStateFallback';
 import ThreadPollSection from './forum/thread/ThreadPollSection';
 import ThreadMessageList from './forum/thread/ThreadMessageList';
 import ThreadReplyBar from './forum/thread/ThreadReplyBar';
@@ -27,20 +28,7 @@ export default function ThreadView({
   const { t } = useTranslation();
   const { toast, showToast, clearToast } = useAgendaToast();
   useHardwareBack(Boolean(threadId), onClose);
-
-  // Verrouillage étanche du débordement sur la fenêtre globale (élimination définitive du double scroll)
-  useEffect(() => {
-    const origBody = document.body.style.overflow, origHtml = document.documentElement.style.overflow;
-    const origOver = document.body.style.overscrollBehavior;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-    document.body.style.overscrollBehavior = 'none';
-    return () => {
-      document.body.style.overflow = origBody;
-      document.documentElement.style.overflow = origHtml;
-      document.body.style.overscrollBehavior = origOver;
-    };
-  }, []);
+  useLockBodyScroll(true);
 
   const hasHighlightTarget = highlightReplyIndex !== null && highlightReplyIndex !== undefined;
   const threadData = useThreadData({
@@ -149,26 +137,12 @@ export default function ThreadView({
         onClose={onClose} 
       />
 
-      {threadData.loading ? (
-        <div className="flex-1 flex justify-center items-center py-12 select-none">
-          <span className="text-xs uppercase tracking-widest font-black animate-pulse opacity-60">
-            ⏳ {t('common.loading')}
-          </span>
-        </div>
-      ) : !threadData.thread ? (
-        <div className="p-4 flex-1">
-          <CordelCard variant="default" className="p-8 text-center select-none">
-            <p className="text-xs opacity-75 font-semibold">{t('forum.notFound')}</p>
-          </CordelCard>
-        </div>
-      ) : threadData.isAccessForbidden ? (
-        <div className="p-4 flex-1">
-          <CordelCard variant="default" className="p-8 text-center select-none">
-            <p className="text-xs font-black text-cordel-wood">
-              {t('commsUi.privateChannelForbidden')}
-            </p>
-          </CordelCard>
-        </div>
+      {threadData.loading || !threadData.thread || threadData.isAccessForbidden ? (
+        <ThreadStateFallback
+          loading={threadData.loading}
+          notFound={!threadData.loading && !threadData.thread}
+          t={t}
+        />
       ) : (
         <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* Étage 2 — Fil des messages : flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-2 */}
@@ -195,9 +169,11 @@ export default function ThreadView({
                     userId={user?.uid}
                     profileData={profileData}
                     groupId={threadData.thread?.groupId || groupId || profileData?.groupId || user?.groupId || ''}
-                    user={user}
                     isModeratorOrAdmin={threadData.isModeratorOrAdmin}
                     allUsers={allUsers}
+                    tagsDisponibles={tagsDisponibles}
+                    onNavigateToView={onNavigateToView}
+                    onClose={onClose}
                     onNotify={showToast}
                   />
                 )}

@@ -3,6 +3,32 @@
  * Extrait de `App.jsx` (protocole anti-monolithe).
  */
 
+/**
+ * Indique si `eventId` doit être purgé de l'URL lors d'une navigation vers `viewName`.
+ * Préserve `eventId` pour `agenda`, `studio-events`, `studio-social` ou si explicitement transmis.
+ */
+export function shouldCleanEventIdOnNavigate(viewName, extraOptions = null) {
+  return (
+    viewName !== 'agenda' &&
+    viewName !== 'studio-events' &&
+    viewName !== 'studio-social' &&
+    !extraOptions?.eventId
+  );
+}
+
+/**
+ * Met à jour un paramètre dans la barre d'adresse via `history.pushState`.
+ */
+export function pushUrlParam(key, value) {
+  const searchParams = new URLSearchParams(window.location.search);
+  searchParams.set(key, value);
+  window.history.pushState(
+    { ...window.history.state, [key]: value },
+    '',
+    `${window.location.pathname}?${searchParams.toString()}`
+  );
+}
+
 export function cleanUrlParams(keys = ['threadId', 'eventId']) {
   const searchParams = new URLSearchParams(window.location.search);
   let changed = false;

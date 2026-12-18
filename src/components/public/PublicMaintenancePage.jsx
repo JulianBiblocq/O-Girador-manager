@@ -1,6 +1,5 @@
 import React from 'react';
 import { useTranslation } from '../LanguageContext';
-import PublicLanguageSwitcher from './PublicLanguageSwitcher';
 import PublicGiradorFooterBar from './PublicGiradorFooterBar';
 
 /**
@@ -54,7 +53,6 @@ export default function PublicMaintenancePage({
         </div>
 
         <div className="flex items-center gap-2">
-          <PublicLanguageSwitcher />
           <button
             type="button"
             onClick={handleLoginClick}

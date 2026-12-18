@@ -21,8 +21,10 @@ import {
   canManageVitrineSettingsClient
 } from '../utils/commsStudioVitrineAccessUtils.js';
 import { makeDemoError } from './demoLutherieSimulatorHelper.js';
+import { simulateDemoStudioValidationActions } from './demoStudioValidationSimulator.js';
 
 const STUDIO_FIELDS = new Set([
+  'studioValidationConfig',
   'studioLexiqueConfig', 'studioSocialTags', 'studioLexique', 'studioMentions',
   'videoALaUne', 'youtubePlaylists', 'emailSenderName', 'emailReplyTo',
   'emailDeliveryMode', 'emailConnectionType', 'emailApiProvider', 'smtpHost',
@@ -69,6 +71,15 @@ export function simulateDemoCommsStudioVitrine(payload = {}) {
     targetGroupId: groupId,
     serverMode: true
   };
+
+  if (
+    action === 'save_studio_validation_config' ||
+    action === 'submit_studio_validation' ||
+    action === 'review_studio_validation' ||
+    action === 'auto_validate_studio_publication'
+  ) {
+    return simulateDemoStudioValidationActions({ action, payload, profile, groupId, assoc, ctx });
+  }
 
   if (action === 'save_forum_channel' || action === 'reorder_forum_channels' || action === 'delete_forum_channel') {
     if (!canManageForumChannelsClient(ctx)) {

@@ -41,6 +41,7 @@ const {
 } = require("./emails/brevoTransactional");
 const { reconcilePendingPaymentOnUserCreate } = require("./helpers/userCreateReconciliationHelper");
 const { validateQrSessionApproval } = require("./helpers/qrSessionGuardHelper");
+const { autoValidateStudioPublications } = require("./helpers/studioValidationAutoCronHelper");
 const {
   escapeHtml,
   sanitizeTextToHtml,
@@ -2413,6 +2414,14 @@ async function autoValidateReports(db) {
   return report;
 }
 
+/** Exécute l'ensemble des relances planifiées et auto-validations (CR + Studio Social). */
+async function runRelancesAndAutoValidations(db) {
+  const resultRelances = await runRelanceAutomations(db);
+  const resultAutoValidation = await autoValidateReports(db);
+  const resultStudioAutoValidation = await autoValidateStudioPublications(db);
+  return { resultRelances, resultAutoValidation, resultStudioAutoValidation };
+}
+
 /**
  * Cloud Function Cron planifiée pour l'exécution quotidienne des relances et auto-validations.
  * Déclenchée chaque matin à 08:00 (fuseau Europe/Paris).
@@ -2425,13 +2434,9 @@ exports.cronRelances = onSchedule(
     timeoutSeconds: 300
   },
   async (_event) => {
-    console.log("cronRelances - Démarrage du traitement planifié des relances et auto-validations...");
-    const db = getFirestore();
-    const resultRelances = await runRelanceAutomations(db);
-    const resultAutoValidation = await autoValidateReports(db);
-    console.log("cronRelances - Bilan Relances :", resultRelances);
-    console.log("cronRelances - Bilan Auto-Validation CR :", resultAutoValidation);
-    return { resultRelances, resultAutoValidation };
+    const summary = await runRelancesAndAutoValidations(getFirestore());
+    console.log("cronRelances - Bilan complet :", summary);
+    return summary;
   }
 );
 
@@ -2443,10 +2448,7 @@ exports.triggerRelancesManual = onCall(async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Authentification requise pour déclencher les relances.");
   }
-  const db = getFirestore();
-  const resultRelances = await runRelanceAutomations(db);
-  const resultAutoValidation = await autoValidateReports(db);
-  return { resultRelances, resultAutoValidation };
+  return runRelancesAndAutoValidations(getFirestore());
 });
 
 // ==========================================

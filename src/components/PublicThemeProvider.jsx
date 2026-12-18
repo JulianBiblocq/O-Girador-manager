@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect } from 'react';
 import { usePublicTheme } from '../hooks/usePublicTheme';
 import { useTranslation } from './LanguageContext';
+import { isDemoMode } from '../demo/demoManager';
+import { resolvePublicAssociationLocale } from '../utils/languageResolutionUtils';
 
 // Contexte pour distribuer les réglages du thème public dans le sous-arbre React
 const PublicThemeContext = createContext({
@@ -18,18 +20,51 @@ export function usePublicThemeContext() {
 
 /**
  * Composant Provider enveloppant les routes ou composants du site public (`Mostrador`).
- * Active le moteur d'injection CSS & Google Fonts, lève sélectivement `notranslate`
- * pour permettre la traduction navigateur sur les vitrines publiques et le restaure au démontage.
+ * Active le moteur d'injection CSS & Google Fonts, verrouille en mémoire la langue source
+ * de l'association hors Mode Démo, lève `notranslate` pour la traduction navigateur
+ * et restaure l'état d'Organizador au démontage.
  */
-export default function PublicThemeProvider({ groupId, themeOverride, children, className = '' }) {
+export default function PublicThemeProvider({
+  groupId,
+  themeOverride,
+  assocData = null,
+  children,
+  className = ''
+}) {
   const { publicTheme, loading, error } = usePublicTheme(groupId, themeOverride);
-  const { locale } = useTranslation();
+  const { locale, setForcedPublicLocale } = useTranslation();
+
+  const sourceLang = publicTheme?.defaultLanguage
+    || assocData?.defaultLanguage
+    || assocData?.language
+    || assocData?.locale
+    || '';
+  const sourceCurrency = publicTheme?.currency
+    || assocData?.currency
+    || assocData?.devise
+    || '';
+
+  useEffect(() => {
+    if (isDemoMode()) {
+      setForcedPublicLocale?.(null);
+      return;
+    }
+    const urlSearch = typeof window !== 'undefined' ? (window.location?.search || '') : '';
+    const resolvedAssocLang = resolvePublicAssociationLocale({
+      urlSearch,
+      assocData: { defaultLanguage: sourceLang, currency: sourceCurrency }
+    });
+    setForcedPublicLocale?.(resolvedAssocLang);
+  }, [sourceLang, sourceCurrency, setForcedPublicLocale]);
+
+  useEffect(() => () => {
+    setForcedPublicLocale?.(null);
+  }, [setForcedPublicLocale]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
     const htmlEl = document.documentElement;
     htmlEl.setAttribute('translate', 'yes');
-    htmlEl.lang = String(locale || 'fr').toLowerCase().startsWith('pt') ? 'pt-BR' : 'fr';
 
     const removedMetas = Array.from(document.head.querySelectorAll('meta[name="google"]'))
       .filter((m) => String(m.getAttribute('content') || '').toLowerCase().includes('notranslate'));
@@ -44,6 +79,12 @@ export default function PublicThemeProvider({ groupId, themeOverride, children, 
         document.head.appendChild(meta);
       }
     };
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = String(locale || 'fr').toLowerCase().startsWith('pt') ? 'pt-BR' : 'fr';
+    }
   }, [locale]);
 
   return (

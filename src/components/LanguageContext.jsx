@@ -27,14 +27,24 @@ export function LanguageProvider({ children }) {
     browserLanguage: typeof navigator !== 'undefined' ? (navigator.language || '') : ''
   });
 
-  const [locale, setLocaleState] = useState(initialResolution.locale);
+  const [userLocale, setLocaleState] = useState(initialResolution.locale);
+  const [forcedPublicLocale, setForcedPublicLocaleState] = useState(null);
   const hasExplicitChoiceRef = useRef(initialResolution.hasExplicitPreference);
+  const effectiveLocale = forcedPublicLocale || userLocale;
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.documentElement.lang = locale === 'pt' ? 'pt-BR' : 'fr';
+      document.documentElement.lang = effectiveLocale === 'pt' ? 'pt-BR' : 'fr';
     }
-  }, [locale]);
+  }, [effectiveLocale]);
+
+  /**
+   * Surcharge temporaire en mémoire pour les vitrines publiques `Mostrador` :
+   * n'écrit jamais dans `localStorage` et restaure la langue utilisateur dès passage à `null`.
+   */
+  const setForcedPublicLocale = useCallback((rawLang) => {
+    setForcedPublicLocaleState(rawLang ? normalizeSupportedLanguage(rawLang) : null);
+  }, []);
 
   const setLocale = useCallback((nextOrUpdater) => {
     hasExplicitChoiceRef.current = true;
@@ -88,7 +98,7 @@ export function LanguageProvider({ children }) {
           : undefined;
 
     const keys = path.split('.');
-    let value = translations[locale];
+    let value = translations[effectiveLocale];
     for (const key of keys) {
       if (value && value[key] !== undefined) {
         value = value[key];
@@ -126,10 +136,12 @@ export function LanguageProvider({ children }) {
   return (
     <LanguageContext.Provider
       value={{
-        locale,
+        locale: effectiveLocale,
         setLocale,
         toggleLanguage,
         applyAssociationDefaultLanguage,
+        forcedPublicLocale,
+        setForcedPublicLocale,
         t
       }}
     >

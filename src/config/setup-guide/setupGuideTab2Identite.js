@@ -36,12 +36,12 @@ export const setupGuideTab2Identite = {
       id: 'id-legal-pdf-card',
       icon: '🧾',
       title: {
-        fr: 'Cadre juridique, RIB & signatures PDF automatiques',
-        pt: 'Dados jurídicos, conta bancária e assinaturas em PDF'
+        fr: 'Cadre juridique, RIB & signatures officielles (PDF)',
+        pt: 'Dados jurídicos, conta bancária e assinaturas oficiais (PDF)'
       },
       body: {
-        fr: "Indiquez le mois de rentrée et d'exercice comptable, le SIRET / RNA, l'adresse du siège, le RIB/IBAN ainsi que les signatures numérisées du Président et du Trésorier. Une fois enregistrés, ces éléments pré-remplissent tout seuls vos devis, factures, contrats de cession et reçus PDF.",
-        pt: 'Informe o mês de início da temporada e do exercício contábil, os registros fiscais, o endereço da sede, os dados bancários e as assinaturas digitalizadas da Presidência e Tesouraria. Depois de salvos, eles preenchem automaticamente orçamentos, faturas, contratos e recibos em PDF.'
+        fr: "Indiquez le mois de rentrée et d'exercice comptable, le SIRET / RNA, l'adresse du siège et le RIB/IBAN pour pré-remplir vos devis, factures, contrats et reçus PDF. Pour les signatures officielles (PDF), seul le ou la titulaire du badge Président(e) / Co-président(e) ou Trésorier(ère) dépose et révoque sa signature numérisée à l'aveugle dans son coffre-fort personnel (Mon Profil, sans aucun aperçu d'image affiché à l'écran), tandis que Configuration > Identité légale & Juridique permet au Bureau de vérifier si les signatures sont opérationnelles. Aucune signature n'est apposée sans notification préalable et validation personnelle du signataire sur chaque document.",
+        pt: 'Informe o mês de início da temporada e do exercício contábil, os registros fiscais, o endereço da sede e os dados bancários para preencher orçamentos, faturas, contratos e recibos em PDF. Para as assinaturas oficiais (PDF), somente quem possui a insígnia Presidente / Co-presidente ou Tesoureiro(a) deposita e revoga sua assinatura digitalizada às cegas em seu cofre pessoal (Meu Perfil, sem nenhuma pré-visualização de imagem exibida na tela), enquanto Configuração > Identidade legal e Jurídico permite à Diretoria verificar se as assinaturas estão operacionais. Nenhuma assinatura é aplicada sem notificação prévia e validação pessoal de quem assina em cada documento.'
       }
     },
     {
@@ -69,8 +69,8 @@ export const setupGuideTab2Identite = {
     {
       id: 'id-signatures-rib',
       label: {
-        fr: 'Ajouter le RIB/IBAN et les signatures PDF du Bureau',
-        pt: 'Adicionar os dados bancários e as assinaturas em PDF da Diretoria'
+        fr: "Ajouter le RIB/IBAN et vérifier l'état des signatures officielles (déposées dans Mon Profil)",
+        pt: 'Adicionar os dados bancários e conferir o status das assinaturas oficiais (depositadas em Meu Perfil)'
       }
     },
     {

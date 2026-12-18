@@ -144,7 +144,9 @@ export default function Dashboard({
         user={user}
         profileData={currentProfile || profileData}
         associationData={associationData || widgetsData.associationDocData}
+        tagsDisponibles={tagsDisponibles}
         onOpenEvent={handleOpenEvent}
+        onNavigateToView={onNavigateToView}
       />
 
       <DashboardWidgetsGrid

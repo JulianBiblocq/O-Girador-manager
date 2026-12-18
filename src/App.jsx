@@ -11,7 +11,7 @@ import { LicenseProvider } from './context/LicenseContext';
 import { ViewSimulatorProvider, useViewSimulator } from './context/ViewSimulatorContext';
 import { computeAppPoleAccessFlags } from './utils/appPoleAccessFlags';
 import { POLES_CONFIG } from './config/appPolesConfig';
-import { cleanUrlParams } from './utils/urlCleanupUtils';
+import { cleanUrlParams, shouldCleanEventIdOnNavigate, pushUrlParam } from './utils/urlCleanupUtils';
 import {
   resolveCaFinancesAccess,
   resolveCaPrestationsAccess
@@ -259,6 +259,7 @@ function AppContent() {
     return dest?.tabId || 'dashboard';
   });
   const [selectedMestreEventId, setSelectedMestreEventId] = useState(null);
+  const [studioSocialEventId, setStudioSocialEventId] = useState(() => new URLSearchParams(window.location.search).get('eventId') || null);
   const [activeMestreEventDetails, setActiveMestreEventDetails] = useState(null);
 
   const handleGoToStageLayoutEditor = (eventId) => {
@@ -1437,23 +1438,23 @@ function AppContent() {
       setForumInitialTab(extraOptions.tab);
     }
 
-    if (viewName === 'forum' && extraOptions?.threadId) {
-      const searchParams = new URLSearchParams(window.location.search);
-      searchParams.set('threadId', extraOptions.threadId);
-      window.history.pushState({}, '', window.location.pathname + '?' + searchParams.toString());
-    } else if (viewName !== 'forum') {
+    if ((viewName === 'forum' || viewName === 'studio-social') && extraOptions?.threadId) {
+      pushUrlParam('threadId', extraOptions.threadId);
+    } else if (viewName !== 'forum' && viewName !== 'studio-social') {
       cleanUrlParams(['threadId']);
     }
 
     if (viewName === 'forum' && extraOptions?.channelId) {
-      const searchParams = new URLSearchParams(window.location.search);
-      searchParams.set('channelId', extraOptions.channelId);
-      window.history.pushState({}, '', window.location.pathname + '?' + searchParams.toString());
+      pushUrlParam('channelId', extraOptions.channelId);
     } else if (viewName !== 'forum') {
       cleanUrlParams(['channelId']);
     }
 
-    if (viewName !== 'agenda' && viewName !== 'studio-events' && !extraOptions?.eventId) {
+    if (viewName === 'studio-social' && extraOptions?.eventId) {
+      setStudioSocialEventId(extraOptions.eventId);
+      pushUrlParam('eventId', extraOptions.eventId);
+    } else if (shouldCleanEventIdOnNavigate(viewName, extraOptions)) {
+      setStudioSocialEventId(null);
       cleanUrlParams(['eventId']);
     }
 
@@ -1475,10 +1476,7 @@ function AppContent() {
       case 'varal':
       case 'documents':
         if (extraOptions?.categoryKey || extraOptions?.category || extraOptions?.ropeId) {
-          const cat = extraOptions.categoryKey || extraOptions.category || extraOptions.ropeId;
-          const searchParams = new URLSearchParams(window.location.search);
-          searchParams.set('varalCat', cat);
-          window.history.pushState({ ...window.history.state, varalCat: cat }, '', window.location.pathname + '?' + searchParams.toString());
+          pushUrlParam('varalCat', extraOptions.categoryKey || extraOptions.category || extraOptions.ropeId);
           window.dispatchEvent(new PopStateEvent('popstate'));
         }
         setCurrentPole('mon-espace');
@@ -2042,12 +2040,14 @@ function AppContent() {
                   />
                 ) : (currentTab === 'studio-social' && checkTabAccess('studio-social', 'studio')) ? (
                   <StudioSocial 
-                    groupId={profileData?.groupId}
-                    role={profileData?.role}
-                    isSystemAdmin={profileData?.isSystemAdmin}
+                    groupId={effectiveProfileData?.groupId || profileData?.groupId}
+                    role={effectiveProfileData?.role}
+                    isSystemAdmin={effectiveProfileData?.isSystemAdmin}
                     branding={branding}
                     user={user}
-                    profileData={profileData}
+                    profileData={effectiveProfileData}
+                    effectiveUserTags={userTags}
+                    initialEventId={studioSocialEventId}
                     onBack={() => handleNavigateToPole('accueil')} 
                     onNavigateToView={handleNavigateToView}
                   />
