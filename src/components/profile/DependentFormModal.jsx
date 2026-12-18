@@ -94,7 +94,7 @@ export default function DependentFormModal({
       tabIndex={-1}
       className="fixed inset-0 bg-black/70 backdrop-blur-xs z-50 flex items-center justify-center p-4 select-none outline-none animate-fade-in"
     >
-      <div className="relative bg-[var(--theme-bg)] max-w-md w-full rounded-lg shadow-xl border-4 border-encre-noire max-h-[90dvh] flex flex-col overflow-hidden text-left mt-2 sm:mt-0">
+      <div className="relative bg-[var(--theme-bg)] max-w-md w-full rounded-lg shadow-xl border-4 border-encre-noire max-h-90-safe flex flex-col overflow-hidden text-left mt-2 sm:mt-0">
         {/* 1. Header (Fixe) */}
         <div className="shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/30 flex items-start justify-between gap-3 bg-cordel-bg-light select-none">
           <div className="flex-1 min-w-0 pr-2">

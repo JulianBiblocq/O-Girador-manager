@@ -94,6 +94,59 @@
 /* Superposition sûre sous DemoTopBanner et SimulationBanner (Le Zap, tiroir mobile) */
 .og-fixed-below-banners {
   top: calc(var(--og-demo-banner-h, 0px) + var(--og-sim-banner-h, 0px));
+  height: calc(100vh - var(--og-demo-banner-h, 0px) - var(--og-sim-banner-h, 0px));
   height: calc(100dvh - var(--og-demo-banner-h, 0px) - var(--og-sim-banner-h, 0px));
+  max-height: calc(100vh - var(--og-demo-banner-h, 0px) - var(--og-sim-banner-h, 0px));
   max-height: calc(100dvh - var(--og-demo-banner-h, 0px) - var(--og-sim-banner-h, 0px));
+}
+
+/* Replis hauteur viewport compatibles Safari iOS < 15.4 avec amélioration progressive dvh */
+.h-screen-safe {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+}
+
+.min-h-screen-safe {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.max-h-90-safe {
+  max-height: 90vh;
+  max-height: 90dvh;
+}
+
+.max-h-92-safe {
+  max-height: 92vh;
+  max-height: 92dvh;
+}
+
+/* Teintes vitrine avec repli sans color-mix() pour WebKit < 16.2 */
+.public-recruitment-tinted-bg {
+  background-color: var(--public-bg, #F4ECD8);
+}
+
+.public-programmer-tinted-bg {
+  background-color: #f4faf6;
+}
+
+@supports (color: color-mix(in srgb, red, red)) {
+  .public-recruitment-tinted-bg {
+    background-color: color-mix(in srgb, var(--public-primary, #8B2A1A) 5%, var(--public-bg, #F4ECD8) 95%);
+  }
+
+  .public-programmer-tinted-bg {
+    background-color: color-mix(in srgb, var(--public-secondary, #15803D) 6%, white 94%);
+  }
+
+  .visual-timeline-grid,
+  .visual-timeline-container {
+    background-color: color-mix(in srgb, var(--cordel-text) 3%, transparent);
+  }
+
+  .visual-step-led {
+    background-color: color-mix(in srgb, var(--cordel-text) 10%, transparent);
+  }
 }

@@ -29,7 +29,7 @@ export default function MoveThreadModal({ thread, channels = [], onConfirm, onCl
       tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-encre-noire/70 backdrop-blur-sm animate-fade-in select-none outline-none"
     >
-      <div className="relative w-full max-w-md max-h-[90dvh] flex flex-col rounded-lg bg-[var(--theme-bg)] border-2 border-cordel-master-dark/40 shadow-2xl overflow-hidden mt-2 sm:mt-0">
+      <div className="relative w-full max-w-md max-h-90-safe flex flex-col rounded-lg bg-[var(--theme-bg)] border-2 border-cordel-master-dark/40 shadow-2xl overflow-hidden mt-2 sm:mt-0">
         {/* 1. Header (Fixe) */}
         <div className="shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/25 flex items-start justify-between gap-3 bg-[var(--theme-bg)]">
           <div className="flex-1 min-w-0 pr-2">

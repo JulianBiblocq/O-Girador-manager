@@ -1,4 +1,4 @@
-/* O Girador Organizador - Feuille de styles principale v1.8.4 */
+/* O Girador Organizador - Feuille de styles principale v1.8.5 */
 @import "tailwindcss";
 @import "./styles/toada-print.css";
 @import "./styles/public-rich-text.css";
@@ -13,7 +13,7 @@
 }
 
 :root {
-  --v-release-bust: '1.8.4';
+  --v-release-bust: '1.8.5';
   /* Mode Clair par défaut (Thème papier crème Cordel) */
   --cordel-bg: #f4ecd8;
   --color-cordel-bg: #f4ecd8;
@@ -833,7 +833,7 @@ body.eco-mode #center-afficheur {
   height: auto;
   user-select: none;
   pointer-events: none;
-  background-color: color-mix(in srgb, var(--cordel-text) 3%, transparent);
+  background-color: rgba(128, 128, 128, 0.06);
   padding: 6px;
   border: 1.5px solid var(--cordel-border, #1a1a1a);
   box-shadow: 2px 2px 0px var(--cordel-shadow-color);
@@ -847,7 +847,7 @@ body.eco-mode #center-afficheur {
   height: auto;
   user-select: none;
   pointer-events: none;
-  background-color: color-mix(in srgb, var(--cordel-text) 3%, transparent);
+  background-color: rgba(128, 128, 128, 0.06);
   padding: 6px;
   border: 1.5px solid var(--cordel-border, #1a1a1a);
   box-shadow: 2px 2px 0px var(--cordel-shadow-color);
@@ -857,7 +857,7 @@ body.eco-mode #center-afficheur {
   aspect-ratio: 1;
   width: 100%;
   max-width: 14px;
-  background-color: color-mix(in srgb, var(--cordel-text) 10%, transparent);
+  background-color: rgba(128, 128, 128, 0.14);
   border-radius: 1px;
   transition: background-color 0.08s ease, transform 0.08s ease;
   display: flex;

@@ -111,7 +111,7 @@ export default function ExpenseClaimModal({
 
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 select-none animate-fadeIn">
-      <div className="relative w-full max-w-lg max-h-[90dvh] flex flex-col rounded-lg bg-[var(--theme-bg)] border-2 border-[var(--theme-border)] shadow-2xl overflow-hidden text-left">
+      <div className="relative w-full max-w-lg max-h-90-safe flex flex-col rounded-lg bg-[var(--theme-bg)] border-2 border-[var(--theme-border)] shadow-2xl overflow-hidden text-left">
         <div className="shrink-0 p-4 border-b border-dashed border-cordel-master-dark/20 flex justify-between items-center bg-cordel-bg-light">
           <h3 className="text-xs font-black uppercase tracking-wider text-cordel-wood flex items-center gap-1.5">
             🧾 {t('treasury.expenseModalTitle')}

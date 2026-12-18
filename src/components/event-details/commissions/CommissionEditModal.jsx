@@ -101,7 +101,7 @@ export default function CommissionEditModal({
       }}
     >
       <div
-        className="w-full max-w-2xl bg-cordel-bg-light border-0 sm:border-2 border-encre-noire rounded-none sm:rounded-[8px_12px_7px_10px] shadow-none sm:shadow-[4px_4px_0px_0px_#181716] flex flex-col h-full sm:h-auto max-h-[100dvh] sm:max-h-[90dvh] overflow-hidden my-auto select-text"
+        className="w-full max-w-2xl bg-cordel-bg-light border-0 sm:border-2 border-encre-noire rounded-none sm:rounded-[8px_12px_7px_10px] shadow-none sm:shadow-[4px_4px_0px_0px_#181716] flex flex-col h-full sm:h-auto max-h-screen sm:max-h-90-safe overflow-hidden my-auto select-text"
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
       >

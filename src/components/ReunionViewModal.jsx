@@ -36,7 +36,7 @@ export default function ReunionViewModal({ event, user, profileData, association
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
       <div className="absolute inset-0 cursor-pointer" onClick={onClose} />
-      <div className="relative flex flex-col w-full max-w-4xl max-h-[90dvh] bg-[var(--cordel-bg)] text-[var(--cordel-text)] rounded-xl shadow-2xl animate-scale-up border-2 border-cordel-master-dark overflow-hidden mt-2 sm:mt-0">
+      <div className="relative flex flex-col w-full max-w-4xl max-h-90-safe bg-[var(--cordel-bg)] text-[var(--cordel-text)] rounded-xl shadow-2xl animate-scale-up border-2 border-cordel-master-dark overflow-hidden mt-2 sm:mt-0">
         {/* Étage 1 : En-tête fixe */}
         <div className="shrink-0 flex items-start justify-between gap-3 p-4 border-b-2 border-cordel-master-dark bg-[var(--cordel-bg)]">
           <div className="flex-1 min-w-0 pr-2">

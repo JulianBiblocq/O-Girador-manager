@@ -126,8 +126,8 @@ export default function OnlineStatusWidget({
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className={`inline-flex items-center justify-center gap-1.5 ${
-          compact ? 'min-w-[40px] min-h-[40px] px-2 py-1' : 'px-2.5 py-1 min-h-[34px]'
+        className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 ${
+          compact ? 'min-w-[34px] sm:min-w-[40px] min-h-[34px] sm:min-h-[40px] px-1.5 sm:px-2 py-1' : 'px-2.5 py-1 min-h-[34px]'
         } bg-cordel-bg-light border-2 border-encre-noire rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716] hover:scale-[1.03] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer select-none ${className}`}
         title={t('lot9Ui.onlineMembersTitle', { count: onlineCount })}
         aria-label={t('lot9Ui.onlineMembersTitle', { count: onlineCount })}

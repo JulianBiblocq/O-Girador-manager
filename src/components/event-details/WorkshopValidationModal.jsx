@@ -38,7 +38,7 @@ export default function WorkshopValidationModal({ piecesCibles, onClose, onValid
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in text-left select-none">
-      <div className="relative w-full max-w-lg max-h-[90dvh] flex flex-col rounded-lg bg-[var(--theme-bg)] border-2 border-encre-noire shadow-2xl overflow-hidden mt-2 sm:mt-0">
+      <div className="relative w-full max-w-lg max-h-90-safe flex flex-col rounded-lg bg-[var(--theme-bg)] border-2 border-encre-noire shadow-2xl overflow-hidden mt-2 sm:mt-0">
         {/* 1. Header (Fixe) */}
         <div className="shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/20 flex items-start justify-between gap-3 bg-cordel-bg-light">
           <div className="flex-1 min-w-0 pr-2">

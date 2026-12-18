@@ -75,7 +75,7 @@ export default function DocumentViewerModal({ document: docItem, onClose }) {
     >
       <div className="absolute inset-0 cursor-pointer" onClick={onClose} aria-hidden="true" />
 
-      <div className="relative w-full max-w-5xl max-h-[92dvh] flex flex-col bg-[var(--cordel-bg)] text-[var(--cordel-text)] border-2 border-cordel-master-dark rounded-[8px_14px_6px_12px] shadow-[6px_6px_0px_0px_#181716] overflow-hidden z-10 animate-scaleUp">
+      <div className="relative w-full max-w-5xl max-h-92-safe flex flex-col bg-[var(--cordel-bg)] text-[var(--cordel-text)] border-2 border-cordel-master-dark rounded-[8px_14px_6px_12px] shadow-[6px_6px_0px_0px_#181716] overflow-hidden z-10 animate-scaleUp">
         <div className="flex items-start justify-between p-4 sm:p-5 border-b-2 border-dashed border-cordel-master-dark/25 bg-[var(--cordel-bg-light,#fffcf5)] shrink-0 gap-3">
           <div className="flex flex-col gap-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">

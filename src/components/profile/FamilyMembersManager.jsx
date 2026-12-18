@@ -107,7 +107,7 @@ export default function FamilyMembersManager({
           variant="ocre"
           useExtremeBorder={true}
           onClick={handleOpenAddModal}
-          className="text-[10px] py-1 px-2.5 whitespace-nowrap font-black uppercase shrink-0"
+          className="text-[10px] py-1 px-2.5 leading-tight text-center font-black uppercase shrink-0"
         >
           {t('userProfile.btnAddChild')}
         </CordelButton>

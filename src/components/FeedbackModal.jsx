@@ -64,7 +64,7 @@ export default function FeedbackModal({ isOpen, onClose, profileData, associatio
         aria-hidden="true"
       />
 
-      <div className="relative z-10 bg-[#fcf8f2] dark:bg-[#1a1918] border-2 border-dashed border-cordel-master-dark/40 shadow-2xl rounded-lg max-w-md w-full text-left overflow-hidden flex flex-col max-h-[90dvh] mt-2 sm:mt-0">
+      <div className="relative z-10 bg-[#fcf8f2] dark:bg-[#1a1918] border-2 border-dashed border-cordel-master-dark/40 shadow-2xl rounded-lg max-w-md w-full text-left overflow-hidden flex flex-col max-h-90-safe mt-2 sm:mt-0">
         {/* Étage 1 : En-tête fixe */}
         <div className="shrink-0 p-4 border-b border-dashed border-cordel-master-dark/20 flex items-start justify-between gap-3 bg-[#fcf8f2] dark:bg-[#1a1918]">
           <div className="flex-1 min-w-0 pr-2 flex items-start gap-2.5">

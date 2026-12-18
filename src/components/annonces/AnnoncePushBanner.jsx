@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import CordelButton from '../CordelButton';
-import { messaging } from '../../firebase';
 import PushTutorialModal, {
   detectPushTutorialDevice,
   openPushTutorialModal
@@ -36,10 +35,10 @@ export default function AnnoncePushBanner({
                 {t('widgetAnnonces.pushInAppWarning') ||
                   "📱 Tu as ouvert ce lien dans WhatsApp/Instagram. Appuie sur ••• en haut à droite pour l'ouvrir dans Chrome ou Safari."}
               </p>
-            ) : envInfo.isIosNotStandalone && !messaging ? (
+            ) : envInfo.isIosNotStandalone ? (
               <p className="text-[11px] text-stone-700 dark:text-amber-200/90 leading-snug mt-0.5">
                 {t('widgetAnnonces.pushIosInstallHint') ||
-                  "📲 Sur iPhone/iPad, touche Partager [↑] en bas de Safari puis « Sur l'écran d'accueil ➕ » pour recevoir les notifications."}
+                  "📲 Sur iPhone/iPad : ouvre cette page dans Safari (pas Brave ni WhatsApp), touche Partager (ou ⋯ puis Partager) ➔ « Sur l'écran d'accueil ➕ » pour recevoir les notifications."}
               </p>
             ) : envInfo.isPermissionDenied ? (
               <p className="text-[11px] text-stone-700 dark:text-amber-200/90 leading-snug mt-0.5">
@@ -77,7 +76,7 @@ export default function AnnoncePushBanner({
           <button
             type="button"
             onClick={() => openPushTutorialModal(envInfo.mode)}
-            className="text-[10px] font-black underline text-[var(--color-cordel-rouge,#8b2a1a)] hover:opacity-80 cursor-pointer py-1 px-1.5 text-center whitespace-nowrap"
+            className="text-[10px] font-black underline text-[var(--color-cordel-rouge,#8b2a1a)] hover:opacity-80 cursor-pointer py-1 px-1.5 text-center leading-tight"
           >
             ❓ Comment débloquer sur mon téléphone ?
           </button>

@@ -119,7 +119,7 @@ export default function NewGroupModal({
       role="dialog"
       aria-modal="true"
     >
-      <div className="relative w-full max-w-lg max-h-[90dvh] flex flex-col rounded-[8px_6px_10px_7px] bg-[var(--theme-bg)] border-2 border-encre-noire shadow-[3px_3px_0px_0px_#181716] overflow-hidden">
+      <div className="relative w-full max-w-lg max-h-90-safe flex flex-col rounded-[8px_6px_10px_7px] bg-[var(--theme-bg)] border-2 border-encre-noire shadow-[3px_3px_0px_0px_#181716] overflow-hidden">
         {/* En-tête de la modale */}
         <div className="shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/25 bg-cordel-bg-light">
           <div className="flex justify-between items-start">

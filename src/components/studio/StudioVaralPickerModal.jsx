@@ -31,7 +31,7 @@ export default function StudioVaralPickerModal({ isOpen, onClose, varalImages = 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60 backdrop-blur-xs select-none">
-      <div className="bg-[var(--theme-bg)] border-2 border-encre-noire rounded-lg max-w-2xl w-full max-h-[90dvh] flex flex-col shadow-[4px_4px_0px_0px_#181716] overflow-hidden animate-fade-in mt-2 sm:mt-0">
+      <div className="bg-[var(--theme-bg)] border-2 border-encre-noire rounded-lg max-w-2xl w-full max-h-90-safe flex flex-col shadow-[4px_4px_0px_0px_#181716] overflow-hidden animate-fade-in mt-2 sm:mt-0">
         
         {/* En-tête de la modale */}
         <div className="shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/25 flex items-start justify-between gap-3 bg-cordel-bg-light">

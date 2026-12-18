@@ -99,8 +99,8 @@ export default function ProfileDietAndVehicleAccordions({
           </button>
           {openSections.vehicle && (
             <div className="flex flex-col gap-2.5 mt-3 pt-2.5 border-t border-dashed border-cordel-master-dark/20">
-              {/* Grille compacte grid-cols-3 sur mobile et PC */}
-              <div className="grid grid-cols-3 gap-2 text-xs">
+              {/* Grille responsive (1 colonne sur très petit mobile, 3 colonnes dès sm) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                 <div className="bg-cordel-bg-light/60 p-2 rounded border border-encre-noire/10 flex flex-col min-w-0">
                   <span className="text-[8.5px] uppercase font-bold text-cordel-master-dark/70 truncate">
                     {t('userProfile.vehicleCategory')}

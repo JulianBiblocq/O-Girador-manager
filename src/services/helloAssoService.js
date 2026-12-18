@@ -13,7 +13,7 @@ import { isMemberArchived } from '../utils/memberUtils.js';
 import { hasAssociationDanceSection } from '../utils/associationSectionsHelper.js';
 import { normalizeTextKey as normalizeStr } from '../utils/treasuryMathUtils.js';
 import { resolveBaseAdhesionAmount, deduplicateMemberOptions, computeMemberDueEuros } from '../utils/memberTreasuryHelper.js';
-import { buildHelloAssoWebhookUrl, centsToEuros, resolveHelloAssoAmountEuros } from '../utils/helloAssoUtils.js';
+import { buildHelloAssoWebhookUrl, centsToEuros, resolveHelloAssoAmountEuros, resolveHelloAssoPratiquePercussion } from '../utils/helloAssoUtils.js';
 
 export { buildHelloAssoWebhookUrl, centsToEuros, resolveHelloAssoAmountEuros };
 
@@ -745,7 +745,7 @@ export async function processHelloAssoPayment(dbInstance, groupId, payload) {
           updatedAt: serverTimestamp()
         },
         pratiqueDanse: Boolean(optionsAnalysis.pratiqueDanse),
-        pratiquePercussion: Boolean(optionsAnalysis.pratiquePercussion)
+        pratiquePercussion: resolveHelloAssoPratiquePercussion(matchedMember, optionsAnalysis)
       };
 
       await updateDoc(userRef, updatePayload);
@@ -774,7 +774,7 @@ export async function processHelloAssoPayment(dbInstance, groupId, payload) {
           derniereSynchro: nowIso
         },
         pratiqueDanse: Boolean(optionsAnalysis.pratiqueDanse),
-        pratiquePercussion: Boolean(optionsAnalysis.pratiquePercussion)
+        pratiquePercussion: resolveHelloAssoPratiquePercussion(matchedMember, optionsAnalysis)
       };
       await updateDoc(userRef, overridePayload);
       updatedMember = true;

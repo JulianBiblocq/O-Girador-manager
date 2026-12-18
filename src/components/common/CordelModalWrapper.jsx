@@ -45,7 +45,7 @@ export default function CordelModalWrapper({
       }}
     >
       <div
-        className={`relative ${maxWidth} max-h-[90dvh] flex flex-col w-full overflow-hidden rounded-[8px_12px_10px_9px] border-2 border-encre-noire bg-cordel-bg text-encre-noire shadow-[4px_4px_0px_0px_#181716] mt-2 sm:mt-0 select-text ${className}`}
+        className={`relative ${maxWidth} max-h-90-safe flex flex-col w-full overflow-hidden rounded-[8px_12px_10px_9px] border-2 border-encre-noire bg-cordel-bg text-encre-noire shadow-[4px_4px_0px_0px_#181716] mt-2 sm:mt-0 select-text ${className}`}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
       >

@@ -100,7 +100,7 @@ export default function NotificationCenter({
         ref={buttonRef}
         type="button"
         onClick={handleToggle}
-        className={`relative p-2 border-2 border-encre-noire rounded-[4px_6px_3px_5px] shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer flex items-center justify-center transition-all ${
+        className={`relative p-1.5 sm:p-2 min-w-[34px] sm:min-w-0 min-h-[34px] sm:min-h-0 border-2 border-encre-noire rounded-[4px_6px_3px_5px] shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer flex items-center justify-center transition-all ${
           isOpen
             ? 'bg-amber-100 text-encre-noire'
             : unreadCount > 0
@@ -136,7 +136,7 @@ export default function NotificationCenter({
             className={`fixed z-[9999] flex flex-col bg-cordel-bg-light overflow-hidden select-none ${
               isDesktop
                 ? 'border-2 border-encre-noire rounded-[8px_12px_9px_11px] shadow-[4px_4px_0px_0px_#181716] animate-fade-in'
-                : 'inset-y-0 right-0 w-full max-w-sm sm:max-w-md border-l-4 border-cordel-master-dark h-[100dvh] max-h-[100dvh] shadow-2xl animate-slide-in-right'
+                : 'inset-y-0 right-0 w-full max-w-sm sm:max-w-md border-l-4 border-cordel-master-dark h-screen-safe shadow-2xl animate-slide-in-right'
             }`}
             role="dialog"
             aria-label={t('notifications.centerAria')}

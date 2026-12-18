@@ -57,7 +57,7 @@ export default function RoadbookModal({
       role="dialog" aria-modal="true" aria-labelledby="roadbook-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-sm select-none"
     >
-      <div className="print:hidden relative w-full max-w-3xl max-h-[90dvh] flex flex-col bg-[var(--cordel-bg)] text-encre-noire rounded-xl border-2 border-encre-noire shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 mt-2 sm:mt-0">
+      <div className="print:hidden relative w-full max-w-3xl max-h-90-safe flex flex-col bg-[var(--cordel-bg)] text-encre-noire rounded-xl border-2 border-encre-noire shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 mt-2 sm:mt-0">
         <div className="shrink-0 flex items-start justify-between gap-3 px-4 py-3 border-b-2 border-encre-noire bg-[var(--theme-card-bg)]">
           <div className="flex-1 min-w-0 pr-2 flex items-start gap-2">
             <span className="text-xl">📄</span>

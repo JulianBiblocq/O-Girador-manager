@@ -18,13 +18,13 @@ const {
   detectHelloAssoOptions,
   detectInstallmentPayment,
   findUserIdentifierFromCustomFields,
-  formatHelloAssoSyntheticLabel
+  formatHelloAssoSyntheticLabel,
+  resolveHelloAssoPratiquePercussion
 } = require("./helloasso");
 const {
   centsToEuros,
   verifyHelloAssoWebhookSignature,
   buildPendingPaymentDocId,
-  findPendingPaymentForUser,
   matchActiveMemberByNameWithoutAmbiguity
 } = require("./helpers/helloAssoSecurityHelper");
 
@@ -35,9 +35,11 @@ if (!getApps().length) initializeApp();
 const { sendPushToUsers, claimPushSend } = require("./pushDispatch");
 const {
   DEFAULT_SENDER_EMAIL,
+  normalizeBrevoApiKey,
   resolveAssociationEmailIdentity,
   sendBrevoTransactionalEmail
 } = require("./emails/brevoTransactional");
+const { reconcilePendingPaymentOnUserCreate } = require("./helpers/userCreateReconciliationHelper");
 const { validateQrSessionApproval } = require("./helpers/qrSessionGuardHelper");
 const {
   escapeHtml,
@@ -298,11 +300,11 @@ exports.sendAssociationEmail = onRequest(
         }
       }
 
-      let apiKeyToUse = brevoApiKeySecret.value();
+      let apiKeyToUse = normalizeBrevoApiKey(brevoApiKeySecret.value());
       let senderEmail = DEFAULT_SENDER_EMAIL;
 
       if (finalDeliveryMode === 'custom' && finalConnectionType === 'api' && finalApiProvider === 'brevo' && emailProviderApiKey) {
-        apiKeyToUse = emailProviderApiKey;
+        apiKeyToUse = normalizeBrevoApiKey(emailProviderApiKey);
         senderEmail = emailReplyTo;
       }
 
@@ -370,7 +372,7 @@ async function getBrevoCredentialsForGroup(db, groupId, defaultSecret) {
       const credsSnap = await db.collection("associations").doc(groupId).collection("private_settings").doc("credentials").get();
       if (credsSnap.exists) {
         const creds = credsSnap.data();
-        apiKeyToUse = creds.emailProviderApiKey || null;
+        apiKeyToUse = normalizeBrevoApiKey(creds.brevoApiKey || creds.emailProviderApiKey) || null;
         listIdToUse = creds.brevoListId || null;
       }
     } catch (err) {
@@ -396,7 +398,7 @@ async function getBrevoCredentialsForGroup(db, groupId, defaultSecret) {
   }
 
   if (!apiKeyToUse && defaultSecret && defaultSecret.value) {
-    apiKeyToUse = defaultSecret.value();
+    apiKeyToUse = normalizeBrevoApiKey(defaultSecret.value()) || null;
   }
 
   return { apiKeyToUse, listIdToUse };
@@ -988,7 +990,7 @@ exports.helloAssoWebhook = onRequest(
           }
 
           userUpdatePayload.pratiqueDanse = Boolean(optionsAnalysis.pratiqueDanse);
-          userUpdatePayload.pratiquePercussion = Boolean(optionsAnalysis.pratiquePercussion);
+          userUpdatePayload.pratiquePercussion = resolveHelloAssoPratiquePercussion(userData, optionsAnalysis);
 
           // Réinitialisation stricte du tableau des options de la commande sans empilage d'anciennes valeurs
           userUpdatePayload.selectedOptions = Array.from(new Set(optionsAnalysis.selectedOptions || []));
@@ -1276,81 +1278,12 @@ exports.onUserCreate = onDocumentCreated("users/{userId}", async (event) => {
 
   const userData = snap.data();
   const userId = event.params.userId;
-  const rawEmail = userData?.email;
-  if (!rawEmail || typeof rawEmail !== 'string') return;
-
-  const cleanEmail = rawEmail.trim().toLowerCase();
   const db = getFirestore();
 
   try {
-    const pendingMatch = await findPendingPaymentForUser(db, {
-      groupId: userData?.groupId,
-      email: cleanEmail
-    });
-    if (!pendingMatch) {
-      return;
-    }
-
-    const pendingDocRef = pendingMatch.ref;
-    const pendingData = pendingMatch.data;
-    if (pendingData.reconciled === true || pendingData.manualReconciliationRequired === true) {
-      return;
-    }
-
-    const updates = {
-      paymentStatus: "paid",
-      cotisationAjour: true,
-      cotisation: {
-        aJour: true,
-        statut: "a_jour",
-        formule: pendingData.formule || "Adhésion Standard",
-        options: Array.isArray(pendingData.options) ? pendingData.options : [],
-        montantTotal: pendingData.amountEuros || 0,
-        modeReglement: "helloasso",
-        derniereSynchro: new Date().toISOString()
-      },
-      helloAssoLastPayment: {
-        date: pendingData.paymentDate || new Date().toISOString(),
-        amount: pendingData.amountEuros || 0,
-        orderId: pendingData.orderId || null,
-        formule: pendingData.formule || "Adhésion Standard",
-        eventType: pendingData.eventType || "Order",
-        updatedAt: FieldValue.serverTimestamp()
-      }
-    };
-
-    // Valorisation des drapeaux métier si présents dans le paiement
-    if (pendingData.adhesionBase !== undefined) {
-      updates.adhesionBase = pendingData.adhesionBase;
-    } else {
-      updates.adhesionBase = true;
-    }
-
-    if (pendingData.pratiqueDanse) {
-      updates.pratiqueDanse = true;
-    }
-
-    if (pendingData.pratiquePercussion && userData.pratiquePercussion === undefined) {
-      updates.pratiquePercussion = true;
-    }
-
-    if (Array.isArray(pendingData.selectedOptions) && pendingData.selectedOptions.length > 0) {
-      const currentSelected = Array.isArray(userData.selectedOptions) ? userData.selectedOptions : [];
-      updates.selectedOptions = Array.from(new Set([...currentSelected, ...pendingData.selectedOptions]));
-    }
-
-    await db.collection("users").doc(userId).update(updates);
-
-    // Marquer le sas pending_payments comme réconcilié
-    await pendingDocRef.update({
-      reconciled: true,
-      reconciledUserId: userId,
-      reconciledAt: FieldValue.serverTimestamp()
-    });
-
-    console.log(`onUserCreate - Adhérent ${userId} (${cleanEmail}) réconcilié automatiquement avec succès depuis pending_payments.`);
+    await reconcilePendingPaymentOnUserCreate({ db, userId, userData });
   } catch (err) {
-    console.error(`onUserCreate - Erreur réconciliation différée pour ${cleanEmail} :`, err);
+    console.error(`onUserCreate - Erreur réconciliation différée pour ${userData?.email || userId} :`, err);
   }
 });
 
@@ -1493,8 +1426,10 @@ exports.sendContractEmail = onCall(
         console.warn("sendContractEmail - Erreur lecture credentials :", dbErr);
       }
 
-      const useCustomBrevo = deliveryMode === "custom" && Boolean(customApiKey);
-      const apiKeyToUse = useCustomBrevo ? customApiKey : brevoApiKeySecret.value();
+      const useCustomBrevo = deliveryMode === "custom" && Boolean(normalizeBrevoApiKey(customApiKey));
+      const apiKeyToUse = useCustomBrevo
+        ? normalizeBrevoApiKey(customApiKey)
+        : normalizeBrevoApiKey(brevoApiKeySecret.value());
       const emailSenderAddress = useCustomBrevo ? emailReplyTo : DEFAULT_SENDER_EMAIL;
 
       const payload = {

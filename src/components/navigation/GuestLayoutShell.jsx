@@ -23,7 +23,7 @@ export default function GuestLayoutShell({
 
   return (
     <div
-      className={`min-h-[100dvh] w-full max-w-full m-0 flex flex-col ${
+      className={`min-h-screen-safe w-full max-w-full m-0 flex flex-col ${
         forceLight ? 'bg-cordel-bg-light' : 'bg-cordel-bg-dark'
       } text-encre-noire`}
     >

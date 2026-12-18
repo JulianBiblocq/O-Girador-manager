@@ -126,7 +126,7 @@ export default function StudioPhotoQrPrintModal({
       {/* Carte Modale Principale */}
       <div 
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-lg max-h-[90dvh] flex flex-col rounded-[6px_14px_8px_12px] bg-[var(--theme-bg)] text-encre-noire border-2 border-encre-noire shadow-[4px_4px_0px_0px_#181716] overflow-hidden mt-2 sm:mt-0"
+        className="relative w-full max-w-lg max-h-90-safe flex flex-col rounded-[6px_14px_8px_12px] bg-[var(--theme-bg)] text-encre-noire border-2 border-encre-noire shadow-[4px_4px_0px_0px_#181716] overflow-hidden mt-2 sm:mt-0"
       >
         {/* En-tête de la modale */}
         <div className="shrink-0 flex items-start justify-between gap-3 p-3.5 sm:p-4 border-b-2 border-dashed border-cordel-master-dark/25 bg-amber-100/60 no-print">

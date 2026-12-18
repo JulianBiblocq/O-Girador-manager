@@ -74,10 +74,7 @@ export default function PublicRecruitmentSection({ publicTheme }) {
   return (
     <section
       id="recrutement"
-      className="py-16 sm:py-20 border-b border-stone-200/60 relative overflow-hidden transition-all duration-300"
-      style={{
-        backgroundColor: 'color-mix(in srgb, var(--public-primary, #8B2A1A) 5%, var(--public-bg, #F4ECD8) 95%)'
-      }}
+      className="py-16 sm:py-20 border-b border-stone-200/60 relative overflow-hidden transition-all duration-300 public-recruitment-tinted-bg"
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 flex flex-col gap-12 text-left">
         {/* En-tête de section */}

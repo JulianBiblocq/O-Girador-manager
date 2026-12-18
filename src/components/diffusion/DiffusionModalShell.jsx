@@ -30,7 +30,7 @@ export default function DiffusionModalShell({
       tabIndex={-1}
       className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 select-none outline-none animate-fade-in"
     >
-      <div className={`relative w-full ${maxWidth} max-h-[90dvh] flex flex-col rounded-lg bg-[var(--theme-bg)] shadow-2xl border-2 border-cordel-master-dark/40 overflow-hidden text-left`}>
+      <div className={`relative w-full ${maxWidth} max-h-90-safe flex flex-col rounded-lg bg-[var(--theme-bg)] shadow-2xl border-2 border-cordel-master-dark/40 overflow-hidden text-left`}>
         {overlaySlot}
         <div className="shrink-0 p-4 border-b border-dashed border-cordel-master-dark/20 flex items-center justify-between gap-2 bg-[var(--theme-bg)]">
           <div className="flex items-center gap-2 min-w-0">

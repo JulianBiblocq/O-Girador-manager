@@ -84,7 +84,7 @@ export function computePoleTourLayout({
     width: `${targetWidth + padding * 2}px`,
     height: `${targetHeight + padding * 2}px`,
     borderRadius: '8px',
-    boxShadow: '0 0 0 9999px color-mix(in srgb, var(--color-encre-noire, #181716) 74%, transparent)',
+    boxShadow: '0 0 0 9999px rgba(24, 23, 22, 0.74)',
     border: '2px dashed var(--color-cordel-ocre)',
     pointerEvents: 'none',
     zIndex: 9998,

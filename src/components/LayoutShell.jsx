@@ -286,11 +286,11 @@ function AuthenticatedLayoutShell({
       <div className={`w-full max-w-full flex-1 min-h-0 m-0 rounded-none border-0 overflow-hidden flex flex-col lg:flex-row relative bg-cordel-bg-light text-encre-noire ${isBirthdayMonth ? 'theme-birthday-month' : ''}`}>
         
         {/* Bandeau supérieur Mobile : sticky z-40 pour laisser les modales z-50 au-dessus */}
-        <div className="lg:hidden w-full h-16 landscape:h-12 border-b-2 sm:border-b-4 border-cordel-master-dark bg-cordel-bg-light flex items-center px-3 sm:px-4 justify-between select-none shrink-0 sticky top-0 z-40">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="lg:hidden w-full h-16 landscape:h-12 border-b-2 sm:border-b-4 border-cordel-master-dark bg-cordel-bg-light flex items-center px-2 sm:px-4 justify-between select-none shrink-0 sticky top-0 z-40">
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             <div 
               onClick={handleLogoClick}
-              className={`flex items-center gap-2 sm:gap-3 cursor-pointer hover:opacity-90 transition-all shrink-0 ${
+              className={`flex items-center gap-1.5 sm:gap-3 cursor-pointer hover:opacity-90 transition-all shrink-0 ${
                 isLogoTilting ? 'animate-logo-tilt' : ''
               }`}
               title={t('poles.accueil')}
@@ -303,12 +303,12 @@ function AuthenticatedLayoutShell({
                 combinedLogoUrl={combinedLogoUrl}
                 size={40}
               />
-              <div className="flex flex-col text-left truncate">
+              <div className="hidden min-[340px]:flex flex-col text-left truncate">
                 <span className="font-extrabold text-[8px] uppercase tracking-widest text-cordel-master-dark/50 truncate">
                   O Girador
                 </span>
                 {effectiveAssocName && (
-                  <span className="font-black text-[10px] uppercase tracking-wider text-cordel-wood truncate max-w-[110px] sm:max-w-[150px] -mt-0.5">
+                  <span className="font-black text-[10px] uppercase tracking-wider text-cordel-wood truncate max-w-[96px] sm:max-w-[150px] -mt-0.5">
                     {effectiveAssocName}
                   </span>
                 )}
@@ -325,7 +325,7 @@ function AuthenticatedLayoutShell({
           )}
 
           {/* Actions rapides Mobile : Écosystème, Présence compacte, Notifications & Menu */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <EcosystemAppLauncher urls={urls} associationData={associationData} currentGroupId={currentGroupId} />
             {isDefisAuthorized && activeLobbyRoom && (
               <button
@@ -363,7 +363,7 @@ function AuthenticatedLayoutShell({
             <button
               type="button"
               onClick={() => setIsDrawerOpen(true)}
-              className="relative p-2 min-w-[38px] min-h-[38px] border-2 border-dashed border-encre-noire/20 hover:border-encre-noire text-encre-noire rounded-md cursor-pointer flex items-center justify-center transition-colors select-none"
+              className="relative p-1.5 sm:p-2 min-w-[34px] sm:min-w-[38px] min-h-[34px] sm:min-h-[38px] border-2 border-dashed border-encre-noire/20 hover:border-encre-noire text-encre-noire rounded-md cursor-pointer flex items-center justify-center transition-colors select-none"
               title={t('shellUi.openMenu', 'Ouvrir le menu')} aria-label={t('shellUi.openMenu', 'Ouvrir le menu')}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">

@@ -44,7 +44,7 @@ export default function PasswordResetPanel({
       console.error('PasswordResetPanel - Erreur appel Brevo :', err);
       setErrorMessage(
         t('login.resetRequestError') ||
-          "Impossible de contacter le serveur pour le moment. Vérifiez votre connexion et réessayez."
+          "Le service d'envoi d'e-mails est temporairement indisponible. Vérifiez votre connexion ou réessayez dans quelques instants."
       );
     } finally {
       setLoading(false);
@@ -61,11 +61,11 @@ export default function PasswordResetPanel({
         <div className="p-3.5 bg-[var(--cordel-paper,#fef3c7)] border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--color-cordel-vert,#2d6a4f)] rounded-[var(--theme-border-radius,6px)] text-xs text-[var(--cordel-text,#181716)] space-y-2.5 my-1 shadow-[3px_3px_0px_0px_var(--theme-shadow-color,#181716)]">
           <p className="font-black text-[var(--color-cordel-vert,#2d6a4f)] leading-relaxed">
             ✓ {t('login.resetEmailNeutralConfirmation') ||
-              "Si un compte ou une adhésion correspond à cette adresse, un e-mail signé O Girador (contact@o-girador.com) vient de vous être envoyé."}
+              "Si un compte ou une adhésion correspond à cette adresse, un e-mail signé O Girador (contact@o-girador.com) vient de vous être envoyé. Pensez à vérifier votre dossier des courriers indésirables (spams) si rien n'apparaît sous 2 minutes."}
           </p>
           <p className="text-[11px] font-semibold opacity-90 leading-relaxed">
             {t('login.resetGoogleReminder') ||
-              "Astuce : si vous aviez créé votre accès avec Google, vous pouvez aussi cliquer directement sur « Continuer avec Google » ci-dessous. Pensez à vérifier vos courriers indésirables si rien n'apparaît sous 2 minutes."}
+              "Astuce : si vous aviez créé votre accès avec Google, vous pouvez aussi cliquer directement sur « Continuer avec Google » ci-dessous."}
           </p>
           {onGoogleLogin && (
             <button

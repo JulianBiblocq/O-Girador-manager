@@ -167,7 +167,7 @@ export default function WorkshopEditorModal({ groupId, workshop, onClose, onSave
       tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-encre-noire/70 backdrop-blur-xs select-none outline-none animate-fade-in"
     >
-      <div className="relative w-full max-w-3xl max-h-[90dvh] flex flex-col rounded-lg bg-cordel-bg border-2 border-cordel-master-dark/40 shadow-2xl overflow-hidden text-left mt-2 sm:mt-0">
+      <div className="relative w-full max-w-3xl max-h-90-safe flex flex-col rounded-lg bg-cordel-bg border-2 border-cordel-master-dark/40 shadow-2xl overflow-hidden text-left mt-2 sm:mt-0">
         {/* 1. Header (Fixe) */}
         <div className="shrink-0 p-4 border-b-2 border-dashed border-cordel-master-dark/25 flex items-start justify-between gap-3 bg-cordel-bg">
           <div className="flex-1 min-w-0 pr-2">

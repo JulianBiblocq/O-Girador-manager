@@ -9,7 +9,8 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
-const { sendEmailForAssociation } = require("../emails/brevoTransactional");
+const { sendEmailForAssociation, normalizeBrevoApiKey } = require("../emails/brevoTransactional");
+const { findPendingPaymentForUser } = require("../helpers/helloAssoSecurityHelper");
 const {
   resolveSafeOrigin,
   buildLoginContinueUrl,
@@ -126,8 +127,13 @@ function createAdminMemberAccessRescue(brevoApiKeySecret) {
         }
       }
 
-      const pendingSnap = await db.collection("pending_payments").doc(cleanTargetEmail).get();
-      const hasPendingPayment = pendingSnap.exists && pendingSnap.data()?.reconciled !== true;
+      const pendingMatch = await findPendingPaymentForUser(db, {
+        groupId: targetGroupId,
+        email: cleanTargetEmail,
+        ignoreReconciled: true,
+        allowAnyGroupFallback: !targetGroupId
+      });
+      const hasPendingPayment = Boolean(pendingMatch && pendingMatch.data?.reconciled !== true);
       const providers = (authUser?.providerData || []).map((p) => p.providerId).filter(Boolean);
 
       // 1. Inspection pure sans générer de lien (ne révoque aucun code en cours)
@@ -155,7 +161,7 @@ function createAdminMemberAccessRescue(brevoApiKeySecret) {
 
       // 2. Envoi direct par Brevo (réinitialisation ou invitation d'activation)
       if (action === "send_brevo") {
-        const defaultBrevoApiKey = brevoApiKeySecret.value();
+        const defaultBrevoApiKey = normalizeBrevoApiKey(brevoApiKeySecret.value());
         if (!defaultBrevoApiKey) {
           throw new HttpsError("failed-precondition", "Clé API Brevo non configurée sur le serveur.");
         }
@@ -178,7 +184,8 @@ function createAdminMemberAccessRescue(brevoApiKeySecret) {
             to: cleanTargetEmail,
             subject: mail.subject,
             htmlContent: mail.htmlContent,
-            textContent: mail.textContent
+            textContent: mail.textContent,
+            fallbackToPlatform: true
           });
           if (!sendRes.ok) {
             throw new HttpsError("internal", `Échec d'envoi Brevo : ${sendRes.error || sendRes.status}`);
@@ -197,7 +204,8 @@ function createAdminMemberAccessRescue(brevoApiKeySecret) {
           to: cleanTargetEmail,
           subject: mail.subject,
           htmlContent: mail.htmlContent,
-          textContent: mail.textContent
+          textContent: mail.textContent,
+          fallbackToPlatform: true
         });
         if (!sendRes.ok) {
           throw new HttpsError("internal", `Échec d'envoi Brevo : ${sendRes.error || sendRes.status}`);

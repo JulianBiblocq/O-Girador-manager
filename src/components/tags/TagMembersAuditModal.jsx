@@ -71,7 +71,7 @@ export default function TagMembersAuditModal({ tag, members = [], groupId, onClo
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-lg max-h-[90dvh] flex flex-col bg-cordel-bg border-2 border-encre-noire shadow-[4px_4px_0px_0px_#181716] rounded-[8px_12px_10px_14px] overflow-hidden text-encre-noire mt-2 sm:mt-0"
+        className="relative w-full max-w-lg max-h-90-safe flex flex-col bg-cordel-bg border-2 border-encre-noire shadow-[4px_4px_0px_0px_#181716] rounded-[8px_12px_10px_14px] overflow-hidden text-encre-noire mt-2 sm:mt-0"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-4 pt-2">

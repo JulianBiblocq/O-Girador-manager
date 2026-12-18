@@ -113,11 +113,11 @@ export function AuthAssistanceBannerCard({
               <div className="p-2.5 bg-[var(--color-cordel-vert,#2d6a4f)]/10 border border-[var(--color-cordel-vert,#2d6a4f)] rounded text-[10.5px] font-bold text-[var(--color-cordel-vert,#2d6a4f)] space-y-1">
                 <p>
                   ✓ {t('login.resetEmailNeutralConfirmation') ||
-                    "Si un compte ou une adhésion correspond à cette adresse, un e-mail signé O Girador (contact@o-girador.com) vient de vous être envoyé."}
+                    "Si un compte ou une adhésion correspond à cette adresse, un e-mail signé O Girador (contact@o-girador.com) vient de vous être envoyé. Pensez à vérifier votre dossier des courriers indésirables (spams) si rien n'apparaît sous 2 minutes."}
                 </p>
                 <p className="text-[10px] opacity-90 font-semibold">
                   {t('login.resetGoogleReminder') ||
-                    "Astuce : si vous aviez créé votre accès avec Google, utilisez « Continuer avec Google » ci-dessous. Vérifiez vos courriers indésirables si besoin."}
+                    "Astuce : si vous aviez créé votre accès avec Google, vous pouvez aussi cliquer directement sur « Continuer avec Google » ci-dessous."}
                 </p>
               </div>
             ) : (

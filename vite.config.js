@@ -170,6 +170,7 @@ export default defineConfig({
     host: '0.0.0.0',  // Permet l'accès réseau local (tablette / mobile)
   },
   build: {
+    target: ['es2020', 'safari15.4', 'ios15.4'],
     modulePreload: false,
     rollupOptions: {
       output: {

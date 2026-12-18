@@ -9,21 +9,23 @@
  */
 
 const crypto = require("crypto");
-const { onCall } = require("firebase-functions/v2/https");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
-const { sendEmailForAssociation } = require("../emails/brevoTransactional");
+const { sendEmailForAssociation, normalizeBrevoApiKey } = require("../emails/brevoTransactional");
 const {
   resolveSafeOrigin,
   buildLoginContinueUrl,
-  buildActivationSignupUrl,
   generatePasswordResetLinkSafe
 } = require("./memberAccessAuthHelper");
 const {
   normalizeLocale,
-  buildPasswordResetEmail,
-  buildAccountActivationInviteEmail
+  buildPasswordResetEmail
 } = require("./passwordResetTemplates");
+const {
+  resolveMemberContextForReset,
+  provisionAuthAccountForReset
+} = require("./memberResetResolverHelper");
 
 const WINDOW_MS = 15 * 60 * 1000;
 const EMAIL_COOLDOWN_MS = 60 * 1000;
@@ -68,48 +70,57 @@ async function checkAndConsumeRateLimit(db, cleanEmail, clientIp) {
   return true;
 }
 
-async function resolveMemberContext(db, authUser, cleanEmail, requestedGroupId) {
-  let userDocData = null;
-  let pendingData = null;
+const EMAIL_UNAVAILABLE_MSG = "Service d'envoi d'e-mails temporairement indisponible.";
 
-  if (authUser?.uid) {
-    const uidSnap = await db.collection("users").doc(authUser.uid).get();
-    if (uidSnap.exists) {
-      userDocData = uidSnap.data() || null;
-    }
+/**
+ * Envoie un lien officiel de réinitialisation Firebase Auth via Brevo
+ * avec repli plateforme O Girador et erreur explicite en cas d'échec transport.
+ */
+async function sendResetLinkEmailOrThrow({
+  db,
+  authAdmin,
+  cleanEmail,
+  safeOrigin,
+  resolvedGroupId,
+  associationName,
+  locale,
+  hasGoogleProvider,
+  defaultBrevoApiKey,
+  caseLabel
+}) {
+  const continueUrl = buildLoginContinueUrl({ safeOrigin, groupId: resolvedGroupId });
+  const resetLink = await generatePasswordResetLinkSafe(authAdmin, cleanEmail, continueUrl);
+  const mail = buildPasswordResetEmail({
+    locale,
+    associationName,
+    resetLink,
+    hasGoogleProvider
+  });
+
+  const sendRes = await sendEmailForAssociation(db, {
+    groupId: resolvedGroupId,
+    defaultBrevoApiKey,
+    to: cleanEmail,
+    subject: mail.subject,
+    htmlContent: mail.htmlContent,
+    textContent: mail.textContent,
+    fallbackToPlatform: true
+  });
+
+  if (!sendRes.ok) {
+    console.error(`requestPasswordResetBrevo - Échec Brevo ${caseLabel} :`, {
+      status: sendRes.status,
+      error: sendRes.error,
+      groupId: resolvedGroupId,
+      usedPlatformFallback: Boolean(sendRes.usedPlatformFallback)
+    });
+    throw new HttpsError("unavailable", EMAIL_UNAVAILABLE_MSG);
   }
-
-  if (!userDocData) {
-    const byEmailSnap = await db.collection("users").where("email", "==", cleanEmail).limit(1).get();
-    if (!byEmailSnap.empty) {
-      userDocData = byEmailSnap.docs[0].data() || null;
-    }
-  }
-
-  const pendingSnap = await db.collection("pending_payments").doc(cleanEmail).get();
-  if (pendingSnap.exists) {
-    pendingData = pendingSnap.data() || null;
-  }
-
-  const resolvedGroupId = String(
-    userDocData?.groupId || pendingData?.groupId || requestedGroupId || ""
-  ).trim();
-
-  let associationName = "";
-  if (resolvedGroupId) {
-    const assocSnap = await db.collection("associations").doc(resolvedGroupId).get();
-    if (assocSnap.exists) {
-      const aData = assocSnap.data() || {};
-      associationName = aData.nom || aData.name || "";
-    }
-  }
-
-  return { userDocData, pendingData, resolvedGroupId, associationName };
 }
 
 function createRequestPasswordResetBrevo(brevoApiKeySecret) {
   return onCall(
-    { cors: true, secrets: [brevoApiKeySecret] },
+    { cors: true, invoker: "public", secrets: [brevoApiKeySecret] },
     async (request) => {
       const cleanEmail = String(request.data?.email || "").trim().toLowerCase();
       if (!cleanEmail || !cleanEmail.includes("@")) {
@@ -139,12 +150,12 @@ function createRequestPasswordResetBrevo(brevoApiKeySecret) {
         }
 
         const { userDocData, pendingData, resolvedGroupId, associationName } =
-          await resolveMemberContext(db, authUser, cleanEmail, requestedGroupId);
+          await resolveMemberContextForReset(db, { authUser, cleanEmail, requestedGroupId });
 
-        const defaultBrevoApiKey = brevoApiKeySecret.value();
+        const defaultBrevoApiKey = normalizeBrevoApiKey(brevoApiKeySecret.value());
         if (!defaultBrevoApiKey) {
           console.error("requestPasswordResetBrevo - Secret BREVO_API_KEY manquant.");
-          return { ok: true };
+          throw new HttpsError("unavailable", EMAIL_UNAVAILABLE_MSG);
         }
 
         // Cas A : Le compte Firebase Auth existe et est actif
@@ -152,59 +163,56 @@ function createRequestPasswordResetBrevo(brevoApiKeySecret) {
           const hasGoogleProvider = (authUser.providerData || []).some(
             (p) => p.providerId === "google.com"
           );
-          const continueUrl = buildLoginContinueUrl({ safeOrigin, groupId: resolvedGroupId });
-          const resetLink = await generatePasswordResetLinkSafe(authAdmin, cleanEmail, continueUrl);
-          const mail = buildPasswordResetEmail({
-            locale,
-            associationName,
-            resetLink,
-            hasGoogleProvider
-          });
-
-          const sendRes = await sendEmailForAssociation(db, {
-            groupId: resolvedGroupId,
-            defaultBrevoApiKey,
-            to: cleanEmail,
-            subject: mail.subject,
-            htmlContent: mail.htmlContent,
-            textContent: mail.textContent
-          });
-          if (!sendRes.ok) {
-            console.error("requestPasswordResetBrevo - Échec Brevo Cas A :", sendRes.status, sendRes.error);
-          }
-          return { ok: true };
-        }
-
-        // Cas B : Aucun compte Auth, mais adhérent reconnu dans Firestore ou pending_payments
-        if (!authUser && (userDocData || pendingData)) {
-          const activationUrl = buildActivationSignupUrl({
+          await sendResetLinkEmailOrThrow({
+            db,
+            authAdmin,
+            cleanEmail,
             safeOrigin,
-            email: cleanEmail,
-            groupId: resolvedGroupId
-          });
-          const mail = buildAccountActivationInviteEmail({
-            locale,
+            resolvedGroupId,
             associationName,
-            activationUrl
-          });
-
-          const sendRes = await sendEmailForAssociation(db, {
-            groupId: resolvedGroupId,
+            locale,
+            hasGoogleProvider,
             defaultBrevoApiKey,
-            to: cleanEmail,
-            subject: mail.subject,
-            htmlContent: mail.htmlContent,
-            textContent: mail.textContent
+            caseLabel: "Cas A"
           });
-          if (!sendRes.ok) {
-            console.error("requestPasswordResetBrevo - Échec Brevo Cas B :", sendRes.status, sendRes.error);
-          }
           return { ok: true };
         }
 
-        // Cas C : Inconnu partout (ou compte désactivé) -> zéro appel Brevo
+        // Cas B : Aucun compte Auth, mais membre actif dans users ou paiement valide dans pending_payments
+        // -> Provisionnement Auth à la volée + lien direct de réinitialisation via Brevo
+        if (!authUser && (userDocData || pendingData)) {
+          const { user: provisionedUser } = await provisionAuthAccountForReset(authAdmin, {
+            cleanEmail,
+            userDocData,
+            pendingData
+          });
+          if (!provisionedUser) {
+            return { ok: true };
+          }
+          const hasGoogleProvider = (provisionedUser.providerData || []).some(
+            (p) => p.providerId === "google.com"
+          );
+          await sendResetLinkEmailOrThrow({
+            db,
+            authAdmin,
+            cleanEmail,
+            safeOrigin,
+            resolvedGroupId,
+            associationName,
+            locale,
+            hasGoogleProvider,
+            defaultBrevoApiKey,
+            caseLabel: "Cas B"
+          });
+          return { ok: true };
+        }
+
+        // Cas C : Inconnu partout (ou compte désactivé / profil archivé uniquement) -> zéro appel Brevo
         return { ok: true };
       } catch (err) {
+        if (err instanceof HttpsError) {
+          throw err;
+        }
         console.error("requestPasswordResetBrevo - Erreur interne :", err?.message || err);
         return { ok: true };
       }

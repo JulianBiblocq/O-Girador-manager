@@ -538,8 +538,7 @@ export default function PublicHome({
         {enableOrganizerSection && (
           <section
             id="programmer"
-            className="py-16 border-b border-stone-200/60 relative overflow-hidden"
-            style={{ backgroundColor: 'color-mix(in srgb, var(--public-secondary, #15803D) 6%, white 94%)' }}
+            className="py-16 border-b border-stone-200/60 relative overflow-hidden public-programmer-tinted-bg"
           >
             <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col gap-12">
               <div className="text-center flex flex-col items-center gap-3">

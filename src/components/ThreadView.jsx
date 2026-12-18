@@ -65,7 +65,7 @@ export default function ThreadView({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col h-[100dvh] max-h-[100dvh] overflow-hidden overscroll-contain w-full text-left bg-[var(--theme-bg)]">
+    <div className="fixed inset-0 z-50 flex flex-col h-screen-safe overflow-hidden overscroll-contain w-full text-left bg-[var(--theme-bg)]">
       {/* Étage 1 — En-tête (Retour + Titre du sujet) : shrink-0 (hauteur fixe, ne s'écrase jamais) */}
       <div className="shrink-0 z-20 bg-cordel-bg/95 backdrop-blur-sm flex justify-between items-center border-b-2 border-dashed border-cordel-master-dark/30 px-3 py-2 select-none min-h-[48px] gap-2">
         <div className="flex items-center gap-2 min-w-0 flex-1">

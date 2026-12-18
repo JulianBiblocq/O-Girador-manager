@@ -148,13 +148,22 @@ function buildPendingPaymentDocId(groupId, email) {
 }
 
 /**
- * Recherche un paiement en attente dans pending_payments avec concordance stricte du groupId.
+ * Recherche un paiement en attente dans pending_payments avec concordance multi-tenant :
+ * 1. Clé scopée `${groupId}__${email}` (si `groupId` fourni)
+ * 2. Clé legacy `${email}`
+ * 3. Repli requête `where('payerEmail', '==', email)` (en ignorant `reconciled === true`)
+ *    lorsque `groupId` est absent ou que les lectures directes sont infructueuses.
  *
  * @param {Object} db Instance Firestore Admin
- * @param {Object} params Identifiants utilisateur
+ * @param {Object} params Identifiants utilisateur et options de résolution
  * @returns {Promise<{ ref: Object, snap: Object, data: Object }|null>} Document concordant ou null
  */
-async function findPendingPaymentForUser(db, { groupId, email }) {
+async function findPendingPaymentForUser(db, {
+  groupId,
+  email,
+  ignoreReconciled = false,
+  allowAnyGroupFallback = false
+}) {
   const cleanGroup = normalizeTenantId(groupId);
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (!cleanEmail) return null;
@@ -165,18 +174,53 @@ async function findPendingPaymentForUser(db, { groupId, email }) {
     return Boolean(cleanGroup) && pendingGroup === cleanGroup;
   };
 
+  const isEligible = (pendingData, requireGroupMatch) => {
+    if (!pendingData || typeof pendingData !== 'object') return false;
+    if (ignoreReconciled && pendingData.reconciled === true) return false;
+    if (requireGroupMatch && !isGroupCompatible(pendingData)) return false;
+    return true;
+  };
+
+  const col = db.collection('pending_payments');
+
   if (cleanGroup) {
-    const scopedRef = db.collection('pending_payments').doc(buildPendingPaymentDocId(cleanGroup, cleanEmail));
+    const scopedRef = col.doc(buildPendingPaymentDocId(cleanGroup, cleanEmail));
     const scopedSnap = await scopedRef.get();
-    if (scopedSnap.exists && isGroupCompatible(scopedSnap.data() || {})) {
-      return { ref: scopedRef, snap: scopedSnap, data: scopedSnap.data() || {} };
+    const scopedData = scopedSnap.exists ? (scopedSnap.data() || {}) : null;
+    if (scopedData && isEligible(scopedData, true)) {
+      return { ref: scopedRef, snap: scopedSnap, data: scopedData };
     }
   }
 
-  const legacyRef = db.collection('pending_payments').doc(cleanEmail);
+  const legacyRef = col.doc(cleanEmail);
   const legacySnap = await legacyRef.get();
-  if (legacySnap.exists && isGroupCompatible(legacySnap.data() || {})) {
-    return { ref: legacyRef, snap: legacySnap, data: legacySnap.data() || {} };
+  const legacyData = legacySnap.exists ? (legacySnap.data() || {}) : null;
+  if (legacyData && isEligible(legacyData, true)) {
+    return { ref: legacyRef, snap: legacySnap, data: legacyData };
+  }
+
+  // Repli par requête `where('payerEmail', '==', cleanEmail)` (ignore systématiquement reconciled === true)
+  if (typeof col.where === 'function') {
+    const querySnap = await col.where('payerEmail', '==', cleanEmail).get();
+    const activeDocs = (querySnap?.docs || []).filter((docSnap) => {
+      const data = docSnap.data() || {};
+      return data.reconciled !== true;
+    });
+
+    if (activeDocs.length > 0) {
+      if (cleanGroup) {
+        const sameGroupDoc = activeDocs.find((docSnap) => isGroupCompatible(docSnap.data() || {}));
+        if (sameGroupDoc) {
+          return { ref: sameGroupDoc.ref, snap: sameGroupDoc, data: sameGroupDoc.data() || {} };
+        }
+      }
+      if (!cleanGroup || allowAnyGroupFallback) {
+        const preferredDoc =
+          activeDocs.find((docSnap) => docSnap.data()?.manualReconciliationRequired !== true) ||
+          activeDocs[0];
+        return { ref: preferredDoc.ref, snap: preferredDoc, data: preferredDoc.data() || {} };
+      }
+    }
   }
 
   return null;

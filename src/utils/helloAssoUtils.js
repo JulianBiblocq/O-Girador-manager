@@ -4,6 +4,7 @@
  */
 
 import { doc, getDoc } from 'firebase/firestore';
+import { isValidPercussionInstrument } from './memberArtisticProfileUtils.js';
 
 /**
  * Construit dynamiquement l'URL du webhook HelloAsso en fonction du projet et de la région Firebase.
@@ -93,10 +94,15 @@ export async function fetchScopedPendingPayment(dbInstance, { groupId, email }) 
 
   const scopedId = buildScopedPendingPaymentId(groupId, cleanEmail);
   if (scopedId) {
-    const scopedSnap = await getDoc(doc(dbInstance, 'pending_payments', scopedId));
-    if (scopedSnap.exists()) {
-      const data = scopedSnap.data() || {};
-      if (isPendingPaymentGroupCompatible(data, groupId)) return data;
+    try {
+      const scopedSnap = await getDoc(doc(dbInstance, 'pending_payments', scopedId));
+      if (scopedSnap.exists()) {
+        const data = scopedSnap.data() || {};
+        if (isPendingPaymentGroupCompatible(data, groupId)) return data;
+      }
+    } catch {
+      // Les règles Firestore peuvent restreindre la lecture directe de `${groupId}__${email}` côté client :
+      // on poursuit silencieusement vers le repli legacy `${email}` (la réconciliation finale est assurée par onUserCreate).
     }
   }
 
@@ -126,4 +132,40 @@ export async function hasVerifiedDirectEmailPendingPayment(dbInstance, { groupId
   const data = directSnap.data() || {};
   const docGroup = String(data.groupId || '').trim().toLowerCase();
   return !data.reconciled && docGroup === cleanTarget;
+}
+
+/**
+ * Détermine si le profil utilisateur existant atteste déjà d'une pratique percussion
+ * (`pratiquePercussion === true` ou instrument/pupitre percussion renseigné).
+ *
+ * @param {Object|null} existingUser Document utilisateur Firestore existant
+ * @returns {boolean} true si une pratique percussion est déjà établie
+ */
+export function hasExistingPercussionProfile(existingUser = null) {
+  if (!existingUser || typeof existingUser !== 'object') return false;
+  if (existingUser.pratiquePercussion === true) return true;
+  if (isValidPercussionInstrument(existingUser.instrument)) return true;
+  if (isValidPercussionInstrument(existingUser.instrumentPrincipal)) return true;
+  if (Array.isArray(existingUser.instrumentsJoues)) {
+    return existingUser.instrumentsJoues.some((inst) => isValidPercussionInstrument(inst));
+  }
+  return false;
+}
+
+/**
+ * Résout le drapeau `pratiquePercussion` lors d'une synchro HelloAsso.
+ * Préserve `true` si le paiement porte sur une adhésion seule (`selectedOptions: []`)
+ * et que le membre possède déjà une pratique ou un instrument de percussion renseigné.
+ *
+ * @param {Object|null} existingUser Document utilisateur Firestore existant
+ * @param {Object|null} optionsAnalysis Résultat de `detectHelloAssoOptions`
+ * @returns {boolean} Valeur sûre à persister pour `pratiquePercussion`
+ */
+export function resolveHelloAssoPratiquePercussion(existingUser, optionsAnalysis) {
+  if (optionsAnalysis?.pratiquePercussion) return true;
+  const selectedOpts = Array.isArray(optionsAnalysis?.selectedOptions) ? optionsAnalysis.selectedOptions : [];
+  if (selectedOpts.length === 0 && hasExistingPercussionProfile(existingUser)) {
+    return true;
+  }
+  return Boolean(optionsAnalysis?.pratiquePercussion);
 }

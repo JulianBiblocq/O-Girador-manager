@@ -382,6 +382,57 @@ function findUserIdentifierFromCustomFields(customFields = [], metadata = {}, da
   return null;
 }
 
+const INVALID_PERCUSSION_VALUES = new Set([
+  '',
+  'en attente',
+  'en_attente',
+  'aucun',
+  'autre',
+  'sans instrument',
+  'danse',
+  'non défini',
+  'non defini'
+]);
+
+/**
+ * Vérifie si un libellé désigne un instrument de percussion valide.
+ *
+ * @param {*} value Valeur brute issue d'un profil Firestore
+ * @returns {boolean}
+ */
+function isValidPercussionInstrument(value) {
+  if (!value || typeof value !== 'string') return false;
+  return !INVALID_PERCUSSION_VALUES.has(value.trim().toLowerCase());
+}
+
+/**
+ * Résout le drapeau `pratiquePercussion` lors d'une synchro webhook HelloAsso.
+ * Préserve `true` sur un paiement d'adhésion seule (`selectedOptions: []`)
+ * lorsque le membre possède déjà `pratiquePercussion === true` ou un instrument renseigné.
+ *
+ * @param {Object|null} existingUser Données Firestore existantes du membre
+ * @param {Object|null} optionsAnalysis Résultat de `detectHelloAssoOptions`
+ * @returns {boolean}
+ */
+function resolveHelloAssoPratiquePercussion(existingUser, optionsAnalysis) {
+  if (optionsAnalysis && optionsAnalysis.pratiquePercussion) return true;
+  const selectedOpts = Array.isArray(optionsAnalysis && optionsAnalysis.selectedOptions)
+    ? optionsAnalysis.selectedOptions
+    : [];
+  if (selectedOpts.length === 0 && existingUser && typeof existingUser === 'object') {
+    if (existingUser.pratiquePercussion === true) return true;
+    if (isValidPercussionInstrument(existingUser.instrument)) return true;
+    if (isValidPercussionInstrument(existingUser.instrumentPrincipal)) return true;
+    if (
+      Array.isArray(existingUser.instrumentsJoues) &&
+      existingUser.instrumentsJoues.some((inst) => isValidPercussionInstrument(inst))
+    ) {
+      return true;
+    }
+  }
+  return Boolean(optionsAnalysis && optionsAnalysis.pratiquePercussion);
+}
+
 module.exports = {
   detectHelloAssoOptions,
   detectInstallmentPayment,
@@ -389,5 +440,6 @@ module.exports = {
   formatCapitalizedFirstName,
   formatUppercaseLastName,
   formatNormalizedPayerName,
-  formatHelloAssoSyntheticLabel
+  formatHelloAssoSyntheticLabel,
+  resolveHelloAssoPratiquePercussion
 };
