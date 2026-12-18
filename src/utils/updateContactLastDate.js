@@ -1,44 +1,65 @@
 import { doc, updateDoc, collection, query, where, getDocs, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 /**
- * Mise à jour automatique de la date de dernier contact dans la collection contacts_diffusion
- * dès qu'un document ou email (Devis, Contrat, Facture, Relance) est expédié.
+ * Normalise les paramètres d'appel tout en conservant la rétrocompatibilité
+ * avec la signature historique `updateContactLastDate(groupId, contactIdOrEmail)`.
  */
-export async function updateContactLastDate(groupId, contactIdOrEmail) {
-  if (!groupId || !contactIdOrEmail) return;
+function resolveUpdateParams(targetOrOptions, extraOptions = {}) {
+  if (targetOrOptions && typeof targetOrOptions === 'object') {
+    return {
+      contactId: String(targetOrOptions.contactId || '').trim(),
+      email: String(targetOrOptions.email || '').trim(),
+      nextRelanceDate: String(targetOrOptions.nextRelanceDate || '').trim()
+    };
+  }
+  const raw = String(targetOrOptions || '').trim();
+  const isEmail = raw.includes('@');
+  return {
+    contactId: isEmail ? '' : raw,
+    email: isEmail ? raw : String(extraOptions?.email || '').trim(),
+    nextRelanceDate: String(extraOptions?.nextRelanceDate || '').trim()
+  };
+}
+
+/**
+ * Mise à jour automatique de `date_dernier_contact` (et optionnellement `date_prochaine_relance`)
+ * dans `associations/{groupId}/contacts_diffusion` dès qu'un e-mail (Devis, Contrat, Facture, Relance) est expédié.
+ */
+export async function updateContactLastDate(groupId, targetOrOptions, extraOptions = {}) {
+  if (!groupId || !targetOrOptions) return;
 
   try {
+    const { contactId, email, nextRelanceDate } = resolveUpdateParams(targetOrOptions, extraOptions);
     const todayStr = new Date().toISOString().split('T')[0];
+    const updates = {
+      date_dernier_contact: todayStr,
+      updatedAt: serverTimestamp()
+    };
+    if (ISO_DATE_RE.test(nextRelanceDate)) {
+      updates.date_prochaine_relance = nextRelanceDate;
+    }
 
-    // Cas 1 : identifiant direct du contact CRM
-    if (contactIdOrEmail.length > 15 && !contactIdOrEmail.includes('@')) {
-      const contactRef = doc(db, 'associations', groupId, 'contacts_diffusion', contactIdOrEmail);
-      await updateDoc(contactRef, {
-        date_dernier_contact: todayStr,
-        updatedAt: serverTimestamp()
-      });
+    // Cas 1 : identifiant explicite du contact CRM (sans heuristique de longueur)
+    if (contactId) {
+      const contactRef = doc(db, 'associations', groupId, 'contacts_diffusion', contactId);
+      await updateDoc(contactRef, updates);
       return;
     }
 
     // Cas 2 : recherche par adresse e-mail du contact
-    if (contactIdOrEmail.includes('@')) {
+    if (email && email.includes('@')) {
       const contactsRef = collection(db, 'associations', groupId, 'contacts_diffusion');
-      const q = query(contactsRef, where('email', '==', contactIdOrEmail.trim()));
+      const q = query(contactsRef, where('email', '==', email));
       const snap = await getDocs(q);
 
       if (!snap.empty) {
-        await Promise.all(
-          snap.docs.map((docSnap) =>
-            updateDoc(docSnap.ref, {
-              date_dernier_contact: todayStr,
-              updatedAt: serverTimestamp()
-            })
-          )
-        );
+        await Promise.all(snap.docs.map((docSnap) => updateDoc(docSnap.ref, updates)));
       }
     }
   } catch (err) {
-    console.warn("updateContactLastDate - Note : La mise à jour de la date de contact a échoué silencieusement :", err);
+    console.warn('updateContactLastDate - Note : La mise à jour de la date de contact a échoué silencieusement :', err);
   }
 }

@@ -26,7 +26,7 @@ const STUDIO_FIELDS = new Set([
   'studioLexiqueConfig', 'studioSocialTags', 'studioLexique', 'studioMentions',
   'videoALaUne', 'youtubePlaylists', 'emailSenderName', 'emailReplyTo',
   'emailDeliveryMode', 'emailConnectionType', 'emailApiProvider', 'smtpHost',
-  'smtpPort', 'smtpUser', 'smtpSecure', 'customEmailDomain', 'lienDepotForum',
+  'smtpPort', 'smtpUser', 'smtpSecure', 'customEmailDomain', 'brevoDiffusionListId', 'lienDepotForum',
   'consignesDepotForum', 'defaultDropUrl', 'hasFramaspaceApi',
   'lienGoogleFormRecoltePhotos', 'lienRecoltePhotosExternes'
 ]);

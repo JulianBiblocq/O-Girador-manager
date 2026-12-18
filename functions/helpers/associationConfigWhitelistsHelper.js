@@ -34,7 +34,8 @@ const SECTION_ALLOWED_FIELDS = {
   "config-comms": new Set([
     "emailSenderName", "emailReplyTo", "emailDeliveryMode", "emailConnectionType",
     "emailApiProvider", "smtpHost", "smtpPort", "smtpUser", "smtpSecure",
-    "customEmailDomain", "lienDepotForum", "consignesDepotForum", "defaultDropUrl", "hasFramaspaceApi"
+    "customEmailDomain", "brevoDiffusionListId", "lienDepotForum", "consignesDepotForum",
+    "defaultDropUrl", "hasFramaspaceApi"
   ]),
   "config-modules": new Set([
     "branding", "combinedLogoUrl", "combinedLogoMaskableUrl", "layoutEleves",
@@ -50,7 +51,7 @@ const SECTION_ALLOWED_FIELDS = {
 
 const SECTION_ALLOWED_CREDENTIALS = {
   "config-comms": new Set([
-    "emailProviderApiKey", "brevoApiKey", "brevoListId", "smtpPassword",
+    "emailProviderApiKey", "brevoApiKey", "brevoListId", "brevoDiffusionListId", "smtpPassword",
     "framaspaceUrl", "framaspaceUsername", "framaspaceAppPassword"
   ]),
   "config-modules": new Set([

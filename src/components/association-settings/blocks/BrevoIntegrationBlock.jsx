@@ -35,7 +35,7 @@ export default function BrevoIntegrationBlock({ formData = {}, handleChange, sav
               {t('studio.communication.brevoIntegrationBlock_connectezVotrePropreCompteBrevo')}
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
               {/* Champ Clé API Brevo v3 */}
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold uppercase tracking-wider text-stone-700 flex items-center justify-between">
@@ -58,10 +58,10 @@ export default function BrevoIntegrationBlock({ formData = {}, handleChange, sav
                 />
               </div>
 
-              {/* Champ ID de Liste Brevo */}
+              {/* Champ ID de Liste Newsletter publique (Vitrine) */}
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
-                  <span>{t('studio.communication.idDeLaListeBrevo')}</span>
+                  <span>{t('studio.communication.idDeLaListeBrevoNewsletter')}</span>
                 </label>
                 <input
                   type="text"
@@ -69,6 +69,21 @@ export default function BrevoIntegrationBlock({ formData = {}, handleChange, sav
                   onChange={(e) => handleChange('brevoListId', e.target.value)}
                   disabled={saving}
                   placeholder={t('studio.communication.ex2Ou5')}
+                  className="text-xs px-3 py-2 border border-stone-300 rounded bg-white font-mono text-stone-800"
+                />
+              </div>
+
+              {/* Champ ID de Liste Prospection Diffusion (Organisateurs) */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
+                  <span>{t('studio.communication.idDeLaListeBrevoDiffusion')}</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.brevoDiffusionListId || ''}
+                  onChange={(e) => handleChange('brevoDiffusionListId', e.target.value)}
+                  disabled={saving}
+                  placeholder={t('studio.communication.exListeDiffusion')}
                   className="text-xs px-3 py-2 border border-stone-300 rounded bg-white font-mono text-stone-800"
                 />
               </div>

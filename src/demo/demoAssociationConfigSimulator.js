@@ -52,7 +52,8 @@ const DEMO_SECTION_WHITELISTS = {
   'config-comms': new Set([
     'emailSenderName', 'emailReplyTo', 'emailDeliveryMode', 'emailConnectionType',
     'emailApiProvider', 'smtpHost', 'smtpPort', 'smtpUser', 'smtpSecure',
-    'customEmailDomain', 'lienDepotForum', 'consignesDepotForum', 'defaultDropUrl', 'hasFramaspaceApi'
+    'customEmailDomain', 'brevoDiffusionListId', 'lienDepotForum', 'consignesDepotForum',
+    'defaultDropUrl', 'hasFramaspaceApi'
   ]),
   'config-modules': new Set([
     'branding', 'combinedLogoUrl', 'combinedLogoMaskableUrl', 'layoutEleves',

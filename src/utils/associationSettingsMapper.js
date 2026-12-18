@@ -74,3 +74,25 @@ export function normalizeAssociationMemberTabsVisibility(data = {}, defaults = {
       : (data?.wardrobeMemberMode !== 'disabled' && effectiveCostumerie !== false)
   };
 }
+
+/**
+ * Normalise la configuration e-mail SaaS et les identifiants publics non-secrets Brevo (`brevoDiffusionListId`).
+ */
+export function mapEmailSettingsFromDoc(data = {}, prev = {}) {
+  return {
+    emailSenderName: data.emailSenderName !== undefined ? data.emailSenderName : '',
+    emailReplyTo: data.emailReplyTo !== undefined ? data.emailReplyTo : '',
+    emailDeliveryMode: data.emailDeliveryMode || 'ogirador',
+    emailConnectionType: data.emailConnectionType || 'api',
+    emailApiProvider: data.emailApiProvider || 'brevo',
+    smtpHost: data.smtpHost || '',
+    smtpPort: data.smtpPort || 587,
+    smtpUser: data.smtpUser || '',
+    smtpSecure: data.smtpSecure || 'tls',
+    customEmailDomain: data.customEmailDomain || '',
+    brevoDiffusionListId: data.brevoDiffusionListId !== undefined
+      ? String(data.brevoDiffusionListId || '')
+      : String(prev?.brevoDiffusionListId || ''),
+    defaultDropUrl: data.defaultDropUrl || ''
+  };
+}

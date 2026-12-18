@@ -26,7 +26,8 @@ import { mapLegalSettingsFromDoc } from '../utils/associationLegalFields.js';
 import { mapDanceSectionSettingsFromDoc } from '../utils/associationSectionsHelper.js';
 import {
   normalizeAssociationEnabledModules,
-  normalizeAssociationMemberTabsVisibility
+  normalizeAssociationMemberTabsVisibility,
+  mapEmailSettingsFromDoc
 } from '../utils/associationSettingsMapper.js';
 import {
   saveScopedAssociationSettings,
@@ -260,6 +261,7 @@ export function useAssociationSettings(
     smtpPassword: '',
     smtpSecure: 'tls',
     customEmailDomain: '',
+    brevoDiffusionListId: '',
     logisticsKits: [],
     defaultDropUrl: '',
     // Configuration de la vidéo à la une sur le tableau de bord (Accueil)
@@ -398,7 +400,7 @@ export function useAssociationSettings(
         const creds = docSnap.data();
         handleChange('helloAssoSignatureKey', creds.helloAssoSignatureKey || '');
         if (creds.brevoApiKey !== undefined) handleChange('publicTheme.brevoApiKey', creds.brevoApiKey);
-        const directCredKeys = ['emailProviderApiKey', 'brevoListId', 'smtpPassword', 'framaspaceUrl', 'framaspaceUsername', 'framaspaceAppPassword', 'youtubeApiKey'];
+        const directCredKeys = ['emailProviderApiKey', 'brevoListId', 'brevoDiffusionListId', 'smtpPassword', 'framaspaceUrl', 'framaspaceUsername', 'framaspaceAppPassword', 'youtubeApiKey'];
         directCredKeys.forEach((key) => {
           if (creds[key] !== undefined) handleChange(key, creds[key]);
         });
@@ -598,18 +600,8 @@ export function useAssociationSettings(
           bureauMembres: Array.isArray(data.bureauMembres) ? data.bureauMembres : [],
           directionArtistique: Array.isArray(data.directionArtistique) ? data.directionArtistique : [],
           afficherMestriaPV: data.afficherMestriaPV || false,
-          // Configuration E-mail SaaS
-          emailSenderName: data.emailSenderName !== undefined ? data.emailSenderName : '',
-          emailReplyTo: data.emailReplyTo !== undefined ? data.emailReplyTo : '',
-          emailDeliveryMode: data.emailDeliveryMode || 'ogirador',
-          emailConnectionType: data.emailConnectionType || 'api',
-          emailApiProvider: data.emailApiProvider || 'brevo',
-          smtpHost: data.smtpHost || '',
-          smtpPort: data.smtpPort || 587,
-          smtpUser: data.smtpUser || '',
-          smtpSecure: data.smtpSecure || 'tls',
-          customEmailDomain: data.customEmailDomain || '',
-          defaultDropUrl: data.defaultDropUrl || '',
+          // Configuration E-mail SaaS & Liste Brevo Diffusion
+          ...mapEmailSettingsFromDoc(data, prev),
           // Vidéo à la une pour le Dashboard
           videoALaUne: data.videoALaUne
             ? { url: data.videoALaUne.url || '', titre: data.videoALaUne.titre || '', active: Boolean(data.videoALaUne.active) }

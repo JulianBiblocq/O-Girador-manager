@@ -33,6 +33,9 @@ function buildCommsConfigPayload(formData, rawPublicBrevoKey = '') {
   const brevoKey = (rawPublicBrevoKey || formData.emailProviderApiKey || '').trim();
   if (brevoKey) commsCreds.brevoApiKey = brevoKey;
   if (formData.brevoListId) commsCreds.brevoListId = formData.brevoListId;
+  if (formData.brevoDiffusionListId !== undefined) {
+    commsCreds.brevoDiffusionListId = String(formData.brevoDiffusionListId || '').trim();
+  }
   if (formData.smtpPassword) commsCreds.smtpPassword = formData.smtpPassword;
   if (formData.framaspaceUrl) commsCreds.framaspaceUrl = formData.framaspaceUrl;
   if (formData.framaspaceUsername) commsCreds.framaspaceUsername = formData.framaspaceUsername;
@@ -50,6 +53,7 @@ function buildCommsConfigPayload(formData, rawPublicBrevoKey = '') {
       smtpUser: formData.smtpUser || '',
       smtpSecure: formData.smtpSecure || 'tls',
       customEmailDomain: formData.customEmailDomain || '',
+      brevoDiffusionListId: String(formData.brevoDiffusionListId || '').trim(),
       lienDepotForum: formData.lienDepotForum || '',
       consignesDepotForum: formData.consignesDepotForum || '',
       defaultDropUrl: formData.defaultDropUrl ? formData.defaultDropUrl.trim() : '',

@@ -1,0 +1,99 @@
+/**
+ * Service client de synchronisation Brevo pour le Pôle Diffusion (`syncDiffusionContactsToBrevo`).
+ * Prend en charge le Mode Démo sans appel réseau et expose la création de liste dédiée.
+ */
+
+import { httpsCallable } from 'firebase/functions';
+import { doc, setDoc } from 'firebase/firestore';
+import { db, functions } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+
+/** Crée automatiquement la liste `"<Association> - Organisateurs Diffusion"` dans le compte Brevo du groupe. */
+export async function createDiffusionBrevoList({ groupId, associationName = '' }) {
+  if (!groupId) throw new Error('Identifiant de groupe requis.');
+  if (isDemoMode()) {
+    const demoListId = '42';
+    await setDoc(doc(db, 'associations', groupId), { brevoDiffusionListId: demoListId }, { merge: true });
+    return {
+      success: true,
+      demo: true,
+      listId: demoListId,
+      listName: `${associationName || groupId} - Organisateurs Diffusion`
+    };
+  }
+  const fn = httpsCallable(functions, 'syncDiffusionContactsToBrevo');
+  const res = await fn({ groupId, action: 'create_list' });
+  return res?.data || { success: false };
+}
+
+/** Synchronise les contacts Diffusion ciblés vers la liste Brevo dédiée `brevoDiffusionListId`. */
+export async function syncDiffusionContactsToBrevo({
+  groupId,
+  contactIds = [],
+  listId = '',
+  demoValidCount = 0,
+  demoSkippedCount = 0
+}) {
+  if (!groupId) throw new Error('Identifiant de groupe requis.');
+  if (isDemoMode()) {
+    const parsedId = Number(listId || 42);
+    if (listId) {
+      await setDoc(doc(db, 'associations', groupId), { brevoDiffusionListId: String(parsedId) }, { merge: true });
+    }
+    return {
+      success: true,
+      demo: true,
+      total: demoValidCount + demoSkippedCount,
+      synced: demoValidCount,
+      skippedNoEmail: demoSkippedCount,
+      errors: 0,
+      listId: parsedId,
+      createdAttributes: []
+    };
+  }
+  const fn = httpsCallable(functions, 'syncDiffusionContactsToBrevo');
+  const res = await fn({
+    groupId,
+    action: 'sync',
+    contactIds: Array.isArray(contactIds) ? contactIds : [],
+    ...(listId ? { listId: String(listId).trim() } : {})
+  });
+  return res?.data || { success: false };
+}
+
+/** Liste les templates Brevo actifs et les expéditeurs vérifiés du compte de l'association. */
+export async function listDiffusionBrevoTemplates({ groupId }) {
+  if (!groupId) throw new Error('Identifiant de groupe requis.');
+  if (isDemoMode()) {
+    return {
+      ok: true,
+      demo: true,
+      templates: [
+        { id: 101, name: 'Prospection Mairies & Festivals (Démo)', subject: 'Proposition artistique — Saison', isActive: true },
+        { id: 102, name: 'Relance Programmation Été (Démo)', subject: 'Disponibilités estivales', isActive: true }
+      ],
+      senders: [{ id: 1, name: 'O Girador Démo', email: 'contact@o-girador.com', active: true }],
+      sendersRestricted: false
+    };
+  }
+  const fn = httpsCallable(functions, 'manageDiffusionBrevoCampaign');
+  const res = await fn({ groupId, action: 'list_templates' });
+  return res?.data || { ok: false, templates: [], senders: [] };
+}
+
+/** Crée un brouillon de campagne Brevo (`status: "draft"`, sans envoi ni programmation). */
+export async function createDiffusionBrevoCampaignDraft({ groupId, ...payload }) {
+  if (!groupId) throw new Error('Identifiant de groupe requis.');
+  if (isDemoMode()) {
+    return {
+      ok: true,
+      demo: true,
+      campaignId: 777,
+      status: 'draft',
+      listId: Number(payload.listId || 42)
+    };
+  }
+  const fn = httpsCallable(functions, 'manageDiffusionBrevoCampaign');
+  const res = await fn({ groupId, action: 'create_draft', ...payload });
+  return res?.data || { ok: false };
+}

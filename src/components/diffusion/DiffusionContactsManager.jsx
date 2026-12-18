@@ -2,22 +2,27 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../firebase';
 import CordelButton from '../CordelButton';
+import DiffusionContactsToolbar from './DiffusionContactsToolbar';
 import DiffusionContactsTable from './DiffusionContactsTable';
 import DiffusionContactFormModal from './DiffusionContactFormModal';
+import DiffusionContactsImportModal from './DiffusionContactsImportModal';
+import DiffusionOpenDataModal from './DiffusionOpenDataModal';
+import DiffusionBrevoSyncModal from './DiffusionBrevoSyncModal';
+import DiffusionBrevoCampaignModal from './DiffusionBrevoCampaignModal';
 import GigRelanceEmailModal from './GigRelanceEmailModal';
 import EmailStatusBanner from './EmailStatusBanner';
 import useConfirm from '../../hooks/useConfirm';
 import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
 import { isToRelance } from '../../utils/diffusionUtils.js';
 import { sortContactsByRelancePriority, buildRelanceGigFromContact } from '../../utils/diffusionContactUtils';
+import { exportDiffusionContactsCsv } from '../../utils/diffusionCsvUtils';
 import { useTranslation } from '../LanguageContext';
-import { DIFFUSION_INPUT_CLASS, DIFFUSION_CONTACT_TYPES } from './diffusionUiTokens';
 
 export { isToRelance };
 
 /**
- * Carnet de contacts CRM du Pôle Diffusion : recherche, tri par priorité de relance, relance e-mail,
- * création de prestation depuis une fiche et CRUD. En `readOnly`, toute écriture est neutralisée.
+ * Carnet de contacts CRM du Pôle Diffusion : recherche, tri par priorité de relance,
+ * import/export CSV, synchronisation Brevo dédiée, relance e-mail et CRUD.
  */
 export default function DiffusionContactsManager({
   groupId,
@@ -33,11 +38,15 @@ export default function DiffusionContactsManager({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isOpenDataOpen, setIsOpenDataOpen] = useState(false);
+  const [isBrevoSyncOpen, setIsBrevoSyncOpen] = useState(false);
+  const [isBrevoCampaignOpen, setIsBrevoCampaignOpen] = useState(false);
   const [editingContact, setEditingContact] = useState(null);
   const [relanceContact, setRelanceContact] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  // Écoute temps réel de `contacts_diffusion` (tri côté client : aucune fiche ancienne sans `createdAt` n'est exclue)
+  // Écoute temps réel de `contacts_diffusion` (tri côté client : aucune fiche sans `createdAt` n'est exclue)
   useEffect(() => {
     if (!groupId) return undefined;
     setLoading(true);
@@ -64,6 +73,12 @@ export default function DiffusionContactsManager({
     if (readOnly) return;
     setEditingContact(contact);
     setIsModalOpen(true);
+  };
+
+  const handleExportCsv = () => {
+    if (filteredContacts.length === 0) return;
+    exportDiffusionContactsCsv(filteredContacts, associationSettings?.nom || groupId, t);
+    showFeedback(t('diffusion.crm.exportCsvSuccess', { count: filteredContacts.length }), 'success');
   };
 
   const handleSubmit = async (form) => {
@@ -112,26 +127,20 @@ export default function DiffusionContactsManager({
 
   return (
     <div className="flex flex-col gap-4 text-left select-none">
-      <div data-tour="contacts-filter-bar" className="flex flex-wrap items-center justify-between gap-3 bg-stone-50 p-3.5 rounded-lg border border-stone-200">
-        <div className="flex flex-wrap items-center gap-2 flex-1">
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('diffusion.searchContactsPlaceholder')}
-            className={`${DIFFUSION_INPUT_CLASS} !w-full sm:!w-64 font-bold`}
-          />
-          <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className={`${DIFFUSION_INPUT_CLASS} !w-auto font-bold`}>
-            <option value="all">{t('diffusion.filterAllContactTypes')}</option>
-            {DIFFUSION_CONTACT_TYPES.map((type) => <option key={type} value={type}>{t(`diffusion.crm.types.${type}`)}</option>)}
-          </select>
-        </div>
-        {!readOnly && (
-          <CordelButton type="button" variant="vert" data-tour="contacts-add-button" onClick={() => openForm()} className="text-xs font-extrabold flex items-center gap-1.5">
-            <span>{t('diffusion.btnAddContact')}</span>
-          </CordelButton>
-        )}
-      </div>
+      <DiffusionContactsToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        filterType={filterType}
+        onFilterTypeChange={setFilterType}
+        filteredCount={filteredContacts.length}
+        readOnly={readOnly}
+        onExportCsv={handleExportCsv}
+        onOpenImport={() => setIsImportOpen(true)}
+        onOpenOpenData={() => setIsOpenDataOpen(true)}
+        onOpenBrevoSync={() => setIsBrevoSyncOpen(true)}
+        onOpenBrevoCampaign={() => setIsBrevoCampaignOpen(true)}
+        onAddContact={() => openForm()}
+      />
 
       <EmailStatusBanner feedback={feedback} />
 
@@ -165,14 +174,52 @@ export default function DiffusionContactsManager({
       )}
 
       {!readOnly && (
-        <GigRelanceEmailModal
-          isOpen={Boolean(relanceContact)}
-          onClose={() => setRelanceContact(null)}
-          gig={relanceContact ? buildRelanceGigFromContact(relanceContact, groupId) : null}
-          groupId={groupId}
-          associationSettings={associationSettings}
-          onSuccess={() => showFeedback(t('diffusion.crm.relanceSent'), 'success')}
-        />
+        <>
+          <DiffusionContactsImportModal
+            isOpen={isImportOpen}
+            onClose={() => setIsImportOpen(false)}
+            groupId={groupId}
+            existingContacts={contacts}
+            onImported={({ created, updated }) => showFeedback(t('diffusion.crm.importSuccess', { created, updated }), 'success')}
+          />
+
+          {isOpenDataOpen && (
+            <DiffusionOpenDataModal
+              onClose={() => setIsOpenDataOpen(false)}
+              groupId={groupId}
+              existingContacts={contacts}
+              onImported={({ created, updated }) => showFeedback(t('diffusion.crm.importSuccess', { created, updated }), 'success')}
+            />
+          )}
+
+          {isBrevoSyncOpen && (
+            <DiffusionBrevoSyncModal
+              onClose={() => setIsBrevoSyncOpen(false)}
+              groupId={groupId}
+              associationSettings={associationSettings}
+              contacts={filteredContacts}
+              onSynced={(res) => showFeedback(t('diffusion.crm.brevoSyncSummary', { synced: res.synced || 0, skipped: res.skippedNoEmail || 0, errors: res.errors || 0 }), 'success')}
+            />
+          )}
+
+          {isBrevoCampaignOpen && (
+            <DiffusionBrevoCampaignModal
+              onClose={() => setIsBrevoCampaignOpen(false)}
+              groupId={groupId}
+              associationSettings={associationSettings}
+              onDraftCreated={(res) => showFeedback(t('diffusion.crm.campaignDraftCreated', { id: res.campaignId }), 'success')}
+            />
+          )}
+
+          <GigRelanceEmailModal
+            isOpen={Boolean(relanceContact)}
+            onClose={() => setRelanceContact(null)}
+            gig={relanceContact ? buildRelanceGigFromContact(relanceContact, groupId) : null}
+            groupId={groupId}
+            associationSettings={associationSettings}
+            onSuccess={() => showFeedback(t('diffusion.crm.relanceSent'), 'success')}
+          />
+        </>
       )}
     </div>
   );

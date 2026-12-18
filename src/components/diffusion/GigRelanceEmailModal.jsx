@@ -8,7 +8,20 @@ import { sendAssociationEmail, formatPlainTextToHtml } from '../../utils/emailSe
 import { formatGigDate } from '../../utils/diffusionUtils';
 import { useTranslation } from '../LanguageContext';
 
+import { DIFFUSION_INPUT_CLASS, DIFFUSION_LABEL_CLASS } from './diffusionUiTokens';
+
 const EMPTY_FORM = { senderEmail: '', senderName: '', recipientEmail: '', subject: '', messageBody: '' };
+const RELANCE_PRESETS = ['unchanged', '+15', '+30', '+90', 'custom'];
+
+function computeNextRelanceDate(mode, customDate) {
+  if (mode === 'unchanged') return '';
+  if (mode === 'custom') return String(customDate || '').trim();
+  const days = Number(mode);
+  if (!Number.isFinite(days) || days <= 0) return '';
+  const target = new Date();
+  target.setDate(target.getDate() + days);
+  return target.toISOString().split('T')[0];
+}
 
 /**
  * Modale de relance e-mail rapide : utilisable depuis un dossier de prestation (`gig.id` renseigné,
@@ -28,6 +41,8 @@ export default function GigRelanceEmailModal({
   const effectiveGroupId = String(groupId || gig?.groupId || associationSettings.groupId || associationSettings.id || '').trim();
 
   const [form, setForm] = useState(EMPTY_FORM);
+  const [relanceMode, setRelanceMode] = useState('unchanged');
+  const [customRelanceDate, setCustomRelanceDate] = useState('');
   const [sending, setSending] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
   const closeTimerRef = useRef(null);
@@ -52,6 +67,8 @@ export default function GigRelanceEmailModal({
         assoc: assocName
       })
     });
+    setRelanceMode('unchanged');
+    setCustomRelanceDate('');
     setStatusMessage(null);
   }, [isOpen, gig?.id, gig?.contactId]);
 
@@ -79,7 +96,12 @@ export default function GigRelanceEmailModal({
       }, { ...associationSettings, groupId: effectiveGroupId });
 
       if (result.success) {
-        await updateContactLastDate(effectiveGroupId, gig.contactId || recipient);
+        const nextRelanceDate = computeNextRelanceDate(relanceMode, customRelanceDate);
+        await updateContactLastDate(effectiveGroupId, {
+          contactId: gig.contactId || '',
+          email: recipient,
+          nextRelanceDate
+        });
         await recordGigExchangeHistory(gig.id, {
           type: 'relance',
           description: t('diffusion.email.relanceHistory', {
@@ -131,6 +153,35 @@ export default function GigRelanceEmailModal({
     >
       <EmailStatusBanner statusMessage={statusMessage} />
       <EmailComposeFields values={form} onChange={setField} disabled={sending} showSenderName={false} showRecipientName={false} />
+      <div className="p-3 rounded border border-stone-200 bg-cordel-card-bg flex flex-col gap-2">
+        <label className={DIFFUSION_LABEL_CLASS}>⏰ {t('diffusion.email.nextFollowUpLabel')}</label>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {RELANCE_PRESETS.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              disabled={sending}
+              onClick={() => setRelanceMode(preset)}
+              className={`px-2.5 py-1 text-[10px] font-extrabold uppercase rounded border cursor-pointer ${
+                relanceMode === preset
+                  ? 'bg-[var(--color-cordel-vert)] text-white border-encre-noire'
+                  : 'bg-stone-100 text-stone-700 border-stone-300 hover:border-stone-500'
+              }`}
+            >
+              {t(`diffusion.email.nextFollowUpPreset.${preset}`)}
+            </button>
+          ))}
+        </div>
+        {relanceMode === 'custom' && (
+          <input
+            type="date"
+            value={customRelanceDate}
+            onChange={(e) => setCustomRelanceDate(e.target.value)}
+            disabled={sending}
+            className={`${DIFFUSION_INPUT_CLASS} !w-48`}
+          />
+        )}
+      </div>
     </DiffusionModalShell>
   );
 }
