@@ -3,10 +3,13 @@ import CordelCard from '../../CordelCard';
 import { useTranslation } from '../../../hooks/useTranslation';
 import LegalContractFieldsBlock from './LegalContractFieldsBlock';
 import { resolveAdaptiveLegalLabels } from '../../../utils/legalLocaleLabelsHelper';
+import { getOfficialSignatureMeta, formatSignerRoleLabel } from '../../../utils/officialSigners';
 
-export default function LegalInfoBlock({ formData = {}, handleChange, saving, signaturePresidentFile, setSignaturePresidentFile, signatureTresorierFile, setSignatureTresorierFile }) {
+export default function LegalInfoBlock({ formData = {}, handleChange, saving }) {
   const { t, locale } = useTranslation();
   const legalLabels = resolveAdaptiveLegalLabels(formData, locale, t);
+  const presMeta = getOfficialSignatureMeta(formData, 'president');
+  const tresMeta = getOfficialSignatureMeta(formData, 'tresorier');
 
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="py-4 px-5">
@@ -140,80 +143,31 @@ export default function LegalInfoBlock({ formData = {}, handleChange, saving, si
           />
         </div>
 
-        {/* Signatures Numérisées du Président et du Trésorier */}
+        {/* État en lecture seule des signatures officielles (zéro aperçu, géré dans Mon Profil / Identité & Légal) */}
         <div className="flex flex-col gap-2 border-t border-dashed border-cordel-master-dark/15 pt-3 text-left">
           <span className="text-[10px] font-bold uppercase tracking-wider text-cordel-wood">
-            {t('vitrine.admin.general.legalInfoBlock.signaturesNumeriseesDesRepresentantsImprimees')}
+            🔐 {t('settings.identity.officialSignaturesAccordion.signaturesOfficielles')}
           </span>
-          <p className="text-[9px] text-cordel-master-dark/70 font-medium">
-            {t('vitrine.admin.general.legalInfoBlock.conseilUtilisezUneImageAu')}
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1">
-            {/* Signature du Président / Mestre */}
-            <div className="flex flex-col gap-1.5 p-2.5 bg-stone-50 border border-stone-200 rounded">
-              <span className="text-[9px] font-extrabold uppercase text-cordel-master-dark">
-                {t('vitrine.admin.general.legalInfoBlock.signatureDuPresidentMestre')}
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { key: 'president', meta: presMeta },
+              { key: 'tresorier', meta: tresMeta }
+            ].map(({ key, meta }) => (
+              <span
+                key={key}
+                className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${
+                  meta.isConfigured
+                    ? 'bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border-[var(--color-cordel-vert)]/40'
+                    : 'bg-stone-200 text-stone-700 border-stone-300'
+                }`}
+              >
+                {formatSignerRoleLabel(key, t)} {meta.isConfigured ? t('signaturesVault.badgeConfigured') : t('signaturesVault.badgeEmpty')}
               </span>
-              <div className="flex items-center gap-2">
-                {formData.signaturePresidentUrl ? (
-                  <img
-                    src={formData.signaturePresidentUrl}
-                    alt={t('vitrine.admin.general.legalInfoBlock.signaturePresident')}
-                    className="w-16 h-10 object-contain border border-stone-300 rounded bg-white p-1"
-                  />
-                ) : (
-                  <div className="w-16 h-10 border border-dashed border-stone-300 rounded flex items-center justify-center text-[9px] text-stone-400 font-bold bg-white">
-                    {t('vitrine.admin.general.legalInfoBlock.aucune')}
-                  </div>
-                )}
-                <input
-                  type="file"
-                  accept="image/png, image/jpeg, image/webp"
-                  onChange={(e) => setSignaturePresidentFile && setSignaturePresidentFile(e.target.files?.[0] || null)}
-                  disabled={saving}
-                  className="text-[9px] font-bold text-stone-700 w-full cursor-pointer"
-                />
-              </div>
-              {signaturePresidentFile && (
-                <span className="text-[9px] text-green-700 font-bold">
-                  {t('vitrine.admin.general.legalInfoBlock.selectionne')} {signaturePresidentFile.name}
-                </span>
-              )}
-            </div>
-
-            {/* Signature du Trésorier */}
-            <div className="flex flex-col gap-1.5 p-2.5 bg-stone-50 border border-stone-200 rounded">
-              <span className="text-[9px] font-extrabold uppercase text-cordel-master-dark">
-                {t('vitrine.admin.general.legalInfoBlock.signatureDuTresorier')}
-              </span>
-              <div className="flex items-center gap-2">
-                {formData.signatureTresorierUrl ? (
-                  <img
-                    src={formData.signatureTresorierUrl}
-                    alt={t('vitrine.admin.general.legalInfoBlock.signatureTresorier')}
-                    className="w-16 h-10 object-contain border border-stone-300 rounded bg-white p-1"
-                  />
-                ) : (
-                  <div className="w-16 h-10 border border-dashed border-stone-300 rounded flex items-center justify-center text-[9px] text-stone-400 font-bold bg-white">
-                    {t('vitrine.admin.general.legalInfoBlock.aucune')}
-                  </div>
-                )}
-                <input
-                  type="file"
-                  accept="image/png, image/jpeg, image/webp"
-                  onChange={(e) => setSignatureTresorierFile && setSignatureTresorierFile(e.target.files?.[0] || null)}
-                  disabled={saving}
-                  className="text-[9px] font-bold text-stone-700 w-full cursor-pointer"
-                />
-              </div>
-              {signatureTresorierFile && (
-                <span className="text-[9px] text-green-700 font-bold">
-                  {t('vitrine.admin.general.legalInfoBlock.selectionne')} {signatureTresorierFile.name}
-                </span>
-              )}
-            </div>
+            ))}
           </div>
+          <p className="text-[10px] text-cordel-master-dark/75 font-semibold leading-relaxed">
+            {t('signaturesVault.legalBlockRedirectHint')}
+          </p>
         </div>
       </div>
     </CordelCard>

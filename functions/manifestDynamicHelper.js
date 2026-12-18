@@ -114,9 +114,9 @@ function buildDynamicManifestPayload({
     };
   }
 
-  // Cible Organizador : short_name TOUJOURS "Organizador", name "Organizador — ${groupName}" (ou "Organizador")
+  // Cible Organizador : short_name TOUJOURS "Organizador", name "Organizador - ${groupName}" (ou "Organizador")
   const startUrl = cleanGroupId ? `/?groupe=${encodeURIComponent(cleanGroupId)}` : "/";
-  const manifestName = groupName ? `Organizador — ${groupName}` : "Organizador";
+  const manifestName = groupName ? `Organizador - ${groupName}` : "Organizador";
 
   const anyIcon192 = combinedLogoUrl || `${origin}/icon-192-v2.png`;
   const anyIcon512 = combinedLogoUrl || `${origin}/icon-512-v2.png`;

@@ -1,61 +1,143 @@
 import React, { useState } from 'react';
 import CordelCard from '../../CordelCard';
+import CordelButton from '../../CordelButton';
+import SignatureRoleVaultSlot from '../../profile/SignatureRoleVaultSlot';
+import useConfirm from '../../../hooks/useConfirm';
+import {
+  SIGNER_ROLES,
+  getOfficialSignatureMeta,
+  getUserOfficialSignerRoles,
+  canResetBureauSignature,
+  formatSignerRoleLabel
+} from '../../../utils/officialSigners';
+import {
+  inviteRoleHoldersToConfigureSignature,
+  resetRoleSignatureForBureauChange
+} from '../../../services/signatureVaultService';
 import { useTranslation } from '../../LanguageContext';
 
+/** Formate un horodatage Firestore ou Date pour l'affichage de statut. */
+function formatMetaDate(ts, locale = 'fr') {
+  if (!ts) return '—';
+  const dateObj = ts?.toDate ? ts.toDate() : (ts?.seconds ? new Date(ts.seconds * 1000) : new Date(ts));
+  if (Number.isNaN(dateObj.getTime())) return '—';
+  const bcp47 = String(locale || 'fr').startsWith('pt') ? 'pt-BR' : 'fr-FR';
+  return dateObj.toLocaleDateString(bcp47, { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
 /**
- * Accordéon compact pour les signatures officielles (Président et Trésorier).
- * Affiche en bandeau les pastilles d'état : « Président : Enregistrée ✓ | Trésorier : Enregistrée ✓ »
+ * Accordéon compact des signatures officielles dans `Configuration > Identité & Légal`.
+ * Replié par défaut, zéro aperçu `<img>` :
+ * - Titulaire du poste : contrôles à l'aveugle (dépôt / remplacement / révocation).
+ * - Autre Admin / Mestre / Secrétaire : statut en lecture seule + invitation + réinitialisation (changement de bureau).
  */
 export default function OfficialSignaturesAccordion({
   formData = {},
-  saving,
-  signaturePresidentFile,
-  setSignaturePresidentFile,
-  signatureTresorierFile,
-  setSignatureTresorierFile
+  associationData = null,
+  groupId = '',
+  user = null,
+  profileData = null,
+  role = '',
+  isSystemAdmin = false
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const { confirm } = useConfirm();
   const [isOpen, setIsOpen] = useState(false);
+  const [busyRole, setBusyRole] = useState('');
+  const [feedback, setFeedback] = useState(null);
 
-  const hasPresSig = Boolean(formData.signaturePresidentUrl || signaturePresidentFile);
-  const hasTresSig = Boolean(formData.signatureTresorierUrl || signatureTresorierFile);
+  const effectiveAssoc = associationData || formData;
+  const currentUid = user?.uid || profileData?.uid || profileData?.id || '';
+  const userRoles = getUserOfficialSignerRoles(profileData, effectiveAssoc);
+  const canReset = canResetBureauSignature(profileData, role, isSystemAdmin);
+
+  const presMeta = getOfficialSignatureMeta(effectiveAssoc, 'president');
+  const tresMeta = getOfficialSignatureMeta(effectiveAssoc, 'tresorier');
+
+  const showNotice = (text, type = 'success') => {
+    setFeedback({ text, type });
+    setTimeout(() => setFeedback(null), 5000);
+  };
+
+  const handleInvite = async (roleKey) => {
+    if (!groupId) return;
+    setBusyRole(roleKey);
+    try {
+      const senderName = `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim();
+      const { notifiedCount } = await inviteRoleHoldersToConfigureSignature({
+        groupId,
+        roleKey,
+        associationData: effectiveAssoc,
+        senderName,
+        t
+      });
+      const roleLabel = formatSignerRoleLabel(roleKey, t);
+      if (notifiedCount > 0) {
+        showNotice(t('signaturesVault.inviteSentSuccess', { count: notifiedCount, role: roleLabel }), 'success');
+      } else {
+        showNotice(t('signaturesVault.inviteNoHolderFound', { role: roleLabel }), 'error');
+      }
+    } catch (err) {
+      showNotice(err?.message || t('signaturesVault.inviteError'), 'error');
+    } finally {
+      setBusyRole('');
+    }
+  };
+
+  const handleReset = async (roleKey, currentHolderUid) => {
+    const roleLabel = formatSignerRoleLabel(roleKey, t);
+    const confirmed = await confirm({
+      title: t('signaturesVault.resetConfirmTitle'),
+      message: t('signaturesVault.resetConfirmMessage', { role: roleLabel }),
+      confirmLabel: t('signaturesVault.btnResetBureau'),
+      cancelLabel: t('common.cancel'),
+      variant: 'danger'
+    });
+    if (!confirmed) return;
+
+    setBusyRole(roleKey);
+    try {
+      await resetRoleSignatureForBureauChange({ groupId, roleKey, currentHolderUid });
+      showNotice(t('signaturesVault.resetSuccess', { role: roleLabel }), 'success');
+    } catch (err) {
+      showNotice(err?.message || t('signaturesVault.resetError'), 'error');
+    } finally {
+      setBusyRole('');
+    }
+  };
 
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="p-0 overflow-hidden mb-4">
-      {/* Bandeau d'en-tête compact avec pastilles de statut */}
-      <div 
-        onClick={() => setIsOpen(prev => !prev)}
+      <div
+        onClick={() => setIsOpen((prev) => !prev)}
         className="py-3 px-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 w-full cursor-pointer bg-cordel-bg-light/60 hover:bg-cordel-bg-light transition-colors select-none"
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5 text-left flex-1 min-w-0 break-words">
           <div className="flex items-center gap-1.5">
             <span className="text-sm">✍️</span>
-            <span className="text-xs font-black uppercase tracking-wider text-cordel-wood break-words">
+            <span className="text-xs font-black uppercase tracking-wider text-cordel-wood">
               {t('settings.identity.officialSignaturesAccordion.signaturesOfficielles')}
             </span>
           </div>
 
-          <span className="text-[10px] text-cordel-master-dark/75 font-semibold hidden sm:inline">
-            •
-          </span>
+          <span className="text-[10px] text-cordel-master-dark/75 font-semibold hidden sm:inline">•</span>
 
-          {/* Pastilles d'état en ligne */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded ${
-              hasPresSig 
-                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
-                : 'bg-stone-200 text-stone-700 border border-stone-300'
-            }`}>
-              {t('settings.identity.officialSignaturesAccordion.president')} {hasPresSig ? t('settings.identity.officialSignaturesAccordion.enregistree') : t('settings.identity.officialSignaturesAccordion.nonRenseignee')}
-            </span>
-
-            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded ${
-              hasTresSig 
-                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
-                : 'bg-stone-200 text-stone-700 border border-stone-300'
-            }`}>
-              {t('settings.identity.officialSignaturesAccordion.tresorier')} {hasTresSig ? t('settings.identity.officialSignaturesAccordion.enregistree') : t('settings.identity.officialSignaturesAccordion.nonRenseignee')}
-            </span>
+            {[
+              { key: 'president', meta: presMeta },
+              { key: 'tresorier', meta: tresMeta }
+            ].map(({ key, meta }) => (
+              <span
+                key={key}
+                className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${
+                  meta.isConfigured
+                    ? 'bg-[var(--color-cordel-vert)]/15 text-[var(--color-cordel-vert)] border-[var(--color-cordel-vert)]/40'
+                    : 'bg-stone-200 text-stone-700 border-stone-300'
+                }`}
+              >
+                {formatSignerRoleLabel(key, t)} {meta.isConfigured ? t('signaturesVault.badgeConfigured') : t('signaturesVault.badgeEmpty')}
+              </span>
+            ))}
           </div>
         </div>
 
@@ -63,81 +145,84 @@ export default function OfficialSignaturesAccordion({
           type="button"
           className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider rounded border border-encre-noire/30 bg-white hover:bg-stone-50 text-encre-noire transition-all cursor-pointer shadow-2xs shrink-0"
         >
-          {isOpen ? t('settings.identity.officialSignaturesAccordion.fermer') : t('settings.identity.officialSignaturesAccordion.voirRemplacer')}
+          {isOpen ? t('settings.identity.officialSignaturesAccordion.fermer') : t('signaturesVault.btnManageVault')}
         </button>
       </div>
 
-      {/* Contenu dépliable d'upload */}
       {isOpen && (
         <div className="p-4 border-t border-dashed border-cordel-master-dark/20 flex flex-col gap-3 text-left animate-fade-in bg-white/40">
-          <p className="text-[10px] text-cordel-master-dark/70 font-semibold leading-relaxed">
-            {t('settings.identity.officialSignaturesAccordion.cesSignaturesNumeriquesSImpriment')}
+          <p className="text-[11px] text-cordel-master-dark/80 font-semibold leading-relaxed">
+            🔒 {t('signaturesVault.configBlindInfo')}
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1">
-            {/* Signature du Président / Mestre */}
-            <div className="flex flex-col gap-1.5 p-2.5 bg-stone-50 border border-stone-200 rounded">
-              <span className="text-[9px] font-extrabold uppercase text-cordel-master-dark">
-                {t('settings.identity.officialSignaturesAccordion.signatureDuPresidentMestre')}
-              </span>
-              <div className="flex items-center gap-2">
-                {formData.signaturePresidentUrl ? (
-                  <img
-                    src={formData.signaturePresidentUrl}
-                    alt={t('settings.identity.officialSignaturesAccordion.signaturePresident')}
-                    className="w-16 h-10 object-contain border border-stone-300 rounded bg-white p-1"
-                  />
-                ) : (
-                  <div className="w-16 h-10 border border-dashed border-stone-300 rounded flex items-center justify-center text-[9px] text-stone-400 font-bold bg-white">
-                    {t('settings.identity.officialSignaturesAccordion.aucune')}
-                  </div>
-                )}
-                <input
-                  type="file"
-                  accept="image/png, image/jpeg, image/webp"
-                  onChange={(e) => setSignaturePresidentFile && setSignaturePresidentFile(e.target.files?.[0] || null)}
-                  disabled={saving}
-                  className="text-[9px] font-bold text-stone-700 w-full cursor-pointer"
-                />
-              </div>
-              {signaturePresidentFile && (
-                <span className="text-[9px] text-emerald-700 font-bold">
-                  {t('settings.identity.officialSignaturesAccordion.selectionne')} {signaturePresidentFile.name}
-                </span>
-              )}
+          {feedback && (
+            <div
+              className={`p-2.5 rounded text-xs font-bold border ${
+                feedback.type === 'error'
+                  ? 'bg-[var(--color-cordel-rouge)]/10 border-[var(--color-cordel-rouge)] text-[var(--color-cordel-rouge)]'
+                  : 'bg-[var(--color-cordel-vert)]/10 border-[var(--color-cordel-vert)] text-[var(--color-cordel-vert)]'
+              }`}
+            >
+              {feedback.text}
             </div>
+          )}
 
-            {/* Signature du Trésorier */}
-            <div className="flex flex-col gap-1.5 p-2.5 bg-stone-50 border border-stone-200 rounded">
-              <span className="text-[9px] font-extrabold uppercase text-cordel-master-dark">
-                {t('settings.identity.officialSignaturesAccordion.signatureDuTresorier')}
-              </span>
-              <div className="flex items-center gap-2">
-                {formData.signatureTresorierUrl ? (
-                  <img
-                    src={formData.signatureTresorierUrl}
-                    alt={t('settings.identity.officialSignaturesAccordion.signatureTresorier')}
-                    className="w-16 h-10 object-contain border border-stone-300 rounded bg-white p-1"
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {SIGNER_ROLES.map((roleKey) => {
+              const meta = roleKey === 'president' ? presMeta : tresMeta;
+              const isHolder = userRoles.includes(roleKey) || (meta.isConfigured && meta.holderUid === currentUid);
+              if (isHolder) {
+                return (
+                  <SignatureRoleVaultSlot
+                    key={roleKey}
+                    groupId={groupId}
+                    roleKey={roleKey}
+                    meta={meta}
+                    user={user}
+                    profileData={profileData}
+                    isOutgoingHolder={!userRoles.includes(roleKey) && meta.holderUid === currentUid}
+                    onFeedback={showNotice}
                   />
-                ) : (
-                  <div className="w-16 h-10 border border-dashed border-stone-300 rounded flex items-center justify-center text-[9px] text-stone-400 font-bold bg-white">
-                    {t('settings.identity.officialSignaturesAccordion.aucune')}
+                );
+              }
+
+              return (
+                <div key={roleKey} className="p-3 rounded border border-encre-noire/20 bg-cordel-bg-light/70 flex flex-col gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-cordel-wood">
+                    ✍️ {formatSignerRoleLabel(roleKey, t)}
+                  </span>
+                  <p className="text-[11px] font-bold text-encre-noire/85">
+                    {meta.isConfigured
+                      ? `🔒 ${t('signaturesVault.configStatusConfiguredBy', { name: meta.holderName || '—', date: formatMetaDate(meta.updatedAt, locale) })}`
+                      : `⚪ ${t('signaturesVault.statusEmpty')}`}
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <CordelButton
+                      type="button"
+                      variant="ocre"
+                      useExtremeBorder={true}
+                      disabled={busyRole === roleKey}
+                      onClick={() => handleInvite(roleKey)}
+                      className="text-[10px] py-1.5 px-2.5 font-black uppercase"
+                    >
+                      🔔 {t('signaturesVault.btnInviteHolder')}
+                    </CordelButton>
+                    {meta.isConfigured && canReset && (
+                      <CordelButton
+                        type="button"
+                        variant="rouge"
+                        useExtremeBorder={true}
+                        disabled={busyRole === roleKey}
+                        onClick={() => handleReset(roleKey, meta.holderUid)}
+                        className="text-[10px] py-1.5 px-2.5 font-black uppercase"
+                      >
+                        🧹 {t('signaturesVault.btnResetBureau')}
+                      </CordelButton>
+                    )}
                   </div>
-                )}
-                <input
-                  type="file"
-                  accept="image/png, image/jpeg, image/webp"
-                  onChange={(e) => setSignatureTresorierFile && setSignatureTresorierFile(e.target.files?.[0] || null)}
-                  disabled={saving}
-                  className="text-[9px] font-bold text-stone-700 w-full cursor-pointer"
-                />
-              </div>
-              {signatureTresorierFile && (
-                <span className="text-[9px] text-emerald-700 font-bold">
-                  {t('settings.identity.officialSignaturesAccordion.selectionne')} {signatureTresorierFile.name}
-                </span>
-              )}
-            </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

@@ -1,5 +1,4 @@
 import { jsPDF } from 'jspdf';
-import { loadPdfImageSafe } from './pdfImageLoader.js';
 import { resolveInvoicePdfContext } from './invoicePdfI18n.js';
 import { drawIssuerHeader, drawDocumentCartouche, drawClientBlock } from './invoicePdfBlocks.js';
 import { drawLinesTable, drawTotalsBlock } from './invoicePdfTableBlocks.js';
@@ -26,10 +25,8 @@ export async function generateInvoicePDF(invoice = {}, associationSettings = {},
     phone: associationSettings.telephone || associationSettings.phone || associationSettings.publicContactPhone || ''
   };
 
-  // Signature numérisée : trésorier en priorité, président en repli (lecture sécurisée)
-  const signature =
-    (await loadPdfImageSafe(associationSettings.signatureTresorierUrl)) ||
-    (await loadPdfImageSafe(associationSettings.signaturePresidentUrl));
+  // Signature numérisée uniquement si explicitement fournie par le signataire connecté (zéro lecture globale)
+  const signature = options.signatureImage || null;
 
   const lignes = Array.isArray(invoice.lignes) ? invoice.lignes : [];
 
@@ -45,6 +42,14 @@ export async function generateInvoicePDF(invoice = {}, associationSettings = {},
   yPos = drawTotalsBlock(doc, ctx, invoice, table.totalCents, table.yPos);
   yPos = drawPaymentBlock(doc, ctx, invoice, issuer.name, isDevis, yPos);
   drawSignatureBlock(doc, ctx, { issuerName: issuer.name, signature, isDevis }, yPos);
+
+  // Mention fine de validation électronique si document signé personnellement
+  if (options.signatureStampLine) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.5);
+    doc.setTextColor(95, 95, 95);
+    doc.text(options.signatureStampLine, 105, 279, { align: 'center' });
+  }
 
   // Pied de page conditionnel (sans champs français figés hors contexte FR/EUR)
   doc.setFont('helvetica', 'normal');

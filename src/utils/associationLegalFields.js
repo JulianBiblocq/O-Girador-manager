@@ -33,8 +33,7 @@ export function mapLegalSettingsFromDoc(data = {}) {
     emailOfficiel: data.emailOfficiel || data.email || '',
     telephone: data.telephone || data.phone || '',
     clauseSpecifique: data.clauseSpecifique || data.legalClause || '',
-    signaturePresidentUrl: data.signaturePresidentUrl || '',
-    signatureTresorierUrl: data.signatureTresorierUrl || '',
+    officialSignaturesMeta: data.officialSignaturesMeta || {},
     ribIban: data.ribIban || data.iban || '',
     mentionTVA: data.mentionTVA || '',
     titulaireCompte: data.titulaireCompte || '',
@@ -49,10 +48,9 @@ export function mapLegalSettingsFromDoc(data = {}) {
  * Construit le sous-objet légal et bancaire à persister dans `/associations/{groupId}`.
  *
  * @param {Object} formData État du formulaire de réglages
- * @param {Object} [signatureUrls={}] URLs finales des signatures numérisées (`signaturePresidentUrl`, `signatureTresorierUrl`)
- * @returns {Object} Champs prêts pour `setDoc` (alias historiques inclus)
+ * @returns {Object} Champs prêts pour `setDoc` (alias historiques inclus, sans aucune URL de signature)
  */
-export function buildLegalSettingsPayload(formData = {}, signatureUrls = {}) {
+export function buildLegalSettingsPayload(formData = {}) {
   const adresse = formData.adresseSiegeSocial || formData.adresse || '';
   const email = formData.email || formData.emailOfficiel || formData.publicContactEmail || '';
   const telephone = formData.telephone || formData.phone || '';
@@ -81,8 +79,6 @@ export function buildLegalSettingsPayload(formData = {}, signatureUrls = {}) {
     legalClause: clause,
     licenceSpectacle: cleanOptionalText(formData.licenceSpectacle),
     representantLegalNom: cleanOptionalText(formData.representantLegalNom),
-    representantLegalFonction: cleanOptionalText(formData.representantLegalFonction),
-    signaturePresidentUrl: signatureUrls.signaturePresidentUrl ?? (formData.signaturePresidentUrl || ''),
-    signatureTresorierUrl: signatureUrls.signatureTresorierUrl ?? (formData.signatureTresorierUrl || '')
+    representantLegalFonction: cleanOptionalText(formData.representantLegalFonction)
   };
 }

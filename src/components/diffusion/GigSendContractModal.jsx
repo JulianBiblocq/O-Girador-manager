@@ -3,6 +3,8 @@ import CordelButton from '../CordelButton';
 import DiffusionModalShell from './DiffusionModalShell';
 import EmailComposeFields from './EmailComposeFields';
 import EmailStatusBanner, { recordGigExchangeHistory } from './EmailStatusBanner';
+import DocumentSignatureActionsBar from '../signatures/DocumentSignatureActionsBar';
+import { useDocumentSignatureFlow } from '../../hooks/useDocumentSignatureFlow';
 import { db } from '../../firebase';
 import { generateContractPDF, downloadContractPDF } from '../../utils/contractPdfGenerator';
 import { ensureGigContractNumber } from '../../utils/billingSequenceService';
@@ -33,6 +35,7 @@ export default function GigSendContractModal({
   const [form, setForm] = useState(EMPTY_FORM);
   const [sending, setSending] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
+  const [signedAttachment, setSignedAttachment] = useState({ pdfBase64: '', filename: '', signedPdfPath: '' });
   const closeTimerRef = useRef(null);
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
@@ -57,14 +60,40 @@ export default function GigSendContractModal({
       })
     });
     setStatusMessage(null);
+    setSignedAttachment({ pdfBase64: '', filename: '', signedPdfPath: '' });
   }, [isOpen, gig?.id]);
-
-  if (!isOpen || !gig) return null;
 
   const resolveNumberedGig = async () => {
     const contractNumber = await ensureGigContractNumber(db, { gig, groupId: effectiveGroupId });
     return { ...gig, contractNumber };
   };
+
+  const sigFlow = useDocumentSignatureFlow({
+    groupId: effectiveGroupId,
+    docType: 'contrat',
+    sourceCollection: 'gigs_pipeline',
+    associationSettings,
+    locale,
+    t,
+    setBusy: setSending,
+    onFeedback: (text, type) => setStatusMessage({ type, title: '', text }),
+    prepareDocument: async () => {
+      const numberedGig = await resolveNumberedGig();
+      return {
+        sourceDocId: gig?.id,
+        pdfPayload: numberedGig,
+        docSummary: { title: `${numberedGig.contractNumber} — ${gig?.eventName || ''}`, reference: numberedGig.contractNumber, recipientName: gig?.organizer || '', amount: gig?.amount ?? null },
+        signedFilename: `Contrat_${numberedGig.contractNumber}_signe.pdf`
+      };
+    },
+    onSignedReady: ({ pdfBase64, filename, signedPdfPath, pdfDoc }) => {
+      setSignedAttachment({ pdfBase64, filename, signedPdfPath: signedPdfPath || '' });
+      if (pdfDoc) pdfDoc.save(filename);
+      setStatusMessage({ type: 'success', title: t('signaturesVault.signedReadyBadge'), text: t('signaturesVault.selfSignReadyToSend') });
+    }
+  });
+
+  if (!isOpen || !gig) return null;
 
   const handleDownloadBackup = async () => {
     try {
@@ -90,8 +119,9 @@ export default function GigSendContractModal({
     try {
       const recipient = form.recipientEmail.trim();
       const numberedGig = await resolveNumberedGig();
-      const filename = `Contrat_${numberedGig.contractNumber}_${(gig.eventName || 'prestation').replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
-      const pdfBase64 = isDemoMode() ? '' : (await generateContractPDF(numberedGig, associationSettings)).output('base64');
+      const defaultFilename = `Contrat_${numberedGig.contractNumber}_${(gig.eventName || 'prestation').replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+      const filename = signedAttachment.filename || defaultFilename;
+      const pdfBase64 = signedAttachment.pdfBase64 || (isDemoMode() ? '' : (await generateContractPDF(numberedGig, associationSettings)).output('base64'));
 
       const result = await sendAssociationEmail({
         groupId: effectiveGroupId,
@@ -161,17 +191,20 @@ export default function GigSendContractModal({
       )}
     >
       <EmailStatusBanner statusMessage={statusMessage} />
-      <div className="flex items-center justify-between bg-purple-50 border border-purple-300 p-2.5 rounded text-xs">
-        <div className="flex flex-col">
-          <span className="font-extrabold text-purple-950">
-            {gig.contractNumber ? `${gig.contractNumber} — ` : ''}{t('diffusion.email.contractAttachmentName')}
-          </span>
-          <span className="text-[9px] font-semibold text-purple-800">{t('diffusion.email.contractAttachmentHint')}</span>
-        </div>
-        <button type="button" onClick={handleDownloadBackup} className="px-2.5 py-1 text-[10px] font-extrabold uppercase bg-purple-800 hover:bg-purple-900 text-white rounded cursor-pointer">
-          {t('diffusion.email.contractLocalCopy')}
-        </button>
-      </div>
+      <DocumentSignatureActionsBar
+        groupId={effectiveGroupId}
+        docType="contrat"
+        associationSettings={associationSettings}
+        existingSignedPdfPath={signedAttachment.signedPdfPath || gig.signedPdfPath || ''}
+        existingSignedFilename={`Contrat_${gig.contractNumber || 'officiel'}_signe.pdf`}
+        existingSignatureStatus={signedAttachment.signedPdfPath ? 'signed' : (gig.signatureStatus || '')}
+        disabled={sending}
+        onRequestSignature={sigFlow.handleRequestSignature}
+        onSelfSign={sigFlow.handleSelfSign}
+        onExportUnsigned={handleDownloadBackup}
+        onUseExistingSignedPdf={sigFlow.handleUseExistingSigned}
+        onNotify={(text, type) => setStatusMessage({ type, title: '', text })}
+      />
       <EmailComposeFields values={form} onChange={setField} disabled={sending} />
     </DiffusionModalShell>
   );

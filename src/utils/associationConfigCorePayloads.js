@@ -23,13 +23,10 @@ function normalizeLocalePayload(formData) {
 }
 
 /** Charge utile de l'onglet `config-identity`. */
-export function buildIdentityConfigPayload(formData, uploaded = {}) {
+export function buildIdentityConfigPayload(formData) {
   return {
     assocPatch: {
-      ...buildLegalSettingsPayload(formData, {
-        signaturePresidentUrl: uploaded.finalSignaturePresidentUrl,
-        signatureTresorierUrl: uploaded.finalSignatureTresorierUrl
-      }),
+      ...buildLegalSettingsPayload(formData),
       ...normalizeLocalePayload(formData),
       bureauMembres: formData.bureauMembres || [],
       directionArtistique: formData.directionArtistique || [],

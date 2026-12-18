@@ -1,14 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { collection, addDoc, doc, getDoc, updateDoc, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../../firebase';
 import CordelButton from '../CordelButton';
-import { downloadInvoicePDF, generateInvoicePDF } from '../../utils/invoicePdfGenerator';
-import {
-  allocateNextBillingNumber,
-  previewNextBillingNumberLabel,
-  computeBillingTotalsCents,
-  normalizeBillingLines
-} from '../../utils/billingSequenceService';
+import { downloadInvoicePDF } from '../../utils/invoicePdfGenerator';
+import { previewNextBillingNumberLabel, computeBillingTotalsCents, normalizeBillingLines } from '../../utils/billingSequenceService';
+import { useBillingModalSignatureBridge, fetchLinkedGigEventDescription } from '../../hooks/useBillingModalSignatureBridge';
 import { formatGigDate } from '../../utils/diffusionUtils';
 import { useDiffusionMoney } from '../../hooks/useDiffusionMoney';
 import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
@@ -20,6 +14,7 @@ import BillingMetaFields from './BillingMetaFields';
 import BillingTotalsBox from './BillingTotalsBox';
 import EmailStatusBanner from './EmailStatusBanner';
 import GigSendEmailModal from './GigSendEmailModal';
+import DocumentSignatureActionsBar from '../signatures/DocumentSignatureActionsBar';
 import { DIFFUSION_INPUT_CLASS, DIFFUSION_LABEL_CLASS } from './diffusionUiTokens';
 
 /**
@@ -79,107 +74,28 @@ export default function GigInvoiceGeneratorModal({
     setSavedInvoiceDocId(gig.invoiceId || null);
     setAllocatedNumero(gig.invoiceNumber || '');
 
-    const fetchLinkedEventData = async () => {
-      try {
-        let evtData = null;
-        if (gig.eventId) {
-          const evtSnap = await getDoc(doc(db, 'events', gig.eventId));
-          if (evtSnap.exists()) evtData = evtSnap.data();
-        }
-        const effectiveGroupId = groupId || gig.groupId || '';
-        if (!evtData && effectiveGroupId) {
-          const eventsRef = collection(db, 'events');
-          const q1 = query(eventsRef, where('groupId', '==', effectiveGroupId), where('gigId', '==', gig.id));
-          const snap1 = await getDocs(q1);
-          if (!snap1.empty) {
-            evtData = snap1.docs[0].data();
-          } else {
-            const q2 = query(eventsRef, where('groupId', '==', effectiveGroupId), where('createdFromGigId', '==', gig.id));
-            const snap2 = await getDocs(q2);
-            if (!snap2.empty) evtData = snap2.docs[0].data();
-          }
-        }
-        if (!cancelled && evtData?.description && !gig.notes) {
-          setMeta((prev) => ({ ...prev, notes: `${prev.notes}\n${t('diffusion.invoice.agendaLogistics', { text: evtData.description })}` }));
-        }
-      } catch (err) {
-        console.warn('GigInvoiceGeneratorModal - Erreur de lecture événement lié :', err);
+    fetchLinkedGigEventDescription(gig, groupId || gig.groupId || '').then((desc) => {
+      if (!cancelled && desc && !gig.notes) {
+        setMeta((prev) => ({ ...prev, notes: `${prev.notes}\n${t('diffusion.invoice.agendaLogistics', { text: desc })}` }));
       }
-    };
-    fetchLinkedEventData();
+    });
     return () => { cancelled = true; };
   }, [gig, isOpen, groupId]);
 
-  if (!isOpen || !gig) return null;
-
   const normalized = normalizeBillingLines(lignes);
   const totals = computeBillingTotalsCents(normalized, { acomptePct: meta.acomptePct });
-  const effectiveGroupId = String(gig.groupId || groupId || associationSettings?.groupId || associationSettings?.id || '').trim();
+  const effectiveGroupId = String(gig?.groupId || groupId || associationSettings?.groupId || associationSettings?.id || '').trim();
+
+  const { buildPayload, handleSaveAndRegister, sigFlow } = useBillingModalSignatureBridge({
+    docType: 'facture', effectiveGroupId, gig, meta, setMeta, clientForm, normalized, totals,
+    allocatedNumero, setAllocatedNumero, savedInvoiceDocId, setSavedInvoiceDocId,
+    associationSettings, locale, t, setSaving, showFeedback, setEmailDraft
+  });
+
+  if (!isOpen || !gig) return null;
 
   const handleLineChange = (id, field, value) => {
     setLignes((prev) => prev.map((line) => (line.id === id ? { ...line, [field]: value } : line)));
-  };
-
-  const buildPayload = (numero) => ({
-    type: 'facture',
-    numero: numero || allocatedNumero || meta.numero,
-    dateEmission: meta.dateEmission,
-    dateEcheance: meta.dateEcheance,
-    client: { ...clientForm },
-    lignes: normalized,
-    montantHT: totals.totalHT,
-    montantTTC: totals.totalTTC,
-    acomptePct: Number(meta.acomptePct) || 0,
-    acompteMontant: totals.acompteMontant,
-    soldeMontant: totals.soldeMontant,
-    notes: meta.notes
-  });
-
-  const handleSaveAndRegister = async () => {
-    setSaving(true);
-    try {
-      let finalNumero = allocatedNumero;
-      if (!finalNumero) {
-        const alloc = await allocateNextBillingNumber(db, {
-          groupId: effectiveGroupId,
-          type: 'facture',
-          year: Number(String(meta.dateEmission || '').slice(0, 4)) || new Date().getFullYear()
-        });
-        finalNumero = alloc.numero;
-        setAllocatedNumero(finalNumero);
-        setMeta((prev) => ({ ...prev, numero: finalNumero }));
-      }
-
-      const payload = buildPayload(finalNumero);
-      const { client, dateEmission, dateEcheance, lignes: payloadLines, montantHT, montantTTC, acomptePct, acompteMontant, soldeMontant, notes } = payload;
-      const invoiceDocData = {
-        groupId: effectiveGroupId, type: 'facture', numero: finalNumero, gigId: gig.id, client, dateEmission, dateEcheance,
-        statut: 'envoye', montantHT, montantTTC, acomptePct, acompteMontant, soldeMontant, lignes: payloadLines, notes, updatedAt: serverTimestamp()
-      };
-
-      let docId = savedInvoiceDocId;
-      if (docId) {
-        await updateDoc(doc(db, 'invoices', docId), invoiceDocData);
-      } else {
-        docId = (await addDoc(collection(db, 'invoices'), { ...invoiceDocData, createdAt: serverTimestamp() })).id;
-        setSavedInvoiceDocId(docId);
-      }
-      payload.id = docId;
-
-      await updateDoc(doc(db, 'gigs_pipeline', gig.id), {
-        status: '5_facture_emise', invoiceNumber: finalNumero, invoiceId: docId, amount: totals.totalTTC,
-        acomptePct, acompteMontant, soldeMontant, updatedAt: serverTimestamp()
-      });
-
-      const pdfDoc = await generateInvoicePDF(payload, associationSettings);
-      const safeClient = (clientForm.nom || 'Client').replace(/[^a-zA-Z0-9]/g, '_');
-      setEmailDraft({ open: true, pdfBase64: pdfDoc.output('base64'), filename: `Facture_${finalNumero}_${safeClient}.pdf`, payload });
-    } catch (err) {
-      console.error("GigInvoiceGeneratorModal - Erreur lors de l'émission :", err);
-      showFeedback(t('diffusion.invoice.errorSave', { message: err.message || '' }), 'error');
-    } finally {
-      setSaving(false);
-    }
   };
 
   return (
@@ -238,6 +154,20 @@ export default function GigInvoiceGeneratorModal({
             totalLabel={t('diffusion.invoice.totalLabel')}
           />
         </div>
+        <DocumentSignatureActionsBar
+          groupId={effectiveGroupId}
+          docType="facture"
+          associationSettings={associationSettings}
+          existingSignedPdfPath={gig.signedPdfPath || ''}
+          existingSignedFilename={`Facture_${allocatedNumero || meta.numero}_signe.pdf`}
+          existingSignatureStatus={gig.signatureStatus || ''}
+          disabled={saving}
+          onRequestSignature={sigFlow.handleRequestSignature}
+          onSelfSign={sigFlow.handleSelfSign}
+          onExportUnsigned={() => downloadInvoicePDF(buildPayload(), associationSettings)}
+          onUseExistingSignedPdf={sigFlow.handleUseExistingSigned}
+          onNotify={showFeedback}
+        />
       </DiffusionModalShell>
 
       <GigSendEmailModal
@@ -249,6 +179,7 @@ export default function GigInvoiceGeneratorModal({
         associationSettings={associationSettings}
         pdfBase64={emailDraft.pdfBase64}
         pdfFilename={emailDraft.filename}
+        signedPdfPath={emailDraft.signedPdfPath || ''}
         onSendSuccess={() => {
           if (onSuccess) onSuccess(allocatedNumero || meta.numero);
           onClose();

@@ -141,15 +141,16 @@ async function readFromFetch(url) {
  */
 export async function loadPdfImageSafe(urlOrPath) {
   if (!urlOrPath || typeof urlOrPath !== 'string') return null;
-  if (isDemoMode()) return null;
-
   const target = urlOrPath.trim();
+  const isStorageTarget = FIREBASE_STORAGE_PATTERN.test(target);
+  if (isDemoMode() && !isStorageTarget) return null;
+
   try {
     let content = null;
-    if (FIREBASE_STORAGE_PATTERN.test(target)) {
+    if (isStorageTarget) {
       content = await readFromFirebaseStorage(target);
     }
-    if (!content && FETCHABLE_PATTERN.test(target)) {
+    if (!content && !isDemoMode() && FETCHABLE_PATTERN.test(target)) {
       content = await readFromFetch(target);
     }
     if (!content) return null;

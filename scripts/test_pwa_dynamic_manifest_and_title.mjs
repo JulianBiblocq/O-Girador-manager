@@ -60,7 +60,7 @@ console.log('✅ public/manifest.json : short_name="Organizador", start_url="/",
     }
   });
   assert.strictEqual(groupManifest.short_name, 'Organizador');
-  assert.strictEqual(groupManifest.name, 'Organizador — Baque do Sol');
+  assert.strictEqual(groupManifest.name, 'Organizador - Baque do Sol');
   assert.strictEqual(groupManifest.start_url, '/?groupe=BaqueSol');
   assert.strictEqual(groupManifest.theme_color, '#8B2A1A');
   assert.strictEqual(groupManifest.background_color, '#F4ECD8');
@@ -106,7 +106,7 @@ console.log('✅ public/manifest.json : short_name="Organizador", start_url="/",
     assocData: { nom: 'Troupe Test', branding: {} }
   });
   assert.strictEqual(fallbackIconManifest.short_name, 'Organizador');
-  assert.strictEqual(fallbackIconManifest.name, 'Organizador — Troupe Test');
+  assert.strictEqual(fallbackIconManifest.name, 'Organizador - Troupe Test');
   assert(fallbackIconManifest.icons.some((i) => i.src === 'https://organizador.o-girador.com/icon-512-v2.png' && i.purpose === 'any'));
   assert(fallbackIconManifest.icons.some((i) => i.src === 'https://organizador.o-girador.com/icon-512-maskable-v2.png' && i.purpose === 'maskable'));
   console.log('✅ serveDynamicManifest : entrées any (détouré) + maskable (carré #8B2A1A) séparées et repli validés');

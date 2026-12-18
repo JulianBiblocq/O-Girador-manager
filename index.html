@@ -23,7 +23,7 @@
           var gid = rawGid.toLowerCase();
           var name = gid ? localStorage.getItem('ogirador_asso_name_' + gid) : '';
           if (name && (document.title === 'Organizador' || document.title === 'O Girador')) {
-            document.title = 'Organizador — ' + name;
+            document.title = 'Organizador - ' + name;
           }
           if (rawGid) {
             window.__OG_EARLY_MANIFEST_GROUP__ = rawGid;

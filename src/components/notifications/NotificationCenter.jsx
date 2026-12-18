@@ -68,6 +68,12 @@ export default function NotificationCenter({
     }
     setIsOpen(false);
     const target = notif.targetUrl || notif.link;
+    if (target && typeof target === 'string' && target.includes('signatureRequestId=')) {
+      try {
+        const reqId = new URLSearchParams(target.split('?')[1] || '').get('signatureRequestId');
+        if (reqId) sessionStorage.setItem('organizador_open_signature_request_id', reqId);
+      } catch {}
+    }
     const navigateHandler = onNotificationNavigate || onNavigateToUrl;
     if (navigateHandler && target) {
       navigateHandler(target, notif);

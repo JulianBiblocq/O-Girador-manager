@@ -41,14 +41,15 @@ export default function AssociationSettingsTabRouter({
       return (
         <TabIdentity
           formData={formData}
+          associationData={associationData}
           handleChange={handleChange}
-          signaturePresidentFile={filesState.signaturePresidentFile}
-          setSignaturePresidentFile={filesState.setSignaturePresidentFile}
-          signatureTresorierFile={filesState.signatureTresorierFile}
-          setSignatureTresorierFile={filesState.setSignatureTresorierFile}
           groupId={groupId}
           saving={saving}
           t={t}
+          user={user}
+          profileData={profileData}
+          role={role}
+          isSystemAdmin={isSystemAdmin}
           onReopenOnboarding={onReopenOnboarding}
           onSyncCombinedSeal={onSyncCombinedSeal}
         />

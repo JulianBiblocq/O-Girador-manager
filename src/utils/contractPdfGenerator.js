@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { loadPdfImageSafe, loadImageAsBase64 } from './pdfImageLoader.js';
+import { loadImageAsBase64 } from './pdfImageLoader.js';
 import { resolveContractPdfContext } from './contractPdfI18n.js';
 import { formatPdfDate } from './invoicePdfI18n.js';
 import { parseAmountFloat } from './treasuryMathUtils.js';
@@ -45,10 +45,8 @@ export async function generateContractPDF(gigData = {}, associationSettings = {}
   const clause = firstText([associationSettings.clauseSpecifique, associationSettings.legalClause]);
   const contractNumber = firstText([gigData.contractNumber]);
 
-  // Signature numérisée : président en priorité, trésorier en repli (lecture sécurisée)
-  const signature =
-    (await loadPdfImageSafe(associationSettings.signaturePresidentUrl)) ||
-    (await loadPdfImageSafe(associationSettings.signatureTresorierUrl));
+  // Signature numérisée uniquement si explicitement fournie par le signataire connecté (zéro lecture globale)
+  const signature = options.signatureImage || null;
 
   const headerEndY = drawProviderHeader(doc, ctx, provider);
   drawClientHeader(doc, ctx, client);
@@ -110,6 +108,14 @@ export async function generateContractPDF(gigData = {}, associationSettings = {}
   });
 
   drawSignatureArea(doc, ctx, { providerName: provider.name, representative, clientName: client.name, signature }, yPos);
+
+  // Mention fine de validation électronique si contrat signé personnellement
+  if (options.signatureStampLine) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.5);
+    doc.setTextColor(95, 95, 95);
+    doc.text(options.signatureStampLine, 105, 279, { align: 'center' });
+  }
 
   // Pied de page : mentions légales conditionnelles
   const footerParts = [`${labels.footerGeneratedBy} ${provider.name}`];

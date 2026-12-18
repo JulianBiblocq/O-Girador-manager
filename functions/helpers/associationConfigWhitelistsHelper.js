@@ -12,7 +12,7 @@ const SECTION_ALLOWED_FIELDS = {
     "adresseSiegeSocial", "adresse", "mentionTVA", "ribIban", "iban", "titulaireCompte",
     "bic", "email", "emailOfficiel", "telephone", "phone", "clauseSpecifique",
     "legalClause", "licenceSpectacle", "representantLegalNom", "representantLegalFonction",
-    "signaturePresidentUrl", "signatureTresorierUrl", "bureauMembres", "directionArtistique",
+    "bureauMembres", "directionArtistique",
     "afficherMestriaPV", "currency", "devise", "defaultLanguage"
   ]),
   "config-profile": new Set([

@@ -107,7 +107,7 @@ export default function useDynamicManifest({
     const resolvedFromProps = explicitRawGroup ? sanitizeAssoDisplayName(associationName) : '';
 
     const effectiveAssoName = lookupKey ? (resolvedFromProps || getCachedAssoName(lookupKey)) : '';
-    const dynamicTitle = effectiveAssoName ? `Organizador — ${effectiveAssoName}` : NEUTRAL_APP_TITLE;
+    const dynamicTitle = effectiveAssoName ? `Organizador - ${effectiveAssoName}` : NEUTRAL_APP_TITLE;
 
     if (!isVitrineMode && currentRoute !== '/') {
       document.title = dynamicTitle;

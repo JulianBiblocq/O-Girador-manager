@@ -52,6 +52,10 @@ function getNotificationIcon(type) {
     case 'event_new':
     case 'event_roadmap': return '📅';
     case 'expense_status': return '💰';
+    case 'signature_request': return '✍️';
+    case 'signature_signed': return '✅';
+    case 'signature_changes': return '📝';
+    case 'signature_invite': return '🔔';
     default: return '🔔';
   }
 }

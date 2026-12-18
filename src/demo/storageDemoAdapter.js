@@ -11,6 +11,7 @@ import { isDemoMode } from './demoManager.js';
 export * from '@firebase/storage';
 
 const demoUploadedUrls = new Map();
+const demoUploadedBlobs = new Map();
 const DEMO_FALLBACK_URL = '/brandings/logo-nachuva-girador.svg';
 
 /** Extrait un chemin normalisé depuis une référence Storage réelle ou simulée. */
@@ -63,6 +64,9 @@ export const uploadBytes = async (storageRef, fileOrBlob, metadata = {}) => {
     const key = getStorageRefPath(storageRef);
     const dataUrl = await resolveUploadedDemoUrl(fileOrBlob);
     demoUploadedUrls.set(key, dataUrl);
+    if (typeof Blob !== 'undefined' && fileOrBlob instanceof Blob) {
+      demoUploadedBlobs.set(key, fileOrBlob);
+    }
     return {
       ref: storageRef,
       metadata: {
@@ -115,10 +119,23 @@ export const getDownloadURL = async (storageRef) => {
   return realStorage.getDownloadURL(storageRef);
 };
 
+/** Interception de getBlob() : restitue le Blob stocké en mémoire en Mode Démo. */
+export const getBlob = async (storageRef) => {
+  if (isDemoMode()) {
+    const key = getStorageRefPath(storageRef);
+    const stored = demoUploadedBlobs.get(key);
+    if (stored) return Promise.resolve(stored);
+    throw Object.assign(new Error(`Objet démo introuvable : ${key}`), { code: 'storage/object-not-found' });
+  }
+  return realStorage.getBlob(storageRef);
+};
+
 /** Interception de deleteObject() : supprime l'entrée locale sans appel réseau. */
 export const deleteObject = async (storageRef) => {
   if (isDemoMode()) {
-    demoUploadedUrls.delete(getStorageRefPath(storageRef));
+    const key = getStorageRefPath(storageRef);
+    demoUploadedUrls.delete(key);
+    demoUploadedBlobs.delete(key);
     return Promise.resolve();
   }
   return realStorage.deleteObject(storageRef);

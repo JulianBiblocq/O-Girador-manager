@@ -124,8 +124,12 @@ export function resolveInternalDestination(rawInput, { hasAccessTresorerie = tru
 
   switch (segmentKey) {
     case 'profil':
-    case 'profile':
-      return { poleId: 'mon-espace', tabId: 'profil', viewName: 'profil', scrollToId: tabParam === 'frais' ? 'member-expense-section' : null, searchParams };
+    case 'profile': {
+      const scrollToId = tabParam === 'frais'
+        ? 'member-expense-section'
+        : (tabParam === 'signatures' || searchParams.get('signatureRequestId') ? 'personal-signature-vault-card' : null);
+      return { poleId: 'mon-espace', tabId: 'profil', viewName: 'profil', scrollToId, searchParams };
+    }
     case 'frais-km':
     case 'treasury':
     case 'tresorerie':

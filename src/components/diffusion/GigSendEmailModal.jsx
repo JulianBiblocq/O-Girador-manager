@@ -5,6 +5,7 @@ import EmailComposeFields from './EmailComposeFields';
 import EmailStatusBanner, { recordGigExchangeHistory } from './EmailStatusBanner';
 import { updateContactLastDate } from '../../utils/updateContactLastDate';
 import { downloadInvoicePDF } from '../../utils/invoicePdfGenerator';
+import { downloadSignedPdfFromPath } from '../../services/signedPdfStorageService';
 import { sendAssociationEmail, formatPlainTextToHtml } from '../../utils/emailService';
 import { formatGigDate } from '../../utils/diffusionUtils';
 import { useDiffusionMoney } from '../../hooks/useDiffusionMoney';
@@ -24,6 +25,7 @@ export default function GigSendEmailModal({
   associationSettings = {},
   pdfBase64,
   pdfFilename,
+  signedPdfPath = '',
   onSendSuccess
 }) {
   const { t, locale } = useTranslation();
@@ -138,7 +140,13 @@ export default function GigSendEmailModal({
       closeDisabled={sending}
       onSubmit={handleSendEmail}
       footerStart={(
-        <button type="button" onClick={() => downloadInvoicePDF(invoicePayload, associationSettings)} className="text-[11px] font-bold text-stone-600 hover:text-stone-900 underline cursor-pointer">
+        <button
+          type="button"
+          onClick={() => (signedPdfPath
+            ? downloadSignedPdfFromPath(signedPdfPath, pdfFilename || `${docLabel}_${invoicePayload.numero}.pdf`)
+            : downloadInvoicePDF(invoicePayload, associationSettings))}
+          className="text-[11px] font-bold text-stone-600 hover:text-stone-900 underline cursor-pointer"
+        >
           {t('diffusion.email.downloadBackup')}
         </button>
       )}

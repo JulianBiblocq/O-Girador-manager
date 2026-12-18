@@ -142,6 +142,8 @@ export default function Dashboard({
       <WidgetValidations
         groupId={profileData?.groupId}
         user={user}
+        profileData={currentProfile || profileData}
+        associationData={associationData || widgetsData.associationDocData}
         onOpenEvent={handleOpenEvent}
       />
 

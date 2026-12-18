@@ -1,14 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { collection, addDoc, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../firebase';
 import CordelButton from '../CordelButton';
-import { downloadInvoicePDF, generateInvoicePDF } from '../../utils/invoicePdfGenerator';
-import {
-  allocateNextBillingNumber,
-  previewNextBillingNumberLabel,
-  computeBillingTotalsCents,
-  normalizeBillingLines
-} from '../../utils/billingSequenceService';
+import { downloadInvoicePDF } from '../../utils/invoicePdfGenerator';
+import { previewNextBillingNumberLabel, computeBillingTotalsCents, normalizeBillingLines } from '../../utils/billingSequenceService';
+import { useBillingModalSignatureBridge } from '../../hooks/useBillingModalSignatureBridge';
 import { formatGigDate } from '../../utils/diffusionUtils';
 import { useDiffusionMoney } from '../../hooks/useDiffusionMoney';
 import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
@@ -20,6 +14,7 @@ import BillingMetaFields from './BillingMetaFields';
 import BillingTotalsBox from './BillingTotalsBox';
 import EmailStatusBanner from './EmailStatusBanner';
 import GigSendEmailModal from './GigSendEmailModal';
+import DocumentSignatureActionsBar from '../signatures/DocumentSignatureActionsBar';
 import { DIFFUSION_INPUT_CLASS, DIFFUSION_LABEL_CLASS } from './diffusionUiTokens';
 
 const LINE_TEMPLATES = {
@@ -82,11 +77,17 @@ export default function GigQuoteGeneratorModal({
     setAllocatedNumero('');
   }, [gig, isOpen]);
 
-  if (!isOpen || !gig) return null;
-
   const normalized = normalizeBillingLines(lignes);
   const totals = computeBillingTotalsCents(normalized, { acomptePct: meta.acomptePct });
-  const effectiveGroupId = String(gig.groupId || groupId || associationSettings?.groupId || associationSettings?.id || '').trim();
+  const effectiveGroupId = String(gig?.groupId || groupId || associationSettings?.groupId || associationSettings?.id || '').trim();
+
+  const { buildPayload, handleSaveAndRegister, sigFlow } = useBillingModalSignatureBridge({
+    docType: 'devis', effectiveGroupId, gig, meta, setMeta, clientForm, normalized, totals,
+    allocatedNumero, setAllocatedNumero, savedInvoiceDocId, setSavedInvoiceDocId,
+    associationSettings, locale, t, setSaving, showFeedback, setEmailDraft
+  });
+
+  if (!isOpen || !gig) return null;
 
   const handleLineChange = (id, field, value) => {
     setLignes((prev) => prev.map((line) => (line.id === id ? { ...line, [field]: value } : line)));
@@ -99,69 +100,6 @@ export default function GigQuoteGeneratorModal({
 
   const handleRemoveLine = (id) => {
     if (lignes.length > 1) setLignes((prev) => prev.filter((line) => line.id !== id));
-  };
-
-  const buildPayload = (numero) => ({
-    type: 'devis',
-    numero: numero || allocatedNumero || meta.numero,
-    client: { ...clientForm },
-    dateEmission: meta.dateEmission,
-    dateEcheance: meta.dateEcheance,
-    statut: 'envoye',
-    lignes: normalized,
-    montantHT: totals.totalHT,
-    montantTTC: totals.totalTTC,
-    acomptePct: Number(meta.acomptePct) || 0,
-    acompteMontant: totals.acompteMontant,
-    soldeMontant: totals.soldeMontant,
-    notes: meta.notes
-  });
-
-  // Enregistrement idempotent dans `invoices` : un seul numéro alloué, mise à jour du même document ensuite
-  const handleSaveAndRegister = async () => {
-    setSaving(true);
-    try {
-      let finalNumero = allocatedNumero;
-      if (!finalNumero) {
-        const alloc = await allocateNextBillingNumber(db, {
-          groupId: effectiveGroupId,
-          type: 'devis',
-          year: Number(String(meta.dateEmission || '').slice(0, 4)) || new Date().getFullYear()
-        });
-        finalNumero = alloc.numero;
-        setAllocatedNumero(finalNumero);
-        setMeta((prev) => ({ ...prev, numero: finalNumero }));
-      }
-
-      const payload = buildPayload(finalNumero);
-      const { client, dateEmission, dateEcheance, statut, lignes: payloadLines, montantHT, montantTTC, acomptePct, acompteMontant, soldeMontant, notes } = payload;
-      const invoiceDocData = {
-        groupId: effectiveGroupId, type: 'devis', numero: finalNumero, gigId: gig.id, client, dateEmission, dateEcheance,
-        statut, lignes: payloadLines, montantHT, montantTTC, acomptePct, acompteMontant, soldeMontant, notes, updatedAt: serverTimestamp()
-      };
-
-      let docId = savedInvoiceDocId;
-      if (docId) {
-        await updateDoc(doc(db, 'invoices', docId), invoiceDocData);
-      } else {
-        docId = (await addDoc(collection(db, 'invoices'), { ...invoiceDocData, createdAt: serverTimestamp() })).id;
-        setSavedInvoiceDocId(docId);
-      }
-      payload.id = docId;
-
-      await updateDoc(doc(db, 'gigs_pipeline', gig.id), {
-        status: '3_devis', quoteId: docId, quoteNumber: finalNumero, amount: totals.totalTTC, updatedAt: serverTimestamp()
-      });
-
-      const pdfDoc = await generateInvoicePDF(payload, associationSettings);
-      const safeClient = (clientForm.nom || 'Client').replace(/[^a-zA-Z0-9]/g, '_');
-      setEmailDraft({ open: true, pdfBase64: pdfDoc.output('base64'), filename: `Devis_${finalNumero}_${safeClient}.pdf`, payload });
-    } catch (err) {
-      console.error('GigQuoteGeneratorModal - Erreur enregistrement devis :', err);
-      showFeedback(t('diffusion.quote.errorSave', { message: err.message || '' }), 'error');
-    } finally {
-      setSaving(false);
-    }
   };
 
   return (
@@ -213,6 +151,20 @@ export default function GigQuoteGeneratorModal({
             className={`${DIFFUSION_INPUT_CLASS} leading-relaxed resize-none`}
           />
         </div>
+        <DocumentSignatureActionsBar
+          groupId={effectiveGroupId}
+          docType="devis"
+          associationSettings={associationSettings}
+          existingSignedPdfPath={gig.signedPdfPath || ''}
+          existingSignedFilename={`Devis_${allocatedNumero || meta.numero}_signe.pdf`}
+          existingSignatureStatus={gig.signatureStatus || ''}
+          disabled={saving}
+          onRequestSignature={sigFlow.handleRequestSignature}
+          onSelfSign={sigFlow.handleSelfSign}
+          onExportUnsigned={() => downloadInvoicePDF(buildPayload(), associationSettings)}
+          onUseExistingSignedPdf={sigFlow.handleUseExistingSigned}
+          onNotify={showFeedback}
+        />
       </DiffusionModalShell>
 
       <GigSendEmailModal
@@ -224,6 +176,7 @@ export default function GigQuoteGeneratorModal({
         associationSettings={associationSettings}
         pdfBase64={emailDraft.pdfBase64}
         pdfFilename={emailDraft.filename}
+        signedPdfPath={emailDraft.signedPdfPath || ''}
         onSendSuccess={() => {
           if (onSuccess) onSuccess(allocatedNumero || meta.numero);
           onClose();

@@ -13,6 +13,7 @@ import ImageLightboxModal from './ImageLightboxModal';
 import FamilyMembersManager from './profile/FamilyMembersManager';
 import NotificationDiagnostic from './profile/NotificationDiagnostic';
 import MemberExpenseSection from './expenses/MemberExpenseSection';
+import PersonalSignatureVaultCard from './profile/PersonalSignatureVaultCard';
 import QRScannerModal from './auth/QRScannerModal';
 import AgendaToastBanner from './agenda/AgendaToastBanner';
 import { getMissingProfileFieldLabels } from '../utils/userProfileFormUtils';
@@ -149,6 +150,30 @@ export default function UserProfile({ user, profileData, associationName, enable
   const missingLabels = getMissingProfileFieldLabels(missingKeys, t);
   const currentNiveau = profileData?.niveauMusique || profileData?.niveau;
 
+  const personalSecondaryWidgets = (
+    <>
+      <PersonalSignatureVaultCard user={user} profileData={currentProfile} />
+      <MemberExpenseSection
+        groupId={profileData?.groupId}
+        currentUser={user}
+        profileData={profileData}
+      />
+      <NotificationDiagnostic
+        notificationPermission={notificationPermission}
+        isSubscribingPush={isSubscribingPush}
+        onEnableNotifications={handleEnableNotifications}
+        onDisableNotifications={handleDisableNotifications}
+        pushOptInContract={profileData?.pushOptInContract}
+      />
+      <FamilyMembersManager
+        user={user}
+        profileData={profileData}
+        instrumentsDisponibles={instrumentsDisponibles}
+        t={t}
+      />
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-4 text-left w-full max-w-none" data-tour="tour-profil-section">
       <AgendaToastBanner toast={toast} onClose={clearToast} floating={true} />
@@ -223,24 +248,7 @@ export default function UserProfile({ user, profileData, associationName, enable
             openSections={openSections}
             toggleSection={toggleSection}
           />
-          <MemberExpenseSection
-            groupId={profileData?.groupId}
-            currentUser={user}
-            profileData={profileData}
-          />
-          <NotificationDiagnostic
-            notificationPermission={notificationPermission}
-            isSubscribingPush={isSubscribingPush}
-            onEnableNotifications={handleEnableNotifications}
-            onDisableNotifications={handleDisableNotifications}
-            pushOptInContract={profileData?.pushOptInContract}
-          />
-          <FamilyMembersManager
-            user={user}
-            profileData={profileData}
-            instrumentsDisponibles={instrumentsDisponibles}
-            t={t}
-          />
+          {personalSecondaryWidgets}
         </div>
       ) : (
         <>
@@ -264,24 +272,7 @@ export default function UserProfile({ user, profileData, associationName, enable
             t={t}
           />
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 xl:gap-6 items-start w-full">
-            <MemberExpenseSection
-              groupId={profileData?.groupId}
-              currentUser={user}
-              profileData={profileData}
-            />
-            <NotificationDiagnostic
-              notificationPermission={notificationPermission}
-              isSubscribingPush={isSubscribingPush}
-              onEnableNotifications={handleEnableNotifications}
-              onDisableNotifications={handleDisableNotifications}
-              pushOptInContract={profileData?.pushOptInContract}
-            />
-            <FamilyMembersManager
-              user={user}
-              profileData={profileData}
-              instrumentsDisponibles={instrumentsDisponibles}
-              t={t}
-            />
+            {personalSecondaryWidgets}
           </div>
         </>
       )}

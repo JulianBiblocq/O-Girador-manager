@@ -279,8 +279,6 @@ export function useAssociationSettings(
   const [kitPresseFile, setKitPresseFile] = useState(null);
   const [droitImageFile, setDroitImageFile] = useState(null);
   const [aptitudeMedicaleFile, setAptitudeMedicaleFile] = useState(null);
-  const [signaturePresidentFile, setSignaturePresidentFile] = useState(null);
-  const [signatureTresorierFile, setSignatureTresorierFile] = useState(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -717,38 +715,6 @@ export function useAssociationSettings(
       const finalDroitImageDocUrl = await uploadFileIfNeeded(droitImageFile, formData.droitImageDocUrl || '', `associations/${groupId}/docs/droit_image_${Date.now()}`, 'application/pdf', setDroitImageFile);
       const finalAptitudeMedicaleDocUrl = await uploadFileIfNeeded(aptitudeMedicaleFile, formData.aptitudeMedicaleDocUrl || '', `associations/${groupId}/docs/aptitude_medicale_${Date.now()}`, 'application/pdf', setAptitudeMedicaleFile);
 
-      let finalSignaturePresidentUrl = formData.signaturePresidentUrl || '';
-      if (signaturePresidentFile && signaturePresidentFile instanceof File) {
-        let compressedFile = signaturePresidentFile;
-        if (signaturePresidentFile.type.startsWith('image/')) {
-          try {
-            compressedFile = await imageCompression(signaturePresidentFile, { maxSizeMB: 0.5, maxWidthOrHeight: 800, useWebWorker: true });
-          } catch (e) {
-            console.warn("AssociationSettings - Erreur compression signature président :", e);
-          }
-        }
-        const sigRef = storageRef(storage, `associations/${groupId}/signatures/signature_president_${Date.now()}`);
-        const snapshot = await uploadBytes(sigRef, compressedFile, { contentType: signaturePresidentFile.type || 'image/png' });
-        finalSignaturePresidentUrl = await getDownloadURL(snapshot.ref);
-        setSignaturePresidentFile(null);
-      }
-
-      let finalSignatureTresorierUrl = formData.signatureTresorierUrl || '';
-      if (signatureTresorierFile && signatureTresorierFile instanceof File) {
-        let compressedFile = signatureTresorierFile;
-        if (signatureTresorierFile.type.startsWith('image/')) {
-          try {
-            compressedFile = await imageCompression(signatureTresorierFile, { maxSizeMB: 0.5, maxWidthOrHeight: 800, useWebWorker: true });
-          } catch (e) {
-            console.warn("AssociationSettings - Erreur compression signature trésorier :", e);
-          }
-        }
-        const sigRef = storageRef(storage, `associations/${groupId}/signatures/signature_tresorier_${Date.now()}`);
-        const snapshot = await uploadBytes(sigRef, compressedFile, { contentType: signatureTresorierFile.type || 'image/png' });
-        finalSignatureTresorierUrl = await getDownloadURL(snapshot.ref);
-        setSignatureTresorierFile(null);
-      }
-
       const cleanYoutubePlaylists = normalizeYoutubePlaylistsForSave(formData.youtubePlaylists);
 
       const { brevoApiKey: rawPublicBrevoKey, ...cleanPublicTheme } = (formData.publicTheme || DEFAULT_PUBLIC_THEME);
@@ -763,9 +729,7 @@ export function useAssociationSettings(
         finalPlanSceneUrl,
         finalKitPresseUrl,
         finalDroitImageDocUrl,
-        finalAptitudeMedicaleDocUrl,
-        finalSignaturePresidentUrl,
-        finalSignatureTresorierUrl
+        finalAptitudeMedicaleDocUrl
       };
 
       if (saveScope === 'studio' || saveScope === 'vitrine') {
@@ -879,10 +843,6 @@ export function useAssociationSettings(
     setDroitImageFile,
     aptitudeMedicaleFile,
     setAptitudeMedicaleFile,
-    signaturePresidentFile,
-    setSignaturePresidentFile,
-    signatureTresorierFile,
-    setSignatureTresorierFile,
     uploadingLogo,
     saving,
     loading,

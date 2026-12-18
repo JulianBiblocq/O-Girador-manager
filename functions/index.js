@@ -1918,7 +1918,7 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
 /**
  * Cloud Function HTTP (v2) : serveDynamicManifest
  * Sert dynamiquement `/manifest.webmanifest` (et `/api/manifest.webmanifest`) en HTTPS pour le moteur WebAPK de Chrome Android :
- * - Sur Organizador : `short_name` TOUJOURS `"Organizador"`, `name` `"Organizador — ${groupName}"` (ou `"Organizador"`).
+ * - Sur Organizador : `short_name` TOUJOURS `"Organizador"`, `name` `"Organizador - ${groupName}"` (ou `"Organizador"`).
  * - Résout Firestore `associations/{groupId}` et injecte deux entrées séparées :
  *   * `"purpose": "any"` -> `branding.combinedLogoUrl` (médaillon détouré à coins transparents)
  *   * `"purpose": "maskable"` -> `branding.combinedLogoMaskableUrl` (carré 100 % opaque `#8B2A1A` calibré à ~84 %)

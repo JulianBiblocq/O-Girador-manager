@@ -14,14 +14,15 @@ import { useTranslation } from '../LanguageContext';
  */
 export default function TabIdentity({
   formData,
+  associationData,
   handleChange,
-  signaturePresidentFile,
-  setSignaturePresidentFile,
-  signatureTresorierFile,
-  setSignatureTresorierFile,
   groupId,
   saving,
   t,
+  user,
+  profileData,
+  role,
+  isSystemAdmin,
   onReopenOnboarding,
   onSyncCombinedSeal
 }) {
@@ -93,15 +94,16 @@ export default function TabIdentity({
         />
       </div>
 
-      {/* 4. Signatures Officielles - Accordéon compact avec pastilles d'état */}
+      {/* 4. Signatures Officielles - Coffre-fort à l'aveugle */}
       <div data-tour="config-identity-signatures">
         <OfficialSignaturesAccordion
           formData={formData}
-          saving={saving}
-          signaturePresidentFile={signaturePresidentFile}
-          setSignaturePresidentFile={setSignaturePresidentFile}
-          signatureTresorierFile={signatureTresorierFile}
-          setSignatureTresorierFile={setSignatureTresorierFile}
+          associationData={associationData}
+          groupId={groupId}
+          user={user}
+          profileData={profileData}
+          role={role}
+          isSystemAdmin={isSystemAdmin}
         />
       </div>
 
