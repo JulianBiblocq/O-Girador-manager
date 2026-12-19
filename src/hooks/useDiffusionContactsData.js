@@ -17,10 +17,11 @@ import {
 import { db } from '../firebase';
 import {
   DEFAULT_SCHEDULE_FIELDS,
-  normalizeProspectStatus,
-  normalizeTargetMonth,
-  getNextProspectStatus
+  DEFAULT_FOLLOWUP_AND_BREVO_FIELDS,
+  getNextProspectStatus,
+  getUnblockConfirmationKey
 } from '../utils/diffusionProspectUtils';
+import { buildDiffusionContactPayload } from '../utils/diffusionContactUtils';
 
 /** Abonne et expose les actions CRUD sécurisées du carnet de contacts organisateurs. */
 export function useDiffusionContactsData({ groupId, readOnly = false, confirm, showFeedback, t }) {
@@ -53,27 +54,13 @@ export function useDiffusionContactsData({ groupId, readOnly = false, confirm, s
     }
     setSaving(true);
     try {
-      const payload = {
-        nom_structure: String(form.nom_structure || '').trim(),
-        nom_contact: String(form.nom_contact || '').trim(),
-        email: String(form.email || '').trim(),
-        telephone: String(form.telephone || '').trim(),
-        ville: String(form.ville || '').trim(),
-        type: form.type || 'Festival',
-        notes: String(form.notes || '').trim(),
-        date_dernier_contact: form.date_dernier_contact || '',
-        date_prochaine_relance: form.date_prochaine_relance || '',
-        relation_directe: Boolean(form.relation_directe),
-        statut_prospection: normalizeProspectStatus(form.statut_prospection),
-        mois_cible: normalizeTargetMonth(form.mois_cible),
-        ne_pas_relancer: Boolean(form.ne_pas_relancer),
-        updatedAt: serverTimestamp()
-      };
+      const payload = { ...buildDiffusionContactPayload(form), updatedAt: serverTimestamp() };
       if (editingContact?.id) {
         await updateDoc(doc(db, 'associations', groupId, 'contacts_diffusion', editingContact.id), payload);
       } else {
         await addDoc(collection(db, 'associations', groupId, 'contacts_diffusion'), {
           ...DEFAULT_SCHEDULE_FIELDS,
+          ...DEFAULT_FOLLOWUP_AND_BREVO_FIELDS,
           ...payload,
           createdAt: serverTimestamp()
         });
@@ -118,16 +105,19 @@ export function useDiffusionContactsData({ groupId, readOnly = false, confirm, s
   const toggleDoNotFollowUp = useCallback(async (contact) => {
     if (readOnly || !groupId || !contact?.id) return;
     const nextBlocked = !contact.ne_pas_relancer;
+    const confirmKey = !nextBlocked ? getUnblockConfirmationKey(contact) : '';
+    if (confirmKey && !(await confirm(t(confirmKey)))) return;
     try {
       await updateDoc(doc(db, 'associations', groupId, 'contacts_diffusion', contact.id), {
         ne_pas_relancer: nextBlocked,
+        brevo_raison_blocage: nextBlocked ? 'manual' : '',
         updatedAt: serverTimestamp()
       });
     } catch (err) {
       console.error('useDiffusionContactsData - Erreur bascule ne_pas_relancer :', err);
       showFeedback(t('diffusion.crm.errorSave', { message: err.message || String(err) }), 'error');
     }
-  }, [groupId, readOnly, showFeedback, t]);
+  }, [confirm, groupId, readOnly, showFeedback, t]);
 
   return { contacts, loading, saving, saveContact, deleteContact, cycleProspectStatus, toggleDoNotFollowUp };
 }

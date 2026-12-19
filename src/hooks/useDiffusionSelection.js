@@ -48,6 +48,10 @@ export function useDiffusionSelection(allContacts = [], filteredContacts = []) {
     setRawSelectedIds((prev) => (prev.size === 0 ? prev : new Set()));
   }, []);
 
+  const selectIds = useCallback((ids = []) => {
+    setRawSelectedIds(new Set((Array.isArray(ids) ? ids : []).filter(Boolean)));
+  }, []);
+
   const selectedContacts = useMemo(
     () => (allContacts || []).filter((c) => c?.id && selectedIds.has(c.id)),
     [allContacts, selectedIds]
@@ -68,6 +72,7 @@ export function useDiffusionSelection(allContacts = [], filteredContacts = []) {
     someFilteredSelected,
     toggleOne,
     toggleAllFiltered,
+    selectIds,
     clearSelection
   };
 }

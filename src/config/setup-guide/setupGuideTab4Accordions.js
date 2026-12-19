@@ -105,8 +105,8 @@ export const setupGuideTab4Accordions = [
         badge: { fr: '300 e-mails/jour gratuits', pt: '300 e-mails/dia grátis' },
         icon: '📨',
         title: {
-          fr: 'Option B : Raccorder un compte gratuit Brevo en 4 étapes (RGPD & brouillons Studio)',
-          pt: 'Opção B: Conectar uma conta gratuita Brevo em 4 passos (LGPD/RGPD e rascunhos no Estúdio)'
+          fr: 'Option B : Raccorder un compte gratuit Brevo (RGPD, Studio & Diffusion)',
+          pt: 'Opção B: Conectar uma conta gratuita Brevo (LGPD/RGPD, Estúdio e Difusão)'
         },
         steps: [
           {
@@ -124,6 +124,10 @@ export const setupGuideTab4Accordions = [
           {
             fr: "4. (Optionnel — Nom de domaine personnalisé chez OVH, o2switch, Gandi…) Activez l'envoi sur domaine personnalisé et copiez chez votre hébergeur les lignes DNS (SPF / DKIM) affichées pour certifier le domaine.",
             pt: '4. (Opcional — Domínio próprio na Registro.br, OVH, Locaweb…) Ative o envio com domínio próprio e copie no painel do provedor os registros DNS (SPF / DKIM) exibidos para certificar o domínio.'
+          },
+          {
+            fr: "5. (Pôle Diffusion) Une fois la Clé API v3 renseignée et vos modèles d’e-mails enregistrés en statut Actif dans Brevo (avec adresse de réponse de l’association et lien de désinscription), le Pôle Diffusion permet de programmer directement des vagues d’envoi progressives, de suivre les retours techniques (ouvertures, rebonds, désinscriptions) et de préparer les relances à échéance configurable sans manipuler de listes CSV externes.",
+            pt: '5. (Polo Difusão) Assim que a Chave API v3 for informada e os modelos de e-mail estiverem salvos com status Ativo no Brevo (com e-mail de resposta da associação e link de descadastro), o Polo Difusão permite agendar ondas de envio progressivas, acompanhar os retornos técnicos (aberturas, rejeições, descadastros) e preparar retornos com prazo configurável sem manipular listas CSV externas.'
           }
         ]
       }

@@ -18,6 +18,8 @@ const {
   buildBrevoCampaignPayload,
   fetchBrevoCampaignStatuses
 } = require("./diffusionBrevoScheduleHelper");
+const { normalizeDiffusionAutomationSettings } = require("../diffusion/diffusionFollowUpCalc");
+const { syncAssociationDiffusionBrevo } = require("../diffusion/diffusionBrevoReportSync");
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -84,6 +86,12 @@ async function executeDiffusionBrevoCampaignAction({
   const authz = await authorizeGroupEmailSender({ db, uid, groupId, allowedPoles: ["diffusion"] });
   if (!authz.ok) throw new HttpsError("permission-denied", authz.error || "Droits du Pôle Diffusion requis.");
 
+  if (action === "save_automation_settings") {
+    const cleanSettings = normalizeDiffusionAutomationSettings(data?.settings || data);
+    await db.collection("associations").doc(groupId).set(cleanSettings, { merge: true });
+    return { ok: true, settings: cleanSettings };
+  }
+
   const creds = await getAssociationOwnBrevoCredentials(db, groupId);
   if (creds.isSmtpKeyError) {
     throw new HttpsError("failed-precondition", "Clé SMTP Brevo (xsmtpsib-) incompatible : veuillez renseigner une clé API REST v3 (xkeysib-).");
@@ -97,6 +105,9 @@ async function executeDiffusionBrevoCampaignAction({
   }
   if (action === "get_campaign_statuses") {
     return fetchBrevoCampaignStatuses(creds.apiKey, data?.campaignIds, fetchFn);
+  }
+  if (action === "sync_reports_and_blocks") {
+    return syncAssociationDiffusionBrevo({ db, groupId, apiKey: creds.apiKey, fetchFn, nowIso: new Date(nowMs).toISOString() });
   }
   if (action !== "create_draft" && action !== "create_scheduled") {
     throw new HttpsError("invalid-argument", `Action Brevo non reconnue : "${action}".`);

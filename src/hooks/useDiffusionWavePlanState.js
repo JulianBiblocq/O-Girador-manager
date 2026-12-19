@@ -17,25 +17,40 @@ import {
   partitionContactsByTargetMonth,
   buildWavePlan
 } from '../utils/diffusionWaveScheduleUtils';
+import {
+  normalizeDiffusionAutomationSettings,
+  computeDailyQuotaWarnings
+} from '../utils/diffusionFollowUpUtils';
 import { listDiffusionBrevoTemplates } from '../services/diffusionBrevoService';
 
 export function useDiffusionWavePlanState({
   groupId,
+  associationSettings = {},
+  initialPreset = null,
   contacts = [],
   selectedContacts = [],
   allContacts = [],
   gigs = []
 }) {
-  const [scope, setScope] = useState(() => (selectedContacts.length > 0 ? 'selected' : 'current'));
+  const autoSettings = useMemo(
+    () => normalizeDiffusionAutomationSettings(associationSettings),
+    [associationSettings]
+  );
+  const initialModel = initialPreset?.modelKey === 'relance_2' ? 'relance_2' : 'contact_1';
+  const [scope, setScope] = useState(() => (initialPreset?.scope || (selectedContacts.length > 0 ? 'selected' : 'current')));
   const [batchSize, setBatchSize] = useState(DEFAULT_BATCH_SIZE);
   const [startDate, setStartDate] = useState(() => formatDateIso(new Date()));
   const [sendTime, setSendTime] = useState('09:30');
   const [cadenceMode, setCadenceMode] = useState('tue_thu');
-  const [modelKey, setModelKey] = useState('contact_1');
-  const [templateId, setTemplateId] = useState('');
+  const [modelKey, setModelKey] = useState(initialModel);
+  const [templateId, setTemplateId] = useState(() => String(initialPreset?.templateId || ''));
   const [templates, setTemplates] = useState([]);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
-  const [mismatchPolicy, setMismatchPolicy] = useState('defer_to_target_month');
+  const [mismatchPolicy, setMismatchPolicy] = useState(() => (initialModel === 'relance_2' ? 'force_now' : 'defer_to_target_month'));
+  const [planFollowUp, setPlanFollowUp] = useState(() => autoSettings.diffusionFollowUpEnabled && initialModel === 'contact_1');
+  const [followUpDelayDays, setFollowUpDelayDays] = useState(() => autoSettings.diffusionFollowUpDelayDays);
+  const [followUpDayMode, setFollowUpDayMode] = useState(() => autoSettings.diffusionFollowUpDayMode);
+  const [followUpTemplateId, setFollowUpTemplateId] = useState(() => autoSettings.diffusionFollowUpTemplateId);
 
   useEffect(() => {
     let active = true;
@@ -96,6 +111,18 @@ export function useDiffusionWavePlanState({
     [templates, templateId]
   );
 
+  const dailyQuotaWarnings = useMemo(
+    () => computeDailyQuotaWarnings(wavePlan.lots, allContacts, autoSettings.diffusionDailyQuotaWarnThreshold),
+    [wavePlan.lots, allContacts, autoSettings.diffusionDailyQuotaWarnThreshold]
+  );
+
+  const followUpConfig = useMemo(() => ({
+    enabled: planFollowUp,
+    delayDays: followUpDelayDays,
+    dayMode: followUpDayMode,
+    templateId: followUpTemplateId
+  }), [planFollowUp, followUpDelayDays, followUpDayMode, followUpTemplateId]);
+
   return {
     scope,
     setScope,
@@ -115,6 +142,17 @@ export function useDiffusionWavePlanState({
     loadingTemplates,
     mismatchPolicy,
     setMismatchPolicy,
+    planFollowUp,
+    setPlanFollowUp,
+    followUpDelayDays,
+    setFollowUpDelayDays,
+    followUpDayMode,
+    setFollowUpDayMode,
+    followUpTemplateId,
+    setFollowUpTemplateId,
+    followUpConfig,
+    dailyQuotaWarnings,
+    dailyQuotaWarnThreshold: autoSettings.diffusionDailyQuotaWarnThreshold,
     preSplit,
     partition,
     wavePlan,

@@ -58,6 +58,7 @@ export async function executeDiffusionWavePlan({
   modelKey = 'contact_1',
   templateId = '',
   selectedTemplate = null,
+  followUpConfig = null,
   markContactsScheduled,
   t
 }) {
@@ -110,12 +111,20 @@ export async function executeDiffusionWavePlan({
     }
 
     if (typeof markContactsScheduled === 'function') {
+      const followUpPatch = modelKey === 'contact_1' && followUpConfig
+        ? {
+            followUpDelayDays: followUpConfig.enabled ? followUpConfig.delayDays : 0,
+            followUpDayMode: followUpConfig.enabled ? followUpConfig.dayMode : '',
+            followUpTemplateId: followUpConfig.enabled ? followUpConfig.templateId : ''
+          }
+        : {};
       await markContactsScheduled(lot.contactIds, {
         scheduledDateIso: lot.scheduledDateIso,
         status: isSchedule ? 'programme_brevo' : 'brouillon_brevo',
         campaignId: String(campaignRes.campaignId),
         model: templateId ? (modelKey || 'custom') : (modelKey || 'contact_1'),
-        lotKey: lot.lotKey
+        lotKey: lot.lotKey,
+        ...followUpPatch
       });
     }
 

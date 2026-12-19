@@ -1,6 +1,7 @@
 import { makeGuide } from './guideHelpers.js';
+import { diffusionGuides } from './diffusionGuides.js';
 
-/** Guides bilingues (FR / PT-BR) des onglets du Secrétariat et du Pôle Diffusion (< 120 lignes). */
+/** Guides bilingues (FR / PT-BR) des onglets du Secrétariat et ré-export du Pôle Diffusion. */
 export const secretariatAndDiffusionGuides = {
   'export-annu': makeGuide({
     fr: {
@@ -52,58 +53,5 @@ export const secretariatAndDiffusionGuides = {
     },
     targets: ['sec-resources-tabs', 'sec-resources-content', 'sec-resources-save']
   }),
-  diffusion: makeGuide({
-    fr: {
-      title: '🎷 Pôle Diffusion & Relations Organisateurs',
-      description: 'Prospection commerciale, suivi des opportunités de spectacles, carnet CRM des programmateurs et circuit sécurisé des devis, contrats et factures.',
-      steps: [
-        'Suivez chaque demande de prestation de la prise de contact jusqu’au concert réglé et convertissez les options confirmées vers l’Agenda.',
-        'Centralisez votre carnet CRM d’organisateurs, festivals et collectivités.',
-        'Préparez vos devis, contrats et factures : contrôlez l’aperçu PDF puis cliquez sur « Demander la signature » pour notifier la Présidence ou la Trésorerie (validation en 1 clic ou demande de correction, export PDF vierge toujours disponible pour signature papier ; si le signataire officiel génère lui-même la pièce depuis sa session, il peut signer et produire/envoyer le PDF directement).'
-      ]
-    },
-    pt: {
-      title: '🎷 Polo Difusão & Contratação de Shows',
-      description: 'Prospecção cultural, acompanhamento de propostas de apresentações, carteira CRM de produtores e circuito seguro de orçamentos, contratos e faturas.',
-      steps: [
-        'Acompanhe cada proposta de show desde o primeiro contato até o cachê quitado e converta datas confirmadas diretamente para a Programação.',
-        'Centralize sua carteira CRM de produtores, festivais e secretarias de cultura.',
-        'Prepare orçamentos, contratos e faturas: confira a prévia em PDF e clique em « Solicitar assinatura » para notificar Presidência ou Tesouraria (validação em 1 clique ou pedido de correção, mantendo disponível o PDF em branco para assinatura em papel; se quem assina gerar o documento na própria sessão, pode assinar e emitir/enviar o PDF diretamente).'
-      ]
-    }
-  }),
-  'gigs-pipeline': makeGuide({
-    fr: {
-      title: '📊 Prestations (Kanban, Devis) & Contacts CRM',
-      description: 'Espace unifié regroupant le pipeline Kanban des engagements, le circuit de signature contrôlée des devis/contrats/factures et le carnet relationnel des diffuseurs.',
-      steps: [
-        'Basculez entre le suivi des Prestations et le Carnet de Contacts CRM des programmateurs.',
-        'Créez un nouveau dossier d’engagement avec cachet visé, effectif requis et date de relance.',
-        'Faites progresser vos dossiers sur le Kanban et gérez devis, contrats et factures : vérifiez l’aperçu PDF puis cliquez sur « Demander la signature » (notification sur l’Accueil et la cloche de la Présidence ou Trésorerie pour validation en 1 clic ou demande de correction, PDF vierge disponible pour signature papier ; le signataire officiel peut apposer sa signature et produire/envoyer le PDF directement depuis sa session).'
-      ]
-    },
-    pt: {
-      title: '📊 Apresentações (Kanban, Orçamentos) & Contatos CRM',
-      description: 'Espaço unificado reunindo o quadro Kanban de propostas, o circuito de assinatura controlada de orçamentos/contratos/faturas e o cadastro CRM de contratantes.',
-      steps: [
-        'Alterne entre o acompanhamento de Apresentações e a Carteira de Contatos CRM.',
-        'Crie um novo processo de contratação com cachê estimado, efetivo necessário e data de retorno.',
-        'Avance cada proposta no quadro Kanban e gerencie orçamentos, contratos e faturas: confira a prévia em PDF e clique em « Solicitar assinatura » (notificação na Tela Inicial e no sino da Presidência ou Tesouraria para aprovação em 1 clique ou pedido de correção, PDF em branco disponível para assinatura em papel; quem assina oficialmente pode aplicar sua assinatura e gerar/enviar o PDF diretamente na própria sessão).'
-      ]
-    },
-    targets: ['gigs-crm-tabs', 'gigs-add-button', 'gigs-kanban-board']
-  }),
-  'diffusion-contacts': makeGuide({
-    fr: {
-      title: '📇 Carnet CRM des Organisateurs & Diffuseurs',
-      description: 'Répertoire qualifié des programmateurs, festivals, mairies et partenaires culturels.',
-      steps: ['Ajoutez une nouvelle fiche contact d’organisateur ou de structure culturelle.', 'Filtrez votre carnet par type de structure, ville ou statut de prospection.', 'Consultez l’historique des échanges et prestations rattachées dans le tableau.']
-    },
-    pt: {
-      title: '📇 Carteira CRM de Produtores & Contratantes',
-      description: 'Cadastro qualificado de curadores, festivais, prefeituras e parceiros culturais.',
-      steps: ['Adicione um novo contato de produtor ou instituição cultural.', 'Filtre sua carteira por categoria, cidade ou estágio de prospecção.', 'Consulte o histórico de contatos e apresentações vinculadas na tabela.']
-    },
-    targets: ['contacts-add-button', 'contacts-filter-bar', 'contacts-table']
-  })
+  ...diffusionGuides
 };

@@ -1,4 +1,4 @@
-/* O Girador Organizador - Feuille de styles principale v1.8.7 */
+/* O Girador Organizador - Feuille de styles principale v1.8.9 */
 @import "tailwindcss";
 @import "./styles/toada-print.css";
 @import "./styles/public-rich-text.css";
@@ -13,7 +13,7 @@
 }
 
 :root {
-  --v-release-bust: '1.8.7';
+  --v-release-bust: '1.8.9';
   /* Mode Clair par défaut (Thème papier crème Cordel) */
   --cordel-bg: #f4ecd8;
   --color-cordel-bg: #f4ecd8;

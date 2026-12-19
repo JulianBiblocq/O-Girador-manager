@@ -368,6 +368,7 @@ exports.onNewsletterSubscriberCreated = createOnNewsletterSubscriberCreated();
 exports.syncNewsletterSubscribersToBrevo = createSyncNewsletterSubscribersToBrevo();
 exports.syncDiffusionContactsToBrevo = require("./helpers/diffusionBrevoSyncHelper").createSyncDiffusionContactsToBrevo();
 exports.manageDiffusionBrevoCampaign = require("./helpers/diffusionBrevoCampaignHelper").createManageDiffusionBrevoCampaign();
+exports.cronSyncDiffusionBrevo = require("./diffusion/diffusionBrevoCronHelper").createCronSyncDiffusionBrevo();
 
 
 /**

@@ -7,6 +7,7 @@ import { httpsCallable } from 'firebase/functions';
 import { doc, setDoc } from 'firebase/firestore';
 import { db, functions } from '../firebase';
 import { isDemoMode } from '../demo/demoManager';
+import { normalizeDiffusionAutomationSettings } from '../utils/diffusionFollowUpUtils';
 
 /** Crée automatiquement la liste `"<Association> - Organisateurs Diffusion"` dans le compte Brevo du groupe. */
 export async function createDiffusionBrevoList({ groupId, associationName = '' }) {
@@ -159,4 +160,44 @@ export async function getDiffusionBrevoCampaignStatuses({ groupId, campaignIds =
   const fn = httpsCallable(functions, 'manageDiffusionBrevoCampaign');
   const res = await fn({ groupId, action: 'get_campaign_statuses', campaignIds });
   return res?.data || { ok: false, statuses: {} };
+}
+
+/** Enregistre les réglages de relance et d'alerte quota quotidien pour l'association. */
+export async function saveDiffusionAutomationSettings({ groupId, settings = {} }) {
+  if (!groupId) throw new Error('Identifiant de groupe requis.');
+  const clean = normalizeDiffusionAutomationSettings(settings);
+  if (isDemoMode()) {
+    await setDoc(doc(db, 'associations', groupId), clean, { merge: true });
+    return { ok: true, demo: true, settings: clean };
+  }
+  const fn = httpsCallable(functions, 'manageDiffusionBrevoCampaign');
+  const res = await fn({ groupId, action: 'save_automation_settings', settings: clean });
+  return res?.data || { ok: false, settings: clean };
+}
+
+/** Déclenche la synchronisation complète Brevo (statuts, stats, désinscriptions & rebonds). */
+export async function syncDiffusionBrevoReportsAndBlocks({ groupId, currentSummary = null }) {
+  if (!groupId) throw new Error('Identifiant de groupe requis.');
+  if (isDemoMode()) {
+    const nowIso = new Date().toISOString();
+    const summary = {
+      campaignsCount: currentSummary?.campaignsCount ?? 4,
+      totalSent: currentSummary?.totalSent ?? 120,
+      totalDelivered: currentSummary?.totalDelivered ?? 116,
+      totalUniqueOpens: currentSummary?.totalUniqueOpens ?? 54,
+      totalUniqueClicks: currentSummary?.totalUniqueClicks ?? 19,
+      totalHardBounces: currentSummary?.totalHardBounces ?? 2,
+      totalSoftBounces: currentSummary?.totalSoftBounces ?? 2,
+      totalUnsubscribes: currentSummary?.totalUnsubscribes ?? 1,
+      totalSpam: currentSummary?.totalSpam ?? 0,
+      totalAutoBlocked: currentSummary?.totalAutoBlocked ?? 2,
+      lastSyncAt: nowIso,
+      lastError: ''
+    };
+    await setDoc(doc(db, 'associations', groupId), { diffusionBrevoSummary: summary }, { merge: true });
+    return { ok: true, demo: true, updatedContacts: 0, promotedCount: 0, reset404Count: 0, autoBlockedNewly: 0, summary };
+  }
+  const fn = httpsCallable(functions, 'manageDiffusionBrevoCampaign');
+  const res = await fn({ groupId, action: 'sync_reports_and_blocks' });
+  return res?.data || { ok: false };
 }

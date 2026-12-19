@@ -2,6 +2,7 @@ import React from 'react';
 import CordelButton from '../CordelButton';
 import { useTranslation } from '../LanguageContext';
 import { DIFFUSION_PANEL_CLASS } from './diffusionUiTokens';
+import DiffusionModalHelpNotes from './DiffusionModalHelpNotes';
 
 /**
  * Aperçu des tranches numérotées (immédiates et différées par `mois_cible`) avec export CSV
@@ -22,8 +23,11 @@ export default function DiffusionWavePlanPreview({
 
   if (lots.length === 0) {
     return (
-      <div className="p-3 rounded border border-dashed border-stone-300 text-center text-xs font-bold text-stone-600">
-        {t('diffusion.crm.waveModalEmpty')}
+      <div className="flex flex-col gap-2.5">
+        <div className="p-3 rounded border border-dashed border-stone-300 text-center text-xs font-bold text-stone-600">
+          {t('diffusion.crm.waveModalEmpty')}
+        </div>
+        <DiffusionModalHelpNotes />
       </div>
     );
   }
@@ -101,6 +105,7 @@ export default function DiffusionWavePlanPreview({
           </div>
         </div>
       )}
+      <DiffusionModalHelpNotes />
     </div>
   );
 }

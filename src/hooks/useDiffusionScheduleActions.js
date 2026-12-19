@@ -14,10 +14,18 @@ import {
   normalizeProspectStatus,
   normalizeScheduledSendStatus,
   normalizeScheduledSendModel,
+  normalizeFollowUpDelayDays,
+  normalizeFollowUpDayMode,
   isContactScheduled
 } from '../utils/diffusionProspectUtils';
-import { resolveContactUpdateOnCampaignSent } from '../utils/diffusionWaveScheduleUtils';
-import { getDiffusionBrevoCampaignStatuses } from '../services/diffusionBrevoService';
+import {
+  resolveContactPromotionOnSent,
+  resolveContactResetOnCampaign404
+} from '../utils/diffusionSentPromotionUtils';
+import {
+  getDiffusionBrevoCampaignStatuses,
+  syncDiffusionBrevoReportsAndBlocks
+} from '../services/diffusionBrevoService';
 
 const MAX_FIRESTORE_BATCH = 400;
 const MAX_BREVO_STATUS_BATCH = 30;
@@ -48,6 +56,11 @@ export function useDiffusionScheduleActions({ groupId, readOnly = false, showFee
       envoi_programme_modele: normalizeScheduledSendModel(scheduleMeta.model),
       envoi_programme_lot: String(scheduleMeta.lotKey || '').trim()
     };
+    if ('followUpDelayDays' in scheduleMeta) {
+      patch.relance_delai_jours = normalizeFollowUpDelayDays(scheduleMeta.followUpDelayDays);
+      patch.relance_mode_jours = normalizeFollowUpDayMode(scheduleMeta.followUpDayMode);
+      patch.relance_template_id = String(scheduleMeta.followUpTemplateId || '').trim();
+    }
     const entries = contactIds.filter(Boolean).map((id) => ({ id, patch }));
     await commitUpdatesInChunks(groupId, entries);
     return true;
@@ -86,37 +99,47 @@ export function useDiffusionScheduleActions({ groupId, readOnly = false, showFee
     }
   }, [clearContactSchedule, groupId, readOnly, showFeedback, t]);
 
-  const refreshCampaignStatuses = useCallback(async (contacts = []) => {
+  const refreshCampaignStatuses = useCallback(async (contacts = [], associationSettings = {}) => {
     if (readOnly || !groupId) return 0;
-    const pending = (contacts || []).filter((c) => isContactScheduled(c) && String(c?.envoi_programme_campagne_id || '').trim());
-    if (pending.length === 0) {
-      showFeedback(t('diffusion.crm.refreshCampaignsNonePending'), 'info');
-      return 0;
-    }
     setRefreshingCampaigns(true);
     try {
+      const res = await syncDiffusionBrevoReportsAndBlocks({
+        groupId,
+        currentSummary: associationSettings?.diffusionBrevoSummary || null
+      });
+      if (!res?.demo) {
+        const count = Number(res?.updatedContacts || 0);
+        showFeedback(
+          count > 0
+            ? t('diffusion.crm.syncReportsSuccess', { updated: count, blocked: res?.autoBlockedNewly || 0 })
+            : t('diffusion.crm.syncReportsUpToDate'),
+          count > 0 ? 'success' : 'info'
+        );
+        return count;
+      }
+      const pending = (contacts || []).filter((c) => isContactScheduled(c) && String(c?.envoi_programme_campagne_id || '').trim());
       const uniqueIds = Array.from(new Set(pending.map((c) => String(c.envoi_programme_campagne_id).trim())));
       const allStatuses = {};
       for (let i = 0; i < uniqueIds.length; i += MAX_BREVO_STATUS_BATCH) {
-        const res = await getDiffusionBrevoCampaignStatuses({
-          groupId,
-          campaignIds: uniqueIds.slice(i, i + MAX_BREVO_STATUS_BATCH)
-        });
-        Object.assign(allStatuses, res?.statuses || {});
+        const stRes = await getDiffusionBrevoCampaignStatuses({ groupId, campaignIds: uniqueIds.slice(i, i + MAX_BREVO_STATUS_BATCH) });
+        Object.assign(allStatuses, stRes?.statuses || {});
       }
       const updates = [];
       for (const contact of pending) {
-        const info = allStatuses[String(contact.envoi_programme_campagne_id).trim()];
+        const cid = String(contact.envoi_programme_campagne_id).trim();
+        const info = allStatuses[cid];
         if (info?.status === 'sent') {
-          updates.push({ id: contact.id, patch: resolveContactUpdateOnCampaignSent(contact, info.sentDate) });
+          const promo = resolveContactPromotionOnSent(contact, { campaignId: cid, sentDateIso: info.sentDate, assocSettings: associationSettings });
+          if (!promo.alreadyPromoted && promo.patch) updates.push({ id: contact.id, patch: promo.patch });
+        } else if (info?.status === 'not_found') {
+          updates.push({ id: contact.id, patch: resolveContactResetOnCampaign404() });
         }
       }
-      if (updates.length > 0) {
-        await commitUpdatesInChunks(groupId, updates);
-        showFeedback(t('diffusion.crm.refreshCampaignsUpdated', { count: updates.length }), 'success');
-      } else {
-        showFeedback(t('diffusion.crm.refreshCampaignsNoSent'), 'info');
-      }
+      if (updates.length > 0) await commitUpdatesInChunks(groupId, updates);
+      showFeedback(
+        updates.length > 0 ? t('diffusion.crm.refreshCampaignsUpdated', { count: updates.length }) : t('diffusion.crm.syncReportsUpToDate'),
+        updates.length > 0 ? 'success' : 'info'
+      );
       return updates.length;
     } catch (err) {
       console.error('useDiffusionScheduleActions - Erreur actualisation Brevo :', err);

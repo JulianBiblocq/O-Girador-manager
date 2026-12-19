@@ -3,7 +3,8 @@ import { useTranslation } from '../LanguageContext';
 import {
   normalizeProspectStatus,
   normalizeScheduledSendStatus,
-  normalizeScheduledSendModel
+  normalizeScheduledSendModel,
+  normalizeBrevoBlockReason
 } from '../../utils/diffusionProspectUtils';
 import { formatScheduledBadgeDate, formatScheduledBadgeTime } from '../../utils/diffusionWaveScheduleUtils';
 import { PROSPECT_STATUS_UI } from './diffusionUiTokens';
@@ -26,6 +27,9 @@ export default function DiffusionContactStatusCell({
   const schedDate = formatScheduledBadgeDate(contact.envoi_programme_date);
   const schedTime = formatScheduledBadgeTime(contact.envoi_programme_date);
   const schedModel = normalizeScheduledSendModel(contact.envoi_programme_modele);
+  const blockReason = contact.ne_pas_relancer === true
+    ? (normalizeBrevoBlockReason(contact.brevo_raison_blocage) || 'manual')
+    : '';
   const schedModelLabel = schedModel
     ? t(`diffusion.crm.scheduledModel.${schedModel}`)
     : t('diffusion.crm.scheduledModel.custom');
@@ -76,6 +80,15 @@ export default function DiffusionContactStatusCell({
             </button>
           )}
         </div>
+      )}
+      {blockReason && (
+        <span
+          title={t(`diffusion.crm.blockReasonHint.${blockReason}`)}
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] font-extrabold uppercase rounded border bg-red-50 text-[var(--color-cordel-rouge)] border-[var(--color-cordel-rouge)] cursor-help"
+        >
+          <span aria-hidden="true">🚫</span>
+          <span>{t(`diffusion.crm.blockReason.${blockReason}`)}</span>
+        </span>
       )}
     </div>
   );

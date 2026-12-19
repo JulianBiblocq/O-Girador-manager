@@ -35,7 +35,9 @@ const SECTION_ALLOWED_FIELDS = {
     "emailSenderName", "emailReplyTo", "emailDeliveryMode", "emailConnectionType",
     "emailApiProvider", "smtpHost", "smtpPort", "smtpUser", "smtpSecure",
     "customEmailDomain", "brevoDiffusionListId", "lienDepotForum", "consignesDepotForum",
-    "defaultDropUrl", "hasFramaspaceApi"
+    "defaultDropUrl", "hasFramaspaceApi",
+    "diffusionFollowUpEnabled", "diffusionFollowUpDelayDays", "diffusionFollowUpDayMode",
+    "diffusionFollowUpTemplateId", "diffusionAutoSyncBrevoEnabled", "diffusionDailyQuotaWarnThreshold"
   ]),
   "config-modules": new Set([
     "branding", "combinedLogoUrl", "combinedLogoMaskableUrl", "layoutEleves",

@@ -29,6 +29,7 @@ export default function DiffusionContactsToolbar({
   quickFilterCounts = {},
   filteredCount = 0,
   selectedCount = 0,
+  followUpDueCount = 0,
   hasPendingCampaigns = false,
   refreshingCampaigns = false,
   readOnly = false,
@@ -36,6 +37,8 @@ export default function DiffusionContactsToolbar({
   onOpenImport,
   onOpenOpenData,
   onOpenWaves,
+  onOpenFollowUpDueWave,
+  onOpenAutomationSettings,
   onOpenBrevoSync,
   onOpenBrevoCampaign,
   onRefreshCampaignStatuses,
@@ -87,6 +90,23 @@ export default function DiffusionContactsToolbar({
               <span>📦</span>
               <span>{selectedCount > 0 ? t('diffusion.crm.btnPrepareWavesSelected', { count: selectedCount }) : t('diffusion.crm.btnPrepareWaves')}</span>
             </button>
+            {followUpDueCount > 0 && onOpenFollowUpDueWave && (
+              <button
+                type="button"
+                onClick={onOpenFollowUpDueWave}
+                className="px-2.5 py-1.5 text-[11px] font-extrabold uppercase rounded border border-[var(--color-cordel-ocre)] bg-[var(--color-cordel-ocre)] text-white hover:brightness-95 cursor-pointer flex items-center gap-1 shadow-xs"
+                title={t('diffusion.crm.followUpDueBtnHint')}
+              >
+                <span>🔔</span>
+                <span>{t('diffusion.crm.btnFollowUpDue', { count: followUpDueCount })}</span>
+              </button>
+            )}
+            {onOpenAutomationSettings && (
+              <button type="button" onClick={onOpenAutomationSettings} className={secondaryBtnClass} title={t('diffusion.crm.automationSettingsHint')}>
+                <span>⚙️</span>
+                <span>{t('diffusion.crm.btnAutomationSettings')}</span>
+              </button>
+            )}
             {hasPendingCampaigns && onRefreshCampaignStatuses && (
               <button
                 type="button"

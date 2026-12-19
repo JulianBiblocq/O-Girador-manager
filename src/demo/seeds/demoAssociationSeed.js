@@ -5,6 +5,7 @@
 
 import { DEMO_GROUP_ID } from './demoSeedHelpers.js';
 import { buildDemoMostradorPublicTheme } from './demoMostradorThemeSeed.js';
+import { DEMO_DIFFUSION_BREVO_SUMMARY } from '../../data/demoDiffusionContactsExtra.js';
 
 export function buildDemoAssociationSeed() {
   return [
@@ -96,6 +97,13 @@ export function buildDemoAssociationSeed() {
       motDuMestre: "Bravo pour l'énergie du dernier filage ! On peaufine les appels de Baque Virado pour la Fête Maritime de la Ria.",
       motDuMestreAuteur: 'Mestre da Ria',
       motDuMestrePublie: true,
+      diffusionFollowUpEnabled: true,
+      diffusionFollowUpDelayDays: 20,
+      diffusionFollowUpDayMode: 'business',
+      diffusionFollowUpTemplateId: '102',
+      diffusionAutoSyncBrevoEnabled: true,
+      diffusionDailyQuotaWarnThreshold: 200,
+      diffusionBrevoSummary: { ...DEMO_DIFFUSION_BREVO_SUMMARY },
       publicTheme: buildDemoMostradorPublicTheme()
     }
   ];

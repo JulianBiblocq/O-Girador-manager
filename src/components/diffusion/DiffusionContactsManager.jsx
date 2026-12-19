@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import CordelButton from '../CordelButton';
 import DiffusionContactsToolbar from './DiffusionContactsToolbar';
+import DiffusionAnalyticsStrip from './DiffusionAnalyticsStrip';
 import DiffusionContactsTable from './DiffusionContactsTable';
 import DiffusionContactsModals from './DiffusionContactsModals';
 import GigRelanceEmailModal from './GigRelanceEmailModal';
@@ -11,16 +12,16 @@ import { useDiffusionContactsData } from '../../hooks/useDiffusionContactsData';
 import { useDiffusionFilteredContacts } from '../../hooks/useDiffusionFilteredContacts';
 import { useDiffusionSelection } from '../../hooks/useDiffusionSelection';
 import { useDiffusionScheduleActions } from '../../hooks/useDiffusionScheduleActions';
+import { useDiffusionContactsOrchestrator } from '../../hooks/useDiffusionContactsOrchestrator';
 import { isToRelance } from '../../utils/diffusionUtils.js';
 import { buildRelanceGigFromContact } from '../../utils/diffusionContactUtils';
-import { exportDiffusionContactsCsv } from '../../utils/diffusionCsvUtils';
 import { useTranslation } from '../LanguageContext';
 
 export { isToRelance };
 
 /**
- * Carnet de contacts CRM du Pôle Diffusion : sélection manuelle, voyants d'état,
- * planification par tranches, garde `mois_cible`, suivi Brevo et croisement `gigs_pipeline`.
+ * Carnet de contacts CRM du Pôle Diffusion : suivi analytique Brevo, relances prêtes,
+ * sélection manuelle, voyants d'état, planification par tranches et croisement `gigs_pipeline`.
  */
 export default function DiffusionContactsManager({
   groupId,
@@ -38,10 +39,6 @@ export default function DiffusionContactsManager({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('all');
   const [quickFilter, setQuickFilter] = useState('all');
-  const [activeModal, setActiveModal] = useState(null);
-  const [campaignOverride, setCampaignOverride] = useState(null);
-  const [editingContact, setEditingContact] = useState(null);
-  const [relanceContact, setRelanceContact] = useState(null);
 
   const { pipelineIndex, quickFilterCounts, filteredContacts, hasPendingCampaigns } = useDiffusionFilteredContacts({
     contacts: contactsData.contacts,
@@ -51,37 +48,31 @@ export default function DiffusionContactsManager({
     quickFilter
   });
   const selection = useDiffusionSelection(contactsData.contacts, filteredContacts);
+  const ui = useDiffusionContactsOrchestrator({
+    groupId,
+    associationSettings,
+    contacts: contactsData.contacts,
+    filteredContacts,
+    gigs,
+    readOnly,
+    selection,
+    contactsData,
+    scheduleActions,
+    showFeedback,
+    t
+  });
 
-  const openForm = (contact = null) => {
-    if (readOnly) return;
-    setEditingContact(contact);
-    setActiveModal('form');
-  };
-
-  const handleSubmit = async (form) => {
-    if (await contactsData.saveContact(form, editingContact)) setActiveModal(null);
-  };
-
-  const handleExportCsv = () => {
-    if (filteredContacts.length === 0) return;
-    exportDiffusionContactsCsv(filteredContacts, associationSettings?.nom || groupId, t);
-    showFeedback(t('diffusion.crm.exportCsvSuccess', { count: filteredContacts.length }), 'success');
-  };
-
-  const handleBulkAction = async (actionKey) => {
-    const ok = await scheduleActions.applyBulkAction(Array.from(selection.selectedIds), actionKey);
-    if (ok) selection.clearSelection();
-    return ok;
-  };
-
-  const handleWavePlanCompleted = (res) => {
-    selection.clearSelection();
-    const toastKey = res?.mode === 'schedule' ? 'waveScheduleSuccessToast' : 'waveDraftsSuccessToast';
-    showFeedback(t(`diffusion.crm.${toastKey}`, { lots: res?.lotsCount || 0, total: res?.totalContacts || 0 }), 'success');
-  };
+  const handleSyncReports = () => scheduleActions.refreshCampaignStatuses(contactsData.contacts, ui.effectiveSettings);
 
   return (
     <div className="flex flex-col gap-4 text-left select-none">
+      <DiffusionAnalyticsStrip
+        summary={ui.effectiveSettings.diffusionBrevoSummary}
+        readOnly={readOnly}
+        refreshing={scheduleActions.refreshingCampaigns}
+        onSyncReports={handleSyncReports}
+      />
+
       <DiffusionContactsToolbar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -92,19 +83,22 @@ export default function DiffusionContactsManager({
         quickFilterCounts={quickFilterCounts}
         filteredCount={filteredContacts.length}
         selectedCount={selection.selectedCount}
+        followUpDueCount={ui.followUpDueContacts.length}
         hasPendingCampaigns={hasPendingCampaigns}
         refreshingCampaigns={scheduleActions.refreshingCampaigns}
         readOnly={readOnly}
-        onExportCsv={handleExportCsv}
-        onOpenImport={() => setActiveModal('import')}
-        onOpenOpenData={() => setActiveModal('opendata')}
-        onOpenWaves={() => setActiveModal('wave')}
-        onOpenBrevoSync={() => setActiveModal('brevoSync')}
-        onOpenBrevoCampaign={() => { setCampaignOverride(null); setActiveModal('brevoCampaign'); }}
-        onRefreshCampaignStatuses={() => scheduleActions.refreshCampaignStatuses(contactsData.contacts)}
+        onExportCsv={ui.handleExportCsv}
+        onOpenImport={() => ui.setActiveModal('import')}
+        onOpenOpenData={() => ui.setActiveModal('opendata')}
+        onOpenWaves={() => { ui.setWavePreset(null); ui.setActiveModal('wave'); }}
+        onOpenFollowUpDueWave={ui.handleOpenFollowUpDueWave}
+        onOpenAutomationSettings={() => ui.setActiveModal('automationSettings')}
+        onOpenBrevoSync={() => ui.setActiveModal('brevoSync')}
+        onOpenBrevoCampaign={() => { ui.setCampaignOverride(null); ui.setActiveModal('brevoCampaign'); }}
+        onRefreshCampaignStatuses={handleSyncReports}
         onClearSelection={selection.clearSelection}
-        onApplyBulkAction={handleBulkAction}
-        onAddContact={() => openForm()}
+        onApplyBulkAction={ui.handleBulkAction}
+        onAddContact={() => ui.openForm()}
       />
 
       <EmailStatusBanner feedback={feedback} />
@@ -124,12 +118,12 @@ export default function DiffusionContactsManager({
             someFilteredSelected={selection.someFilteredSelected}
             onToggleSelect={selection.toggleOne}
             onToggleAllFiltered={selection.toggleAllFiltered}
-            onEdit={openForm}
+            onEdit={ui.openForm}
             onDelete={contactsData.deleteContact}
             onCycleStatus={contactsData.cycleProspectStatus}
             onToggleBlocked={contactsData.toggleDoNotFollowUp}
             onClearSchedule={scheduleActions.clearContactSchedule}
-            onRelance={(contact) => !readOnly && !contact.ne_pas_relancer && setRelanceContact(contact)}
+            onRelance={(contact) => !readOnly && !contact.ne_pas_relancer && ui.setRelanceContact(contact)}
             onNewGig={(contact) => !readOnly && onCreateGigFromContact && onCreateGigFromContact(contact)}
           />
         </div>
@@ -138,7 +132,7 @@ export default function DiffusionContactsManager({
           <span className="text-3xl">📇</span>
           <p className="text-xs font-bold text-stone-700">{t('diffusion.emptyContactsNotice')}</p>
           {!readOnly && (
-            <CordelButton type="button" variant="vert" onClick={() => openForm()} className="text-xs">
+            <CordelButton type="button" variant="vert" onClick={() => ui.openForm()} className="text-xs">
               {t('diffusion.btnAddFirstContact')}
             </CordelButton>
           )}
@@ -147,7 +141,7 @@ export default function DiffusionContactsManager({
 
       <DiffusionContactsModals
         groupId={groupId}
-        associationSettings={associationSettings}
+        associationSettings={ui.effectiveSettings}
         contacts={contactsData.contacts}
         filteredContacts={filteredContacts}
         selectedContacts={selection.selectedContacts}
@@ -156,23 +150,26 @@ export default function DiffusionContactsManager({
         saving={contactsData.saving}
         showFeedback={showFeedback}
         t={t}
-        activeModal={activeModal}
-        setActiveModal={setActiveModal}
-        editingContact={editingContact}
-        campaignOverride={campaignOverride}
-        setCampaignOverride={setCampaignOverride}
-        onSubmitForm={handleSubmit}
+        activeModal={ui.activeModal}
+        setActiveModal={ui.setActiveModal}
+        wavePreset={ui.wavePreset}
+        setWavePreset={ui.setWavePreset}
+        editingContact={ui.editingContact}
+        campaignOverride={ui.campaignOverride}
+        setCampaignOverride={ui.setCampaignOverride}
+        onSubmitForm={ui.handleSubmitForm}
         onMarkContactsScheduled={scheduleActions.markContactsScheduled}
-        onWavePlanCompleted={handleWavePlanCompleted}
+        onWavePlanCompleted={ui.handleWavePlanCompleted}
+        onAutomationSettingsSaved={ui.handleAutomationSettingsSaved}
       />
 
       {!readOnly && (
         <GigRelanceEmailModal
-          isOpen={Boolean(relanceContact)}
-          onClose={() => setRelanceContact(null)}
-          gig={relanceContact ? buildRelanceGigFromContact(relanceContact, groupId) : null}
+          isOpen={Boolean(ui.relanceContact)}
+          onClose={() => ui.setRelanceContact(null)}
+          gig={ui.relanceContact ? buildRelanceGigFromContact(ui.relanceContact, groupId) : null}
           groupId={groupId}
-          associationSettings={associationSettings}
+          associationSettings={ui.effectiveSettings}
           onSuccess={() => showFeedback(t('diffusion.crm.relanceSent'), 'success')}
         />
       )}

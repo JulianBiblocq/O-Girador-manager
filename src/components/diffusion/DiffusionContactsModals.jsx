@@ -5,6 +5,7 @@ import DiffusionOpenDataModal from './DiffusionOpenDataModal';
 import DiffusionBrevoSyncModal from './DiffusionBrevoSyncModal';
 import DiffusionBrevoCampaignModal from './DiffusionBrevoCampaignModal';
 import DiffusionWaveDraftModal from './DiffusionWaveDraftModal';
+import DiffusionAutomationSettingsModal from './DiffusionAutomationSettingsModal';
 
 /**
  * Regroupe les modales opérationnelles du carnet CRM Diffusion (édition, import CSV,
@@ -21,12 +22,15 @@ export default function DiffusionContactsModals({
   saving,
   activeModal,
   setActiveModal,
+  wavePreset = null,
+  setWavePreset,
   editingContact,
   campaignOverride,
   setCampaignOverride,
   onSubmitForm,
   onMarkContactsScheduled,
   onWavePlanCompleted,
+  onAutomationSettingsSaved,
   showFeedback,
   t
 }) {
@@ -63,9 +67,13 @@ export default function DiffusionContactsModals({
       )}
       {activeModal === 'wave' && (
         <DiffusionWaveDraftModal
-          onClose={close}
+          onClose={() => {
+            close();
+            if (setWavePreset) setWavePreset(null);
+          }}
           groupId={groupId}
           associationSettings={associationSettings}
+          initialPreset={wavePreset}
           contacts={filteredContacts}
           selectedContacts={selectedContacts}
           allContacts={contacts}
@@ -73,6 +81,15 @@ export default function DiffusionContactsModals({
           onMarkContactsScheduled={onMarkContactsScheduled}
           onPlanCompleted={onWavePlanCompleted}
           onWaveExported={(count, label) => showFeedback(t('diffusion.crm.waveModalExportedToast', { count, label }), 'success')}
+        />
+      )}
+      {activeModal === 'automationSettings' && (
+        <DiffusionAutomationSettingsModal
+          isOpen
+          onClose={close}
+          groupId={groupId}
+          associationSettings={associationSettings}
+          onSaved={onAutomationSettingsSaved}
         />
       )}
       {activeModal === 'brevoSync' && (

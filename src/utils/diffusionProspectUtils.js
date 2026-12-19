@@ -17,6 +17,7 @@ import {
   isContactScheduled
 } from './diffusionProspectNormalizers.js';
 
+export * from './diffusionBrevoNormalizers.js';
 export { PROSPECT_STATUSES, DEFAULT_SCHEDULE_FIELDS, normalizeProspectStatus, normalizeTargetMonth, normalizeBooleanFlag, normalizeScheduledSendStatus, normalizeScheduledSendModel, isContactScheduled };
 export const DEFAULT_WAVE_SIZE = 60;
 

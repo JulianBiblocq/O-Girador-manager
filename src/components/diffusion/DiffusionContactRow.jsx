@@ -1,7 +1,11 @@
 import React from 'react';
 import { useTranslation } from '../LanguageContext';
 import { isToRelance, formatGigDate } from '../../utils/diffusionUtils';
-import { normalizeTargetMonth, resolveContactPipelineState } from '../../utils/diffusionProspectUtils';
+import {
+  normalizeTargetMonth,
+  normalizeBrevoBlockReason,
+  resolveContactPipelineState
+} from '../../utils/diffusionProspectUtils';
 import DiffusionContactStatusCell from './DiffusionContactStatusCell';
 
 const ACTION_BTN_CLASS =
@@ -27,6 +31,7 @@ export default function DiffusionContactRow({
 }) {
   const { t, locale } = useTranslation();
   const isBlocked = contact.ne_pas_relancer === true;
+  const blockReason = normalizeBrevoBlockReason(contact.brevo_raison_blocage) || 'manual';
   const needsRelance = !isBlocked && isToRelance(contact.date_prochaine_relance);
   const monthCode = normalizeTargetMonth(contact.mois_cible);
   const pipeline = resolveContactPipelineState(contact, pipelineIndex);
@@ -71,8 +76,11 @@ export default function DiffusionContactRow({
               </span>
             )}
             {isBlocked && (
-              <span className="px-1.5 py-0.5 text-[9px] font-extrabold uppercase rounded bg-red-50 text-[var(--color-cordel-rouge)] border border-[var(--color-cordel-rouge)]">
-                🚫 {t('diffusion.crm.blockedBadge')}
+              <span
+                title={t(`diffusion.crm.blockReasonHint.${blockReason}`)}
+                className="px-1.5 py-0.5 text-[9px] font-extrabold uppercase rounded bg-red-50 text-[var(--color-cordel-rouge)] border border-[var(--color-cordel-rouge)] cursor-help"
+              >
+                🚫 {t(`diffusion.crm.blockReason.${blockReason}`)}
               </span>
             )}
           </div>

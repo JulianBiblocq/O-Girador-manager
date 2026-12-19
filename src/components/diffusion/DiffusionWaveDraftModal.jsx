@@ -4,6 +4,7 @@ import DiffusionModalShell from './DiffusionModalShell';
 import DiffusionWaveStatsStrip from './DiffusionWaveStatsStrip';
 import DiffusionMonthMismatchBanner from './DiffusionMonthMismatchBanner';
 import DiffusionWavePlanControls from './DiffusionWavePlanControls';
+import DiffusionWaveFollowUpSection from './DiffusionWaveFollowUpSection';
 import DiffusionWavePlanPreview from './DiffusionWavePlanPreview';
 import { useTranslation } from '../LanguageContext';
 import { useDiffusionWavePlanState } from '../../hooks/useDiffusionWavePlanState';
@@ -19,6 +20,7 @@ export default function DiffusionWaveDraftModal({
   onClose,
   groupId,
   associationSettings = {},
+  initialPreset = null,
   contacts = [],
   selectedContacts = [],
   allContacts = [],
@@ -34,6 +36,8 @@ export default function DiffusionWaveDraftModal({
 
   const planState = useDiffusionWavePlanState({
     groupId,
+    associationSettings,
+    initialPreset,
     contacts,
     selectedContacts,
     allContacts,
@@ -62,6 +66,7 @@ export default function DiffusionWaveDraftModal({
         modelKey: planState.modelKey,
         templateId: planState.templateId,
         selectedTemplate: planState.selectedTemplate,
+        followUpConfig: planState.followUpConfig,
         markContactsScheduled: onMarkContactsScheduled,
         t
       });
@@ -125,6 +130,7 @@ export default function DiffusionWaveDraftModal({
         filteredCount={contacts.length}
         disabled={executing}
       />
+      <DiffusionWaveFollowUpSection planState={planState} disabled={executing} />
       <DiffusionWaveStatsStrip waveData={planState.preSplit} />
       <DiffusionMonthMismatchBanner
         mismatchedByMonth={planState.partition.mismatchedByMonth}

@@ -4,6 +4,7 @@
  */
 
 import { isToRelance, toGigDateMs } from './diffusionUtils.js';
+import { normalizeProspectStatus, normalizeTargetMonth } from './diffusionProspectNormalizers.js';
 
 /**
  * Trie les contacts : relances échues ou imminentes d'abord (les plus urgentes en tête),
@@ -56,5 +57,24 @@ export function buildRelanceGigFromContact(contact = {}, groupId = '') {
     ne_pas_relancer: contact.ne_pas_relancer === true,
     eventName: '',
     date: ''
+  };
+}
+
+/** Construit la charge utile normalisée d'une fiche `contacts_diffusion` à sauvegarder. */
+export function buildDiffusionContactPayload(form = {}) {
+  return {
+    nom_structure: String(form.nom_structure || '').trim(),
+    nom_contact: String(form.nom_contact || '').trim(),
+    email: String(form.email || '').trim(),
+    telephone: String(form.telephone || '').trim(),
+    ville: String(form.ville || '').trim(),
+    type: form.type || 'Festival',
+    notes: String(form.notes || '').trim(),
+    date_dernier_contact: form.date_dernier_contact || '',
+    date_prochaine_relance: form.date_prochaine_relance || '',
+    relation_directe: Boolean(form.relation_directe),
+    statut_prospection: normalizeProspectStatus(form.statut_prospection),
+    mois_cible: normalizeTargetMonth(form.mois_cible),
+    ne_pas_relancer: Boolean(form.ne_pas_relancer)
   };
 }

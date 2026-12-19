@@ -3,6 +3,12 @@
  */
 
 import { buildDemoParcoursData } from './demoParcoursData.js';
+import {
+  DEMO_DIFFUSION_BREVO_SUMMARY,
+  buildDemoDiffusionExtraContacts
+} from './demoDiffusionContactsExtra.js';
+
+export { DEMO_DIFFUSION_BREVO_SUMMARY };
 
 export function buildDemoDiffusionData(demoGroupId) {
   const gigsPipeline = [
@@ -195,13 +201,16 @@ export function buildDemoDiffusionData(demoGroupId) {
       relation_directe: false,
       statut_prospection: 'relance_2',
       mois_cible: '',
-      ne_pas_relancer: true
-    }
+      ne_pas_relancer: true,
+      brevo_raison_blocage: 'manual'
+    },
+    ...buildDemoDiffusionExtraContacts(demoGroupId)
   ];
 
   return {
     gigsPipeline,
     contactsDiffusion,
+    diffusionBrevoSummary: { ...DEMO_DIFFUSION_BREVO_SUMMARY },
     parcours: buildDemoParcoursData(demoGroupId)
   };
 }
