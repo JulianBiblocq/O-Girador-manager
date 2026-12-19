@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import CordelButton from '../CordelButton';
 import { downloadInvoicePDF } from '../../utils/invoicePdfGenerator';
 import { previewNextBillingNumberLabel, computeBillingTotalsCents, normalizeBillingLines } from '../../utils/billingSequenceService';
-import { useBillingModalSignatureBridge } from '../../hooks/useBillingModalSignatureBridge';
+import { useBillingModalSignatureBridge, fetchExistingBillingDoc } from '../../hooks/useBillingModalSignatureBridge';
+import { useGigDocumentsSignatureState } from '../../hooks/useGigDocumentsSignatureState';
 import { formatGigDate } from '../../utils/diffusionUtils';
 import { useDiffusionMoney } from '../../hooks/useDiffusionMoney';
 import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
@@ -12,6 +13,7 @@ import BillingLinesEditor from './BillingLinesEditor';
 import BillingClientFields from './BillingClientFields';
 import BillingMetaFields from './BillingMetaFields';
 import BillingTotalsBox from './BillingTotalsBox';
+import GigPricingMemoryBanner from './GigPricingMemoryBanner';
 import EmailStatusBanner from './EmailStatusBanner';
 import GigSendEmailModal from './GigSendEmailModal';
 import DocumentSignatureActionsBar from '../signatures/DocumentSignatureActionsBar';
@@ -51,18 +53,19 @@ export default function GigQuoteGeneratorModal({
   useEffect(() => {
     if (!isOpen || !gig?.id) {
       hydratedSessionRef.current = '';
-      return;
+      return undefined;
     }
     const sessionKey = `${isOpen}:${gig.id}`;
-    if (hydratedSessionRef.current === sessionKey) return;
+    if (hydratedSessionRef.current === sessionKey) return undefined;
     hydratedSessionRef.current = sessionKey;
 
+    let cancelled = false;
     const today = new Date().toISOString().split('T')[0];
     const inThirtyDays = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
     const eventName = gig.eventName || '';
     setClientForm({ nom: gig.organizer || eventName || t('diffusion.email.defaultOrganizer'), email: gig.contactEmail || '', adresse: gig.location || '', siret: '' });
     setMeta({
-      numero: previewNextBillingNumberLabel('devis'),
+      numero: gig.quoteNumber || previewNextBillingNumberLabel('devis'),
       dateEmission: today,
       dateEcheance: inThirtyDays,
       acomptePct: 0,
@@ -73,13 +76,32 @@ export default function GigQuoteGeneratorModal({
       })
     });
     setLignes([{ id: '1', description: t('diffusion.quote.defaultLine', { event: eventName }), quantite: 1, prixUnitaire: parseFloat(gig.amount) || 0 }]);
-    setSavedInvoiceDocId(null);
-    setAllocatedNumero('');
+    setSavedInvoiceDocId(gig.quoteId || null);
+    setAllocatedNumero(gig.quoteNumber || '');
+
+    if (gig.quoteId) {
+      fetchExistingBillingDoc(gig.quoteId).then((existing) => {
+        if (cancelled || !existing) return;
+        if (existing.numero) setAllocatedNumero(existing.numero);
+        if (existing.client) setClientForm((prev) => ({ ...prev, ...existing.client }));
+        setMeta((prev) => ({
+          ...prev,
+          numero: existing.numero || prev.numero,
+          dateEmission: existing.dateEmission || prev.dateEmission,
+          dateEcheance: existing.dateEcheance || prev.dateEcheance,
+          acomptePct: Number(existing.acomptePct) || 0,
+          notes: existing.notes ?? prev.notes
+        }));
+        if (Array.isArray(existing.lignes) && existing.lignes.length > 0) setLignes(existing.lignes);
+      });
+    }
+    return () => { cancelled = true; };
   }, [gig, isOpen]);
 
   const normalized = normalizeBillingLines(lignes);
   const totals = computeBillingTotalsCents(normalized, { acomptePct: meta.acomptePct });
   const effectiveGroupId = String(gig?.groupId || groupId || associationSettings?.groupId || associationSettings?.id || '').trim();
+  const { docsState } = useGigDocumentsSignatureState({ groupId: effectiveGroupId, gig, enabled: isOpen });
 
   const { buildPayload, handleSaveAndRegister, sigFlow } = useBillingModalSignatureBridge({
     docType: 'devis', effectiveGroupId, gig, meta, setMeta, clientForm, normalized, totals,
@@ -100,6 +122,12 @@ export default function GigQuoteGeneratorModal({
 
   const handleRemoveLine = (id) => {
     if (lignes.length > 1) setLignes((prev) => prev.filter((line) => line.id !== id));
+  };
+
+  const handleApplyLastTarif = (amount) => {
+    const rounded = Math.round(Number(amount) * 100) / 100;
+    if (!Number.isFinite(rounded) || rounded <= 0) return;
+    setLignes((prev) => prev.map((line, idx) => (idx === 0 ? { ...line, prixUnitaire: rounded } : line)));
   };
 
   return (
@@ -133,6 +161,12 @@ export default function GigQuoteGeneratorModal({
           numberLabel={t('diffusion.quote.numberLabel')}
           dueLabel={t('diffusion.quote.validUntil')}
         />
+        <GigPricingMemoryBanner
+          gig={gig}
+          groupId={effectiveGroupId}
+          associationSettings={associationSettings}
+          onApplyLastTarif={handleApplyLastTarif}
+        />
         <BillingLinesEditor lignes={lignes} onLineChange={handleLineChange} onAddLine={handleAddLine} onRemoveLine={handleRemoveLine} showTemplates currencySymbol={money.symbol} />
         <BillingTotalsBox
           totals={totals}
@@ -155,9 +189,9 @@ export default function GigQuoteGeneratorModal({
           groupId={effectiveGroupId}
           docType="devis"
           associationSettings={associationSettings}
-          existingSignedPdfPath={gig.signedPdfPath || ''}
+          existingSignedPdfPath={docsState.devis.signedPdfPath}
           existingSignedFilename={`Devis_${allocatedNumero || meta.numero}_signe.pdf`}
-          existingSignatureStatus={gig.signatureStatus || ''}
+          existingSignatureStatus={docsState.devis.signatureStatus}
           disabled={saving}
           onRequestSignature={sigFlow.handleRequestSignature}
           onSelfSign={sigFlow.handleSelfSign}

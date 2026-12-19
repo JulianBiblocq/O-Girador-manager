@@ -53,7 +53,7 @@ export const gouvernanceGuides = {
       description: 'Synthèse annuelle des indicateurs associatifs, artistiques, bénévoles (valorisation Cerfa) et financiers prête à projeter ou exporter pour l’AG.',
       steps: [
         'Sélectionnez la saison associative de référence ou la période d’analyse souhaitée.',
-        'Examinez les blocs consolidés (adhérents, ancrage territorial, sorties, ateliers, bénévolat et finances).',
+        'Examinez les blocs consolidés (adhérents, ancrage territorial, sorties, ateliers, bénévolat, Vitrine et finances dédoublonnées entre Trésorerie et événements liés, hors annulés et options).',
         'Lancez la présentation plein écran pour l’AG ou exportez le rapport complet en tableur et PDF.'
       ]
     },
@@ -62,7 +62,7 @@ export const gouvernanceGuides = {
       description: 'Síntese anual dos indicadores associativos, artísticos, horas de voluntariado e finanças pronta para projetar ou exportar na AG.',
       steps: [
         'Selecione a temporada associativa de referência ou o período personalizado de análise.',
-        'Analise os blocos consolidados (membros, alcance territorial, apresentações, oficinas, voluntariado e finanças).',
+        'Analise os blocos consolidados (membros, alcance territorial, apresentações, oficinas, voluntariado, Mostrador e finanças sem contagem dupla entre Tesouraria e eventos vinculados, excluindo cancelados e opções).',
         'Inicie a apresentação em tela cheia para a AG ou exporte o relatório completo em planilha e PDF.'
       ]
     },

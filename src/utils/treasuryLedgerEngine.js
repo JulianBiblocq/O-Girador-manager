@@ -57,6 +57,7 @@ export {
 export function compileTreasuryLedger({
   members = [],
   transactions = [],
+  allTransactions = null,
   events = [],
   associationSettings = null,
   startDate = '',
@@ -88,8 +89,14 @@ export function compileTreasuryLedger({
     });
   };
 
-  // 1. Transactions enregistrées (/transactions) + index anti-doublon
-  const txIndex = collectTransactionLedgerEntries({ transactions, inRange, pushEntry, t });
+  // 1. Transactions enregistrées (/transactions) + index anti-doublon inter-périodes
+  const txIndex = collectTransactionLedgerEntries({
+    transactions,
+    allTransactions: Array.isArray(allTransactions) ? allTransactions : transactions,
+    inRange,
+    pushEntry,
+    t
+  });
 
   // 2. Cotisations adhérents manuelles sans écriture dans /transactions
   collectMemberCotisationEntries({

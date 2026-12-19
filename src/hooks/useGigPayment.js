@@ -1,6 +1,6 @@
 /**
- * Encaissement d'un dossier Diffusion (acompte ou solde) : confirmation, résolution multi-tenant de la facture liée
- * et transaction atomique idempotente vers la Trésorerie (extrait de `GigDetailsModal.jsx`).
+ * Encaissement d'un dossier Diffusion (acompte ou solde) : modale Cordel de choix de date réelle
+ * ou mode archive hors Trésorerie, et transaction atomique idempotente vers la Trésorerie.
  */
 
 import { useState } from 'react';
@@ -11,15 +11,16 @@ import { isGigPaidStatus, isGigInvoicedOrBeyond } from '../utils/diffusionUtils'
 import { toCents, fromCents } from '../utils/treasuryMathUtils';
 import { useDiffusionMoney } from './useDiffusionMoney';
 
-export function useGigPayment({ gig, groupId, associationSettings, confirm, t, notify, onStatusChange }) {
+export function useGigPayment({ gig, groupId, associationSettings, t, notify, onStatusChange }) {
   const money = useDiffusionMoney(associationSettings);
   const [markingPaid, setMarkingPaid] = useState(false);
+  const [paymentModal, setPaymentModal] = useState({ open: false, paymentKind: 'solde', amount: 0 });
   const isPaid = isGigPaidStatus(gig?.status);
   const hasInvoice = Boolean(gig?.invoiceId || gig?.invoiceNumber || isGigInvoicedOrBeyond(gig?.status));
   const acompteAmount = parseFloat(gig?.acompteMontant) || 0;
   const hasUnpaidAcompte = hasInvoice && !isPaid && acompteAmount > 0 && !gig?.acomptePaid;
 
-  const handleMarkAsPaid = async (paymentKind = 'solde') => {
+  const handleMarkAsPaid = (paymentKind = 'solde') => {
     if (!gig?.id) return;
     const isAcompte = paymentKind === 'acompte';
     if (!isAcompte && isPaid) return notify(t('diffusion.payment.alreadyPaid'), 'info');
@@ -28,14 +29,18 @@ export function useGigPayment({ gig, groupId, associationSettings, confirm, t, n
 
     const paidAcompte = gig.acomptePaid ? (parseFloat(gig.acomptePaidAmount) || acompteAmount) : 0;
     const amount = isAcompte ? acompteAmount : fromCents(Math.max(0, toCents(gig.amount) - toCents(paidAcompte)));
-    const isOk = await confirm({
-      title: t(isAcompte ? 'diffusion.payment.confirmAcompteTitle' : 'diffusion.payment.confirmTitle'),
-      message: t(isAcompte ? 'diffusion.payment.confirmAcompteText' : 'diffusion.payment.confirmText', { amount: money.format(amount), event: gig.eventName }),
-      confirmText: t(isAcompte ? 'diffusion.payment.confirmAcompteOk' : 'diffusion.payment.confirmOk'),
-      cancelText: t('diffusion.common.cancel'),
-      variant: 'success'
-    });
-    if (!isOk) return;
+    setPaymentModal({ open: true, paymentKind, amount });
+  };
+
+  const closePaymentModal = () => {
+    if (markingPaid) return;
+    setPaymentModal((prev) => ({ ...prev, open: false }));
+  };
+
+  const confirmPayment = async ({ paymentDate = '', accountingMode = 'treasury' } = {}) => {
+    if (!gig?.id) return;
+    const { paymentKind, amount } = paymentModal;
+    const isAcompte = paymentKind === 'acompte';
 
     setMarkingPaid(true);
     try {
@@ -44,9 +49,23 @@ export function useGigPayment({ gig, groupId, associationSettings, confirm, t, n
         const invSnap = await getDocs(query(collection(db, 'invoices'), where('groupId', '==', groupId), where('gigId', '==', gig.id)));
         if (!invSnap.empty) invoiceId = invSnap.docs[0].id;
       }
-      const result = await markGigInvoicePaidTransaction(db, { gig, groupId, invoiceId, amountEur: amount, paymentKind });
+      const result = await markGigInvoicePaidTransaction(db, {
+        gig,
+        groupId,
+        invoiceId,
+        amountEur: amount,
+        paymentKind,
+        paymentDate,
+        accountingMode
+      });
+      setPaymentModal((prev) => ({ ...prev, open: false }));
       if (result.alreadyPaid) return notify(t('diffusion.payment.alreadyPaid'), 'info');
-      notify(t('diffusion.payment.success', { amount: money.format(result.amountEur) }), 'success');
+      notify(
+        result.accountingMode === 'external_historical'
+          ? t('diffusion.payment.successExternal', { amount: money.format(result.amountEur) })
+          : t('diffusion.payment.success', { amount: money.format(result.amountEur) }),
+        'success'
+      );
       if (!isAcompte && onStatusChange) onStatusChange(gig.id, '6_paye');
     } catch (err) {
       console.error('useGigPayment - Erreur transaction paiement :', err);
@@ -56,7 +75,16 @@ export function useGigPayment({ gig, groupId, associationSettings, confirm, t, n
     }
   };
 
-  return { markingPaid, isPaid, hasInvoice, hasUnpaidAcompte, handleMarkAsPaid };
+  return {
+    markingPaid,
+    isPaid,
+    hasInvoice,
+    hasUnpaidAcompte,
+    paymentModal,
+    closePaymentModal,
+    confirmPayment,
+    handleMarkAsPaid
+  };
 }
 
 export default useGigPayment;

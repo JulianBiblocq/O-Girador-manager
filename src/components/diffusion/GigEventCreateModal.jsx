@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { collection, addDoc, doc, updateDoc, serverTimestamp, onSnapshot, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../../firebase';
-import CordelButton from '../CordelButton';
 import EventCreateForm from '../agenda/EventCreateForm';
 import DiffusionModalShell from './DiffusionModalShell';
 import EmailStatusBanner from './EmailStatusBanner';
+import GigEventCreateShield from './GigEventCreateShield';
 import { useTranslation } from '../LanguageContext';
 import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
 import { normalizeSetlistArray } from '../../utils/setlistItemNormalizer';
-import { toIsoDateString } from '../../utils/treasuryMathUtils';
-import { findOrRepairLinkedEventId, formatGigLogisticsHoraires } from '../../services/gigAgendaSyncService';
+import { getTodayIsoDate, isPastIsoDate } from '../../utils/gigPaymentDateUtils';
+import { buildAgendaPrefillFromGig, resolveGigStatusAfterAgendaLink } from '../../utils/gigEventPrefillUtils';
+import { findOrRepairLinkedEventId } from '../../services/gigAgendaSyncService';
 
 const BASE_EVENT_FORM = {
   titre: '', type: 'prestation', date: '', dateFin: '', lieu: '',
@@ -18,7 +19,8 @@ const BASE_EVENT_FORM = {
   requiresValidation: false, montantRecette: '', montantDepense: '',
   budgetRecettes: [], budgetDepenses: [], dateLimiteInscription: '',
   includesPercussion: false, includesDance: false, enableCarpool: true,
-  description: '', setlist: [], status: 'a_confirmer', isOption: true, isPublic: false
+  description: '', setlist: [], status: 'a_confirmer', isOption: true, isPublic: false,
+  sendPushNotification: true, activerRecolteMedias: true
 };
 
 const CREATE_CONFIG = {
@@ -98,19 +100,16 @@ export default function GigEventCreateModal({
 
   useEffect(() => {
     if (!gig) return;
-    const budgetVal = parseFloat(gig.amount) || 0;
+    const prefill = buildAgendaPrefillFromGig(gig, getTodayIsoDate(), t('diffusion.event.budgetLine'));
     setFormData({
       ...BASE_EVENT_FORM,
-      titre: `[OPTION] - ${gig.eventName || ''}`,
-      date: toIsoDateString(gig.date) || new Date().toISOString().split('T')[0],
-      lieu: gig.location || '',
-      horairesPassages: formatGigLogisticsHoraires(gig),
-      montantRecette: budgetVal ? String(budgetVal) : '',
-      budgetRecettes: budgetVal > 0 ? [{ id: '1', libelle: t('diffusion.event.budgetLine'), montant: budgetVal }] : []
+      ...prefill.formData
     });
-  }, [gig, isOpen]);
+  }, [gig?.id, isOpen]);
 
   if (!isOpen || !gig) return null;
+
+  const isPastEventDate = isPastIsoDate(formData.date, getTodayIsoDate());
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -138,9 +137,11 @@ export default function GigEventCreateModal({
         niveauDanseRequis: formData.niveauDanseRequis || 'aucun',
         lienDocument: formData.lienDocument?.trim() || '',
         distanceAllerRetourKm: parseFloat(formData.distanceAllerRetourKm) || 0,
-        status: formData.status || 'a_confirmer',
-        isOption: true,
-        isPublic: Boolean(formData.isPublic),
+        status: formData.status || (formData.isOption ? 'a_confirmer' : 'confirme'),
+        isOption: Boolean(formData.isOption),
+        isPublic: isPastEventDate ? false : Boolean(formData.isPublic),
+        sendPushNotification: isPastEventDate ? false : (formData.sendPushNotification !== false),
+        activerRecolteMedias: isPastEventDate ? false : (formData.activerRecolteMedias !== false),
         montantRecette: parseFloat(formData.montantRecette) || 0,
         budgetRecettes: Array.isArray(formData.budgetRecettes) ? formData.budgetRecettes : [],
         budgetDepenses: Array.isArray(formData.budgetDepenses) ? formData.budgetDepenses : [],
@@ -153,7 +154,12 @@ export default function GigEventCreateModal({
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });
-      await updateDoc(doc(db, 'gigs_pipeline', gig.id), { eventId: docRef.id, status: '2_option', updatedAt: serverTimestamp() });
+      const nextGigStatus = resolveGigStatusAfterAgendaLink(gig.status);
+      const gigPatch = { eventId: docRef.id, updatedAt: serverTimestamp() };
+      if (nextGigStatus && nextGigStatus !== gig.status) {
+        gigPatch.status = nextGigStatus;
+      }
+      await updateDoc(doc(db, 'gigs_pipeline', gig.id), gigPatch);
       setExistingEventId(docRef.id);
       if (onSuccess) onSuccess(gig.id);
       onClose();
@@ -174,27 +180,23 @@ export default function GigEventCreateModal({
     <DiffusionModalShell icon="📅" title={t('diffusion.event.modalTitle')} maxWidth="max-w-3xl" onClose={onClose} closeDisabled={saving}>
       <EmailStatusBanner feedback={feedback} />
       {existingEventId ? (
-        <div className="flex flex-col items-center justify-center p-8 bg-amber-50/90 border-2 border-[var(--color-cordel-ocre)] rounded-lg text-center gap-4 my-2">
-          <div className="text-4xl">⚠️</div>
-          <div className="flex flex-col gap-1 max-w-lg">
-            <h4 className="text-base font-black uppercase text-amber-950">{t('diffusion.event.shieldTitle')}</h4>
-            <p className="text-xs text-stone-700 leading-relaxed">
-              {t('diffusion.event.shieldText')} <span className="font-mono font-bold text-amber-950">{existingEventId}</span>
-            </p>
-          </div>
-          <div className="flex items-center gap-3 pt-2">
-            <CordelButton type="button" variant="ocre" onClick={openAgendaEvent} className="text-xs font-black uppercase">
-              📅 {t('diffusion.event.viewEvent')}
-            </CordelButton>
-            <CordelButton type="button" variant="default" onClick={onClose} className="text-xs">{t('diffusion.common.close')}</CordelButton>
-          </div>
-        </div>
+        <GigEventCreateShield
+          existingEventId={existingEventId}
+          onOpenAgendaEvent={openAgendaEvent}
+          onClose={onClose}
+        />
       ) : checkingExisting ? (
         <div className="py-16 text-center text-xs font-bold text-stone-400 uppercase tracking-widest animate-pulse">
           {t('diffusion.event.checking')}
         </div>
       ) : (
-        <EventCreateForm
+        <>
+          {isPastEventDate && (
+            <div className="p-3 rounded border border-[var(--color-cordel-ocre)]/60 bg-amber-50/80 text-xs text-amber-950 font-semibold leading-relaxed">
+              🗂️ {t('diffusion.event.pastSilentBanner')}
+            </div>
+          )}
+          <EventCreateForm
           formData={formData}
           setFormData={setFormData}
           handleChange={handleChange}
@@ -212,6 +214,7 @@ export default function GigEventCreateModal({
           t={t}
           groupId={gig.groupId || groupId}
         />
+        </>
       )}
     </DiffusionModalShell>
   );

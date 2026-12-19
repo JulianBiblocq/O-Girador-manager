@@ -1,7 +1,7 @@
 /**
  * Hook React de gestion temps réel et CRUD du carnet CRM Diffusion (`contacts_diffusion`) :
- * abonnement Firestore, sauvegarde complète avec attributs de prospection, suppression,
- * cycle au clic du voyant `statut_prospection` et bascule explicite `ne_pas_relancer`.
+ * abonnement Firestore, sauvegarde complète avec historique relationnel, suppression,
+ * cycle au clic du voyant, blocage `ne_pas_relancer` et validation unitaire `a_verifier`.
  */
 
 import { useState, useEffect, useCallback } from 'react';
@@ -18,6 +18,7 @@ import { db } from '../firebase';
 import {
   DEFAULT_SCHEDULE_FIELDS,
   DEFAULT_FOLLOWUP_AND_BREVO_FIELDS,
+  DEFAULT_HISTORY_FIELDS,
   getNextProspectStatus,
   getUnblockConfirmationKey
 } from '../utils/diffusionProspectUtils';
@@ -35,7 +36,7 @@ export function useDiffusionContactsData({ groupId, readOnly = false, confirm, s
     const unsubscribe = onSnapshot(
       collection(db, 'associations', groupId, 'contacts_diffusion'),
       (snapshot) => {
-        setContacts(snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
+        setContacts(snapshot.docs.map((docSnap) => ({ ...DEFAULT_HISTORY_FIELDS, id: docSnap.id, ...docSnap.data() })));
         setLoading(false);
       },
       (err) => {
@@ -46,7 +47,23 @@ export function useDiffusionContactsData({ groupId, readOnly = false, confirm, s
     return () => unsubscribe();
   }, [groupId]);
 
-  const saveContact = useCallback(async (form, editingContact = null) => {
+  const patchContact = useCallback(async (contactId, fields, logLabel, successKey = '') => {
+    if (readOnly || !groupId || !contactId) return false;
+    try {
+      await updateDoc(doc(db, 'associations', groupId, 'contacts_diffusion', contactId), {
+        ...fields,
+        updatedAt: serverTimestamp()
+      });
+      if (successKey) showFeedback(t(successKey), 'success');
+      return true;
+    } catch (err) {
+      console.error(`useDiffusionContactsData - ${logLabel} :`, err);
+      showFeedback(t('diffusion.crm.errorSave', { message: err.message || String(err) }), 'error');
+      return false;
+    }
+  }, [groupId, readOnly, showFeedback, t]);
+
+  const saveContact = useCallback(async (form, editingContact = null, defaultCurrency = 'EUR') => {
     if (readOnly || !groupId) return false;
     if (!String(form.nom_structure || '').trim() && !String(form.nom_contact || '').trim()) {
       showFeedback(t('diffusion.crm.errorNoName'), 'error');
@@ -54,13 +71,14 @@ export function useDiffusionContactsData({ groupId, readOnly = false, confirm, s
     }
     setSaving(true);
     try {
-      const payload = { ...buildDiffusionContactPayload(form), updatedAt: serverTimestamp() };
+      const payload = { ...buildDiffusionContactPayload(form, defaultCurrency), updatedAt: serverTimestamp() };
       if (editingContact?.id) {
         await updateDoc(doc(db, 'associations', groupId, 'contacts_diffusion', editingContact.id), payload);
       } else {
         await addDoc(collection(db, 'associations', groupId, 'contacts_diffusion'), {
           ...DEFAULT_SCHEDULE_FIELDS,
           ...DEFAULT_FOLLOWUP_AND_BREVO_FIELDS,
+          ...DEFAULT_HISTORY_FIELDS,
           ...payload,
           createdAt: serverTimestamp()
         });
@@ -88,36 +106,21 @@ export function useDiffusionContactsData({ groupId, readOnly = false, confirm, s
     }
   }, [confirm, groupId, readOnly, showFeedback, t]);
 
-  const cycleProspectStatus = useCallback(async (contact) => {
-    if (readOnly || !groupId || !contact?.id) return;
-    const nextStatus = getNextProspectStatus(contact.statut_prospection);
-    try {
-      await updateDoc(doc(db, 'associations', groupId, 'contacts_diffusion', contact.id), {
-        statut_prospection: nextStatus,
-        updatedAt: serverTimestamp()
-      });
-    } catch (err) {
-      console.error('useDiffusionContactsData - Erreur cycle statut :', err);
-      showFeedback(t('diffusion.crm.errorSave', { message: err.message || String(err) }), 'error');
-    }
-  }, [groupId, readOnly, showFeedback, t]);
+  const cycleProspectStatus = useCallback((contact) => (
+    patchContact(contact?.id, { statut_prospection: getNextProspectStatus(contact?.statut_prospection) }, 'Erreur cycle statut')
+  ), [patchContact]);
 
   const toggleDoNotFollowUp = useCallback(async (contact) => {
     if (readOnly || !groupId || !contact?.id) return;
     const nextBlocked = !contact.ne_pas_relancer;
     const confirmKey = !nextBlocked ? getUnblockConfirmationKey(contact) : '';
     if (confirmKey && !(await confirm(t(confirmKey)))) return;
-    try {
-      await updateDoc(doc(db, 'associations', groupId, 'contacts_diffusion', contact.id), {
-        ne_pas_relancer: nextBlocked,
-        brevo_raison_blocage: nextBlocked ? 'manual' : '',
-        updatedAt: serverTimestamp()
-      });
-    } catch (err) {
-      console.error('useDiffusionContactsData - Erreur bascule ne_pas_relancer :', err);
-      showFeedback(t('diffusion.crm.errorSave', { message: err.message || String(err) }), 'error');
-    }
-  }, [confirm, groupId, readOnly, showFeedback, t]);
+    await patchContact(contact.id, { ne_pas_relancer: nextBlocked, brevo_raison_blocage: nextBlocked ? 'manual' : '' }, 'Erreur bascule ne_pas_relancer');
+  }, [confirm, groupId, patchContact, readOnly, t]);
 
-  return { contacts, loading, saving, saveContact, deleteContact, cycleProspectStatus, toggleDoNotFollowUp };
+  const markContactVerified = useCallback((contactId) => (
+    patchContact(contactId, { a_verifier: false, motif_verification: '' }, 'Erreur validation fiche', 'diffusion.crm.markedVerifiedToast')
+  ), [patchContact]);
+
+  return { contacts, loading, saving, saveContact, deleteContact, cycleProspectStatus, toggleDoNotFollowUp, markContactVerified };
 }

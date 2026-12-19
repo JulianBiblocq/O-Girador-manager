@@ -7,6 +7,7 @@ import {
   resolveContactPipelineState
 } from '../../utils/diffusionProspectUtils';
 import DiffusionContactStatusCell from './DiffusionContactStatusCell';
+import DiffusionContactBadges from './DiffusionContactBadges';
 
 const ACTION_BTN_CLASS =
   'px-2 py-1 text-[10px] font-bold uppercase rounded border cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed';
@@ -27,7 +28,8 @@ export default function DiffusionContactRow({
   onNewGig,
   onCycleStatus,
   onToggleBlocked,
-  onClearSchedule
+  onClearSchedule,
+  onMarkVerified
 }) {
   const { t, locale } = useTranslation();
   const isBlocked = contact.ne_pas_relancer === true;
@@ -54,36 +56,13 @@ export default function DiffusionContactRow({
           <span className="font-extrabold">{contact.nom_structure || t('diffusion.crm.noStructure')}</span>
           {contact.nom_contact && <span className="text-[11px] font-medium text-stone-600">👤 {contact.nom_contact}</span>}
           {contact.ville && <span className="text-[10px] text-stone-500">📍 {contact.ville}</span>}
-          <div className="flex flex-wrap gap-1 pt-0.5">
-            {contact.relation_directe === true && (
-              <span className="px-1.5 py-0.5 text-[9px] font-extrabold uppercase rounded bg-emerald-50 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]">
-                ★ {t('diffusion.crm.directRelationBadge')}
-              </span>
-            )}
-            {monthCode && (
-              <span className="px-1.5 py-0.5 text-[9px] font-extrabold uppercase rounded bg-stone-100 text-stone-700 border border-stone-300">
-                📅 {t(`diffusion.crm.months.${monthCode}`)}
-              </span>
-            )}
-            {pipeline.status === 'deja_programme' && (
-              <span className="px-1.5 py-0.5 text-[9px] font-extrabold uppercase rounded bg-emerald-50 text-[var(--color-cordel-vert)] border border-[var(--color-cordel-vert)]">
-                ✓ {t('diffusion.crm.pipelineBookedBadge', { count: pipeline.confirmedCount })}
-              </span>
-            )}
-            {pipeline.status === 'dossier_en_cours' && (
-              <span className="px-1.5 py-0.5 text-[9px] font-extrabold uppercase rounded bg-amber-50 text-[var(--color-cordel-ocre)] border border-[var(--color-cordel-ocre)]">
-                ⏳ {t('diffusion.crm.pipelineInProgressBadge', { count: pipeline.inProgressCount })}
-              </span>
-            )}
-            {isBlocked && (
-              <span
-                title={t(`diffusion.crm.blockReasonHint.${blockReason}`)}
-                className="px-1.5 py-0.5 text-[9px] font-extrabold uppercase rounded bg-red-50 text-[var(--color-cordel-rouge)] border border-[var(--color-cordel-rouge)] cursor-help"
-              >
-                🚫 {t(`diffusion.crm.blockReason.${blockReason}`)}
-              </span>
-            )}
-          </div>
+          <DiffusionContactBadges
+            contact={contact}
+            monthCode={monthCode}
+            pipeline={pipeline}
+            isBlocked={isBlocked}
+            blockReason={blockReason}
+          />
         </div>
       </td>
       <td className="p-3">
@@ -134,6 +113,16 @@ export default function DiffusionContactRow({
                 title={isBlocked ? t('diffusion.crm.relanceBlockedHint') : t('diffusion.crm.relanceHint')}
               >
                 🔔 {t('diffusion.crm.relance')}
+              </button>
+            )}
+            {contact.a_verifier === true && onMarkVerified && (
+              <button
+                type="button"
+                onClick={() => onMarkVerified(contact.id)}
+                className={`${ACTION_BTN_CLASS} bg-emerald-50 text-[var(--color-cordel-vert)] border-[var(--color-cordel-vert)]`}
+                title={t('diffusion.crm.markVerifiedHint')}
+              >
+                ✓
               </button>
             )}
             <button

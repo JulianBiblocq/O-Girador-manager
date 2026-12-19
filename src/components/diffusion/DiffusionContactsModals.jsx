@@ -1,6 +1,7 @@
 import React from 'react';
 import DiffusionContactFormModal from './DiffusionContactFormModal';
 import DiffusionContactsImportModal from './DiffusionContactsImportModal';
+import DiffusionMboxImportModal from './DiffusionMboxImportModal';
 import DiffusionOpenDataModal from './DiffusionOpenDataModal';
 import DiffusionBrevoSyncModal from './DiffusionBrevoSyncModal';
 import DiffusionBrevoCampaignModal from './DiffusionBrevoCampaignModal';
@@ -45,6 +46,7 @@ export default function DiffusionContactsModals({
       {activeModal === 'form' && (
         <DiffusionContactFormModal
           contact={editingContact}
+          associationSettings={associationSettings}
           saving={saving}
           onClose={close}
           onSubmit={onSubmitForm}
@@ -54,6 +56,14 @@ export default function DiffusionContactsModals({
         isOpen={activeModal === 'import'}
         onClose={close}
         groupId={groupId}
+        existingContacts={contacts}
+        onImported={notifyImport}
+      />
+      <DiffusionMboxImportModal
+        isOpen={activeModal === 'mboxImport'}
+        onClose={close}
+        groupId={groupId}
+        associationSettings={associationSettings}
         existingContacts={contacts}
         onImported={notifyImport}
       />

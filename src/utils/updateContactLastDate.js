@@ -1,8 +1,6 @@
-import { doc, updateDoc, collection, query, where, getDocs, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, collection, getDocs, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
-import { PROSPECT_STATUSES } from './diffusionProspectUtils';
-
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+import { buildNonRegressiveContactPatch } from './gigPipelinePassAUtils.js';
 
 /**
  * Normalise les paramètres d'appel tout en conservant la rétrocompatibilité
@@ -12,57 +10,67 @@ function resolveUpdateParams(targetOrOptions, extraOptions = {}) {
   if (targetOrOptions && typeof targetOrOptions === 'object') {
     return {
       contactId: String(targetOrOptions.contactId || '').trim(),
-      email: String(targetOrOptions.email || '').trim(),
+      email: String(targetOrOptions.email || '').trim().toLowerCase(),
       nextRelanceDate: String(targetOrOptions.nextRelanceDate || '').trim(),
-      prospectStatus: String(targetOrOptions.prospectStatus || '').trim()
+      prospectStatus: String(targetOrOptions.prospectStatus || '').trim(),
+      onlyAdvanceFromNonContacted: Boolean(targetOrOptions.onlyAdvanceFromNonContacted)
     };
   }
   const raw = String(targetOrOptions || '').trim();
   const isEmail = raw.includes('@');
   return {
     contactId: isEmail ? '' : raw,
-    email: isEmail ? raw : String(extraOptions?.email || '').trim(),
+    email: isEmail ? raw.toLowerCase() : String(extraOptions?.email || '').trim().toLowerCase(),
     nextRelanceDate: String(extraOptions?.nextRelanceDate || '').trim(),
-    prospectStatus: String(extraOptions?.prospectStatus || '').trim()
+    prospectStatus: String(extraOptions?.prospectStatus || '').trim(),
+    onlyAdvanceFromNonContacted: Boolean(extraOptions?.onlyAdvanceFromNonContacted)
+  };
+}
+
+export function buildNonRegressiveContactUpdate(existingData = {}, options = {}) {
+  return {
+    ...buildNonRegressiveContactPatch(existingData, options),
+    updatedAt: serverTimestamp()
   };
 }
 
 /**
  * Mise à jour automatique de `date_dernier_contact` (et optionnellement `date_prochaine_relance`
- * et `statut_prospection`) dans `associations/{groupId}/contacts_diffusion`.
+ * et `statut_prospection` non régressif) dans `associations/{groupId}/contacts_diffusion`.
  */
 export async function updateContactLastDate(groupId, targetOrOptions, extraOptions = {}) {
   if (!groupId || !targetOrOptions) return;
 
   try {
-    const { contactId, email, nextRelanceDate, prospectStatus } = resolveUpdateParams(targetOrOptions, extraOptions);
+    const params = resolveUpdateParams(targetOrOptions, extraOptions);
     const todayStr = new Date().toISOString().split('T')[0];
-    const updates = {
-      date_dernier_contact: todayStr,
-      updatedAt: serverTimestamp()
-    };
-    if (ISO_DATE_RE.test(nextRelanceDate)) {
-      updates.date_prochaine_relance = nextRelanceDate;
-    }
-    if (PROSPECT_STATUSES.includes(prospectStatus)) {
-      updates.statut_prospection = prospectStatus;
+
+    // Cas 1 : identifiant explicite du contact CRM (avec repli e-mail si fiche absente)
+    if (params.contactId) {
+      const contactRef = doc(db, 'associations', groupId, 'contacts_diffusion', params.contactId);
+      const snap = await getDoc(contactRef);
+      if (snap.exists()) {
+        const updates = buildNonRegressiveContactUpdate(snap.data(), { ...params, todayStr });
+        await updateDoc(contactRef, updates);
+        return;
+      }
     }
 
-    // Cas 1 : identifiant explicite du contact CRM (sans heuristique de longueur)
-    if (contactId) {
-      const contactRef = doc(db, 'associations', groupId, 'contacts_diffusion', contactId);
-      await updateDoc(contactRef, updates);
-      return;
-    }
-
-    // Cas 2 : recherche par adresse e-mail du contact
-    if (email && email.includes('@')) {
+    // Cas 2 : recherche insensible à la casse par adresse e-mail normalisée
+    if (params.email && params.email.includes('@')) {
       const contactsRef = collection(db, 'associations', groupId, 'contacts_diffusion');
-      const q = query(contactsRef, where('email', '==', email));
-      const snap = await getDocs(q);
+      const snap = await getDocs(contactsRef);
+      const matchingDocs = snap.docs.filter(
+        (docSnap) => String(docSnap.data()?.email || '').trim().toLowerCase() === params.email
+      );
 
-      if (!snap.empty) {
-        await Promise.all(snap.docs.map((docSnap) => updateDoc(docSnap.ref, updates)));
+      if (matchingDocs.length > 0) {
+        await Promise.all(
+          matchingDocs.map((docSnap) => {
+            const updates = buildNonRegressiveContactUpdate(docSnap.data(), { ...params, todayStr });
+            return updateDoc(docSnap.ref, updates);
+          })
+        );
       }
     }
   } catch (err) {

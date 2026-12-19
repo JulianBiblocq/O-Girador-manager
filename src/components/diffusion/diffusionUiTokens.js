@@ -19,14 +19,33 @@ export const DIFFUSION_MONTH_CODES = ['01', '02', '03', '04', '05', '06', '07', 
 /** Clés des filtres rapides du carnet CRM Diffusion. */
 export const PROSPECT_QUICK_FILTERS = [
   'all',
+  'nouveaux',
+  'deja_echange',
+  'deja_joue',
+  'a_verifier',
   'due_this_month',
   'scheduled',
   'relances_dues',
   'direct_only',
   'interested_n1',
-  'booked',
   'blocked'
 ];
+
+/** Classes CSS actives (charte Cordel) des pastilles de filtres rapides CRM. */
+export const QUICK_FILTER_ACTIVE_CLASSES = {
+  all: 'bg-[var(--encre-noire)] text-white border-[var(--encre-noire)]',
+  nouveaux: 'bg-[var(--encre-noire)] text-white border-[var(--encre-noire)]',
+  deja_echange: 'bg-[var(--color-cordel-ocre)] text-white border-[var(--color-cordel-ocre)]',
+  deja_joue: 'bg-[var(--color-cordel-vert)] text-white border-[var(--color-cordel-vert)]',
+  booked: 'bg-[var(--color-cordel-vert)] text-white border-[var(--color-cordel-vert)]',
+  a_verifier: 'bg-[var(--color-cordel-ocre)] text-white border-[var(--color-cordel-ocre)]',
+  due_this_month: 'bg-[var(--color-cordel-ocre)] text-white border-[var(--color-cordel-ocre)]',
+  scheduled: 'bg-[var(--color-cordel-ocre)] text-white border-[var(--color-cordel-ocre)]',
+  relances_dues: 'bg-[var(--color-cordel-ocre)] text-white border-[var(--color-cordel-ocre)]',
+  direct_only: 'bg-[var(--color-cordel-vert)] text-white border-[var(--color-cordel-vert)]',
+  interested_n1: 'bg-[var(--color-cordel-vert)] text-white border-[var(--color-cordel-vert)]',
+  blocked: 'bg-[var(--color-cordel-rouge)] text-white border-[var(--color-cordel-rouge)]'
+};
 
 /** Styles Cordel (variables CSS uniquement, zéro hexadécimal en dur) des 4 états du voyant `statut_prospection`. */
 export const PROSPECT_STATUS_UI = {

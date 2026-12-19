@@ -100,7 +100,11 @@ export default function GigSendEmailModal({
       }, { ...associationSettings, groupId: effectiveGroupId });
 
       if (result.success) {
-        await updateContactLastDate(effectiveGroupId, gig.contactId || recipient);
+        await updateContactLastDate(effectiveGroupId, {
+          contactId: gig.contactId || '',
+          email: recipient,
+          onlyAdvanceFromNonContacted: true
+        });
         await recordGigExchangeHistory(gig.id, {
           type: isFacture ? 'facture' : 'devis',
           description: t(`diffusion.email.${docKey}History`, {

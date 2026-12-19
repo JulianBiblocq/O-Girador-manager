@@ -50,6 +50,9 @@ export const STATIC_VIEW_ROUTE_MAP = {
   'kilometric-reimbursement': { poleId: 'tresorerie', tabId: 'frais-km' },
   'reports-exports': { poleId: 'tresorerie', tabId: 'reports-exports' },
 
+  diffusion: { poleId: 'diffusion', tabId: 'gigs-pipeline' },
+  'gigs-pipeline': { poleId: 'diffusion', tabId: 'gigs-pipeline' },
+
   'studio-social': { poleId: 'studio', tabId: 'studio-social' },
   'studio-lexique': { poleId: 'studio', tabId: 'studio-lexique' },
   newsletter: { poleId: 'studio', tabId: 'newsletter' },

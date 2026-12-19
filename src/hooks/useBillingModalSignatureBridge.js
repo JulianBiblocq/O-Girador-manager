@@ -12,6 +12,18 @@ import { generateInvoicePDF } from '../utils/invoicePdfGenerator';
 import { saveBillingDocumentAndSyncGig } from '../utils/diffusionSignatureWorkflow';
 import { useDocumentSignatureFlow } from './useDocumentSignatureFlow';
 
+/** Lit un document `invoices/{docId}` existant pour ré-hydrater Devis ou Facture sans ré-allouer de numéro. */
+export async function fetchExistingBillingDoc(docId) {
+  if (!docId) return null;
+  try {
+    const snap = await getDoc(doc(db, 'invoices', docId));
+    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+  } catch (err) {
+    console.warn('useBillingModalSignatureBridge - Lecture document facturation ignorée :', err);
+    return null;
+  }
+}
+
 /** Recherche la description de l'événement Agenda éventuellement rattaché à une prestation. */
 export async function fetchLinkedGigEventDescription(gig, effectiveGroupId) {
   if (!gig?.id) return '';
@@ -62,6 +74,7 @@ export function useBillingModalSignatureBridge({
   const buildPayload = useCallback((numero) => ({
     type: docType,
     numero: numero || allocatedNumero || meta.numero,
+    gigId: gig?.id || null,
     dateEmission: meta.dateEmission,
     dateEcheance: meta.dateEcheance,
     statut: 'envoye',

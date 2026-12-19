@@ -3,20 +3,24 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { useGigsPipeline } from '../../hooks/useGigsPipeline';
 import { GIG_STATUSES } from '../../config/gigStatuses';
-import GigFormModal from './GigFormModal';
-import GigDetailsModal from './GigDetailsModal';
-import GigEventCreateModal from './GigEventCreateModal';
-import GigQuoteGeneratorModal from './GigQuoteGeneratorModal';
 import DiffusionContactsManager from './DiffusionContactsManager';
 import GigsPipelineBoardView from './GigsPipelineBoardView';
 import GigsPipelineKpiStrip from './GigsPipelineKpiStrip';
 import GigsPipelineTabsBar from './GigsPipelineTabsBar';
 import GigsPipelineFilterBar from './GigsPipelineFilterBar';
+import GigsPipelineModals from './GigsPipelineModals';
 import EmailStatusBanner from './EmailStatusBanner';
 import useConfirm from '../../hooks/useConfirm';
 import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
 import { matchesGigStatus } from '../../utils/diffusionUtils.js';
 import { buildGigPrefillFromContact } from '../../utils/diffusionContactUtils';
+import {
+  DEFAULT_GIG_SEASON_FILTER,
+  resolveAssociationSeasonStartMonth,
+  buildGigSeasonFilterOptions,
+  filterGigsBySeason,
+  resolveSeasonFilterAfterSave
+} from '../../utils/gigSeasonFilterUtils';
 import { useTranslation } from '../LanguageContext';
 
 export { matchesGigStatus, GIG_STATUSES };
@@ -61,6 +65,7 @@ export default function GigsPipelineManager({
 
   const [viewMode, setViewMode] = useState('kanban');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [seasonFilter, setSeasonFilter] = useState(DEFAULT_GIG_SEASON_FILTER);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingGig, setEditingGig] = useState(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
@@ -69,8 +74,10 @@ export default function GigsPipelineManager({
   const [isOptionModalOpen, setIsOptionModalOpen] = useState(false);
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
 
-  // Filtrage des dossiers avec tolérance des variantes de statut
-  const filteredGigs = gigs.filter((gig) => filterStatus === 'all' || matchesGigStatus(gig.status, filterStatus));
+  const seasonStartMonth = resolveAssociationSeasonStartMonth(associationSettings);
+  const seasonOptions = buildGigSeasonFilterOptions(gigs, seasonStartMonth);
+  const seasonFilteredGigs = filterGigsBySeason(gigs, seasonFilter, seasonStartMonth);
+  const filteredGigs = seasonFilteredGigs.filter((gig) => filterStatus === 'all' || matchesGigStatus(gig.status, filterStatus));
 
   // Modales (actions d'écriture neutralisées en lecture seule)
   const openGigForm = (gig) => {
@@ -100,6 +107,7 @@ export default function GigsPipelineManager({
         await createGig(formData);
         showFeedback(t('diffusion.pipeline.gigCreated'), 'success');
       }
+      setSeasonFilter((prev) => resolveSeasonFilterAfterSave(formData.date, prev, seasonStartMonth));
       setIsFormOpen(false);
     } catch (err) {
       showFeedback(err.message || t('diffusion.pipeline.saveError'), 'error');
@@ -124,10 +132,6 @@ export default function GigsPipelineManager({
     } catch (err) {
       showFeedback(err.message || t('diffusion.pipeline.statusError'), 'error');
     }
-  };
-
-  const reopenDetailsIfActive = () => {
-    if (activeGig) setIsDetailsOpen(true);
   };
 
   return (
@@ -156,25 +160,29 @@ export default function GigsPipelineManager({
             🤝 {t('diffusion.bannerDesc')}
           </div>
 
-          <GigsPipelineKpiStrip gigs={gigs} t={t} />
+          <GigsPipelineKpiStrip gigs={seasonFilteredGigs} t={t} associationSettings={associationSettings} />
 
           <GigsPipelineFilterBar
             viewMode={viewMode}
             onChangeViewMode={setViewMode}
             filterStatus={filterStatus}
             onChangeFilter={setFilterStatus}
+            seasonFilter={seasonFilter}
+            onChangeSeasonFilter={setSeasonFilter}
+            seasonOptions={seasonOptions}
             t={t}
           />
 
           <div data-tour="gigs-kanban-board" className="w-full">
             <GigsPipelineBoardView
-              gigs={gigs}
+              gigs={seasonFilteredGigs}
               filteredGigs={filteredGigs}
               loading={loading}
               error={error}
               saving={saving}
               viewMode={viewMode}
               filterStatus={filterStatus}
+              associationSettings={associationSettings}
               readOnly={isReadOnly}
               onOpenDetails={handleOpenDetails}
               onOpenEdit={isReadOnly ? undefined : openGigForm}
@@ -184,79 +192,31 @@ export default function GigsPipelineManager({
         </>
       )}
 
-      {!isReadOnly && (
-        <GigFormModal
-          isOpen={isFormOpen}
-          onClose={() => setIsFormOpen(false)}
-          onSubmit={handleFormSubmit}
-          initialData={editingGig}
-          saving={saving}
-          groupId={groupId}
-          associationSettings={associationSettings}
-        />
-      )}
-
-      <GigDetailsModal
-        isOpen={isDetailsOpen}
-        onClose={() => setIsDetailsOpen(false)}
-        gig={activeGig}
+      <GigsPipelineModals
         groupId={groupId}
         associationSettings={associationSettings}
-        readOnly={isReadOnly}
-        onStatusChange={isReadOnly ? undefined : handleStatusChange}
-        onDeleteGig={isReadOnly ? undefined : async (gigId) => {
-          await deleteGig(gigId);
-          setIsDetailsOpen(false);
-        }}
-        onOpenAgendaOptionModal={isReadOnly ? undefined : (gig) => {
-          setSelectedGig(gig);
-          setIsOptionModalOpen(true);
-        }}
-        onOpenQuoteGeneratorModal={isReadOnly ? undefined : (gig) => {
-          setSelectedGig(gig);
-          setIsQuoteModalOpen(true);
-        }}
-        onEditGig={isReadOnly ? undefined : (gigToEdit) => {
-          setIsDetailsOpen(false);
-          openGigForm(gigToEdit);
-        }}
-        onUpdateGig={isReadOnly ? undefined : updateGig}
+        isReadOnly={isReadOnly}
         saving={saving}
+        t={t}
+        isFormOpen={isFormOpen}
+        setIsFormOpen={setIsFormOpen}
+        editingGig={editingGig}
+        onFormSubmit={handleFormSubmit}
+        isDetailsOpen={isDetailsOpen}
+        setIsDetailsOpen={setIsDetailsOpen}
+        activeGig={activeGig}
+        setSelectedGig={setSelectedGig}
+        onStatusChange={handleStatusChange}
+        onDeleteGig={deleteGig}
+        onEditGig={openGigForm}
+        onUpdateGig={updateGig}
+        isOptionModalOpen={isOptionModalOpen}
+        setIsOptionModalOpen={setIsOptionModalOpen}
+        isQuoteModalOpen={isQuoteModalOpen}
+        setIsQuoteModalOpen={setIsQuoteModalOpen}
+        onOpenAgendaEvent={onOpenAgendaEvent}
+        showFeedback={showFeedback}
       />
-
-      {!isReadOnly && (
-        <>
-          <GigEventCreateModal
-            isOpen={isOptionModalOpen}
-            onClose={() => {
-              setIsOptionModalOpen(false);
-              reopenDetailsIfActive();
-            }}
-            gig={activeGig}
-            groupId={groupId}
-            onOpenAgendaEvent={onOpenAgendaEvent}
-            onSuccess={() => {
-              showFeedback(t('diffusion.pipeline.eventCreated'), 'success');
-              reopenDetailsIfActive();
-            }}
-          />
-
-          <GigQuoteGeneratorModal
-            isOpen={isQuoteModalOpen}
-            onClose={() => {
-              setIsQuoteModalOpen(false);
-              reopenDetailsIfActive();
-            }}
-            gig={activeGig}
-            groupId={groupId}
-            associationSettings={associationSettings}
-            onSuccess={(devisNum) => {
-              showFeedback(t('diffusion.pipeline.quoteGenerated', { number: devisNum }), 'success');
-              reopenDetailsIfActive();
-            }}
-          />
-        </>
-      )}
     </div>
   );
 }

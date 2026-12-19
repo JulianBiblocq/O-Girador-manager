@@ -16,6 +16,7 @@ export default function SetupGuideTabPanel({
   saving = false,
   simulationNotice = false,
   visibleActions = [],
+  canAccessDestination = null,
   onTriggerAction
 }) {
   const { t } = useTranslation();
@@ -65,6 +66,8 @@ export default function SetupGuideTabPanel({
         key={tab.id}
         groups={tab.accordionGroups}
         isPt={isPt}
+        canAccessDestination={canAccessDestination}
+        onTriggerAction={onTriggerAction}
       />
 
       {/* Encart Liste de contrôle interactive partagée par le Bureau */}

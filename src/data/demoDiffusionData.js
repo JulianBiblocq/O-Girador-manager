@@ -7,6 +7,7 @@ import {
   DEMO_DIFFUSION_BREVO_SUMMARY,
   buildDemoDiffusionExtraContacts
 } from './demoDiffusionContactsExtra.js';
+import { DEMO_CONTACT_HISTORY_ENRICHMENTS } from './demoDiffusionHistoryEnrichments.js';
 
 export { DEMO_DIFFUSION_BREVO_SUMMARY };
 
@@ -100,7 +101,8 @@ export function buildDemoDiffusionData(demoGroupId) {
       relation_directe: true,
       statut_prospection: 'contact_1',
       mois_cible: '06',
-      ne_pas_relancer: false
+      ne_pas_relancer: false,
+      ...DEMO_CONTACT_HISTORY_ENRICHMENTS.demo_contact_mairie_locoal
     },
     {
       id: 'demo_contact_comite_etel',
@@ -116,7 +118,8 @@ export function buildDemoDiffusionData(demoGroupId) {
       relation_directe: true,
       statut_prospection: 'relance_2',
       mois_cible: '07',
-      ne_pas_relancer: false
+      ne_pas_relancer: false,
+      ...DEMO_CONTACT_HISTORY_ENRICHMENTS.demo_contact_comite_etel
     },
     {
       id: 'demo_contact_mjc_auray',

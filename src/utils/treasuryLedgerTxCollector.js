@@ -39,19 +39,48 @@ export function resolveDashboardCategoryForTx(tx) {
 }
 
 /**
+ * Construit l'index global anti-doublon des événements et dossiers Diffusion déjà couverts
+ * par une écriture de recette `/transactions`, indépendamment de la fenêtre de dates filtrée
+ * (évite tout double comptage inter-saisons entre fin N-1 et encaissement N).
+ *
+ * @param {Array<Object>} transactions Toutes les transactions brutes du groupe
+ * @returns {{ coveredEventIds: Set<string>, coveredGigIds: Set<string> }}
+ */
+export function buildCoveredEventTxIndex(transactions = []) {
+  const coveredEventIds = new Set();
+  const coveredGigIds = new Set();
+
+  (transactions || []).forEach((tx) => {
+    if (!tx || tx.type !== 'recette') return;
+    if (toCents(tx.montant) <= 0) return;
+    if (tx.eventId) coveredEventIds.add(tx.eventId);
+    if (tx.gigId) coveredGigIds.add(tx.gigId);
+  });
+
+  return { coveredEventIds, coveredGigIds };
+}
+
+/**
  * Collecte les transactions `/transactions` sur la période et bâtit les index anti-doublon.
  *
  * @param {Object} params Transactions, filtre de période, callback pushEntry et traducteur
  * @returns {Object} Index des cotisations, événements et remboursements km déjà encaissés/décaissés
  */
-export function collectTransactionLedgerEntries({ transactions = [], inRange, pushEntry, t = null }) {
+export function collectTransactionLedgerEntries({
+  transactions = [],
+  allTransactions = null,
+  inRange,
+  pushEntry,
+  t = null
+}) {
+  const globalCoverage = buildCoveredEventTxIndex(Array.isArray(allTransactions) ? allTransactions : transactions);
   const index = {
     coveredMemberIds: new Set(),
     coveredEmails: new Set(),
     coveredOrderIds: new Set(),
     coveredNames: new Set(),
-    coveredEventIds: new Set(),
-    coveredGigIds: new Set(),
+    coveredEventIds: globalCoverage.coveredEventIds,
+    coveredGigIds: globalCoverage.coveredGigIds,
     reimbursedKmKeys: new Set(),
     hasBulkCotisationCover: false
   };
@@ -76,8 +105,10 @@ export function collectTransactionLedgerEntries({ transactions = [], inRange, pu
       if (labelKey) index.coveredNames.add(labelKey);
     }
 
-    if (tx.eventId) index.coveredEventIds.add(tx.eventId);
-    if (tx.gigId) index.coveredGigIds.add(tx.gigId);
+    if (txType === 'recette') {
+      if (tx.eventId) index.coveredEventIds.add(tx.eventId);
+      if (tx.gigId) index.coveredGigIds.add(tx.gigId);
+    }
     if (tx.source === 'kilometric_reimbursement' && tx.eventId && tx.driverId) {
       index.reimbursedKmKeys.add(`${tx.eventId}__${tx.driverId}`);
     } else if (String(tx.id || '').startsWith('km_refund_')) {

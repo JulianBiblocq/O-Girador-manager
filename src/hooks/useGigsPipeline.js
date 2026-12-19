@@ -17,6 +17,15 @@ import {
   syncGigToLinkedEvent,
   cleanupLinkedEventOnGigDelete
 } from '../services/gigAgendaSyncService';
+import { syncConfirmedGigToContactHistory } from '../services/gigContactHistorySyncService';
+import { promoteGigOrganizerToContacts } from '../services/gigContactPromotionService';
+import { markGigInvoicePaidTransaction } from '../utils/treasuryAtomicWrites';
+import {
+  getTodayIsoDate,
+  shouldNotifyOnGigCreate,
+  buildNewGigDocument,
+  buildGigUpdatePlan
+} from '../utils/gigPaymentDateUtils';
 
 /**
  * Hook React pour la gestion en temps réel du pipeline de prestations (Pôle Diffusion).
@@ -74,39 +83,50 @@ export function useGigsPipeline(groupId) {
     if (!groupId) return;
     setSaving(true);
     try {
-      const newDoc = {
-        groupId,
-        eventName: gigForm.eventName?.trim() || 'Prestation sans nom',
-        organizer: gigForm.organizer?.trim() || '',
-        contactId: gigForm.contactId || null,
-        contactEmail: gigForm.contactEmail?.trim() || '',
-        contactPhone: gigForm.contactPhone?.trim() || '',
-        date: gigForm.date || '',
-        location: gigForm.location?.trim() || '',
-        amount: parseFloat(gigForm.amount) || 0,
-        heureArrivee: gigForm.heureArrivee || '',
-        heureBalances: gigForm.heureBalances || '',
-        heurePassage: gigForm.heurePassage || '',
-        notes: gigForm.notes?.trim() || '',
-        nextRelanceDate: gigForm.nextRelanceDate || '',
-        status: gigForm.status || '1_demande',
+      const todayIso = getTodayIsoDate();
+      const { newDoc, paymentDate, shouldSettleAfterCreate, requestedStatus } = buildNewGigDocument(gigForm, groupId, todayIso);
+      const docRef = await addDoc(collection(db, 'gigs_pipeline'), {
+        ...newDoc,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
-      };
+      });
+      const savedGig = { ...newDoc, id: docRef.id, status: requestedStatus };
 
-      const docRef = await addDoc(collection(db, 'gigs_pipeline'), newDoc);
+      if (gigForm.autoPromoteContact === true && !newDoc.contactId && newDoc.organizer) {
+        try {
+          const promoted = await promoteGigOrganizerToContacts(groupId, savedGig, null, { dbInstance: db });
+          if (promoted?.contactId) savedGig.contactId = promoted.contactId;
+        } catch (promoteErr) {
+          console.warn('useGigsPipeline - Liaison contact ignorée :', promoteErr);
+        }
+      } else {
+        await syncConfirmedGigToContactHistory(db, { gig: savedGig, groupId });
+      }
 
-      try {
-        notifyMembersByTag({
+      if (shouldSettleAfterCreate) {
+        await markGigInvoicePaidTransaction(db, {
+          gig: savedGig,
           groupId,
-          tags: ['Diffusion', 'diffusion', 'Booking', 'booking'],
-          title: '📅 Nouveau dossier de prestation',
-          message: `${newDoc.organizer || 'Organisateur'} pour ${newDoc.eventName}`,
-          targetUrl: '/app?pole=diffusion&tab=gigs-pipeline',
-          icon: '📅'
-        }).catch((err) => console.warn('useGigsPipeline - Notif diffusion ignorée :', err));
-      } catch (notifErr) {
-        console.warn('useGigsPipeline - Erreur notification diffusion :', notifErr);
+          amountEur: savedGig.amount,
+          paymentKind: 'solde',
+          paymentDate,
+          accountingMode: 'treasury'
+        });
+      }
+
+      if (shouldNotifyOnGigCreate({ ...newDoc, status: requestedStatus }, todayIso)) {
+        try {
+          notifyMembersByTag({
+            groupId,
+            tags: ['Diffusion', 'diffusion', 'Booking', 'booking'],
+            title: '📅 Nouveau dossier de prestation',
+            message: `${newDoc.organizer || 'Organisateur'} pour ${newDoc.eventName}`,
+            targetUrl: '/app?pole=diffusion&tab=gigs-pipeline',
+            icon: '📅'
+          }).catch((err) => console.warn('useGigsPipeline - Notif diffusion ignorée :', err));
+        } catch (notifErr) {
+          console.warn('useGigsPipeline - Erreur notification diffusion :', notifErr);
+        }
       }
 
       return docRef.id;
@@ -124,12 +144,27 @@ export function useGigsPipeline(groupId) {
   const updateGig = async (gigId, updates) => {
     setSaving(true);
     try {
-      const gigRef = doc(db, 'gigs_pipeline', gigId);
-      await updateDoc(gigRef, { ...updates, updatedAt: serverTimestamp() });
-
       const existing = gigs.find((g) => g.id === gigId) || { id: gigId, groupId };
-      const mergedGig = { ...existing, ...updates, id: gigId };
-      await syncGigToLinkedEvent(db, { gig: mergedGig, groupId: mergedGig.groupId || groupId });
+      const { sanitized, finalStatus, finalAmount, paymentDate, shouldSettleNow } = buildGigUpdatePlan(existing, updates, getTodayIsoDate());
+      const gigRef = doc(db, 'gigs_pipeline', gigId);
+      await updateDoc(gigRef, { ...sanitized, updatedAt: serverTimestamp() });
+      const effectiveGroupId = existing.groupId || groupId;
+      const mergedGig = { ...existing, ...sanitized, id: gigId, status: finalStatus };
+
+      if (shouldSettleNow) {
+        await markGigInvoicePaidTransaction(db, {
+          gig: mergedGig,
+          groupId: effectiveGroupId,
+          invoiceId: mergedGig.invoiceId || null,
+          amountEur: finalAmount,
+          paymentKind: 'solde',
+          paymentDate,
+          accountingMode: 'treasury'
+        });
+      }
+
+      await syncGigToLinkedEvent(db, { gig: mergedGig, groupId: effectiveGroupId });
+      await syncConfirmedGigToContactHistory(db, { gig: mergedGig, groupId: effectiveGroupId });
     } catch (err) {
       console.error('useGigsPipeline - Erreur mise à jour prestation :', err);
       throw new Error('Erreur lors de la mise à jour de la prestation.');
@@ -150,6 +185,7 @@ export function useGigsPipeline(groupId) {
       const existing = gigs.find((g) => g.id === gigId) || { id: gigId, groupId };
       const mergedGig = { ...existing, status: newStatus, id: gigId };
       await syncGigToLinkedEvent(db, { gig: mergedGig, groupId: mergedGig.groupId || groupId });
+      await syncConfirmedGigToContactHistory(db, { gig: mergedGig, groupId: mergedGig.groupId || groupId });
     } catch (err) {
       console.error('useGigsPipeline - Erreur changement statut :', err);
       throw new Error("Erreur lors du changement d'étape.");

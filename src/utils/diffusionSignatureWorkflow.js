@@ -11,6 +11,11 @@ import { loadHolderPrivateSignatureImage } from '../services/signatureVaultServi
 import { createSignatureRequest, recordSelfSignedDocument } from '../services/signatureRequestService.js';
 import { renderSignatureDocumentPdf, buildSignedPdfFilename } from './signaturePdfRenderer.js';
 import { formatSignerRoleLabel } from './officialSigners.js';
+import { buildGigBillingSyncPatch } from './gigPipelinePassAUtils.js';
+import { syncGigToLinkedEvent } from '../services/gigAgendaSyncService.js';
+import { syncConfirmedGigToContactHistory } from '../services/gigContactHistorySyncService.js';
+
+export { buildGigBillingSyncPatch };
 
 /** Enregistre ou met à jour un Devis / une Facture dans `invoices` et synchronise `gigs_pipeline`. */
 export async function saveBillingDocumentAndSyncGig({
@@ -37,9 +42,10 @@ export async function saveBillingDocumentAndSyncGig({
     finalNumero = alloc.numero;
   }
 
-  const payload = {
+  const billingData = {
     type: docType,
     numero: finalNumero,
+    gigId: gig.id,
     dateEmission: meta.dateEmission,
     dateEcheance: meta.dateEcheance,
     client: { ...clientForm },
@@ -57,18 +63,18 @@ export async function saveBillingDocumentAndSyncGig({
     type: docType,
     numero: finalNumero,
     gigId: gig.id,
-    client: payload.client,
-    dateEmission: payload.dateEmission,
-    dateEcheance: payload.dateEcheance,
+    client: billingData.client,
+    dateEmission: billingData.dateEmission,
+    dateEcheance: billingData.dateEcheance,
     statut,
     ...(signatureStatus ? { signatureStatus } : {}),
-    montantHT: payload.montantHT,
-    montantTTC: payload.montantTTC,
-    acomptePct: payload.acomptePct,
-    acompteMontant: payload.acompteMontant,
-    soldeMontant: payload.soldeMontant,
-    lignes: payload.lignes,
-    notes: payload.notes,
+    montantHT: billingData.montantHT,
+    montantTTC: billingData.montantTTC,
+    acomptePct: billingData.acomptePct,
+    acompteMontant: billingData.acompteMontant,
+    soldeMontant: billingData.soldeMontant,
+    lignes: billingData.lignes,
+    notes: billingData.notes,
     updatedAt: serverTimestamp()
   };
 
@@ -78,24 +84,26 @@ export async function saveBillingDocumentAndSyncGig({
   } else {
     docId = (await addDoc(collection(db, 'invoices'), { ...invoiceDocData, createdAt: serverTimestamp() })).id;
   }
-  payload.id = docId;
+  billingData.id = docId;
 
-  const gigPatch = docType === 'devis'
-    ? { status: '3_devis', quoteId: docId, quoteNumber: finalNumero, amount: totals.totalTTC, updatedAt: serverTimestamp() }
-    : {
-        status: '5_facture_emise',
-        invoiceNumber: finalNumero,
-        invoiceId: docId,
-        amount: totals.totalTTC,
-        acomptePct: payload.acomptePct,
-        acompteMontant: payload.acompteMontant,
-        soldeMontant: payload.soldeMontant,
-        updatedAt: serverTimestamp()
-      };
-  if (signatureStatus) gigPatch.signatureStatus = signatureStatus;
-  await updateDoc(doc(db, 'gigs_pipeline', gig.id), gigPatch);
+  const gigPatch = buildGigBillingSyncPatch({
+    docType,
+    docId,
+    finalNumero,
+    totals,
+    billingData,
+    currentStatus: gig?.status
+  });
+  await updateDoc(doc(db, 'gigs_pipeline', gig.id), { ...gigPatch, updatedAt: serverTimestamp() });
 
-  return { docId, finalNumero, payload };
+  // Lorsqu'une facture est validée (même sans envoi e-mail), synchroniser Agenda et historique CRM
+  if (docType === 'facture') {
+    const mergedGig = { ...gig, ...gigPatch, id: gig.id, groupId: effectiveGroupId || gig.groupId };
+    await syncGigToLinkedEvent(db, { gig: mergedGig, groupId: effectiveGroupId });
+    await syncConfirmedGigToContactHistory(db, { gig: mergedGig, groupId: effectiveGroupId });
+  }
+
+  return { docId, finalNumero, payload: billingData };
 }
 
 /** Cas 2 : le titulaire appose directement sa signature privée après confirmation et journalise l'acte. */

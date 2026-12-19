@@ -5,6 +5,7 @@ import EmailComposeFields from './EmailComposeFields';
 import EmailStatusBanner, { recordGigExchangeHistory } from './EmailStatusBanner';
 import DocumentSignatureActionsBar from '../signatures/DocumentSignatureActionsBar';
 import { useDocumentSignatureFlow } from '../../hooks/useDocumentSignatureFlow';
+import { useGigDocumentsSignatureState } from '../../hooks/useGigDocumentsSignatureState';
 import { db } from '../../firebase';
 import { generateContractPDF, downloadContractPDF } from '../../utils/contractPdfGenerator';
 import { ensureGigContractNumber } from '../../utils/billingSequenceService';
@@ -26,11 +27,13 @@ export default function GigSendContractModal({
   gig,
   groupId,
   associationSettings = {},
+  initialSignedAttachment = null,
   onSendSuccess
 }) {
   const { t, locale } = useTranslation();
   const assocName = associationSettings.nom || associationSettings.associationName || 'O GIRADOR';
   const effectiveGroupId = String(groupId || gig?.groupId || associationSettings.groupId || associationSettings.id || '').trim();
+  const { docsState } = useGigDocumentsSignatureState({ groupId: effectiveGroupId, gig, enabled: isOpen });
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [sending, setSending] = useState(false);
@@ -60,8 +63,16 @@ export default function GigSendContractModal({
       })
     });
     setStatusMessage(null);
-    setSignedAttachment({ pdfBase64: '', filename: '', signedPdfPath: '' });
-  }, [isOpen, gig?.id]);
+    setSignedAttachment(
+      initialSignedAttachment?.pdfBase64
+        ? {
+            pdfBase64: initialSignedAttachment.pdfBase64,
+            filename: initialSignedAttachment.filename || '',
+            signedPdfPath: initialSignedAttachment.signedPdfPath || ''
+          }
+        : { pdfBase64: '', filename: '', signedPdfPath: '' }
+    );
+  }, [isOpen, gig?.id, initialSignedAttachment]);
 
   const resolveNumberedGig = async () => {
     const contractNumber = await ensureGigContractNumber(db, { gig, groupId: effectiveGroupId });
@@ -135,7 +146,11 @@ export default function GigSendContractModal({
       }, { ...associationSettings, groupId: effectiveGroupId });
 
       if (result.success) {
-        await updateContactLastDate(effectiveGroupId, gig.contactId || recipient);
+        await updateContactLastDate(effectiveGroupId, {
+          contactId: gig.contactId || '',
+          email: recipient,
+          onlyAdvanceFromNonContacted: true
+        });
         await recordGigExchangeHistory(gig.id, {
           type: 'contrat',
           description: t('diffusion.email.contractHistory', {
@@ -195,9 +210,9 @@ export default function GigSendContractModal({
         groupId={effectiveGroupId}
         docType="contrat"
         associationSettings={associationSettings}
-        existingSignedPdfPath={signedAttachment.signedPdfPath || gig.signedPdfPath || ''}
+        existingSignedPdfPath={signedAttachment.signedPdfPath || docsState.contrat.signedPdfPath}
         existingSignedFilename={`Contrat_${gig.contractNumber || 'officiel'}_signe.pdf`}
-        existingSignatureStatus={signedAttachment.signedPdfPath ? 'signed' : (gig.signatureStatus || '')}
+        existingSignatureStatus={signedAttachment.signedPdfPath ? 'signed' : docsState.contrat.signatureStatus}
         disabled={sending}
         onRequestSignature={sigFlow.handleRequestSignature}
         onSelfSign={sigFlow.handleSelfSign}

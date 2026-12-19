@@ -186,8 +186,10 @@ await test('1.5 Filtres Firestore obligatoires : userId (useExpenseClaims) et gr
   assert.ok(gigPayment.includes("where('groupId', '==', groupId)") && gigPayment.includes("where('gigId', '==', gig.id)"));
 
   const gigInvoice = readSrc('src/components/diffusion/GigInvoiceGeneratorModal.jsx');
-  assert.ok(gigInvoice.includes("where('groupId', '==', effectiveGroupId), where('gigId', '==', gig.id)"));
-  assert.ok(gigInvoice.includes("where('groupId', '==', effectiveGroupId), where('createdFromGigId', '==', gig.id)"));
+  const billingBridge = readSrc('src/hooks/useBillingModalSignatureBridge.js');
+  assert.ok(gigInvoice.includes('fetchLinkedGigEventDescription'));
+  assert.ok(billingBridge.includes("where('groupId', '==', effectiveGroupId), where('gigId', '==', gig.id)"));
+  assert.ok(billingBridge.includes("where('groupId', '==', effectiveGroupId), where('createdFromGigId', '==', gig.id)"));
 
   const formulesMgr = readSrc('src/components/association-settings/FormulesManager.jsx');
   assert.ok(!formulesMgr.includes('`formules/'), 'FormulesManager ne doit plus écrire hors préfixe associations/{groupId}/formules/');

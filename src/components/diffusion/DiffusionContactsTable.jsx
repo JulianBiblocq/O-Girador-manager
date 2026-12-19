@@ -21,7 +21,8 @@ export default function DiffusionContactsTable({
   onNewGig,
   onCycleStatus,
   onToggleBlocked,
-  onClearSchedule
+  onClearSchedule,
+  onMarkVerified
 }) {
   const { t } = useTranslation();
   const selectAllRef = useRef(null);
@@ -75,6 +76,7 @@ export default function DiffusionContactsTable({
               onCycleStatus={onCycleStatus}
               onToggleBlocked={onToggleBlocked}
               onClearSchedule={onClearSchedule}
+              onMarkVerified={onMarkVerified}
             />
           ))}
         </tbody>

@@ -85,6 +85,18 @@ export const setupGuideTab4MediasMails = {
         fr: 'Régie Photos & QR Codes',
         pt: 'Gestão de Fotos e QR Codes'
       }
+    },
+    {
+      id: 'go-diffusion-contacts',
+      icon: '📬',
+      type: 'navigate-tab',
+      poleId: 'diffusion',
+      tabId: 'diffusion-contacts',
+      requiredPole: 'diffusion',
+      label: {
+        fr: 'Carnet CRM & Archives (.mbox)',
+        pt: 'Caderno CRM e Arquivos (.mbox)'
+      }
     }
   ]
 };

@@ -129,6 +129,7 @@ export default function AdminSetupGuideModal({
             saving={saving}
             simulationNotice={simulationNotice}
             visibleActions={visibleActions}
+            canAccessDestination={canAccessDestination}
             onTriggerAction={handleTriggerAction}
           />
         </div>

@@ -4,10 +4,13 @@ import { db } from '../../firebase';
 import CordelButton from '../CordelButton';
 import DiffusionModalShell from './DiffusionModalShell';
 import EmailStatusBanner from './EmailStatusBanner';
+import GigHistoricalFieldsSection from './GigHistoricalFieldsSection';
+import GigOrganizerAutocompleteField from './GigOrganizerAutocompleteField';
 import { GIG_STATUSES } from '../../config/gigStatuses';
 
 export { GIG_STATUSES } from '../../config/gigStatuses';
 import { toIsoDateString } from '../../utils/treasuryMathUtils';
+import { getTodayIsoDate, isPastIsoDate, resolveDefaultPaymentDate } from '../../utils/gigPaymentDateUtils';
 import { useDiffusionMoney } from '../../hooks/useDiffusionMoney';
 import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
 import { useTranslation } from '../LanguageContext';
@@ -15,7 +18,8 @@ import { DIFFUSION_INPUT_CLASS, DIFFUSION_LABEL_CLASS } from './diffusionUiToken
 
 const EMPTY_GIG_FORM = {
   eventName: '', organizer: '', contactId: null, contactEmail: '', contactPhone: '', date: '', location: '',
-  amount: '', heureArrivee: '', heureBalances: '', heurePassage: '', nextRelanceDate: '', status: '1_demande', notes: ''
+  amount: '', heureArrivee: '', heureBalances: '', heurePassage: '', nextRelanceDate: '', status: '1_demande',
+  notes: '', contractNumber: '', invoiceNumber: '', paidAt: '', skipTreasuryTransaction: false, autoPromoteContact: true
 };
 
 function Field({ label, children, className = '' }) {
@@ -46,12 +50,21 @@ export default function GigFormModal({
   const [formData, setFormData] = useState(EMPTY_GIG_FORM);
   const [contacts, setContacts] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const blurTimerRef = useRef(null);
+  const skipTouchedRef = useRef(false);
+  const paidAtTouchedRef = useRef(false);
   const isEditing = Boolean(initialData?.id);
-  const setField = (key, value) => setFormData((prev) => ({ ...prev, [key]: value }));
+  const setField = (key, value) => setFormData((prev) => {
+    const next = { ...prev, [key]: value };
+    if (key === 'date') {
+      const todayIso = getTodayIsoDate();
+      if (!paidAtTouchedRef.current) next.paidAt = resolveDefaultPaymentDate(value, todayIso);
+      if (!skipTouchedRef.current && !initialData?.paidTransactionId) {
+        next.skipTreasuryTransaction = isPastIsoDate(value, todayIso);
+      }
+    }
+    return next;
+  });
   const bind = (key) => ({ value: formData[key] ?? '', onChange: (e) => setField(key, e.target.value), className: DIFFUSION_INPUT_CLASS });
-
-  useEffect(() => () => { if (blurTimerRef.current) clearTimeout(blurTimerRef.current); }, []);
 
   // Écoute temps réel du carnet CRM pour l'autocomplétion de l'organisateur
   useEffect(() => {
@@ -66,10 +79,21 @@ export default function GigFormModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    const todayIso = getTodayIsoDate();
+    const initialDate = toIsoDateString(initialData?.date);
+    const hasTx = Boolean(initialData?.paidTransactionId);
+    const defaultSkip = initialData?.accountingMode === 'external_historical'
+      ? true
+      : (!hasTx && isPastIsoDate(initialDate, todayIso));
+    skipTouchedRef.current = Boolean(initialData?.accountingMode === 'external_historical');
+    paidAtTouchedRef.current = Boolean(initialData?.paidAt);
     setFormData({
       ...Object.fromEntries(Object.entries(EMPTY_GIG_FORM).map(([key, fallback]) => [key, initialData?.[key] ?? fallback])),
-      date: toIsoDateString(initialData?.date),
+      date: initialDate,
       nextRelanceDate: toIsoDateString(initialData?.nextRelanceDate),
+      paidAt: toIsoDateString(initialData?.paidAt) || resolveDefaultPaymentDate(initialDate, todayIso),
+      skipTreasuryTransaction: defaultSkip,
+      autoPromoteContact: true,
       contactId: initialData?.contactId || null,
       status: initialData?.status || '1_demande'
     });
@@ -84,15 +108,11 @@ export default function GigFormModal({
       organizer: contact.nom_structure || contact.nom_contact || '',
       contactId: contact.id,
       contactEmail: contact.email || prev.contactEmail,
-      contactPhone: contact.telephone || prev.contactPhone
+      contactPhone: contact.telephone || prev.contactPhone,
+      location: prev.location || contact.ville || ''
     }));
     setShowSuggestions(false);
   };
-
-  const term = (formData.organizer || '').trim().toLowerCase();
-  const matchingContacts = term
-    ? contacts.filter((c) => [c.nom_structure, c.nom_contact, c.email].some((v) => v && v.toLowerCase().includes(term))).slice(0, 5)
-    : [];
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -123,47 +143,16 @@ export default function GigFormModal({
           <input type="text" required placeholder={t('diffusion.form.eventNamePlaceholder')} {...bind('eventName')} />
         </Field>
 
-        <div className="flex flex-col gap-1 relative">
-          <div className="flex justify-between items-center">
-            <label className={DIFFUSION_LABEL_CLASS}>{t('diffusion.form.organizer')}</label>
-            {formData.contactId && (
-              <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 flex items-center gap-1">
-                <span>{t('diffusion.form.crmLinked')}</span>
-                <button type="button" onClick={() => setField('contactId', null)} className="hover:text-[var(--color-cordel-rouge)] font-bold cursor-pointer" title={t('diffusion.form.crmDetach')}>✕</button>
-              </span>
-            )}
-          </div>
-          <input
-            type="text"
-            placeholder={t('diffusion.form.organizerPlaceholder')}
-            autoComplete="off"
-            {...bind('organizer')}
-            onChange={(e) => {
-              setFormData((prev) => ({ ...prev, organizer: e.target.value, contactId: null }));
-              setShowSuggestions(e.target.value.trim().length > 0);
-            }}
-            onFocus={() => formData.organizer && setShowSuggestions(true)}
-            onBlur={() => {
-              if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
-              blurTimerRef.current = setTimeout(() => setShowSuggestions(false), 250);
-            }}
-          />
-          {showSuggestions && matchingContacts.length > 0 && (
-            <div className="absolute top-full left-0 right-0 z-50 bg-[var(--theme-bg)] border-2 border-cordel-master-dark/30 rounded-md shadow-xl mt-1 max-h-48 overflow-y-auto">
-              <div className="p-1 text-[9px] font-black uppercase text-cordel-wood bg-stone-100 border-b border-stone-200">{t('diffusion.form.crmSuggestions')}</div>
-              {matchingContacts.map((contact) => (
-                <button key={contact.id} type="button" onMouseDown={() => handleSelectContact(contact)} className="w-full text-left p-2 hover:bg-amber-50/20 flex flex-col gap-0.5 border-b border-stone-100 last:border-b-0 cursor-pointer">
-                  <span className="font-extrabold text-xs">{contact.nom_structure || contact.nom_contact}</span>
-                  <div className="flex items-center gap-2 text-[10px] text-stone-500 font-mono">
-                    {contact.nom_contact && contact.nom_structure && <span>👤 {contact.nom_contact}</span>}
-                    {contact.email && <span>✉️ {contact.email}</span>}
-                    {contact.telephone && <span>📞 {contact.telephone}</span>}
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <GigOrganizerAutocompleteField
+          organizer={formData.organizer}
+          contactId={formData.contactId}
+          contacts={contacts}
+          showSuggestions={showSuggestions}
+          setShowSuggestions={setShowSuggestions}
+          onOrganizerChange={(val) => setFormData((prev) => ({ ...prev, organizer: val, contactId: null }))}
+          onDetachContact={() => setField('contactId', null)}
+          onSelectContact={handleSelectContact}
+        />
 
         <Field label={t('diffusion.form.contactEmail')}><input type="email" placeholder={t('diffusion.form.contactEmailPlaceholder')} {...bind('contactEmail')} /></Field>
         <Field label={t('diffusion.form.contactPhone')}><input type="tel" placeholder={t('diffusion.form.contactPhonePlaceholder')} {...bind('contactPhone')} /></Field>
@@ -189,6 +178,21 @@ export default function GigFormModal({
         </Field>
         <Field label={t('diffusion.form.nextFollowUp')}><input type="date" {...bind('nextRelanceDate')} /></Field>
       </div>
+
+      <GigHistoricalFieldsSection
+        formData={formData}
+        isEditing={isEditing}
+        hasExistingTreasuryTx={Boolean(initialData?.paidTransactionId)}
+        onFieldChange={setField}
+        onToggleSkipTreasury={(checked) => {
+          skipTouchedRef.current = true;
+          setField('skipTreasuryTransaction', checked);
+        }}
+        onPaidAtChange={(val) => {
+          paidAtTouchedRef.current = true;
+          setField('paidAt', val);
+        }}
+      />
 
       <Field label={t('diffusion.form.notes')}>
         <textarea rows={3} placeholder={t('diffusion.form.notesPlaceholder')} {...bind('notes')} className={`${DIFFUSION_INPUT_CLASS} resize-none`} />

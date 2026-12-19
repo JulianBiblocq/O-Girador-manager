@@ -28,7 +28,6 @@ import EventEditForm from './event-details/EventEditForm';
 import EventPollSection from './event-details/EventPollSection';
 import { useEventDetailsController } from '../hooks/useEventDetailsController';
 import EventCommentsSection from './event-details/EventCommentsSection';
-import SendContractModal from './studio/SendContractModal';
 import EventPublicQrCodeModal from './event-details/EventPublicQrCodeModal';
 import EventMediaQrCodeModal from './event-details/EventMediaQrCodeModal';
 import EventTabsNav from './event-details/EventTabsNav';
@@ -214,7 +213,6 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   const [showQrCodeModal, setShowQrCodeModal] = useState(false);
   const [showMediaQrCodeModal, setShowMediaQrCodeModal] = useState(false);
   const [showRoadbookModal, setShowRoadbookModal] = useState(false);
-  const [isSendContractModalOpen, setIsSendContractModalOpen] = useState(false);
   const [isHeaderCalendarMenuOpen, setIsHeaderCalendarMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 
@@ -223,7 +221,6 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
   useHardwareBack(() => setShowMediaQrCodeModal(false), Boolean(showMediaQrCodeModal));
   useHardwareBack(() => setShowRoadbookModal(false), Boolean(showRoadbookModal));
   useHardwareBack(() => setShowCommissionsHub(false), Boolean(showCommissionsHub));
-  useHardwareBack(() => setIsSendContractModalOpen(false), Boolean(isSendContractModalOpen));
   useHardwareBack(() => setIsHeaderCalendarMenuOpen(false), Boolean(isHeaderCalendarMenuOpen));
   useHardwareBack(() => setIsMoreMenuOpen(false), Boolean(isMoreMenuOpen));
 
@@ -1551,17 +1548,17 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                         </button>
                       )}
 
-                      {(((activeEvent || event)?.isPoll || (activeEvent || event)?.status === 'sondage' || Boolean((activeEvent || event)?.pollGroupId)) ? canDeletePoll : isAuthorized) && (
+                      {isAuthorized && onNavigateToView && ((activeEvent || event)?.type === 'prestation' || Boolean((activeEvent || event)?.gigId)) && (
                         <button
                           type="button"
                           onClick={() => {
-                            setIsSendContractModalOpen(true);
                             setIsMoreMenuOpen(false);
+                            onNavigateToView('gigs-pipeline');
                           }}
                           className="w-full px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-encre-noire hover:bg-emerald-50 cursor-pointer text-left flex items-center gap-2"
                         >
                           <span>📄</span>
-                          <span>{t('eventDetailsUi.sendContractBrevoLabel')}</span>
+                          <span>{t('eventDetailsUi.openDiffusionPipelineLabel')}</span>
                         </button>
                       )}
 
@@ -1843,7 +1840,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
                 event={activeEvent || event} user={user} profileData={profileData}
                 isAuthorized={isAuthorized} hasFinanceAccess={hasFinanceAccess}
                 handleUpdateEventStatus={handleUpdateEventStatus} onNavigateToView={onNavigateToView}
-                setIsSendContractModalOpen={setIsSendContractModalOpen}
+                onOpenDiffusionPipeline={onNavigateToView ? () => onNavigateToView('gigs-pipeline') : undefined}
                 handlePreparePublication={handlePreparePublication} currentConfig={currentConfig}
                 onOpenQrCodeModal={handleOpenQrCodeModal} hasQrCode={hasQrCode}
                 onEdit={() => setIsEditingEvent(true)} onDelete={handleDeleteEvent}
@@ -1901,14 +1898,6 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
           onClose={() => setShowQrCodeModal(false)}
         />
       )}
-
-      {/* MODALE : Envoi de contrat / devis par email via Brevo */}
-      <SendContractModal
-        isOpen={isSendContractModalOpen}
-        onClose={() => setIsSendContractModalOpen(false)}
-        event={activeEvent || event}
-        groupId={event.groupId}
-      />
 
       {/* MODALE : Feuille de route (Roadbook complet & impression A4) */}
       <RoadbookModal

@@ -78,6 +78,9 @@ export function useAdminSetupGuideHost({
         return canAccessSystemAdmin;
       }
       if (action.type === 'navigate-tab') {
+        if (action.tabId === 'diffusion-contacts') {
+          return Boolean(checkTabAccess?.('gigs-pipeline', 'diffusion'));
+        }
         if (action.tabId === 'config-badges') {
           return Boolean(
             canAccessSystemAdmin ||
@@ -94,6 +97,15 @@ export function useAdminSetupGuideHost({
 
   const navigateToDestinationTab = useCallback(
     (poleId, tabId) => {
+      if (tabId === 'diffusion-contacts') {
+        try { sessionStorage.setItem('og_diffusion_next_tab', 'contacts'); } catch { /* Ignorer */ }
+        if (onNavigateToPole) onNavigateToPole('diffusion', 'gigs-pipeline');
+        if (onNavigateToTab) onNavigateToTab('gigs-pipeline');
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('og:open-diffusion-subtab', { detail: { tab: 'contacts' } }));
+        }
+        return;
+      }
       if (onNavigateToPole) onNavigateToPole(poleId, tabId);
       if (onNavigateToTab && tabId) onNavigateToTab(tabId);
     },

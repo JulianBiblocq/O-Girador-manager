@@ -278,7 +278,7 @@ export const computeAudienceAndDiffusion = (gigs = [], vitrineViews = 0, isWithi
   // Filtrer les dossiers issus de la vitrine publique créés dans la période
   const vitrineGigs = gigs.filter(gig => {
     if (!gig) return false;
-    const isVitrine = gig.source === 'vitrine_publique';
+    const isVitrine = gig.source === 'vitrine_publique' || gig.source === 'public_showcase';
     if (!isVitrine) return false;
 
     // Vérification de la date de création du dossier

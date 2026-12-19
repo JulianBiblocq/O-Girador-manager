@@ -2,16 +2,19 @@ import React, { useState } from 'react';
 import CordelButton from '../CordelButton';
 import DiffusionModalShell from './DiffusionModalShell';
 import GigSummaryCard from './GigSummaryCard';
+import GigSignedDocumentsStrip from './GigSignedDocumentsStrip';
 import GigNotesPanel from './GigNotesPanel';
-import GigSendContractModal from './GigSendContractModal';
-import GigInvoiceGeneratorModal from './GigInvoiceGeneratorModal';
-import GigRelanceEmailModal from './GigRelanceEmailModal';
+import GigDetailsSubModals from './GigDetailsSubModals';
 import GigWorkflowStepper from './GigWorkflowStepper';
 import GigWorkflowActionsBar from './GigWorkflowActionsBar';
 import EmailStatusBanner from './EmailStatusBanner';
 import useConfirm from '../../hooks/useConfirm';
 import { useGigPayment } from '../../hooks/useGigPayment';
+import { useGigDocumentsSignatureState } from '../../hooks/useGigDocumentsSignatureState';
+import { useGigSignedDocumentActions } from '../../hooks/useGigSignedDocumentActions';
 import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
+import { promoteGigOrganizerToContacts } from '../../services/gigContactPromotionService';
+import { resolveCurrencyCode } from '../../utils/treasuryMathUtils';
 import { useTranslation } from '../LanguageContext';
 
 export default function GigDetailsModal({
@@ -33,10 +36,24 @@ export default function GigDetailsModal({
   const { confirm } = useConfirm();
   const { feedback, showFeedback } = useFeedbackBanner(4500);
   const [isSendContractModalOpen, setIsSendContractModalOpen] = useState(false);
+  const [contractSignedAttachment, setContractSignedAttachment] = useState(null);
   const [isInvoiceGeneratorOpen, setIsInvoiceGeneratorOpen] = useState(false);
   const [isRelanceModalOpen, setIsRelanceModalOpen] = useState(false);
   const [isEditingNotes, setIsEditingNotes] = useState(false);
+  const [promotingContact, setPromotingContact] = useState(false);
   const effectiveGroupId = String(groupId || gig?.groupId || associationSettings?.groupId || associationSettings?.id || '').trim();
+
+  const { docsState } = useGigDocumentsSignatureState({ groupId: effectiveGroupId, gig, enabled: isOpen });
+  const signedActions = useGigSignedDocumentActions({
+    gig,
+    t,
+    onStatusChange,
+    onOpenSignedContractModal: (attachment) => {
+      setContractSignedAttachment(attachment);
+      setIsSendContractModalOpen(true);
+    },
+    onNotify: showFeedback
+  });
 
   const payment = useGigPayment({
     gig,
@@ -78,6 +95,24 @@ export default function GigDetailsModal({
     await onUpdateGig(gig.id, { notes });
   };
 
+  const handlePromoteToContacts = async () => {
+    if (readOnly || promotingContact || !effectiveGroupId || !gig?.id) return;
+    setPromotingContact(true);
+    try {
+      const res = await promoteGigOrganizerToContacts(effectiveGroupId, gig, null, {
+        currency: resolveCurrencyCode(associationSettings)
+      });
+      showFeedback(
+        t(res.action === 'linked' ? 'diffusion.details.crmPromotedLinkedToast' : 'diffusion.details.crmPromotedCreatedToast'),
+        'success'
+      );
+    } catch (err) {
+      showFeedback(err?.message || t('diffusion.details.crmPromoteError'), 'error');
+    } finally {
+      setPromotingContact(false);
+    }
+  };
+
   return (
     <>
       <DiffusionModalShell
@@ -107,7 +142,20 @@ export default function GigDetailsModal({
         )}
       >
         <EmailStatusBanner feedback={feedback} />
-        <GigSummaryCard gig={gig} associationSettings={associationSettings} />
+        <GigSummaryCard
+          gig={gig}
+          associationSettings={associationSettings}
+          readOnly={readOnly}
+          promotingContact={promotingContact}
+          onPromoteToContacts={handlePromoteToContacts}
+        />
+        <GigSignedDocumentsStrip
+          docsState={docsState}
+          readOnly={readOnly}
+          busyDocType={signedActions.busyDocType}
+          onDownloadSigned={signedActions.handleDownloadSigned}
+          onSendSignedEmail={signedActions.handleSendSignedEmail}
+        />
         <GigNotesPanel
           gig={gig}
           readOnly={readOnly}
@@ -129,7 +177,10 @@ export default function GigDetailsModal({
             hasUnpaidAcompte={payment.hasUnpaidAcompte}
             onOpenQuote={handleOpenQuote}
             onCreateOption={handleCreateOption}
-            onOpenContract={() => setIsSendContractModalOpen(true)}
+            onOpenContract={() => {
+              setContractSignedAttachment(null);
+              setIsSendContractModalOpen(true);
+            }}
             onOpenInvoice={() => setIsInvoiceGeneratorOpen(true)}
             onMarkAsPaid={payment.handleMarkAsPaid}
           />
@@ -137,38 +188,25 @@ export default function GigDetailsModal({
       </DiffusionModalShell>
 
       {!readOnly && (
-        <>
-          <GigSendContractModal
-            isOpen={isSendContractModalOpen}
-            onClose={() => setIsSendContractModalOpen(false)}
-            gig={gig}
-            groupId={effectiveGroupId}
-            associationSettings={associationSettings}
-            onSendSuccess={() => {
-              showFeedback(t('diffusion.details.contractSentToast'), 'success');
-              if (onStatusChange) onStatusChange(gig.id, '4_contrat_envoye');
-            }}
-          />
-          <GigInvoiceGeneratorModal
-            isOpen={isInvoiceGeneratorOpen}
-            onClose={() => setIsInvoiceGeneratorOpen(false)}
-            gig={gig}
-            groupId={effectiveGroupId}
-            associationSettings={associationSettings}
-            onSuccess={(invoiceNum) => {
-              showFeedback(t('diffusion.details.invoiceSentToast', { num: invoiceNum }), 'success');
-              if (onStatusChange) onStatusChange(gig.id, '5_facture_emise');
-            }}
-          />
-          <GigRelanceEmailModal
-            isOpen={isRelanceModalOpen}
-            onClose={() => setIsRelanceModalOpen(false)}
-            gig={gig}
-            groupId={effectiveGroupId}
-            associationSettings={associationSettings}
-            onSuccess={() => showFeedback(t('diffusion.details.relanceSentToast'), 'success')}
-          />
-        </>
+        <GigDetailsSubModals
+          gig={gig}
+          groupId={effectiveGroupId}
+          associationSettings={associationSettings}
+          isSendContractModalOpen={isSendContractModalOpen}
+          onCloseContractModal={() => {
+            setIsSendContractModalOpen(false);
+            setContractSignedAttachment(null);
+          }}
+          contractSignedAttachment={contractSignedAttachment}
+          isInvoiceGeneratorOpen={isInvoiceGeneratorOpen}
+          onCloseInvoiceModal={() => setIsInvoiceGeneratorOpen(false)}
+          isRelanceModalOpen={isRelanceModalOpen}
+          onCloseRelanceModal={() => setIsRelanceModalOpen(false)}
+          payment={payment}
+          signedActions={signedActions}
+          showFeedback={showFeedback}
+          t={t}
+        />
       )}
     </>
   );

@@ -3,15 +3,8 @@
  * de prospection Diffusion (`statut_prospection`, `mois_cible`, booléens).
  */
 
-export {
-  BREVO_SEND_STATUSES,
-  BREVO_BLOCK_REASONS,
-  DEFAULT_FOLLOWUP_AND_BREVO_FIELDS,
-  normalizeFollowUpDelayDays,
-  normalizeFollowUpDayMode,
-  normalizeBrevoSendStatus,
-  normalizeBrevoBlockReason
-} from './diffusionBrevoNormalizers.js';
+export * from './diffusionBrevoNormalizers.js';
+export * from './diffusionHistoryUtils.js';
 
 export const PROSPECT_STATUSES = ['non_contacte', 'contact_1', 'relance_2', 'interesse_n1'];
 

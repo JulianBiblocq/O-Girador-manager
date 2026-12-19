@@ -60,7 +60,8 @@ export default function GigsPipelineBoardView({
     <div className="w-full max-w-full overflow-x-auto pb-4" data-tour="gigs-kanban-board">
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 min-w-[750px] w-full">
         {GIG_STATUSES.filter((st) => filterStatus === 'all' || filterStatus === st.id).map((statusObj) => {
-          const statusGigs = gigs.filter((g) => matchesGigStatus(g.status, statusObj.id));
+          const sourceList = Array.isArray(filteredGigs) ? filteredGigs : (gigs || []);
+          const statusGigs = sourceList.filter((g) => matchesGigStatus(g.status, statusObj.id));
 
           return (
             <div key={statusObj.id} className="flex flex-col gap-2 bg-stone-100/70 p-3 rounded-lg border border-stone-200 min-w-[220px]">

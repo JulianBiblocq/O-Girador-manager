@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import CordelButton from '../CordelButton';
 import DiffusionModalShell from './DiffusionModalShell';
+import DiffusionContactHistoryFields from './DiffusionContactHistoryFields';
 import { toIsoDateString } from '../../utils/treasuryMathUtils';
+import { useDiffusionMoney } from '../../hooks/useDiffusionMoney';
 import { useTranslation } from '../LanguageContext';
 import {
   DIFFUSION_INPUT_CLASS,
@@ -11,14 +13,17 @@ import {
 } from './diffusionUiTokens';
 import {
   PROSPECT_STATUSES,
+  DEFAULT_HISTORY_FIELDS,
   normalizeProspectStatus,
-  normalizeTargetMonth
+  normalizeTargetMonth,
+  normalizeContactHistoryFields
 } from '../../utils/diffusionProspectUtils';
 
 const EMPTY_CONTACT = {
   nom_structure: '', nom_contact: '', email: '', telephone: '', ville: '',
   type: 'Festival', notes: '', date_dernier_contact: '', date_prochaine_relance: '',
-  relation_directe: false, statut_prospection: 'non_contacte', mois_cible: '', ne_pas_relancer: false
+  relation_directe: false, statut_prospection: 'non_contacte', mois_cible: '', ne_pas_relancer: false,
+  ...DEFAULT_HISTORY_FIELDS
 };
 
 function Field({ label, children }) {
@@ -34,8 +39,9 @@ function Field({ label, children }) {
  * Modale de création / édition d'une fiche contact du carnet CRM Diffusion.
  * `contact` null = création (dernier contact pré-rempli à aujourd'hui).
  */
-export default function DiffusionContactFormModal({ contact = null, saving = false, onClose, onSubmit }) {
+export default function DiffusionContactFormModal({ contact = null, associationSettings = {}, saving = false, onClose, onSubmit }) {
   const { t } = useTranslation();
+  const money = useDiffusionMoney(associationSettings);
   const [form, setForm] = useState(EMPTY_CONTACT);
   const bind = (key) => ({ value: form[key] ?? '', onChange: (e) => setForm((prev) => ({ ...prev, [key]: e.target.value })), className: DIFFUSION_INPUT_CLASS });
 
@@ -50,12 +56,13 @@ export default function DiffusionContactFormModal({ contact = null, saving = fal
         relation_directe: contact.relation_directe === true,
         statut_prospection: normalizeProspectStatus(contact.statut_prospection),
         mois_cible: normalizeTargetMonth(contact.mois_cible),
-        ne_pas_relancer: contact.ne_pas_relancer === true
+        ne_pas_relancer: contact.ne_pas_relancer === true,
+        ...normalizeContactHistoryFields(contact, money.currency)
       });
     } else {
       setForm({ ...EMPTY_CONTACT, date_dernier_contact: new Date().toISOString().split('T')[0] });
     }
-  }, [contact]);
+  }, [contact, money.currency]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -65,7 +72,7 @@ export default function DiffusionContactFormModal({ contact = null, saving = fal
   return (
     <DiffusionModalShell
       title={contact ? t('diffusion.crm.formTitleEdit') : t('diffusion.crm.formTitleNew')}
-      maxWidth="max-w-lg"
+      maxWidth="max-w-2xl"
       onClose={onClose}
       closeDisabled={saving}
       onSubmit={handleSubmit}
@@ -121,6 +128,12 @@ export default function DiffusionContactFormModal({ contact = null, saving = fal
           <span>{t('diffusion.crm.fieldDoNotFollowUp')}</span>
         </label>
       </div>
+      <DiffusionContactHistoryFields
+        form={form}
+        setForm={setForm}
+        currency={money.currency}
+        currencySymbol={money.symbol}
+      />
       <Field label={t('diffusion.crm.fieldNotes')}>
         <textarea rows={3} placeholder={t('diffusion.crm.fieldNotesPlaceholder')} {...bind('notes')} className={`${DIFFUSION_INPUT_CLASS} resize-none`} />
       </Field>

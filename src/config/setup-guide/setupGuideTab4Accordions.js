@@ -3,6 +3,8 @@
  * Volet A (Photos & Vidéos — 3 solutions) et Volet B (E-mails & Brevo — 2 options).
  */
 
+import { setupGuideTab4ArchiveAccordionItem } from './setupGuideTab4ArchiveAccordion.js';
+
 export const setupGuideTab4Accordions = [
   {
     id: 'medias-stockage-volet',
@@ -130,7 +132,8 @@ export const setupGuideTab4Accordions = [
             pt: '5. (Polo Difusão) Assim que a Chave API v3 da associação for registrada em Configuração > Comunicação, E-mails & Automações e os modelos estiverem salvos com status Ativo no Brevo (com e-mail de resposta da associação e link de descadastro), a equipe pode agendar ondas de prospecção em lotes, acompanhar os retornos técnicos (aberturas, rejeições, descadastros) e preparar seus retornos diretamente pelo Polo Difusão.'
           }
         ]
-      }
+      },
+      setupGuideTab4ArchiveAccordionItem
     ]
   }
 ];

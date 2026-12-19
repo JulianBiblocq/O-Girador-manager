@@ -9,7 +9,13 @@ const CHIP_CLASS = 'px-2 py-0.5 rounded bg-cordel-card-bg border border-stone-20
  * Fiche récapitulative d'un dossier Diffusion (bandeaux d'origine et de relance, organisateur, date, lieu, budget,
  * horaires logistiques et lien Agenda) extraite de `GigDetailsModal.jsx`.
  */
-export default function GigSummaryCard({ gig, associationSettings }) {
+export default function GigSummaryCard({
+  gig,
+  associationSettings,
+  readOnly = false,
+  promotingContact = false,
+  onPromoteToContacts = null
+}) {
   const { t, locale } = useTranslation();
   const money = useDiffusionMoney(associationSettings);
   const dateLabel = formatGigDate(gig.date, locale) || t('diffusion.details.dateTbd');
@@ -36,11 +42,20 @@ export default function GigSummaryCard({ gig, associationSettings }) {
             <span className="text-[10px] font-extrabold uppercase text-stone-500">{t('diffusion.details.organizer')}</span>
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="font-bold text-[var(--encre-noire)]">{gig.organizer || t('diffusion.details.notProvided')}</span>
-              {gig.contactId && (
+              {gig.contactId ? (
                 <span className="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
                   {t('diffusion.details.crmLinked')}
                 </span>
-              )}
+              ) : (!readOnly && onPromoteToContacts && (gig.organizer || gig.contactEmail) && (
+                <button
+                  type="button"
+                  disabled={promotingContact}
+                  onClick={onPromoteToContacts}
+                  className="px-2 py-0.5 text-[9px] font-black uppercase rounded bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-400 cursor-pointer disabled:opacity-50"
+                >
+                  {promotingContact ? t('diffusion.details.promotingToCrm') : t('diffusion.details.addToCrmBtn')}
+                </button>
+              ))}
             </div>
             {(gig.contactEmail || gig.contactPhone) && (
               <span className="text-[11px] text-stone-600 font-mono">
@@ -80,6 +95,13 @@ export default function GigSummaryCard({ gig, associationSettings }) {
         )}
         {gig.contractNumber && (
           <div className="text-[10px] font-mono font-bold text-purple-900">{t('diffusion.details.contractNumber', { num: gig.contractNumber })}</div>
+        )}
+        {gig.accountingMode === 'external_historical' && (
+          <div className="pt-1">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-[var(--color-cordel-ocre)]/40 text-[var(--color-cordel-ocre)] font-extrabold text-[10px] uppercase">
+              🗂️ {t('diffusion.details.externalHistoricalBadge')}
+            </span>
+          </div>
         )}
       </div>
     </>

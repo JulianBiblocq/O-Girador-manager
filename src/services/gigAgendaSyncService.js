@@ -49,12 +49,27 @@ export function buildLinkedEventSyncPatch(gig = {}, existingEvent = {}) {
   if (horaires) patch.horairesPassages = horaires;
   if (gig.amount !== undefined && gig.amount !== '') {
     const parsed = parseFloat(gig.amount);
-    if (Number.isFinite(parsed) && parsed >= 0) patch.montantRecette = parsed;
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      patch.montantRecette = parsed;
+      const prevLines = Array.isArray(existingEvent.budgetRecettes) ? existingEvent.budgetRecettes : [];
+      if (parsed === 0) {
+        patch.budgetRecettes = [];
+      } else {
+        const firstLine = prevLines[0] || {};
+        patch.budgetRecettes = [{
+          id: firstLine.id || '1',
+          libelle: firstLine.libelle || firstLine.intitule || 'Prestation',
+          montant: parsed
+        }];
+      }
+    }
   }
 
   if (normalizedStatus === '7_annule') {
     patch.status = 'annule';
     patch.isOption = false;
+    patch.montantRecette = 0;
+    patch.budgetRecettes = [];
     if (baseName) patch.titre = stripOptionPrefix(baseName);
   } else if (isGigConfirmedStatus(normalizedStatus)) {
     patch.isOption = false;

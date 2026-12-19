@@ -276,10 +276,12 @@ await test('3.1 Numérotation séquentielle DEV/FAC/CTR, zéro Math.random() et 
 
   const quoteModal = readSrc('src/components/diffusion/GigQuoteGeneratorModal.jsx');
   const invModal = readSrc('src/components/diffusion/GigInvoiceGeneratorModal.jsx');
+  const sigWorkflow = readSrc('src/utils/diffusionSignatureWorkflow.js');
   assert.ok(!quoteModal.includes('Math.random('), 'GigQuoteGeneratorModal ne doit plus utiliser Math.random()');
   assert.ok(!invModal.includes('Math.random('), 'GigInvoiceGeneratorModal ne doit plus utiliser Math.random()');
-  assert.ok(quoteModal.includes('allocateNextBillingNumber'));
-  assert.ok(invModal.includes('allocateNextBillingNumber'));
+  assert.ok(quoteModal.includes('useBillingModalSignatureBridge'));
+  assert.ok(invModal.includes('useBillingModalSignatureBridge'));
+  assert.ok(sigWorkflow.includes('allocateNextBillingNumber'));
   assert.ok(quoteModal.includes('hydratedSessionRef'));
   assert.ok(invModal.includes('hydratedSessionRef'));
 });

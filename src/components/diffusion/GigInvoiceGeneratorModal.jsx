@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import CordelButton from '../CordelButton';
 import { downloadInvoicePDF } from '../../utils/invoicePdfGenerator';
 import { previewNextBillingNumberLabel, computeBillingTotalsCents, normalizeBillingLines } from '../../utils/billingSequenceService';
-import { useBillingModalSignatureBridge, fetchLinkedGigEventDescription } from '../../hooks/useBillingModalSignatureBridge';
+import { useBillingModalSignatureBridge, fetchLinkedGigEventDescription, fetchExistingBillingDoc } from '../../hooks/useBillingModalSignatureBridge';
+import { useGigDocumentsSignatureState } from '../../hooks/useGigDocumentsSignatureState';
 import { formatGigDate } from '../../utils/diffusionUtils';
 import { useDiffusionMoney } from '../../hooks/useDiffusionMoney';
 import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
@@ -74,6 +75,23 @@ export default function GigInvoiceGeneratorModal({
     setSavedInvoiceDocId(gig.invoiceId || null);
     setAllocatedNumero(gig.invoiceNumber || '');
 
+    if (gig.invoiceId) {
+      fetchExistingBillingDoc(gig.invoiceId).then((existing) => {
+        if (cancelled || !existing) return;
+        if (existing.numero) setAllocatedNumero(existing.numero);
+        if (existing.client) setClientForm((prev) => ({ ...prev, ...existing.client }));
+        setMeta((prev) => ({
+          ...prev,
+          numero: existing.numero || prev.numero,
+          dateEmission: existing.dateEmission || prev.dateEmission,
+          dateEcheance: existing.dateEcheance || prev.dateEcheance,
+          acomptePct: Number(existing.acomptePct) || 0,
+          notes: existing.notes ?? prev.notes
+        }));
+        if (Array.isArray(existing.lignes) && existing.lignes.length > 0) setLignes(existing.lignes);
+      });
+    }
+
     fetchLinkedGigEventDescription(gig, groupId || gig.groupId || '').then((desc) => {
       if (!cancelled && desc && !gig.notes) {
         setMeta((prev) => ({ ...prev, notes: `${prev.notes}\n${t('diffusion.invoice.agendaLogistics', { text: desc })}` }));
@@ -85,6 +103,7 @@ export default function GigInvoiceGeneratorModal({
   const normalized = normalizeBillingLines(lignes);
   const totals = computeBillingTotalsCents(normalized, { acomptePct: meta.acomptePct });
   const effectiveGroupId = String(gig?.groupId || groupId || associationSettings?.groupId || associationSettings?.id || '').trim();
+  const { docsState } = useGigDocumentsSignatureState({ groupId: effectiveGroupId, gig, enabled: isOpen });
 
   const { buildPayload, handleSaveAndRegister, sigFlow } = useBillingModalSignatureBridge({
     docType: 'facture', effectiveGroupId, gig, meta, setMeta, clientForm, normalized, totals,
@@ -158,9 +177,9 @@ export default function GigInvoiceGeneratorModal({
           groupId={effectiveGroupId}
           docType="facture"
           associationSettings={associationSettings}
-          existingSignedPdfPath={gig.signedPdfPath || ''}
+          existingSignedPdfPath={docsState.facture.signedPdfPath}
           existingSignedFilename={`Facture_${allocatedNumero || meta.numero}_signe.pdf`}
-          existingSignatureStatus={gig.signatureStatus || ''}
+          existingSignatureStatus={docsState.facture.signatureStatus}
           disabled={saving}
           onRequestSignature={sigFlow.handleRequestSignature}
           onSelfSign={sigFlow.handleSelfSign}

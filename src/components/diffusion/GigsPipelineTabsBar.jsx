@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { HorizontalRibbonContainer } from '../navigation/HorizontalTabRibbon';
 
 const TAB_BASE_CLASS = 'shrink-0 whitespace-nowrap min-h-[40px] px-3.5 py-1.5 text-sm font-black uppercase tracking-wider rounded-[4px_6px_3px_5px] border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 select-none';
@@ -10,6 +10,22 @@ const TAB_IDLE_CLASS = 'bg-cordel-card-bg text-encre-noire/75 border-encre-noire
  * bouton de création de dossier ou badge de consultation en lecture seule.
  */
 export default function GigsPipelineTabsBar({ activeTab, onChangeTab, isReadOnly, onCreate, t }) {
+  useEffect(() => {
+    if (isReadOnly || typeof window === 'undefined') return undefined;
+    try {
+      const pending = sessionStorage.getItem('og_diffusion_next_tab');
+      if (pending === 'contacts') {
+        sessionStorage.removeItem('og_diffusion_next_tab');
+        onChangeTab('contacts');
+      }
+    } catch { /* Ignorer */ }
+    const handleOpenSubtab = (event) => {
+      if (event?.detail?.tab === 'contacts') onChangeTab('contacts');
+    };
+    window.addEventListener('og:open-diffusion-subtab', handleOpenSubtab);
+    return () => window.removeEventListener('og:open-diffusion-subtab', handleOpenSubtab);
+  }, [isReadOnly, onChangeTab]);
+
   const tabs = [
     { id: 'pipeline', icon: '🎯', label: t('diffusion.tabPipeline'), visible: true },
     { id: 'contacts', icon: '📇', label: t('diffusion.tabCrm'), visible: !isReadOnly }

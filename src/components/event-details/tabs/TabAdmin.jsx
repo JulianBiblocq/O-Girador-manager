@@ -10,7 +10,7 @@ import { useTranslation } from '../../LanguageContext';
 
 export default function TabAdmin({
   event, user, profileData, isAuthorized, hasFinanceAccess, handleUpdateEventStatus,
-  onNavigateToView, setIsSendContractModalOpen, handlePreparePublication,
+  onNavigateToView, onOpenDiffusionPipeline, handlePreparePublication,
   currentConfig: _currentConfig, onOpenQrCodeModal, hasQrCode, onEdit, onDelete, onDuplicate,
   allUsers = [], pupitresList = [], linkedInstruments = [], workshopPollOtherPupitresPolicy = 'reconfirm', onToast,
   t: propT
@@ -257,13 +257,13 @@ export default function TabAdmin({
 
         {/* Actions Rapides Diffusion & Contrat */}
         <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-dashed border-cordel-master-dark/15">
-          {setIsSendContractModalOpen && (
+          {onOpenDiffusionPipeline && (event.type === 'prestation' || Boolean(event.gigId)) && (
             <button
               type="button"
-              onClick={() => setIsSendContractModalOpen(true)}
+              onClick={onOpenDiffusionPipeline}
               className="text-[10px] font-black uppercase bg-cordel-vert text-white border border-encre-noire px-3 py-1.5 rounded shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] hover:brightness-105 cursor-pointer flex items-center gap-1"
             >
-              📝 {tr('agenda.btnSendContract') || "Envoyer un contrat"}
+              📝 {tr('eventDetailsUi.openDiffusionPipelineLabel')}
             </button>
           )}
 

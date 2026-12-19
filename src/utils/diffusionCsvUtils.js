@@ -14,7 +14,9 @@ import {
 } from './diffusionCsvParser.js';
 import {
   normalizeProspectStatus,
-  normalizeTargetMonth
+  normalizeTargetMonth,
+  normalizeRelationHistory,
+  normalizeHistoryYears
 } from './diffusionProspectUtils.js';
 
 export {
@@ -51,7 +53,12 @@ function buildDiffusionCsvHeaders(t = (k, fb) => fb || k) {
     t('diffusion.crm.csvColDirectRelation', 'Relation directe'),
     t('diffusion.crm.csvColProspectStatus', 'Statut prospection'),
     t('diffusion.crm.csvColTargetMonth', 'Mois cible'),
-    t('diffusion.crm.csvColDoNotFollowUp', 'Ne pas relancer')
+    t('diffusion.crm.csvColDoNotFollowUp', 'Ne pas relancer'),
+    t('diffusion.crm.csvColRelationHistory', 'Historique relation'),
+    t('diffusion.crm.csvColHistoryYears', 'Années historique'),
+    t('diffusion.crm.csvColLastTarif', 'Dernier tarif pratiqué'),
+    t('diffusion.crm.csvColToVerify', 'À vérifier'),
+    t('diffusion.crm.csvColVerifyReason', 'Motif vérification')
   ];
 }
 
@@ -85,7 +92,12 @@ export function exportDiffusionContactsCsv(contacts = [], groupName = '', t = (k
     c.relation_directe === true ? 'true' : 'false',
     normalizeProspectStatus(c.statut_prospection),
     normalizeTargetMonth(c.mois_cible),
-    c.ne_pas_relancer === true ? 'true' : 'false'
+    c.ne_pas_relancer === true ? 'true' : 'false',
+    normalizeRelationHistory(c.historique_relation),
+    normalizeHistoryYears(c.annees_historique),
+    c.dernier_tarif_pratique ?? '',
+    c.a_verifier === true ? 'true' : 'false',
+    c.motif_verification || ''
   ].map(escapeCsvCell).join(';'));
   const csvContent = `\uFEFF${[headers.map(escapeCsvCell).join(';'), ...rows].join('\n')}`;
   const sanitize = (val) => String(val || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '_');
@@ -112,7 +124,12 @@ export function downloadDiffusionCsvTemplate(t = (k, fb) => fb || k) {
       'true',
       'contact_1',
       '06',
-      'false'
+      'false',
+      'deja_joue',
+      '2023, 2025',
+      '1450',
+      'false',
+      ''
     ],
     [
       'Festival Rythmes du Monde',
@@ -127,7 +144,12 @@ export function downloadDiffusionCsvTemplate(t = (k, fb) => fb || k) {
       'false',
       'non_contacte',
       '07',
-      'false'
+      'false',
+      'deja_echange',
+      '2024',
+      '',
+      'true',
+      'Vérifier le nouvel interlocuteur'
     ]
   ].map((row) => row.map(escapeCsvCell).join(';'));
   const csvContent = `\uFEFF${[headers.map(escapeCsvCell).join(';'), ...sampleRows].join('\n')}`;

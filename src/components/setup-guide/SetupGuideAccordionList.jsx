@@ -5,7 +5,12 @@ import { resolveLocalizedGuideText } from '../../config/poleGuides';
  * Liste de tiroirs accordéons dépliables pas-à-pas au style Cordel
  * (frise d'inscription en 4 étapes, solutions Photos/Vidéos et options E-mails/Brevo).
  */
-export default function SetupGuideAccordionList({ groups = [], isPt = false }) {
+export default function SetupGuideAccordionList({
+  groups = [],
+  isPt = false,
+  canAccessDestination = null,
+  onTriggerAction = null
+}) {
   const [openIds, setOpenIds] = useState(() => {
     const firstId = groups?.[0]?.items?.[0]?.id;
     return firstId ? { [firstId]: true } : {};
@@ -68,6 +73,15 @@ export default function SetupGuideAccordionList({ groups = [], isPt = false }) {
                           {resolveLocalizedGuideText(step, isPt)}
                         </p>
                       ))}
+                      {item.action && onTriggerAction && (!canAccessDestination || canAccessDestination(item.action)) && (
+                        <button
+                          type="button"
+                          onClick={() => onTriggerAction(item.action)}
+                          className="mt-1 px-2.5 py-1 text-[11px] font-black rounded border-2 border-encre-noire theme-bg-ocre text-encre-noire hover:brightness-105 cursor-pointer"
+                        >
+                          {item.action.icon} {resolveLocalizedGuideText(item.action.label, isPt)} →
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

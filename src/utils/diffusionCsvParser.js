@@ -10,6 +10,13 @@ import {
   normalizeTargetMonth,
   normalizeBooleanFlag
 } from './diffusionProspectUtils.js';
+import {
+  HISTORY_HEADER_ALIASES,
+  EMPTY_CSV_HISTORY_FIELDS,
+  applyHistoryCsvCell,
+  extractCsvHistoryFields,
+  applyHistoryMergePatch
+} from './diffusionCsvHistoryHelper.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CONTACT_MERGE_FIELDS = [
@@ -30,7 +37,8 @@ const HEADER_ALIASES = {
   relation_directe: ['relationdirecte', 'contactdirect', 'direct', 'relacaodireta', 'contatodireto'],
   statut_prospection: ['statutprospection', 'statutprospect', 'statut', 'statusprospection', 'statusprospeccao', 'status', 'etapeprospection'],
   mois_cible: ['moiscible', 'mois', 'mesalvo', 'mes', 'targetmonth', 'month', 'periodecible'],
-  ne_pas_relancer: ['nepasrelancer', 'nopush', 'bloque', 'block', 'naoretornar', 'naocontatar', 'optout', 'stop']
+  ne_pas_relancer: ['nepasrelancer', 'nopush', 'bloque', 'block', 'naoretornar', 'naocontatar', 'optout', 'stop'],
+  ...HISTORY_HEADER_ALIASES
 };
 
 function normalizeHeaderKey(raw) {
@@ -79,12 +87,14 @@ function mapRowToContact(row, colMap) {
   const contact = {
     nom_structure: '', nom_contact: '', type: 'Autre', email: '', telephone: '',
     ville: '', date_dernier_contact: '', date_prochaine_relance: '', notes: '',
-    relation_directe: undefined, statut_prospection: undefined, mois_cible: '', ne_pas_relancer: undefined
+    relation_directe: undefined, statut_prospection: undefined, mois_cible: '', ne_pas_relancer: undefined,
+    ...EMPTY_CSV_HISTORY_FIELDS
   };
   row.forEach((val, idx) => {
     const field = colMap[idx];
     if (!field) return;
     const trimmed = String(val ?? '').trim();
+    if (applyHistoryCsvCell(contact, field, trimmed)) return;
     if (field === 'type') contact.type = normalizeDiffusionContactType(trimmed);
     else if (field.startsWith('date_')) contact[field] = normalizeDateCell(trimmed);
     else if (field === 'mois_cible') contact.mois_cible = normalizeTargetMonth(trimmed);
@@ -122,6 +132,7 @@ export function deduplicateDiffusionContacts(incomingContacts = [], existingCont
     const rawStatus = normalizeProspectStatus(raw.statut_prospection, { allowEmpty: true });
     const rawBlocked = normalizeBooleanFlag(raw.ne_pas_relancer, { allowEmpty: true });
     const rawMonth = normalizeTargetMonth(raw.mois_cible);
+    const { dupHistory, newHistory } = extractCsvHistoryFields(raw);
     const baseContact = {
       nom_structure: String(raw.nom_structure || '').trim(),
       nom_contact: String(raw.nom_contact || '').trim(),
@@ -148,12 +159,12 @@ export function deduplicateDiffusionContacts(incomingContacts = [], existingCont
     const match = (mailKey && emailIndex.get(mailKey)) || (scKey && structCityIndex.get(scKey)) || null;
     if (missingEmail) withoutEmailCount++;
     if (match) {
-      const dupContact = { ...baseContact, relation_directe: rawRel, statut_prospection: rawStatus, ne_pas_relancer: rawBlocked };
+      const dupContact = { ...baseContact, relation_directe: rawRel, statut_prospection: rawStatus, ne_pas_relancer: rawBlocked, ...dupHistory };
       const matchedBy = mailKey && emailIndex.has(mailKey) ? 'email' : 'structure_city';
       duplicates.push({ rowNumber, contact: dupContact, missingEmail, existingId: match.id, existingContact: match.contact, matchedBy, intraFile: match.intraFile });
       continue;
     }
-    const contact = { ...baseContact, relation_directe: rawRel ?? false, statut_prospection: rawStatus ?? 'non_contacte', ne_pas_relancer: rawBlocked ?? false };
+    const contact = { ...baseContact, relation_directe: rawRel ?? false, statut_prospection: rawStatus ?? 'non_contacte', ne_pas_relancer: rawBlocked ?? false, ...newHistory };
     validNew.push({ rowNumber, contact, missingEmail });
     if (mailKey) emailIndex.set(mailKey, { id: null, contact, intraFile: true });
     if (scKey && !structCityIndex.has(scKey)) structCityIndex.set(scKey, { id: null, contact, intraFile: true });
@@ -194,5 +205,5 @@ export function buildMergedContactUpdate(existing = {}, incoming = {}) {
     const flag = normalizeBooleanFlag(incoming[boolField], { allowEmpty: true });
     if (typeof flag === 'boolean') merged[boolField] = flag;
   }
-  return merged;
+  return applyHistoryMergePatch(existing, incoming, merged);
 }

@@ -13,7 +13,9 @@ const BREVO_TEMPLATE_TAGS = [
   '{{ contact.TYPE_STRUCTURE }}',
   '{{ contact.RELATION_DIRECTE }}',
   '{{ contact.STATUT_PROSPECT }}',
-  '{{ contact.MOIS_CIBLE }}'
+  '{{ contact.MOIS_CIBLE }}',
+  '{{ contact.HISTORIQUE_RELATION }}',
+  '{{ contact.ANNEES_HISTORIQUE }}'
 ];
 const BREVO_GREETING_SNIPPET = {
   fr: 'Bonjour{% if contact.RELATION_DIRECTE == "true" and contact.CONTACT %} {{ contact.CONTACT }}{% endif %},',

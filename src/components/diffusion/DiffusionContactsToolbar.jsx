@@ -1,19 +1,14 @@
 import React from 'react';
 import CordelButton from '../CordelButton';
 import DiffusionSelectionActionBar from './DiffusionSelectionActionBar';
+import DiffusionContactsIoButtons from './DiffusionContactsIoButtons';
 import { useTranslation } from '../LanguageContext';
-import { DIFFUSION_INPUT_CLASS, DIFFUSION_CONTACT_TYPES, PROSPECT_QUICK_FILTERS } from './diffusionUiTokens';
-
-const ACTIVE_CHIP_CLASS = {
-  due_this_month: 'bg-[var(--color-cordel-ocre)] text-white border-[var(--color-cordel-ocre)]',
-  scheduled: 'bg-[var(--color-cordel-ocre)] text-white border-[var(--color-cordel-ocre)]',
-  relances_dues: 'bg-[var(--color-cordel-ocre)] text-white border-[var(--color-cordel-ocre)]',
-  blocked: 'bg-[var(--color-cordel-rouge)] text-white border-[var(--color-cordel-rouge)]',
-  booked: 'bg-[var(--color-cordel-vert)] text-white border-[var(--color-cordel-vert)]',
-  interested_n1: 'bg-[var(--color-cordel-vert)] text-white border-[var(--color-cordel-vert)]',
-  direct_only: 'bg-[var(--color-cordel-vert)] text-white border-[var(--color-cordel-vert)]',
-  all: 'bg-[var(--encre-noire)] text-white border-[var(--encre-noire)]'
-};
+import {
+  DIFFUSION_INPUT_CLASS,
+  DIFFUSION_CONTACT_TYPES,
+  PROSPECT_QUICK_FILTERS,
+  QUICK_FILTER_ACTIVE_CLASSES
+} from './diffusionUiTokens';
 
 /**
  * Barre de filtres et d'actions du carnet CRM Diffusion :
@@ -35,6 +30,7 @@ export default function DiffusionContactsToolbar({
   readOnly = false,
   onExportCsv,
   onOpenImport,
+  onOpenMboxImport,
   onOpenOpenData,
   onOpenWaves,
   onOpenFollowUpDueWave,
@@ -74,18 +70,13 @@ export default function DiffusionContactsToolbar({
 
         {!readOnly && (
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={onExportCsv} disabled={filteredCount === 0} className={secondaryBtnClass} title={t('diffusion.crm.exportCsvHint')}>
-              <span>📥</span>
-              <span>{t('diffusion.crm.btnExportCsv')}</span>
-            </button>
-            <button type="button" onClick={onOpenImport} className={secondaryBtnClass} title={t('diffusion.crm.importCsvHint')}>
-              <span>📤</span>
-              <span>{t('diffusion.crm.btnImportCsv')}</span>
-            </button>
-            <button type="button" onClick={onOpenOpenData} className={secondaryBtnClass} title={t('diffusion.crm.openDataHint')}>
-              <span>🏛️</span>
-              <span>{t('diffusion.crm.btnOpenData')}</span>
-            </button>
+            <DiffusionContactsIoButtons
+              filteredCount={filteredCount}
+              onExportCsv={onExportCsv}
+              onOpenImport={onOpenImport}
+              onOpenMboxImport={onOpenMboxImport}
+              onOpenOpenData={onOpenOpenData}
+            />
             <button type="button" onClick={onOpenWaves} disabled={filteredCount === 0 && selectedCount === 0} className="px-2.5 py-1.5 text-[11px] font-extrabold uppercase rounded border border-[var(--color-cordel-vert)] bg-cordel-card-bg text-[var(--color-cordel-vert)] hover:bg-emerald-50 cursor-pointer disabled:opacity-50 flex items-center gap-1" title={t('diffusion.crm.prepareWavesHint')}>
               <span>📦</span>
               <span>{selectedCount > 0 ? t('diffusion.crm.btnPrepareWavesSelected', { count: selectedCount }) : t('diffusion.crm.btnPrepareWaves')}</span>
@@ -139,7 +130,9 @@ export default function DiffusionContactsToolbar({
           {PROSPECT_QUICK_FILTERS.map((key) => {
             const isActive = quickFilter === key;
             const count = quickFilterCounts[key] ?? 0;
-            const cls = isActive ? ACTIVE_CHIP_CLASS[key] : 'bg-cordel-card-bg text-stone-700 border-stone-300 hover:border-stone-500';
+            const cls = isActive
+              ? (QUICK_FILTER_ACTIVE_CLASSES[key] || QUICK_FILTER_ACTIVE_CLASSES.all)
+              : 'bg-cordel-card-bg text-stone-700 border-stone-300 hover:border-stone-500';
             return (
               <button
                 key={key}

@@ -89,6 +89,7 @@ export default function DiffusionContactsManager({
         readOnly={readOnly}
         onExportCsv={ui.handleExportCsv}
         onOpenImport={() => ui.setActiveModal('import')}
+        onOpenMboxImport={ui.openMboxImport}
         onOpenOpenData={() => ui.setActiveModal('opendata')}
         onOpenWaves={() => { ui.setWavePreset(null); ui.setActiveModal('wave'); }}
         onOpenFollowUpDueWave={ui.handleOpenFollowUpDueWave}
@@ -123,6 +124,7 @@ export default function DiffusionContactsManager({
             onCycleStatus={contactsData.cycleProspectStatus}
             onToggleBlocked={contactsData.toggleDoNotFollowUp}
             onClearSchedule={scheduleActions.clearContactSchedule}
+            onMarkVerified={contactsData.markContactVerified}
             onRelance={(contact) => !readOnly && !contact.ne_pas_relancer && ui.setRelanceContact(contact)}
             onNewGig={(contact) => !readOnly && onCreateGigFromContact && onCreateGigFromContact(contact)}
           />

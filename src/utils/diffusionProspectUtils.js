@@ -14,10 +14,12 @@ import {
   normalizeBooleanFlag,
   normalizeScheduledSendStatus,
   normalizeScheduledSendModel,
-  isContactScheduled
+  isContactScheduled,
+  matchesRelationQuickFilter
 } from './diffusionProspectNormalizers.js';
 
 export * from './diffusionBrevoNormalizers.js';
+export * from './diffusionHistoryUtils.js';
 export { PROSPECT_STATUSES, DEFAULT_SCHEDULE_FIELDS, normalizeProspectStatus, normalizeTargetMonth, normalizeBooleanFlag, normalizeScheduledSendStatus, normalizeScheduledSendModel, isContactScheduled };
 export const DEFAULT_WAVE_SIZE = 60;
 
@@ -103,7 +105,8 @@ export function matchesQuickProspectFilter(
   const relanceDue = isToRelance(contact.date_prochaine_relance);
   if (filterKey === 'relances_dues') return relanceDue && !blocked;
   const state = pipelineState || resolveContactPipelineState(contact, gigs);
-  if (filterKey === 'booked') return state.status === 'deja_programme';
+  const relMatch = matchesRelationQuickFilter(contact, filterKey, state);
+  if (relMatch !== null) return relMatch;
   if (filterKey === 'due_this_month') {
     return (normalizeTargetMonth(contact.mois_cible) === currentMonth || relanceDue)
       && !blocked

@@ -1,4 +1,10 @@
 import { computeTerritorialStats, computeVolunteeringAndActivity, computeAudienceAndDiffusion, resolveMemberReportPupitre } from './secretariatMetrics.js';
+import { isEventExcludedFromLedger } from './treasuryLedgerEventsCollector.js';
+import { buildCoveredEventTxIndex } from './treasuryLedgerTxCollector.js';
+
+function sumBudgetLines(lines) {
+  return lines.reduce((sum, item) => sum + (Number(item?.montant) || 0), 0);
+}
 
 /** Calcule les indicateurs consolidés du rapport d'AG sur la période sélectionnée. */
 export function computeAgReportIndicators({
@@ -48,14 +54,24 @@ export function computeAgReportIndicators({
 
   let recettesGlobales = 0;
   let depensesGlobales = 0;
+  const { coveredEventIds, coveredGigIds } = buildCoveredEventTxIndex(rawTransactions);
   rawTransactions.filter((tx) => isWithinRange(tx.date)).forEach((tx) => {
     const amt = Number(tx.montant) || 0;
     if (tx.type === 'recette') recettesGlobales += amt;
     else if (tx.type === 'depense') depensesGlobales += amt;
   });
   filteredEvents.forEach((e) => {
-    recettesGlobales += Number(e.montantRecette) || 0;
-    depensesGlobales += Number(e.montantDepense) || 0;
+    if (isEventExcludedFromLedger(e)) return;
+    const gigRefId = e.gigId || e.createdFromGigId;
+    const hasSettledGigTx = coveredEventIds.has(e.id) || Boolean(gigRefId && coveredGigIds.has(gigRefId));
+    if (!hasSettledGigTx) {
+      recettesGlobales += Array.isArray(e.budgetRecettes) && e.budgetRecettes.length > 0
+        ? sumBudgetLines(e.budgetRecettes)
+        : (Number(e.montantRecette) || 0);
+    }
+    depensesGlobales += Array.isArray(e.budgetDepenses) && e.budgetDepenses.length > 0
+      ? sumBudgetLines(e.budgetDepenses)
+      : (Number(e.montantDepense) || 0);
   });
 
   const assocAddress = assocInfo?.adresseSiegeSocial || assocInfo?.adresse || '';

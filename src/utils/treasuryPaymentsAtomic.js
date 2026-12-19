@@ -5,6 +5,9 @@
 
 import { doc, updateDoc, runTransaction, Timestamp, serverTimestamp } from 'firebase/firestore';
 import { toCents, fromCents } from './treasuryMathUtils.js';
+import { parsePaymentDateToLocalNoon, buildGigSettlementPatches } from './gigPaymentDateUtils.js';
+import { syncGigToLinkedEvent } from '../services/gigAgendaSyncService.js';
+import { syncConfirmedGigToContactHistory } from '../services/gigContactHistorySyncService.js';
 
 /**
  * Enregistre la saisie rapide des finances d'un événement en synchronisant `montantRecette`,
@@ -112,12 +115,22 @@ export async function markOrderRequestPaidTransaction(db, { request, groupId, am
  */
 export async function markGigInvoicePaidTransaction(
   db,
-  { gig, groupId, invoiceId = null, amountEur, paymentKind = 'solde', now = new Date() }
+  {
+    gig,
+    groupId,
+    invoiceId = null,
+    amountEur,
+    paymentKind = 'solde',
+    now = new Date(),
+    paymentDate = '',
+    accountingMode = 'treasury'
+  }
 ) {
   if (!gig?.id) {
     throw new Error('Identifiant de prestation manquant.');
   }
   const isAcompte = paymentKind === 'acompte';
+  const isExternalHistorical = !isAcompte && accountingMode === 'external_historical';
   const targetInvoiceId = invoiceId || gig.invoiceId || null;
   const txId = isAcompte
     ? (targetInvoiceId
@@ -125,9 +138,13 @@ export async function markGigInvoicePaidTransaction(
       : `gig_acompte_${sanitizeAtomicDocSegment(gig.id)}`)
     : `gig_pay_${sanitizeAtomicDocSegment(gig.id)}`;
   const cleanAmount = fromCents(toCents(amountEur ?? gig.amount));
-  const nowIso = now.toISOString();
+  const resolvedDate = parsePaymentDateToLocalNoon(paymentDate, now);
+  const paidDateValue = resolvedDate.dateIso;
 
   let alreadyPaid = false;
+  let effectiveGroupId = groupId || gig.groupId || '';
+  let mergedGigSnapshot = { ...gig };
+
   await runTransaction(db, async (transaction) => {
     const gigRef = doc(db, 'gigs_pipeline', gig.id);
     const txRef = doc(db, 'transactions', txId);
@@ -139,6 +156,8 @@ export async function markGigInvoicePaidTransaction(
 
     const gigData = gigSnap.exists() ? (gigSnap.data() || {}) : {};
     const invData = invSnap?.exists() ? (invSnap.data() || {}) : null;
+    effectiveGroupId = gigData.groupId || effectiveGroupId;
+    mergedGigSnapshot = { ...gigData, ...gig, id: gig.id, groupId: effectiveGroupId };
 
     if (isAcompte) {
       if (gigData.acomptePaidTransactionId || invData?.acomptePaidTransactionId || txSnap.exists()) {
@@ -161,60 +180,52 @@ export async function markGigInvoicePaidTransaction(
     const eventLabel = gig.eventName || gigData.eventName || 'Prestation';
     const orgLabel = gig.organizer || gigData.organizer || 'Client';
 
-    if (invRef && invSnap?.exists()) {
-      transaction.update(
-        invRef,
-        isAcompte
-          ? {
-              acomptePaid: true,
-              acomptePaidAmount: cleanAmount,
-              acomptePaidAt: nowIso,
-              acomptePaidTransactionId: txId,
-              updatedAt: serverTimestamp()
-            }
-          : {
-              statut: 'paye',
-              datePaiement: nowIso,
-              paidTransactionId: txId,
-              updatedAt: serverTimestamp()
-            }
-      );
-    }
-
-    transaction.set(txRef, {
-      groupId: gigData.groupId || groupId,
-      date: Timestamp.fromDate(now),
-      type: 'recette',
-      montant: cleanAmount,
-      categorie: 'Prestations / Factures',
-      libelle: `${isAcompte ? 'Acompte Facture' : 'Facture'} ${invNum} - ${eventLabel} (${orgLabel})`,
-      source: 'facturation_gig',
-      paymentKind: isAcompte ? 'acompte' : 'solde',
-      gigId: gig.id,
-      eventId: resolvedEventId,
-      invoiceId: targetInvoiceId,
-      createdAt: serverTimestamp()
+    const { invoicePatch, gigPatch } = buildGigSettlementPatches({
+      isAcompte,
+      isExternalHistorical,
+      cleanAmount,
+      paidDateValue,
+      txId
     });
 
+    if (invRef && invSnap?.exists()) {
+      transaction.update(invRef, { ...invoicePatch, updatedAt: serverTimestamp() });
+    }
+
+    if (!isExternalHistorical) {
+      transaction.set(txRef, {
+        groupId: effectiveGroupId,
+        date: Timestamp.fromDate(resolvedDate.dateObj),
+        type: 'recette',
+        montant: cleanAmount,
+        categorie: 'Prestations / Factures',
+        libelle: `${isAcompte ? 'Acompte Facture' : 'Facture'} ${invNum} - ${eventLabel} (${orgLabel})`,
+        source: 'facturation_gig',
+        paymentKind: isAcompte ? 'acompte' : 'solde',
+        gigId: gig.id,
+        eventId: resolvedEventId,
+        invoiceId: targetInvoiceId,
+        createdAt: serverTimestamp()
+      });
+    }
+
     if (gigSnap.exists()) {
-      transaction.update(
-        gigRef,
-        isAcompte
-          ? {
-              acomptePaid: true,
-              acomptePaidAmount: cleanAmount,
-              acomptePaidTransactionId: txId,
-              updatedAt: serverTimestamp()
-            }
-          : {
-              status: '6_paye',
-              paidTransactionId: txId,
-              paidAt: serverTimestamp(),
-              updatedAt: serverTimestamp()
-            }
-      );
+      transaction.update(gigRef, { ...gigPatch, updatedAt: serverTimestamp() });
+      mergedGigSnapshot = { ...mergedGigSnapshot, ...gigPatch };
     }
   });
 
-  return { alreadyPaid, transactionId: txId, amountEur: cleanAmount, paymentKind: isAcompte ? 'acompte' : 'solde' };
+  if (!alreadyPaid && isExternalHistorical) {
+    await syncGigToLinkedEvent(db, { gig: mergedGigSnapshot, groupId: effectiveGroupId });
+    await syncConfirmedGigToContactHistory(db, { gig: mergedGigSnapshot, groupId: effectiveGroupId });
+  }
+
+  return {
+    alreadyPaid,
+    transactionId: isExternalHistorical ? null : txId,
+    amountEur: cleanAmount,
+    paymentKind: isAcompte ? 'acompte' : 'solde',
+    accountingMode: isExternalHistorical ? 'external_historical' : 'treasury',
+    paidAt: paidDateValue
+  };
 }

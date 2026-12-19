@@ -15,12 +15,27 @@ const EVENT_TYPE_LABELS = {
 };
 
 /**
+ * Détermine si un événement doit être exclu des agrégations financières
+ * (événement annulé, option non confirmée ou statut en attente de confirmation).
+ *
+ * @param {Object} event Document événement Agenda
+ * @returns {boolean} true si l'événement doit être exclu
+ */
+export function isEventExcludedFromLedger(event) {
+  if (!event) return true;
+  const status = String(event.status || '').trim().toLowerCase();
+  if (status === 'annule' || status === 'a_confirmer') return true;
+  return event.isOption === true;
+}
+
+/**
  * Collecte les écritures budgétaires d'événements et frais km non encore convertis en transactions.
  *
  * @param {Object} params Événements, paramètres d'association, index anti-doublon et pushEntry
  */
 export function collectEventLedgerEntries({ events = [], associationSettings = null, txIndex, inRange, pushEntry }) {
   (events || []).forEach((event) => {
+    if (isEventExcludedFromLedger(event)) return;
     const dateStr = toIsoDateString(event.date) || toIsoDateString(event.dateDebut) || toIsoDateString(event.createdAt);
     if (!inRange(dateStr)) return;
 

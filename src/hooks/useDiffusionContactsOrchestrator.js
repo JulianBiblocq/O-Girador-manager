@@ -7,6 +7,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { exportDiffusionContactsCsv } from '../utils/diffusionCsvUtils';
 import { getFollowUpDueContacts } from '../utils/diffusionFollowUpUtils';
+import { resolveCurrencyCode } from '../utils/treasuryMathUtils';
 
 export function useDiffusionContactsOrchestrator({
   groupId,
@@ -44,9 +45,15 @@ export function useDiffusionContactsOrchestrator({
     setActiveModal('form');
   }, [readOnly]);
 
+  const openMboxImport = useCallback(() => {
+    if (readOnly) return;
+    setActiveModal('mboxImport');
+  }, [readOnly]);
+
   const handleSubmitForm = useCallback(async (form) => {
-    if (await contactsData.saveContact(form, editingContact)) setActiveModal(null);
-  }, [contactsData, editingContact]);
+    const currency = resolveCurrencyCode(effectiveSettings || 'EUR');
+    if (await contactsData.saveContact(form, editingContact, currency)) setActiveModal(null);
+  }, [contactsData, editingContact, effectiveSettings]);
 
   const handleExportCsv = useCallback(() => {
     if (filteredContacts.length === 0) return;
@@ -94,6 +101,7 @@ export function useDiffusionContactsOrchestrator({
     effectiveSettings,
     followUpDueContacts,
     openForm,
+    openMboxImport,
     handleSubmitForm,
     handleExportCsv,
     handleBulkAction,

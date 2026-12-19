@@ -9,12 +9,21 @@ const { HttpsError } = require("firebase-functions/v2/https");
 const DIFFUSION_BREVO_ATTRIBUTES = [
   "STRUCTURE", "CONTACT", "VILLE", "TYPE_STRUCTURE",
   "TELEPHONE", "DERNIER_CONTACT", "PROCHAINE_RELANCE", "GROUPE_ID",
-  "RELATION_DIRECTE", "STATUT_PROSPECT", "MOIS_CIBLE"
+  "RELATION_DIRECTE", "STATUT_PROSPECT", "MOIS_CIBLE",
+  "HISTORIQUE_RELATION", "ANNEES_HISTORIQUE"
 ];
 
 const VALID_PROSPECT_STATUSES = new Set([
   "non_contacte", "contact_1", "relance_2", "interesse_n1"
 ]);
+
+const VALID_RELATION_HISTORIES = new Set(["aucun", "deja_echange", "deja_joue"]);
+
+function normalizeBrevoHistoryYears(raw) {
+  const text = Array.isArray(raw) ? raw.join(", ") : String(raw || "");
+  const years = text.match(/(?:19|20)\d{2}/g) || [];
+  return [...new Set(years)].sort((a, b) => Number(a) - Number(b)).join(", ");
+}
 
 function normalizeBrevoTargetMonth(raw) {
   const clean = String(raw || "").trim();
@@ -65,6 +74,7 @@ async function ensureBrevoDiffusionAttributes(apiKey, fetchFn = fetch) {
 /** Construit le payload Brevo `/v3/contacts` d'une fiche organisateur Diffusion. */
 function buildBrevoDiffusionPayload(contact = {}, groupId = "", listId) {
   const rawStatus = String(contact.statut_prospection || "").trim();
+  const rawHistory = String(contact.historique_relation || "").trim();
   return {
     email: String(contact.email || "").trim().toLowerCase(),
     updateEnabled: true,
@@ -80,7 +90,9 @@ function buildBrevoDiffusionPayload(contact = {}, groupId = "", listId) {
       GROUPE_ID: String(groupId || "").trim(),
       RELATION_DIRECTE: contact.relation_directe === true ? "true" : "false",
       STATUT_PROSPECT: VALID_PROSPECT_STATUSES.has(rawStatus) ? rawStatus : "non_contacte",
-      MOIS_CIBLE: normalizeBrevoTargetMonth(contact.mois_cible)
+      MOIS_CIBLE: normalizeBrevoTargetMonth(contact.mois_cible),
+      HISTORIQUE_RELATION: VALID_RELATION_HISTORIES.has(rawHistory) ? rawHistory : "aucun",
+      ANNEES_HISTORIQUE: normalizeBrevoHistoryYears(contact.annees_historique)
     }
   };
 }

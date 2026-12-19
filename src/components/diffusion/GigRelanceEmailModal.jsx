@@ -3,10 +3,11 @@ import CordelButton from '../CordelButton';
 import DiffusionModalShell from './DiffusionModalShell';
 import EmailComposeFields from './EmailComposeFields';
 import EmailStatusBanner, { recordGigExchangeHistory } from './EmailStatusBanner';
+import { db } from '../../firebase';
 import { updateContactLastDate } from '../../utils/updateContactLastDate';
 import { sendAssociationEmail, formatPlainTextToHtml } from '../../utils/emailService';
 import { formatGigDate } from '../../utils/diffusionUtils';
-import { advanceProspectStatusOnSend } from '../../utils/diffusionProspectUtils';
+import { resolveRelanceContactGuard, loadLinkedContactForRelance, syncGigNextRelanceDate } from '../../utils/gigRelanceContactHelper';
 import { useTranslation } from '../LanguageContext';
 
 import { DIFFUSION_INPUT_CLASS, DIFFUSION_LABEL_CLASS } from './diffusionUiTokens';
@@ -47,10 +48,23 @@ export default function GigRelanceEmailModal({
   const [advanceStatus, setAdvanceStatus] = useState(true);
   const [sending, setSending] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
+  const [linkedContact, setLinkedContact] = useState(null);
   const closeTimerRef = useRef(null);
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
   useEffect(() => () => { if (closeTimerRef.current) clearTimeout(closeTimerRef.current); }, []);
+
+  useEffect(() => {
+    if (!isOpen || !gig?.id || !effectiveGroupId) {
+      setLinkedContact(null);
+      return undefined;
+    }
+    let active = true;
+    loadLinkedContactForRelance(db, { gig, groupId: effectiveGroupId }).then((contact) => {
+      if (active) setLinkedContact(contact);
+    });
+    return () => { active = false; };
+  }, [isOpen, gig?.id, gig?.contactId, gig?.contactEmail, effectiveGroupId]);
 
   useEffect(() => {
     if (!isOpen || !gig) return;
@@ -77,8 +91,7 @@ export default function GigRelanceEmailModal({
 
   if (!isOpen || !gig) return null;
 
-  const isBlocked = gig?.ne_pas_relancer === true;
-  const nextAutoStatus = advanceProspectStatusOnSend(gig?.statut_prospection);
+  const { isBlocked, nextAutoStatus, resolvedContactId } = resolveRelanceContactGuard(gig, linkedContact);
 
   const handleSendRelance = async (e) => {
     if (e?.preventDefault) e.preventDefault();
@@ -108,11 +121,12 @@ export default function GigRelanceEmailModal({
       if (result.success) {
         const nextRelanceDate = computeNextRelanceDate(relanceMode, customRelanceDate);
         await updateContactLastDate(effectiveGroupId, {
-          contactId: gig.contactId || '',
+          contactId: resolvedContactId,
           email: recipient,
           nextRelanceDate,
           prospectStatus: advanceStatus && nextAutoStatus ? nextAutoStatus : ''
         });
+        await syncGigNextRelanceDate(db, gig.id, nextRelanceDate);
         await recordGigExchangeHistory(gig.id, {
           type: 'relance',
           description: t('diffusion.email.relanceHistory', {
