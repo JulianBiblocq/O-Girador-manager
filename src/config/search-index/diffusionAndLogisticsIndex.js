@@ -6,8 +6,8 @@ import { makeSearchItem } from './searchIndexHelpers.js';
 export const diffusionAndLogisticsIndex = [
   makeSearchItem({
     id: 'diff-pipeline', poleId: 'diffusion', tabId: 'gigs-pipeline',
-    fr: { title: 'Suivi des Prestations, Devis & Contacts Programmation', description: 'Prospection commerciale, demandes reçues depuis Mostrador, devis, contrats et carnet d’organisateurs', keywords: ['diffusion', 'prestations', 'concerts', 'devis', 'contrats', 'contacts', 'organisateurs', 'programmation', 'booking'] },
-    pt: { title: 'Gestão de Apresentações, Orçamentos & Contratantes', description: 'Prospecção artística, pedidos vindos do Mostrador, propostas, contratos e carteira de produtores', keywords: ['difusao', 'shows', 'apresentacoes', 'orcamentos', 'contratos', 'contratantes', 'produtores', 'agenda comercial'] }
+    fr: { title: 'Suivi des prestations, Devis & Carnet de prospection', description: 'Prospection culturelle, demandes reçues depuis Mostrador, devis, contrats et carnet de prospection', keywords: ['diffusion', 'prestations', 'concerts', 'devis', 'contrats', 'contacts', 'organisateurs', 'programmation', 'booking', 'crm', 'pipeline'] },
+    pt: { title: 'Acompanhamento de apresentações, Orçamentos & Caderno de prospecção', description: 'Prospecção artística, pedidos vindos do Mostrador, propostas, contratos e caderno de prospecção', keywords: ['difusao', 'shows', 'apresentacoes', 'orcamentos', 'contratos', 'contratantes', 'produtores', 'agenda comercial', 'crm', 'pipeline'] }
   }),
   makeSearchItem({
     id: 'log-inventory', poleId: 'logistique', tabId: 'inventory',

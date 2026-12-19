@@ -89,7 +89,7 @@ export const ORG_PERMISSION_POLES = [
     id: "diffusion",
     label: "🎷 Diffusion",
     labelKey: "settings.security.tabSecurity.diffusion",
-    desc: "Suivi des prestations, opportunités de concerts et pipeline CRM",
+    desc: "Suivi des prestations, opportunités de concerts et carnet de prospection",
     descKey: "settings.security.tabSecurity.suiviDesPrestationsOpportunitesDe",
     tabs: [
       {

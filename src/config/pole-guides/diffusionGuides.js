@@ -1,14 +1,14 @@
 import { makeGuide } from './guideHelpers.js';
 
-/** Guides bilingues (FR / PT-BR) du Pôle Diffusion, des prestations et du carnet CRM (<= 145 L utiles). */
+/** Guides bilingues (FR / PT-BR) du Pôle Diffusion, des prestations et du carnet de prospection (<= 145 L utiles). */
 export const diffusionGuides = {
   diffusion: makeGuide({
     fr: {
       title: '🎷 Pôle Diffusion & Relations Organisateurs',
-      description: 'Pilotage complet de la prospection culturelle : suivi des opportunités de spectacles, signature contrôlée des devis/contrats/factures, carnet CRM enrichi (CSV & Annuaires publics), vagues d’envoi progressives et suivi Brevo.',
+      description: 'Pilotage complet de la prospection culturelle : suivi des opportunités de spectacles, signature contrôlée des devis/contrats/factures, carnet de prospection enrichi (CSV & Annuaires publics), vagues d’envoi progressives et suivi Brevo.',
       steps: [
         'Suivez chaque demande de prestation de la prise de contact jusqu’au concert réglé et convertissez les options confirmées vers l’Agenda.',
-        'Alimentez le carnet CRM par saisie manuelle, import/export CSV non destructif (avec gabarit) ou depuis les Annuaires publics Open Data (mairies et festivals par département avec dédoublonnage).',
+        'Alimentez le carnet de prospection par saisie manuelle, import/export CSV non destructif (avec gabarit) ou depuis les Annuaires publics Open Data (mairies et festivals par département avec dédoublonnage).',
         'Qualifiez vos structures grâce aux voyants à 4 états, au Contact direct, au Mois cible récurrent (01–12), au croisement automatique avec le suivi des prestations (Déjà programmé / Dossier en cours) et au blocage Ne pas relancer.',
         'Cochez vos contacts, cliquez sur « Préparer l’envoi » pour découper vos tranches (ex. 20 contacts/jour ouvrable Mar–Jeu ou Lun–Ven) avec alerte de Mois cible et alerte de cumul quotidien, suivez les statistiques indicatives Brevo (« Actualiser les envois & stats » + synchro quotidienne à 07h30) et préparez les « Relances prêtes » en 1 clic.',
         'Préparez vos devis, contrats et factures : contrôlez l’aperçu PDF puis cliquez sur « Demander la signature » pour notifier la Présidence ou la Trésorerie (validation en 1 clic ou demande de correction, export PDF vierge disponible pour signature papier ; le signataire officiel peut signer et produire/envoyer le PDF directement depuis sa session).'
@@ -16,10 +16,10 @@ export const diffusionGuides = {
     },
     pt: {
       title: '🎷 Polo Difusão & Contratação de Shows',
-      description: 'Gestão completa da prospecção cultural: acompanhamento de propostas de apresentações, assinatura controlada de orçamentos/contratos/faturas, carteira CRM (CSV e Diretórios públicos), ondas de envio progressivas e acompanhamento Brevo.',
+      description: 'Gestão completa da prospecção cultural: acompanhamento de propostas de apresentações, assinatura controlada de orçamentos/contratos/faturas, caderno de prospecção (CSV e Diretórios públicos), ondas de envio progressivas e acompanhamento Brevo.',
       steps: [
         'Acompanhe cada proposta de show desde o primeiro contato até o cachê quitado e converta datas confirmadas diretamente para a Programação.',
-        'Alimente a carteira CRM por cadastro manual, importação/exportação CSV não destrutiva (com modelo) ou pelos Diretórios públicos de Dados Abertos (prefeituras e festivais por departamento com remoção de duplicidades).',
+        'Alimente o caderno de prospecção por cadastro manual, importação/exportação CSV não destrutiva (com modelo) ou pelos Diretórios públicos de Dados Abertos (prefeituras e festivais por departamento com remoção de duplicidades).',
         'Qualifique cada instituição com indicadores de 4 estados, Contato direto, Mês-alvo recorrente (01–12), cruzamento automático com as propostas (Já programado / Dossiê em andamento) e bloqueio Não retornar.',
         'Marque seus contatos, clique em « Preparar envio » para dividir os lotes (ex.: 20 contatos/dia útil Ter–Qui ou Seg–Sex) com alerta de Mês-alvo e alerta de volume diário, acompanhe as estatísticas indicativas do Brevo (« Atualizar envios e estatísticas » + sincronização diária às 07h30) e prepare os « Retornos prontos » em 1 clique.',
         'Prepare orçamentos, contratos e faturas: confira a prévia em PDF e clique em « Solicitar assinatura » para notificar Presidência ou Tesouraria (validação em 1 clique ou pedido de correção, mantendo disponível o PDF em branco para assinatura em papel; quem assina oficialmente pode assinar e emitir/enviar o PDF diretamente na própria sessão).'
@@ -28,19 +28,19 @@ export const diffusionGuides = {
   }),
   'gigs-pipeline': makeGuide({
     fr: {
-      title: '📊 Prestations (Kanban, Devis) & Contacts CRM',
-      description: 'Espace unifié regroupant le pipeline Kanban des engagements, le circuit de signature contrôlée des devis/contrats/factures et le carnet relationnel des diffuseurs.',
+      title: '📊 Suivi des prestations (Kanban, Devis) & Carnet de prospection',
+      description: 'Espace unifié regroupant le tableau Kanban des engagements, le circuit de signature contrôlée des devis/contrats/factures et le carnet de prospection des diffuseurs.',
       steps: [
-        'Basculez entre le suivi des Prestations et le Carnet de Contacts CRM des programmateurs.',
+        'Basculez entre le suivi des prestations et le carnet de prospection des programmateurs.',
         'Créez un nouveau dossier d’engagement avec cachet visé, effectif requis et date de relance.',
         'Faites progresser vos dossiers sur le Kanban et gérez devis, contrats et factures : vérifiez l’aperçu PDF puis cliquez sur « Demander la signature » (notification sur l’Accueil et la cloche de la Présidence ou Trésorerie pour validation en 1 clic ou demande de correction, PDF vierge disponible pour signature papier ; le signataire officiel peut apposer sa signature et produire/envoyer le PDF directement depuis sa session).'
       ]
     },
     pt: {
-      title: '📊 Apresentações (Kanban, Orçamentos) & Contatos CRM',
-      description: 'Espaço unificado reunindo o quadro Kanban de propostas, o circuito de assinatura controlada de orçamentos/contratos/faturas e o cadastro CRM de contratantes.',
+      title: '📊 Acompanhamento de apresentações (Kanban, Orçamentos) & Caderno de prospecção',
+      description: 'Espaço unificado reunindo o quadro Kanban de propostas, o circuito de assinatura controlada de orçamentos/contratos/faturas e o caderno de prospecção de contratantes.',
       steps: [
-        'Alterne entre o acompanhamento de Apresentações e a Carteira de Contatos CRM.',
+        'Alterne entre o acompanhamento de apresentações e o caderno de prospecção de contratantes.',
         'Crie um novo processo de contratação com cachê estimado, efetivo necessário e data de retorno.',
         'Avance cada proposta no quadro Kanban e gerencie orçamentos, contratos e faturas: confira a prévia em PDF e clique em « Solicitar assinatura » (notificação na Tela Inicial e no sino da Presidência ou Tesouraria para aprovação em 1 clique ou pedido de correção, PDF em branco disponível para assinatura em papel; quem assina oficialmente pode aplicar sua assinatura e gerar/enviar o PDF diretamente na própria sessão).'
       ]
@@ -49,7 +49,7 @@ export const diffusionGuides = {
   }),
   'diffusion-contacts': makeGuide({
     fr: {
-      title: '📇 Carnet CRM, Vagues Brevo & Relances',
+      title: '📇 Carnet de prospection, Vagues Brevo & Relances',
       description: 'Répertoire qualifié des programmateurs, festivals, mairies et partenaires culturels avec imports Open Data, voyants à 4 états, planification par tranches quotidiennes et suivi automatique Brevo.',
       steps: [
         'Alimentation du carnet : ajoutez vos contacts en saisie manuelle, par import/export CSV non destructif (avec gabarit) ou depuis les Annuaires publics Open Data (mairies et festivals par département avec dédoublonnage).',
@@ -59,7 +59,7 @@ export const diffusionGuides = {
       ]
     },
     pt: {
-      title: '📇 Carteira CRM, Ondas Brevo & Retornos',
+      title: '📇 Caderno de prospecção, Ondas Brevo & Retornos',
       description: 'Cadastro qualificado de curadores, festivais, prefeituras e parceiros culturais com importação de Dados Abertos, indicadores de 4 estados, agendamento em lotes diários e acompanhamento automático Brevo.',
       steps: [
         'Alimentação da carteira: adicione contatos manualmente, por importação/exportação CSV não destrutiva (com modelo) ou pelos Diretórios públicos de Dados Abertos (prefeituras e festivais por departamento sem duplicidades).',
