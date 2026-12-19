@@ -2,7 +2,9 @@
  * Orchestrateur Cloud Function `manageDiffusionBrevoCampaign` :
  * - RBAC Diffusion multi-tenant strict + clé API `xkeysib-` propre à l'association ;
  * - `list_templates` : liste les templates actifs et les expéditeurs vérifiés Brevo (tolérant 403) ;
- * - `create_draft` : crée strictement un brouillon de campagne (`status: "draft"`, sans `scheduledAt`).
+ * - `create_draft` : crée strictement un brouillon de campagne (`status: "draft"`, sans `scheduledAt`) ;
+ * - `create_scheduled` : programme une campagne datée (`confirmSchedule: true`, `scheduledAt` futur >= 15 min) ;
+ * - `get_campaign_statuses` : interroge le statut de <= 30 campagnes Brevo (concurrence <= 5).
  */
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
@@ -11,7 +13,11 @@ const { authorizeGroupEmailSender } = require("./associationEmailGuardHelper");
 const { getAssociationOwnBrevoCredentials } = require("./newsletterBrevoSyncHelper");
 const { parsePositiveListId } = require("./diffusionBrevoApiHelper");
 const { DEFAULT_SENDER_EMAIL } = require("../emails/associationEmailIdentityHelper");
-const { buildDiffusionCampaignHtml } = require("./diffusionBrevoHtmlBuilder");
+const {
+  validateFutureScheduledAt,
+  buildBrevoCampaignPayload,
+  fetchBrevoCampaignStatuses
+} = require("./diffusionBrevoScheduleHelper");
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -63,12 +69,13 @@ function resolveCampaignSender({ data = {}, assocData = {}, assocName = "" }) {
   return { senderName, senderEmail, replyTo };
 }
 
-/** Exécute `list_templates` ou `create_draft` après garde RBAC et isolation SaaS stricte. */
+/** Exécute `list_templates`, `create_draft`, `create_scheduled` ou `get_campaign_statuses`. */
 async function executeDiffusionBrevoCampaignAction({
   db,
   uid,
   data = {},
-  fetchFn = fetch
+  fetchFn = fetch,
+  nowMs = Date.now()
 }) {
   const groupId = String(data?.groupId || "").trim();
   const action = String(data?.action || "").trim().toLowerCase();
@@ -88,8 +95,20 @@ async function executeDiffusionBrevoCampaignAction({
   if (action === "list_templates") {
     return listBrevoTemplatesAndSenders(creds.apiKey, fetchFn);
   }
-  if (action !== "create_draft") {
+  if (action === "get_campaign_statuses") {
+    return fetchBrevoCampaignStatuses(creds.apiKey, data?.campaignIds, fetchFn);
+  }
+  if (action !== "create_draft" && action !== "create_scheduled") {
     throw new HttpsError("invalid-argument", `Action Brevo non reconnue : "${action}".`);
+  }
+
+  const isScheduled = action === "create_scheduled";
+  let scheduledAt = null;
+  if (isScheduled) {
+    if (data?.confirmSchedule !== true) {
+      throw new HttpsError("failed-precondition", "La confirmation explicite (confirmSchedule: true) est requise pour programmer un envoi.");
+    }
+    scheduledAt = validateFutureScheduledAt(data?.scheduledAt, nowMs);
   }
 
   const targetListId = parsePositiveListId(data?.listId || creds.diffusionListId);
@@ -101,46 +120,16 @@ async function executeDiffusionBrevoCampaignAction({
     throw new HttpsError("failed-precondition", "La liste Brevo Diffusion doit être distincte de la liste Newsletter publique.");
   }
 
-  const name = String(data?.name || "").trim();
-  const subject = String(data?.subject || "").trim();
-  if (!name || !subject) {
-    throw new HttpsError("invalid-argument", "Le nom interne de la campagne et l'objet de l'e-mail sont requis.");
-  }
-
   const assocSnap = await db.collection("associations").doc(groupId).get();
   const assocData = assocSnap.exists ? (assocSnap.data() || {}) : {};
-  const { senderName, senderEmail, replyTo } = resolveCampaignSender({
+  const senderInfo = resolveCampaignSender({ data, assocData, assocName: creds.assocName });
+  const payload = buildBrevoCampaignPayload({
     data,
+    targetListId,
     assocData,
-    assocName: creds.assocName
+    senderInfo,
+    scheduledAt: isScheduled ? scheduledAt : null
   });
-
-  const payload = {
-    name,
-    subject,
-    sender: { name: senderName, email: senderEmail },
-    replyTo,
-    recipients: { listIds: [targetListId] }
-  };
-  const previewText = String(data?.previewText || "").trim();
-  if (previewText) payload.previewText = previewText;
-
-  const parsedTemplateId = parsePositiveListId(data?.templateId);
-  if (parsedTemplateId) {
-    payload.templateId = parsedTemplateId;
-  } else {
-    payload.htmlContent = buildDiffusionCampaignHtml({
-      groupName: senderName,
-      bodyText: data?.bodyText || "",
-      videoUrl: data?.videoUrl || "",
-      vitrineUrl: data?.vitrineUrl || "",
-      brochureUrl: data?.brochureUrl || "",
-      primaryCtaLabel: data?.primaryCtaLabel || undefined,
-      brochureCtaLabel: data?.brochureCtaLabel || undefined,
-      replyToEmail: replyTo,
-      phone: data?.phone || assocData?.publicTheme?.publicContactPhone || assocData?.telephone || ""
-    });
-  }
 
   const res = await fetchFn("https://api.brevo.com/v3/emailCampaigns", {
     method: "POST",
@@ -149,7 +138,13 @@ async function executeDiffusionBrevoCampaignAction({
   });
   const resData = await res.json().catch(() => ({}));
   if (!res.ok || !resData?.id) {
-    throw new HttpsError("failed-precondition", resData?.message || `Échec de création du brouillon de campagne Brevo (HTTP ${res.status}).`);
+    const defaultErr = isScheduled
+      ? `Échec de programmation de la campagne Brevo (HTTP ${res.status}).`
+      : `Échec de création du brouillon de campagne Brevo (HTTP ${res.status}).`;
+    throw new HttpsError("failed-precondition", resData?.message || defaultErr);
+  }
+  if (isScheduled) {
+    return { ok: true, campaignId: resData.id, status: "scheduled", scheduledAt, listId: targetListId };
   }
   return { ok: true, campaignId: resData.id, status: "draft", listId: targetListId };
 }

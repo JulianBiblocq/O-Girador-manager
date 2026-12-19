@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import {
+  DEFAULT_SCHEDULE_FIELDS,
   normalizeProspectStatus,
   normalizeTargetMonth,
   getNextProspectStatus
@@ -72,6 +73,7 @@ export function useDiffusionContactsData({ groupId, readOnly = false, confirm, s
         await updateDoc(doc(db, 'associations', groupId, 'contacts_diffusion', editingContact.id), payload);
       } else {
         await addDoc(collection(db, 'associations', groupId, 'contacts_diffusion'), {
+          ...DEFAULT_SCHEDULE_FIELDS,
           ...payload,
           createdAt: serverTimestamp()
         });

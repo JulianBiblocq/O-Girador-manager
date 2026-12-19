@@ -15,6 +15,7 @@ export default function DiffusionContactsModals({
   associationSettings,
   contacts,
   filteredContacts,
+  selectedContacts = [],
   gigs,
   readOnly,
   saving,
@@ -24,6 +25,8 @@ export default function DiffusionContactsModals({
   campaignOverride,
   setCampaignOverride,
   onSubmitForm,
+  onMarkContactsScheduled,
+  onWavePlanCompleted,
   showFeedback,
   t
 }) {
@@ -64,13 +67,12 @@ export default function DiffusionContactsModals({
           groupId={groupId}
           associationSettings={associationSettings}
           contacts={filteredContacts}
+          selectedContacts={selectedContacts}
           allContacts={contacts}
           gigs={gigs}
+          onMarkContactsScheduled={onMarkContactsScheduled}
+          onPlanCompleted={onWavePlanCompleted}
           onWaveExported={(count, label) => showFeedback(t('diffusion.crm.waveModalExportedToast', { count, label }), 'success')}
-          onOpenCampaignDraft={(override) => {
-            setCampaignOverride(override);
-            setActiveModal('brevoCampaign');
-          }}
         />
       )}
       {activeModal === 'brevoSync' && (

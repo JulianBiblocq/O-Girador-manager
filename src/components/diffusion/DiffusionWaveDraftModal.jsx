@@ -1,96 +1,77 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState } from 'react';
 import CordelButton from '../CordelButton';
 import DiffusionModalShell from './DiffusionModalShell';
 import DiffusionWaveStatsStrip from './DiffusionWaveStatsStrip';
+import DiffusionMonthMismatchBanner from './DiffusionMonthMismatchBanner';
+import DiffusionWavePlanControls from './DiffusionWavePlanControls';
+import DiffusionWavePlanPreview from './DiffusionWavePlanPreview';
 import { useTranslation } from '../LanguageContext';
-import { DIFFUSION_INPUT_CLASS, DIFFUSION_LABEL_CLASS, DIFFUSION_PANEL_CLASS } from './diffusionUiTokens';
-import {
-  DEFAULT_WAVE_SIZE,
-  buildContactPipelineIndex,
-  getCurrentMonthCode,
-  matchesQuickProspectFilter,
-  splitEligibleContactsIntoWaves
-} from '../../utils/diffusionProspectUtils';
+import { useDiffusionWavePlanState } from '../../hooks/useDiffusionWavePlanState';
+import { DEFAULT_BATCH_SIZE } from '../../utils/diffusionWaveScheduleUtils';
 import { exportDiffusionContactsCsv } from '../../utils/diffusionCsvUtils';
-import { createDiffusionBrevoWaveList, syncDiffusionContactsToBrevo } from '../../services/diffusionBrevoService';
+import { executeDiffusionWavePlan } from '../../services/diffusionWaveExecutionService';
 
 /**
- * Modale de préparation par vagues (lots de 60) :
- * export CSV du lot sélectionné ou création d'une sous-liste Brevo dédiée (`persistListId: false`)
- * suivie de l'ouverture du brouillon de campagne (Template 1 Découverte ou Template 2 Relance).
+ * Modale de planification par tranches (défaut 20/jour) avec alerte `mois_cible`,
+ * export CSV par lot, création en brouillons datés ou programmation Brevo confirmée.
  */
 export default function DiffusionWaveDraftModal({
   onClose,
   groupId,
   associationSettings = {},
   contacts = [],
+  selectedContacts = [],
   allContacts = [],
   gigs = [],
-  onOpenCampaignDraft,
+  onMarkContactsScheduled,
+  onPlanCompleted,
   onWaveExported
 }) {
   const { t } = useTranslation();
-  const [scope, setScope] = useState('current');
-  const [selectedWaveIdx, setSelectedWaveIdx] = useState(0);
-  const [templatePreset, setTemplatePreset] = useState('discovery');
-  const [preparing, setPreparing] = useState(false);
+  const [confirmScheduleOpen, setConfirmScheduleOpen] = useState(false);
+  const [executing, setExecuting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const planState = useDiffusionWavePlanState({
+    groupId,
+    contacts,
+    selectedContacts,
+    allContacts,
+    gigs
+  });
+
   const assocName = associationSettings?.nom || associationSettings?.associationName || groupId;
-  const pipelineIndex = useMemo(() => buildContactPipelineIndex(gigs), [gigs]);
-  const currentMonth = useMemo(() => getCurrentMonthCode(), []);
-  const sourceContacts = useMemo(() => (
-    scope === 'due_this_month'
-      ? allContacts.filter((c) => matchesQuickProspectFilter(c, 'due_this_month', { pipelineIndex, currentMonth, gigs }))
-      : contacts
-  ), [scope, allContacts, contacts, pipelineIndex, currentMonth, gigs]);
-  const waveData = useMemo(
-    () => splitEligibleContactsIntoWaves(sourceContacts, { waveSize: DEFAULT_WAVE_SIZE, pipelineIndex }),
-    [sourceContacts, pipelineIndex]
-  );
+  const hasLots = planState.wavePlan.lots.length > 0;
 
-  useEffect(() => {
-    setSelectedWaveIdx(0);
-  }, [scope, waveData.waves.length]);
-
-  const selectedWave = waveData.waves[selectedWaveIdx] || null;
-  const waveLabel = selectedWave
-    ? t('diffusion.crm.waveModalLotLabel', { index: selectedWave.index, start: selectedWave.startIndex, end: selectedWave.endIndex })
-    : '';
-  const inactiveBtn = 'border-stone-300 bg-cordel-card-bg text-[var(--encre-noire)]';
-  const activeVertBtn = 'border-[var(--color-cordel-vert)] bg-emerald-50 text-[var(--color-cordel-vert)]';
-  const activeOcreBtn = 'border-[var(--color-cordel-ocre)] bg-amber-50 text-amber-950';
-
-  const handleExportWave = () => {
-    if (!selectedWave) return;
-    exportDiffusionContactsCsv(selectedWave.contacts, assocName, t, `Vague_${selectedWave.index}`);
-    if (onWaveExported) onWaveExported(selectedWave.count, waveLabel);
+  const handleExportLotCsv = (lot) => {
+    if (!lot?.contacts?.length) return;
+    exportDiffusionContactsCsv(lot.contacts, assocName, t, lot.lotKey);
+    if (onWaveExported) onWaveExported(lot.contacts.length, lot.label);
   };
 
-  const handlePrepareBrevoWave = async (e) => {
-    e.preventDefault();
-    if (!selectedWave || !onOpenCampaignDraft) return;
-    setPreparing(true);
+  const handleExecute = async (mode) => {
+    if (!hasLots || executing) return;
+    setExecuting(true);
     setErrorMsg('');
     try {
-      const listRes = await createDiffusionBrevoWaveList({
+      const res = await executeDiffusionWavePlan({
         groupId,
-        associationName: assocName,
-        waveLabel: `Vague ${selectedWave.index} (${selectedWave.startIndex}-${selectedWave.endIndex})`
+        associationSettings,
+        lots: planState.wavePlan.lots,
+        mode,
+        modelKey: planState.modelKey,
+        templateId: planState.templateId,
+        selectedTemplate: planState.selectedTemplate,
+        markContactsScheduled: onMarkContactsScheduled,
+        t
       });
-      if (!listRes?.listId) throw new Error(t('diffusion.crm.brevoCreateListError'));
-      await syncDiffusionContactsToBrevo({
-        groupId,
-        listId: String(listRes.listId),
-        persistListId: false,
-        contactIds: selectedWave.contactIds,
-        demoValidCount: selectedWave.count
-      });
-      onOpenCampaignDraft({ listId: String(listRes.listId), waveLabel, templatePreset, waveCount: selectedWave.count });
+      setConfirmScheduleOpen(false);
+      if (onPlanCompleted) onPlanCompleted(res);
+      onClose();
     } catch (err) {
       setErrorMsg(err?.message || t('diffusion.crm.waveModalSyncError'));
     } finally {
-      setPreparing(false);
+      setExecuting(false);
     }
   };
 
@@ -98,65 +79,75 @@ export default function DiffusionWaveDraftModal({
     <DiffusionModalShell
       icon="📦"
       title={t('diffusion.crm.waveModalTitle')}
-      subtitle={t('diffusion.crm.waveModalSubtitle', { size: DEFAULT_WAVE_SIZE })}
-      maxWidth="max-w-xl"
+      subtitle={t('diffusion.crm.waveModalSubtitle', { size: planState.batchSize || DEFAULT_BATCH_SIZE })}
+      maxWidth="max-w-2xl"
       onClose={onClose}
-      closeDisabled={preparing}
-      onSubmit={handlePrepareBrevoWave}
+      closeDisabled={executing}
       footerStart={(
-        <button type="button" onClick={handleExportWave} disabled={!selectedWave || preparing} className="text-[11px] font-bold text-[var(--color-cordel-vert)] hover:underline cursor-pointer disabled:opacity-50">
+        <button
+          type="button"
+          onClick={() => hasLots && handleExportLotCsv(planState.wavePlan.lots[0])}
+          disabled={!hasLots || executing}
+          className="text-[11px] font-bold text-[var(--color-cordel-vert)] hover:underline cursor-pointer disabled:opacity-50"
+        >
           📥 {t('diffusion.crm.waveModalExportCsvBtn')}
         </button>
       )}
-      footerEnd={(
+      footerEnd={!confirmScheduleOpen && (
         <>
-          <CordelButton type="button" variant="default" onClick={onClose} disabled={preparing} className="text-xs">{t('diffusion.common.cancel')}</CordelButton>
-          <CordelButton type="submit" variant="vert" disabled={!selectedWave || preparing} className="text-xs font-extrabold">
-            {preparing ? t('diffusion.crm.waveModalPreparing') : t('diffusion.crm.waveModalBrevoDraftBtn')}
+          <CordelButton type="button" variant="default" onClick={onClose} disabled={executing} className="text-xs">
+            {t('diffusion.common.cancel')}
+          </CordelButton>
+          <CordelButton
+            type="button"
+            variant="default"
+            disabled={!hasLots || executing}
+            onClick={() => handleExecute('draft')}
+            className="text-xs font-extrabold"
+          >
+            {executing ? t('diffusion.crm.waveModalPreparing') : t('diffusion.crm.waveCreateDatedDraftsBtn')}
+          </CordelButton>
+          <CordelButton
+            type="button"
+            variant="vert"
+            disabled={!hasLots || executing}
+            onClick={() => setConfirmScheduleOpen(true)}
+            className="text-xs font-extrabold"
+          >
+            🕒 {t('diffusion.crm.waveScheduleBrevoBtn')}
           </CordelButton>
         </>
       )}
     >
-      <div className={`${DIFFUSION_PANEL_CLASS} flex flex-col gap-2`}>
-        <label className={DIFFUSION_LABEL_CLASS}>{t('diffusion.crm.waveModalScopeLabel')}</label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <button type="button" disabled={preparing} onClick={() => setScope('current')} className={`p-2 rounded border text-xs font-extrabold cursor-pointer ${scope === 'current' ? activeVertBtn : inactiveBtn}`}>
-            {t('diffusion.crm.waveModalScopeCurrent', { count: contacts.length })}
-          </button>
-          <button type="button" disabled={preparing} onClick={() => setScope('due_this_month')} className={`p-2 rounded border text-xs font-extrabold cursor-pointer ${scope === 'due_this_month' ? activeVertBtn : inactiveBtn}`}>
-            {t('diffusion.crm.waveModalScopeDueMonth')}
-          </button>
+      <DiffusionWavePlanControls
+        planState={planState}
+        selectedCount={selectedContacts.length}
+        filteredCount={contacts.length}
+        disabled={executing}
+      />
+      <DiffusionWaveStatsStrip waveData={planState.preSplit} />
+      <DiffusionMonthMismatchBanner
+        mismatchedByMonth={planState.partition.mismatchedByMonth}
+        mismatchedCount={planState.partition.mismatchedCount}
+        mismatchPolicy={planState.mismatchPolicy}
+        onChangePolicy={planState.setMismatchPolicy}
+        disabled={executing}
+      />
+      <DiffusionWavePlanPreview
+        wavePlan={planState.wavePlan}
+        confirmScheduleOpen={confirmScheduleOpen}
+        modelLabel={t(`diffusion.crm.scheduledModel.${planState.modelKey}`)}
+        templateName={planState.selectedTemplate?.name || ''}
+        executing={executing}
+        onExportLotCsv={handleExportLotCsv}
+        onCancelConfirm={() => setConfirmScheduleOpen(false)}
+        onConfirmSchedule={() => handleExecute('schedule')}
+      />
+      {errorMsg && (
+        <div className="p-2.5 rounded border border-red-300 bg-red-50 text-[var(--color-cordel-rouge)] text-xs font-bold">
+          ❌ {errorMsg}
         </div>
-      </div>
-
-      <DiffusionWaveStatsStrip waveData={waveData} />
-
-      {waveData.waves.length > 0 ? (
-        <div className={`${DIFFUSION_PANEL_CLASS} flex flex-col gap-2.5`}>
-          <label className={DIFFUSION_LABEL_CLASS}>{t('diffusion.crm.waveModalSelectLabel')}</label>
-          <select value={selectedWaveIdx} onChange={(e) => setSelectedWaveIdx(Number(e.target.value))} disabled={preparing} className={DIFFUSION_INPUT_CLASS}>
-            {waveData.waves.map((wave, idx) => (
-              <option key={wave.index} value={idx}>
-                {t('diffusion.crm.waveModalLotOption', { index: wave.index, start: wave.startIndex, end: wave.endIndex, direct: wave.directCount })}
-              </option>
-            ))}
-          </select>
-          <label className={DIFFUSION_LABEL_CLASS}>{t('diffusion.crm.waveModalTemplateLabel')}</label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button type="button" disabled={preparing} onClick={() => setTemplatePreset('discovery')} className={`p-2 rounded border text-xs font-extrabold cursor-pointer ${templatePreset === 'discovery' ? activeOcreBtn : inactiveBtn}`}>
-              {t('diffusion.crm.waveModalTemplateDiscovery')}
-            </button>
-            <button type="button" disabled={preparing} onClick={() => setTemplatePreset('relance')} className={`p-2 rounded border text-xs font-extrabold cursor-pointer ${templatePreset === 'relance' ? activeOcreBtn : inactiveBtn}`}>
-              {t('diffusion.crm.waveModalTemplateRelance')}
-            </button>
-          </div>
-          <p className="text-[10px] text-stone-600">{t('diffusion.crm.waveModalSublistSafetyHint')}</p>
-        </div>
-      ) : (
-        <div className="p-3 rounded border border-dashed border-stone-300 text-center text-xs font-bold text-stone-600">{t('diffusion.crm.waveModalEmpty')}</div>
       )}
-
-      {errorMsg && <div className="p-2.5 rounded border border-red-300 bg-red-50 text-[var(--color-cordel-rouge)] text-xs font-bold">❌ {errorMsg}</div>}
     </DiffusionModalShell>
   );
 }

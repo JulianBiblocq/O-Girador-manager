@@ -8,12 +8,16 @@
 import { normalizeGigStatus, isToRelance, toGigDateMs } from './diffusionUtils.js';
 import {
   PROSPECT_STATUSES,
+  DEFAULT_SCHEDULE_FIELDS,
   normalizeProspectStatus,
   normalizeTargetMonth,
-  normalizeBooleanFlag
+  normalizeBooleanFlag,
+  normalizeScheduledSendStatus,
+  normalizeScheduledSendModel,
+  isContactScheduled
 } from './diffusionProspectNormalizers.js';
 
-export { PROSPECT_STATUSES, normalizeProspectStatus, normalizeTargetMonth, normalizeBooleanFlag };
+export { PROSPECT_STATUSES, DEFAULT_SCHEDULE_FIELDS, normalizeProspectStatus, normalizeTargetMonth, normalizeBooleanFlag, normalizeScheduledSendStatus, normalizeScheduledSendModel, isContactScheduled };
 export const DEFAULT_WAVE_SIZE = 60;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -93,6 +97,7 @@ export function matchesQuickProspectFilter(
   const blocked = contact.ne_pas_relancer === true;
   if (filterKey === 'blocked') return blocked;
   if (filterKey === 'direct_only') return contact.relation_directe === true;
+  if (filterKey === 'scheduled') return isContactScheduled(contact);
   if (filterKey === 'interested_n1') return normalizeProspectStatus(contact.statut_prospection) === 'interesse_n1';
   const relanceDue = isToRelance(contact.date_prochaine_relance);
   if (filterKey === 'relances_dues') return relanceDue && !blocked;

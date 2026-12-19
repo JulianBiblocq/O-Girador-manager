@@ -5,6 +5,18 @@
 
 export const PROSPECT_STATUSES = ['non_contacte', 'contact_1', 'relance_2', 'interesse_n1'];
 
+export const SCHEDULED_SEND_STATUSES = ['none', 'brouillon_brevo', 'programme_brevo', 'envoye'];
+
+export const SCHEDULED_SEND_MODELS = ['contact_1', 'relance_2', 'custom'];
+
+export const DEFAULT_SCHEDULE_FIELDS = Object.freeze({
+  envoi_programme_date: '',
+  envoi_programme_statut: 'none',
+  envoi_programme_campagne_id: '',
+  envoi_programme_modele: '',
+  envoi_programme_lot: ''
+});
+
 const STATUS_ALIASES = {
   noncontacte: 'non_contacte',
   naocontatado: 'non_contacte',
@@ -137,4 +149,22 @@ export function normalizeBooleanFlag(raw, { allowEmpty = false } = {}) {
   if (TRUE_TOKENS.has(token)) return true;
   if (FALSE_TOKENS.has(token)) return false;
   return allowEmpty ? undefined : false;
+}
+
+/** Normalise le statut d'envoi programmé vers l'un des 4 états canoniques (défaut `'none'`). */
+export function normalizeScheduledSendStatus(raw) {
+  const clean = String(raw ?? '').trim().toLowerCase();
+  return SCHEDULED_SEND_STATUSES.includes(clean) ? clean : 'none';
+}
+
+/** Normalise le modèle associé à un envoi programmé (`'contact_1' | 'relance_2' | 'custom' | ''`). */
+export function normalizeScheduledSendModel(raw) {
+  const clean = String(raw ?? '').trim().toLowerCase();
+  return SCHEDULED_SEND_MODELS.includes(clean) ? clean : '';
+}
+
+/** Indique si la fiche dispose d'un envoi programmé ou d'un brouillon daté en attente d'expédition. */
+export function isContactScheduled(contact = {}) {
+  const st = normalizeScheduledSendStatus(contact?.envoi_programme_statut);
+  return st === 'programme_brevo' || st === 'brouillon_brevo';
 }

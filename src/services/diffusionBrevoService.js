@@ -120,3 +120,43 @@ export async function createDiffusionBrevoCampaignDraft({ groupId, ...payload })
   const res = await fn({ groupId, action: 'create_draft', ...payload });
   return res?.data || { ok: false };
 }
+
+/** Programme une campagne Brevo datée (`confirmSchedule: true`, `scheduledAt` futur). */
+export async function createDiffusionBrevoScheduledCampaign({ groupId, ...payload }) {
+  if (!groupId) throw new Error('Identifiant de groupe requis.');
+  if (isDemoMode()) {
+    if (payload.confirmSchedule !== true || !payload.scheduledAt) {
+      throw new Error('Confirmation et date de programmation requises.');
+    }
+    return {
+      ok: true,
+      demo: true,
+      campaignId: 800 + Math.floor(Math.random() * 190),
+      status: 'scheduled',
+      scheduledAt: payload.scheduledAt,
+      listId: Number(payload.listId || 42)
+    };
+  }
+  const fn = httpsCallable(functions, 'manageDiffusionBrevoCampaign');
+  const res = await fn({ groupId, action: 'create_scheduled', ...payload });
+  return res?.data || { ok: false };
+}
+
+/** Récupère les statuts Brevo d'une liste bornée (<= 30) d'identifiants de campagnes. */
+export async function getDiffusionBrevoCampaignStatuses({ groupId, campaignIds = [] }) {
+  if (!groupId) throw new Error('Identifiant de groupe requis.');
+  if (isDemoMode()) {
+    const nowIso = new Date().toISOString();
+    const statuses = Object.fromEntries(
+      campaignIds.map((rawId) => {
+        const id = String(rawId);
+        const isDemoSent = id === '9901';
+        return [id, { status: isDemoSent ? 'sent' : 'queued', scheduledAt: '', sentDate: isDemoSent ? nowIso : '' }];
+      })
+    );
+    return { ok: true, demo: true, statuses };
+  }
+  const fn = httpsCallable(functions, 'manageDiffusionBrevoCampaign');
+  const res = await fn({ groupId, action: 'get_campaign_statuses', campaignIds });
+  return res?.data || { ok: false, statuses: {} };
+}

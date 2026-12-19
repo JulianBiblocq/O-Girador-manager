@@ -1,10 +1,12 @@
 import React from 'react';
 import CordelButton from '../CordelButton';
+import DiffusionSelectionActionBar from './DiffusionSelectionActionBar';
 import { useTranslation } from '../LanguageContext';
 import { DIFFUSION_INPUT_CLASS, DIFFUSION_CONTACT_TYPES, PROSPECT_QUICK_FILTERS } from './diffusionUiTokens';
 
 const ACTIVE_CHIP_CLASS = {
   due_this_month: 'bg-[var(--color-cordel-ocre)] text-white border-[var(--color-cordel-ocre)]',
+  scheduled: 'bg-[var(--color-cordel-ocre)] text-white border-[var(--color-cordel-ocre)]',
   relances_dues: 'bg-[var(--color-cordel-ocre)] text-white border-[var(--color-cordel-ocre)]',
   blocked: 'bg-[var(--color-cordel-rouge)] text-white border-[var(--color-cordel-rouge)]',
   booked: 'bg-[var(--color-cordel-vert)] text-white border-[var(--color-cordel-vert)]',
@@ -15,7 +17,7 @@ const ACTIVE_CHIP_CLASS = {
 
 /**
  * Barre de filtres et d'actions du carnet CRM Diffusion :
- * recherche texte, filtres rapides, export/import CSV, vagues de 60, synchro et campagne Brevo.
+ * recherche texte, filtres rapides (dont « Programmés »), actualisation Brevo et sélection groupée.
  */
 export default function DiffusionContactsToolbar({
   searchQuery,
@@ -26,6 +28,9 @@ export default function DiffusionContactsToolbar({
   onQuickFilterChange,
   quickFilterCounts = {},
   filteredCount = 0,
+  selectedCount = 0,
+  hasPendingCampaigns = false,
+  refreshingCampaigns = false,
   readOnly = false,
   onExportCsv,
   onOpenImport,
@@ -33,6 +38,9 @@ export default function DiffusionContactsToolbar({
   onOpenWaves,
   onOpenBrevoSync,
   onOpenBrevoCampaign,
+  onRefreshCampaignStatuses,
+  onClearSelection,
+  onApplyBulkAction,
   onAddContact
 }) {
   const { t } = useTranslation();
@@ -75,10 +83,22 @@ export default function DiffusionContactsToolbar({
               <span>🏛️</span>
               <span>{t('diffusion.crm.btnOpenData')}</span>
             </button>
-            <button type="button" onClick={onOpenWaves} disabled={filteredCount === 0} className="px-2.5 py-1.5 text-[11px] font-extrabold uppercase rounded border border-[var(--color-cordel-vert)] bg-cordel-card-bg text-[var(--color-cordel-vert)] hover:bg-emerald-50 cursor-pointer disabled:opacity-50 flex items-center gap-1" title={t('diffusion.crm.prepareWavesHint')}>
+            <button type="button" onClick={onOpenWaves} disabled={filteredCount === 0 && selectedCount === 0} className="px-2.5 py-1.5 text-[11px] font-extrabold uppercase rounded border border-[var(--color-cordel-vert)] bg-cordel-card-bg text-[var(--color-cordel-vert)] hover:bg-emerald-50 cursor-pointer disabled:opacity-50 flex items-center gap-1" title={t('diffusion.crm.prepareWavesHint')}>
               <span>📦</span>
-              <span>{t('diffusion.crm.btnPrepareWaves')}</span>
+              <span>{selectedCount > 0 ? t('diffusion.crm.btnPrepareWavesSelected', { count: selectedCount }) : t('diffusion.crm.btnPrepareWaves')}</span>
             </button>
+            {hasPendingCampaigns && onRefreshCampaignStatuses && (
+              <button
+                type="button"
+                onClick={onRefreshCampaignStatuses}
+                disabled={refreshingCampaigns}
+                className="px-2.5 py-1.5 text-[11px] font-extrabold uppercase rounded border border-[var(--color-cordel-ocre)] bg-amber-50 text-[var(--color-cordel-ocre)] hover:brightness-95 cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                title={t('diffusion.crm.refreshCampaignsHint')}
+              >
+                <span>🔄</span>
+                <span>{refreshingCampaigns ? t('diffusion.crm.refreshCampaignsLoading') : t('diffusion.crm.btnRefreshCampaigns')}</span>
+              </button>
+            )}
             <button type="button" onClick={onOpenBrevoSync} className="px-2.5 py-1.5 text-[11px] font-extrabold uppercase rounded border border-[var(--color-cordel-ocre)] bg-amber-50 text-amber-950 hover:brightness-95 cursor-pointer flex items-center gap-1" title={t('diffusion.crm.brevoSyncHint')}>
               <span>⚡</span>
               <span>{t('diffusion.crm.btnBrevoSync')}</span>
@@ -112,6 +132,15 @@ export default function DiffusionContactsToolbar({
             );
           })}
         </div>
+      )}
+
+      {!readOnly && (
+        <DiffusionSelectionActionBar
+          selectedCount={selectedCount}
+          onClearSelection={onClearSelection}
+          onOpenWaves={onOpenWaves}
+          onApplyBulkAction={onApplyBulkAction}
+        />
       )}
     </div>
   );

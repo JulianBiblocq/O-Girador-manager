@@ -20,6 +20,7 @@ export const DIFFUSION_MONTH_CODES = ['01', '02', '03', '04', '05', '06', '07', 
 export const PROSPECT_QUICK_FILTERS = [
   'all',
   'due_this_month',
+  'scheduled',
   'relances_dues',
   'direct_only',
   'interested_n1',
