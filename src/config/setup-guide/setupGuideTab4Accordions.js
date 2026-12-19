@@ -44,7 +44,7 @@ export const setupGuideTab4Accordions = [
             pt: 'Envio de fotos e vídeos por QR Code sem criar conta e sem expor os arquivos já enviados, usando a opção « Somente envio de arquivos (File drop) ».'
           },
           {
-            fr: "Lecture des albums photo dans une vraie galerie intégrée, directement à l'intérieur d'Organizador.",
+            fr: "Lecture des albums photo dans une vraie galerie intégrée, directement dans Organizador.",
             pt: 'Visualização dos álbuns em uma galeria integrada real, sem sair do Organizador.'
           },
           {
@@ -126,8 +126,8 @@ export const setupGuideTab4Accordions = [
             pt: '4. (Opcional — Domínio próprio na Registro.br, OVH, Locaweb…) Ative o envio com domínio próprio e copie no painel do provedor os registros DNS (SPF / DKIM) exibidos para certificar o domínio.'
           },
           {
-            fr: "5. (Pôle Diffusion) Une fois la Clé API v3 renseignée et vos modèles d’e-mails enregistrés en statut Actif dans Brevo (avec adresse de réponse de l’association et lien de désinscription), le Pôle Diffusion permet de programmer directement des vagues d’envoi progressives, de suivre les retours techniques (ouvertures, rebonds, désinscriptions) et de préparer les relances à échéance configurable sans manipuler de listes CSV externes.",
-            pt: '5. (Polo Difusão) Assim que a Chave API v3 for informada e os modelos de e-mail estiverem salvos com status Ativo no Brevo (com e-mail de resposta da associação e link de descadastro), o Polo Difusão permite agendar ondas de envio progressivas, acompanhar os retornos técnicos (aberturas, rejeições, descadastros) e preparar retornos com prazo configurável sem manipular listas CSV externas.'
+            fr: "5. (Pôle Diffusion) Une fois la Clé API v3 de l'association enregistrée dans Configuration > Communication, E-mails & Automatisations et vos modèles enregistrés en statut Actif dans Brevo (avec adresse de réponse de l'association et lien de désinscription), l'équipe peut planifier ses vagues de prospection par tranches, suivre les retours techniques (ouvertures, rebonds, désinscriptions) et préparer ses relances directement depuis le Pôle Diffusion.",
+            pt: '5. (Polo Difusão) Assim que a Chave API v3 da associação for registrada em Configuração > Comunicação, E-mails & Automações e os modelos estiverem salvos com status Ativo no Brevo (com e-mail de resposta da associação e link de descadastro), a equipe pode agendar ondas de prospecção em lotes, acompanhar os retornos técnicos (aberturas, rejeições, descadastros) e preparar seus retornos diretamente pelo Polo Difusão.'
           }
         ]
       }
