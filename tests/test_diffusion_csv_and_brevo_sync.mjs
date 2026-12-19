@@ -275,8 +275,10 @@ const dbForSync = createMockDb({
   credentials: { groupe_alpha: { brevoApiKey: 'xkeysib-tenant-alpha', brevoListId: '2' } },
   contacts: {
     groupe_alpha: {
-      c1: { nom_structure: 'Mairie Alpha', nom_contact: 'Luc', email: 'luc@mairie.fr', ville: 'Rennes', type: 'Mairie', telephone: '0299000000' },
-      c2: { nom_structure: 'Festival Sans Mail', nom_contact: 'Sam', email: '', ville: 'Brest', type: 'Festival' }
+      c1: { nom_structure: 'Mairie Alpha', nom_contact: 'Luc', email: 'luc@mairie.fr', ville: 'Rennes', type: 'Mairie', telephone: '0299000000', relation_directe: true, statut_prospection: 'contact_1', mois_cible: '06' },
+      c2: { nom_structure: 'Festival Sans Mail', nom_contact: 'Sam', email: '', ville: 'Brest', type: 'Festival' },
+      c3: { nom_structure: 'Mairie Sans Contact', nom_contact: '', email: 'accueil@mairie2.fr', ville: 'Vannes', type: 'Mairie', relation_directe: false, statut_prospection: 'non_contacte', mois_cible: '' },
+      c4: { nom_structure: 'Salle Bloquée', nom_contact: 'Eva', email: 'eva@blocked.fr', ville: 'Nantes', type: 'Salle', ne_pas_relancer: true }
     }
   }
 });
@@ -290,18 +292,32 @@ const syncRes = await executeDiffusionBrevoAction({
 });
 
 assert.equal(syncRes.success, true);
-assert.equal(syncRes.synced, 1);
+assert.equal(syncRes.synced, 2);
 assert.equal(syncRes.skippedNoEmail, 1);
+assert.equal(syncRes.skippedBlocked, 1, 'La double barrière serveur doit exclure ne_pas_relancer');
 assert.equal(syncRes.errors, 0);
 assert.equal(syncRes.listId, 12);
 assert.equal(syncRes.createdAttributes.length, DIFFUSION_BREVO_ATTRIBUTES.length - 2, 'Doit auto-créer uniquement les attributs absents');
 assert.ok(!syncRes.createdAttributes.includes('STRUCTURE') && !syncRes.createdAttributes.includes('VILLE'));
-const contactCall = fetchCalls.find((c) => c.url.endsWith('/contacts'));
-assert.equal(contactCall.apiKey, 'xkeysib-tenant-alpha');
-assert.deepEqual(contactCall.body.listIds, [12]);
-assert.equal(contactCall.body.attributes.STRUCTURE, 'Mairie Alpha');
-assert.equal(contactCall.body.attributes.GROUPE_ID, 'groupe_alpha');
-assert.equal(dbForSync.batchUpdates.length, 1);
+assert.ok(syncRes.createdAttributes.includes('RELATION_DIRECTE'));
+assert.ok(syncRes.createdAttributes.includes('STATUT_PROSPECT'));
+assert.ok(syncRes.createdAttributes.includes('MOIS_CIBLE'));
+const contactCalls = fetchCalls.filter((c) => c.url.endsWith('/contacts'));
+assert.equal(contactCalls.length, 2);
+const lucCall = contactCalls.find((c) => c.body.email === 'luc@mairie.fr');
+assert.equal(lucCall.apiKey, 'xkeysib-tenant-alpha');
+assert.deepEqual(lucCall.body.listIds, [12]);
+assert.equal(lucCall.body.attributes.STRUCTURE, 'Mairie Alpha');
+assert.equal(lucCall.body.attributes.CONTACT, 'Luc');
+assert.equal(lucCall.body.attributes.RELATION_DIRECTE, 'true');
+assert.equal(lucCall.body.attributes.STATUT_PROSPECT, 'contact_1');
+assert.equal(lucCall.body.attributes.MOIS_CIBLE, '06');
+assert.equal(lucCall.body.attributes.GROUPE_ID, 'groupe_alpha');
+const unnamedCall = contactCalls.find((c) => c.body.email === 'accueil@mairie2.fr');
+assert.equal(unnamedCall.body.attributes.CONTACT, '', 'CONTACT doit rester vide si nom_contact absent');
+assert.equal(unnamedCall.body.attributes.RELATION_DIRECTE, 'false');
+assert.ok(!contactCalls.some((c) => c.body.email === 'eva@blocked.fr'), 'Un contact bloqué ne doit jamais être envoyé à Brevo');
+assert.equal(dbForSync.batchUpdates.length, 2);
 assert.equal(dbForSync.batchUpdates[0].patch.brevoDiffusionStatus, 'synced');
 
 // 2.6 Action `create_list`
@@ -334,6 +350,43 @@ assert.equal(listRes.success, true);
 assert.equal(listRes.listId, '34');
 const savedAssoc = (await dbForList.collection('associations').doc('groupe_alpha').get()).data();
 assert.equal(savedAssoc.brevoDiffusionListId, '34');
+
+// 2.7 Action `create_wave_list` & `sync` avec `persistListId: false`
+const dbForWave = createMockDb({
+  users: baseUsers,
+  associations: { groupe_alpha: { nom: 'Troupe Alpha', brevoDiffusionListId: '12' } },
+  credentials: { groupe_alpha: { brevoApiKey: 'xkeysib-tenant-alpha', brevoListId: '2' } },
+  contacts: {
+    groupe_alpha: {
+      c1: { nom_structure: 'Mairie Alpha', email: 'luc@mairie.fr' }
+    }
+  }
+});
+const waveListRes = await executeDiffusionBrevoAction({
+  db: dbForWave,
+  uid: 'uid_diff',
+  data: { groupId: 'groupe_alpha', action: 'create_wave_list', waveLabel: 'Vague 1 (1-60)' },
+  fetchFn: async (url, opts) => {
+    if (url.includes('/contacts/folders')) return { ok: true, status: 200, async json() { return { folders: [{ id: 7 }] }; } };
+    if (url.endsWith('/contacts/lists')) {
+      assert.equal(JSON.parse(opts.body).name, 'Troupe Alpha - Diffusion Vague 1 (1-60)');
+      return { ok: true, status: 201, async json() { return { id: 88 }; } };
+    }
+    throw new Error(`URL inattendue : ${url}`);
+  }
+});
+assert.equal(waveListRes.listId, '88');
+assert.equal(waveListRes.persisted, false);
+assert.equal((await dbForWave.collection('associations').doc('groupe_alpha').get()).data().brevoDiffusionListId, '12', 'create_wave_list ne doit jamais écraser brevoDiffusionListId');
+
+await executeDiffusionBrevoAction({
+  db: dbForWave,
+  uid: 'uid_diff',
+  data: { groupId: 'groupe_alpha', action: 'sync', listId: '88', persistListId: false, contactIds: ['c1'] },
+  fetchFn: mockFetchSync,
+  nowSentinel: 'MOCK_TS'
+});
+assert.equal((await dbForWave.collection('associations').doc('groupe_alpha').get()).data().brevoDiffusionListId, '12', 'persistListId:false ne doit jamais écraser brevoDiffusionListId');
 
 // ============================================================================
 // 3. PARITÉ i18n FR / PT SUR LES SECTIONS MODIFIÉES

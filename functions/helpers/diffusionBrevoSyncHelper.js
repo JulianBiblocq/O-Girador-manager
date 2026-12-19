@@ -43,7 +43,27 @@ async function executeDiffusionBrevoAction({
     throw new HttpsError("failed-precondition", "Aucune clé API Brevo propre à cette association n'est configurée.");
   }
   if (action === "create_list") {
-    return createDiffusionBrevoListInAccount({ db, groupId, apiKey: creds.apiKey, assocName: creds.assocName, fetchFn });
+    return createDiffusionBrevoListInAccount({
+      db,
+      groupId,
+      apiKey: creds.apiKey,
+      assocName: creds.assocName,
+      listName: data?.listName || "",
+      persistListId: data?.persistListId !== false,
+      fetchFn
+    });
+  }
+  if (action === "create_wave_list") {
+    const waveLabel = String(data?.waveLabel || "").trim() || "Vague";
+    return createDiffusionBrevoListInAccount({
+      db,
+      groupId,
+      apiKey: creds.apiKey,
+      assocName: creds.assocName,
+      listName: `${creds.assocName} - Diffusion ${waveLabel}`,
+      persistListId: false,
+      fetchFn
+    });
   }
 
   const targetListId = parsePositiveListId(data?.listId || creds.diffusionListId);
@@ -54,7 +74,8 @@ async function executeDiffusionBrevoAction({
   if (newsletterListId && targetListId === newsletterListId) {
     throw new HttpsError("failed-precondition", "La liste Brevo Diffusion doit être distincte de la liste Newsletter publique.");
   }
-  if (data?.listId && String(targetListId) !== creds.diffusionListId) {
+  const persistListId = data?.persistListId !== false;
+  if (persistListId && data?.listId && String(targetListId) !== creds.diffusionListId) {
     await db.collection("associations").doc(groupId).set({ brevoDiffusionListId: String(targetListId) }, { merge: true });
   }
 
@@ -67,8 +88,14 @@ async function executeDiffusionBrevoAction({
 
   const validDocs = [];
   let skippedNoEmail = 0;
+  let skippedBlocked = 0;
   for (const docSnap of targetDocs) {
-    const email = String(docSnap.data()?.email || "").trim().toLowerCase();
+    const dataRow = docSnap.data() || {};
+    if (dataRow.ne_pas_relancer === true) {
+      skippedBlocked++;
+      continue;
+    }
+    const email = String(dataRow.email || "").trim().toLowerCase();
     if (!email || !EMAIL_RE.test(email)) skippedNoEmail++;
     else validDocs.push(docSnap);
   }
@@ -105,7 +132,7 @@ async function executeDiffusionBrevoAction({
     await batch.commit();
   }
 
-  return { success: true, total: targetDocs.length, synced, skippedNoEmail, errors, listId: targetListId, createdAttributes };
+  return { success: true, total: targetDocs.length, synced, skippedNoEmail, skippedBlocked, errors, listId: targetListId, createdAttributes };
 }
 
 /** Fabrique la Cloud Function callable `syncDiffusionContactsToBrevo`. */

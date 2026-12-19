@@ -52,6 +52,8 @@ export function buildRelanceGigFromContact(contact = {}, groupId = '') {
     contactId: contact.id || null,
     organizer: String(contact.nom_structure || contact.nom_contact || '').trim(),
     contactEmail: String(contact.email || '').trim(),
+    statut_prospection: contact.statut_prospection || 'non_contacte',
+    ne_pas_relancer: contact.ne_pas_relancer === true,
     eventName: '',
     date: ''
   };

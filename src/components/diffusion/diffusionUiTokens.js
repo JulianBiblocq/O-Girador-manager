@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Classes CSS sémantiques partagées par les formulaires et modales du Pôle Diffusion
  * (variables de thème `--theme-*` / `--cordel-*` : aucune couleur hexadécimale ni `bg-white` figés).
  */
@@ -12,3 +12,37 @@ export const DIFFUSION_PANEL_CLASS = 'p-3 bg-cordel-card-bg border border-stone-
 
 /** Types de structures du carnet CRM (valeurs historiques conservées, libellés résolus via `diffusion.crm.types.*`). */
 export const DIFFUSION_CONTACT_TYPES = ['Festival', 'Carnaval', 'Mairie', 'Salle', 'Prive', 'Autre'];
+
+/** Codes canoniques des mois cibles récurrents (`'01'`..`'12'`). */
+export const DIFFUSION_MONTH_CODES = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+
+/** Clés des filtres rapides du carnet CRM Diffusion. */
+export const PROSPECT_QUICK_FILTERS = [
+  'all',
+  'due_this_month',
+  'relances_dues',
+  'direct_only',
+  'interested_n1',
+  'booked',
+  'blocked'
+];
+
+/** Styles Cordel (variables CSS uniquement, zéro hexadécimal en dur) des 4 états du voyant `statut_prospection`. */
+export const PROSPECT_STATUS_UI = {
+  non_contacte: {
+    dot: 'bg-stone-400',
+    badge: 'bg-stone-100 text-stone-700 border-stone-300'
+  },
+  contact_1: {
+    dot: 'bg-[var(--color-cordel-ocre)]',
+    badge: 'bg-amber-50 text-[var(--color-cordel-ocre)] border-[var(--color-cordel-ocre)]'
+  },
+  relance_2: {
+    dot: 'bg-[var(--color-cordel-rouge)]',
+    badge: 'bg-red-50 text-[var(--color-cordel-rouge)] border-[var(--color-cordel-rouge)]'
+  },
+  interesse_n1: {
+    dot: 'bg-[var(--color-cordel-vert)]',
+    badge: 'bg-emerald-50 text-[var(--color-cordel-vert)] border-[var(--color-cordel-vert)]'
+  }
+};

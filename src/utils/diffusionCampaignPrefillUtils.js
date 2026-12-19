@@ -48,7 +48,7 @@ function resolveCampaignVitrineUrl(groupId, associationSettings = {}) {
 }
 
 /** Construit les valeurs initiales éditables du formulaire de brouillon de campagne Brevo. */
-export function buildDiffusionCampaignPrefill({ groupId = '', associationSettings = {}, t = null } = {}) {
+export function buildDiffusionCampaignPrefill({ groupId = '', associationSettings = {}, t = null, override = null } = {}) {
   const publicTheme = associationSettings?.publicTheme || {};
   const groupName = firstNonEmpty(associationSettings?.emailSenderName, associationSettings?.nom, associationSettings?.associationName, groupId);
   const deliveryMode = String(associationSettings?.emailDeliveryMode || 'ogirador').trim().toLowerCase();
@@ -61,9 +61,13 @@ export function buildDiffusionCampaignPrefill({ groupId = '', associationSetting
   const year = new Date().getFullYear();
   const tr = (key, params, fallback) => (typeof t === 'function' ? t(key, params) : fallback);
   const labelGroup = groupName || 'Notre ensemble';
+  const isRelancePreset = override?.templatePreset === 'relance';
+  const waveSuffix = override?.waveLabel ? ` — ${override.waveLabel}` : '';
+  const defaultBodyDiscovery = `Bonjour{% if contact.RELATION_DIRECTE == "true" and contact.CONTACT %} {{ contact.CONTACT }}{% endif %},\n\nNous serions ravis de vous présenter ${labelGroup} pour vos prochains événements{% if contact.VILLE %} à {{ contact.VILLE }}{% endif %}.\n\n- Spectacle vivant festif, déambulation ou scène fixe\n- Adaptation possible pour fêtes communales, carnavals et festivals\n\nN'hésitez pas à découvrir notre présentation et à répondre directement à cet e-mail pour échanger sur vos dates.`;
+  const defaultBodyRelance = `Bonjour{% if contact.RELATION_DIRECTE == "true" and contact.CONTACT %} {{ contact.CONTACT }}{% endif %},\n\nNous revenons vers vous au sujet de la programmation de ${labelGroup}{% if contact.VILLE %} à {{ contact.VILLE }}{% endif %}.\n\nAvez-vous déjà arrêté vos dates pour la saison à venir ? Nous restons disponibles pour vous transmettre un devis adapté.`;
 
   return {
-    listId: String(associationSettings?.brevoDiffusionListId || '').trim(),
+    listId: String(override?.listId || associationSettings?.brevoDiffusionListId || '').trim(),
     senderName: groupName,
     senderEmail,
     replyToEmail,
@@ -71,14 +75,16 @@ export function buildDiffusionCampaignPrefill({ groupId = '', associationSetting
     vitrineUrl,
     videoUrl,
     brochureUrl,
-    name: tr('diffusion.crm.campaignDefaultName', { group: groupName || 'Diffusion', year }, `Prospection ${groupName || 'Diffusion'} ${year}`),
-    subject: tr('diffusion.crm.campaignDefaultSubject', { group: labelGroup }, `Programmation culturelle — ${labelGroup}`),
-    previewText: tr('diffusion.crm.campaignDefaultPreview', { group: labelGroup }, `Découvrez ${labelGroup} en vidéo et demandez un devis`),
-    bodyText: tr(
-      'diffusion.crm.campaignDefaultBody',
-      { group: labelGroup },
-      `Bonjour,\n\nNous serions ravis de vous présenter ${labelGroup} pour vos prochains événements{% if contact.VILLE %} à {{ contact.VILLE }}{% endif %}.\n\n- Spectacle vivant festif, déambulation ou scène fixe\n- Adaptation possible pour fêtes communales, carnavals et festivals\n\nN'hésitez pas à découvrir notre présentation et à répondre directement à cet e-mail pour échanger sur vos dates.`
-    ),
+    name: `${tr('diffusion.crm.campaignDefaultName', { group: groupName || 'Diffusion', year }, `Prospection ${groupName || 'Diffusion'} ${year}`)}${waveSuffix}`,
+    subject: isRelancePreset
+      ? tr('diffusion.crm.campaignRelanceDefaultSubject', { group: labelGroup }, `Suivi de programmation — ${labelGroup}`)
+      : tr('diffusion.crm.campaignDefaultSubject', { group: labelGroup }, `Programmation culturelle — ${labelGroup}`),
+    previewText: isRelancePreset
+      ? tr('diffusion.crm.campaignRelanceDefaultPreview', { group: labelGroup }, `Disponibilités de ${labelGroup} pour vos prochaines dates`)
+      : tr('diffusion.crm.campaignDefaultPreview', { group: labelGroup }, `Découvrez ${labelGroup} en vidéo et demandez un devis`),
+    bodyText: isRelancePreset
+      ? tr('diffusion.crm.campaignRelanceDefaultBody', { group: labelGroup }, defaultBodyRelance)
+      : tr('diffusion.crm.campaignDefaultBody', { group: labelGroup }, defaultBodyDiscovery),
     primaryCtaLabel: tr('diffusion.crm.campaignDefaultPrimaryCta', {}, 'Voir la vidéo & Demander un devis'),
     brochureCtaLabel: tr('diffusion.crm.campaignDefaultBrochureCta', {}, 'Télécharger la plaquette & fiche technique (PDF)')
   };

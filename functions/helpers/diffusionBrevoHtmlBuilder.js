@@ -8,6 +8,18 @@
 const { escapeHtml } = require("./associationEmailGuardHelper");
 
 const YOUTUBE_ID_RE = /(?:youtube\.com\/(?:watch\?.*?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/;
+const BREVO_TAG_SPLIT_RE = /(\{%[^<>]*?%\}|\{\{[^<>]*?\}\})/g;
+const BREVO_TAG_MATCH_RE = /^(\{%[^<>]*?%\}|\{\{[^<>]*?\}\})$/;
+const BREVO_CONDITIONAL_GREETING_FR = 'Bonjour{% if contact.RELATION_DIRECTE == "true" and contact.CONTACT %} {{ contact.CONTACT }}{% endif %},';
+const BREVO_CONDITIONAL_GREETING_PT = 'Olá{% if contact.RELATION_DIRECTE == "true" and contact.CONTACT %} {{ contact.CONTACT }}{% endif %},';
+
+/** Échappe le HTML anti-XSS tout en préservant les balises Brevo `{{ ... }}` et `{% ... %}`. */
+function escapeHtmlPreservingBrevoTags(rawLine) {
+  return String(rawLine ?? '')
+    .split(BREVO_TAG_SPLIT_RE)
+    .map((part) => (BREVO_TAG_MATCH_RE.test(part) ? part : escapeHtml(part)))
+    .join('');
+}
 
 /** Extrait l'identifiant vidéo YouTube (11 caractères) d'une URL youtu.be ou youtube.com. */
 function extractYouTubeVideoId(rawUrl) {
@@ -36,11 +48,11 @@ function formatBodyTextToHtml(rawText) {
       const isBulletList = lines.every((line) => /^(?:[-*•])\s+/.test(line));
       if (isBulletList) {
         const items = lines
-          .map((line) => `<li style="margin:0 0 6px 0;">${escapeHtml(line.replace(/^(?:[-*•])\s+/, ""))}</li>`)
+          .map((line) => `<li style="margin:0 0 6px 0;">${escapeHtmlPreservingBrevoTags(line.replace(/^(?:[-*•])\s+/, ""))}</li>`)
           .join("");
         return `<ul style="margin:0 0 16px 0;padding-left:20px;color:#2C1E16;font-size:15px;line-height:1.6;">${items}</ul>`;
       }
-      const htmlLines = lines.map((line) => escapeHtml(line)).join("<br />");
+      const htmlLines = lines.map((line) => escapeHtmlPreservingBrevoTags(line)).join("<br />");
       return `<p style="margin:0 0 14px 0;color:#2C1E16;font-size:15px;line-height:1.6;">${htmlLines}</p>`;
     })
     .filter(Boolean)
@@ -125,8 +137,11 @@ function buildDiffusionCampaignHtml({
 }
 
 module.exports = {
+  BREVO_CONDITIONAL_GREETING_FR,
+  BREVO_CONDITIONAL_GREETING_PT,
   extractYouTubeVideoId,
   sanitizeHttpUrl,
+  escapeHtmlPreservingBrevoTags,
   formatBodyTextToHtml,
   buildDiffusionCampaignHtml
 };

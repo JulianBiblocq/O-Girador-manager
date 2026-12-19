@@ -28,7 +28,6 @@ export { matchesGigStatus, GIG_STATUSES };
 export default function GigsPipelineManager({
   groupId,
   associationSettings: propAssocSettings = {},
-  onBack: _onBack,
   onOpenAgendaEvent,
   initialTab = 'pipeline',
   hasAccessDiffusion,
@@ -147,6 +146,7 @@ export default function GigsPipelineManager({
         <DiffusionContactsManager
           groupId={groupId}
           associationSettings={associationSettings}
+          gigs={gigs}
           readOnly={isReadOnly}
           onCreateGigFromContact={handleCreateGigFromContact}
         />

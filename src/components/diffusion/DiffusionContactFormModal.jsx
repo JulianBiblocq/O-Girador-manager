@@ -3,11 +3,22 @@ import CordelButton from '../CordelButton';
 import DiffusionModalShell from './DiffusionModalShell';
 import { toIsoDateString } from '../../utils/treasuryMathUtils';
 import { useTranslation } from '../LanguageContext';
-import { DIFFUSION_INPUT_CLASS, DIFFUSION_LABEL_CLASS, DIFFUSION_CONTACT_TYPES } from './diffusionUiTokens';
+import {
+  DIFFUSION_INPUT_CLASS,
+  DIFFUSION_LABEL_CLASS,
+  DIFFUSION_CONTACT_TYPES,
+  DIFFUSION_MONTH_CODES
+} from './diffusionUiTokens';
+import {
+  PROSPECT_STATUSES,
+  normalizeProspectStatus,
+  normalizeTargetMonth
+} from '../../utils/diffusionProspectUtils';
 
 const EMPTY_CONTACT = {
   nom_structure: '', nom_contact: '', email: '', telephone: '', ville: '',
-  type: 'Festival', notes: '', date_dernier_contact: '', date_prochaine_relance: ''
+  type: 'Festival', notes: '', date_dernier_contact: '', date_prochaine_relance: '',
+  relation_directe: false, statut_prospection: 'non_contacte', mois_cible: '', ne_pas_relancer: false
 };
 
 function Field({ label, children }) {
@@ -30,10 +41,17 @@ export default function DiffusionContactFormModal({ contact = null, saving = fal
 
   useEffect(() => {
     if (contact) {
-      setForm(Object.fromEntries(Object.entries(EMPTY_CONTACT).map(([key, fallback]) => [
-        key,
-        key.startsWith('date_') ? toIsoDateString(contact[key]) : (contact[key] ?? fallback)
-      ])));
+      setForm({
+        ...EMPTY_CONTACT,
+        ...Object.fromEntries(Object.entries(EMPTY_CONTACT).map(([key, fallback]) => [
+          key,
+          key.startsWith('date_') ? toIsoDateString(contact[key]) : (contact[key] ?? fallback)
+        ])),
+        relation_directe: contact.relation_directe === true,
+        statut_prospection: normalizeProspectStatus(contact.statut_prospection),
+        mois_cible: normalizeTargetMonth(contact.mois_cible),
+        ne_pas_relancer: contact.ne_pas_relancer === true
+      });
     } else {
       setForm({ ...EMPTY_CONTACT, date_dernier_contact: new Date().toISOString().split('T')[0] });
     }
@@ -73,6 +91,35 @@ export default function DiffusionContactFormModal({ contact = null, saving = fal
         </Field>
         <Field label={t('diffusion.crm.fieldLastContact')}><input type="date" {...bind('date_dernier_contact')} /></Field>
         <Field label={t('diffusion.crm.fieldNextFollowUp')}><input type="date" {...bind('date_prochaine_relance')} /></Field>
+        <Field label={t('diffusion.crm.fieldProspectStatus')}>
+          <select {...bind('statut_prospection')}>
+            {PROSPECT_STATUSES.map((st) => <option key={st} value={st}>{t(`diffusion.crm.prospectStatus.${st}`)}</option>)}
+          </select>
+        </Field>
+        <Field label={t('diffusion.crm.fieldTargetMonth')}>
+          <select {...bind('mois_cible')}>
+            <option value="">{t('diffusion.crm.noTargetMonth')}</option>
+            {DIFFUSION_MONTH_CODES.map((m) => <option key={m} value={m}>{t(`diffusion.crm.months.${m}`)}</option>)}
+          </select>
+        </Field>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+        <label className="flex items-center gap-2 text-xs font-bold text-[var(--encre-noire)] cursor-pointer p-2 rounded border border-stone-200 bg-cordel-card-bg">
+          <input
+            type="checkbox"
+            checked={Boolean(form.relation_directe)}
+            onChange={(e) => setForm((prev) => ({ ...prev, relation_directe: e.target.checked }))}
+          />
+          <span>{t('diffusion.crm.fieldDirectRelation')}</span>
+        </label>
+        <label className="flex items-center gap-2 text-xs font-bold text-[var(--color-cordel-rouge)] cursor-pointer p-2 rounded border border-red-200 bg-red-50/60">
+          <input
+            type="checkbox"
+            checked={Boolean(form.ne_pas_relancer)}
+            onChange={(e) => setForm((prev) => ({ ...prev, ne_pas_relancer: e.target.checked }))}
+          />
+          <span>{t('diffusion.crm.fieldDoNotFollowUp')}</span>
+        </label>
       </div>
       <Field label={t('diffusion.crm.fieldNotes')}>
         <textarea rows={3} placeholder={t('diffusion.crm.fieldNotesPlaceholder')} {...bind('notes')} className={`${DIFFUSION_INPUT_CLASS} resize-none`} />

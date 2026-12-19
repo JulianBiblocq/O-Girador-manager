@@ -10,8 +10,15 @@ const BREVO_TEMPLATE_TAGS = [
   '{{ contact.STRUCTURE }}',
   '{{ contact.CONTACT }}',
   '{{ contact.VILLE }}',
-  '{{ contact.TYPE_STRUCTURE }}'
+  '{{ contact.TYPE_STRUCTURE }}',
+  '{{ contact.RELATION_DIRECTE }}',
+  '{{ contact.STATUT_PROSPECT }}',
+  '{{ contact.MOIS_CIBLE }}'
 ];
+const BREVO_GREETING_SNIPPET = {
+  fr: 'Bonjour{% if contact.RELATION_DIRECTE == "true" and contact.CONTACT %} {{ contact.CONTACT }}{% endif %},',
+  pt: 'Olá{% if contact.RELATION_DIRECTE == "true" and contact.CONTACT %} {{ contact.CONTACT }}{% endif %},'
+};
 
 /**
  * Modale de synchronisation des contacts organisateurs filtrés vers la liste Brevo Diffusion
@@ -24,22 +31,27 @@ export default function DiffusionBrevoSyncModal({
   contacts = [],
   onSynced
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [listId, setListId] = useState(() => String(associationSettings?.brevoDiffusionListId || '').trim());
   const [creatingList, setCreatingList] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [result, setResult] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const { validContacts, skippedNoEmail } = useMemo(() => {
+  const { validContacts, skippedNoEmail, skippedBlocked } = useMemo(() => {
     const valid = [];
     let skipped = 0;
+    let blocked = 0;
     (Array.isArray(contacts) ? contacts : []).forEach((c) => {
+      if (c.ne_pas_relancer === true) {
+        blocked++;
+        return;
+      }
       const mail = String(c.email || '').trim();
       if (mail && EMAIL_RE.test(mail)) valid.push(c);
       else skipped++;
     });
-    return { validContacts: valid, skippedNoEmail: skipped };
+    return { validContacts: valid, skippedNoEmail: skipped, skippedBlocked: blocked };
   }, [contacts]);
 
   const busy = creatingList || syncing;
@@ -76,7 +88,8 @@ export default function DiffusionBrevoSyncModal({
         contactIds: contacts.map((c) => c.id).filter(Boolean),
         listId: listId.trim(),
         demoValidCount: validContacts.length,
-        demoSkippedCount: skippedNoEmail
+        demoSkippedCount: skippedNoEmail,
+        demoBlockedCount: skippedBlocked
       });
       setResult(res);
       if (onSynced) onSynced(res);
@@ -106,7 +119,7 @@ export default function DiffusionBrevoSyncModal({
         </>
       )}
     >
-      <div className="grid grid-cols-2 gap-2.5 text-center">
+      <div className="grid grid-cols-3 gap-2.5 text-center">
         <div className="p-2.5 rounded border border-emerald-300 bg-emerald-50">
           <div className="text-lg font-black text-[var(--color-cordel-vert)]">{validContacts.length}</div>
           <div className="text-[10px] font-bold uppercase text-stone-700">{t('diffusion.crm.brevoReadyContacts')}</div>
@@ -114,6 +127,10 @@ export default function DiffusionBrevoSyncModal({
         <div className="p-2.5 rounded border border-amber-300 bg-amber-50">
           <div className="text-lg font-black text-[var(--color-cordel-ocre)]">{skippedNoEmail}</div>
           <div className="text-[10px] font-bold uppercase text-stone-700">{t('diffusion.crm.brevoSkippedNoEmail')}</div>
+        </div>
+        <div className="p-2.5 rounded border border-red-200 bg-red-50">
+          <div className="text-lg font-black text-[var(--color-cordel-rouge)]">{skippedBlocked}</div>
+          <div className="text-[10px] font-bold uppercase text-stone-700">{t('diffusion.crm.brevoSkippedBlocked')}</div>
         </div>
       </div>
 
@@ -151,6 +168,10 @@ export default function DiffusionBrevoSyncModal({
             </code>
           ))}
         </div>
+        <span className="text-[10px] font-bold text-stone-600 pt-1">{t('diffusion.crm.brevoGreetingSnippetLabel')}</span>
+        <code className="text-[10px] font-mono px-2 py-1 rounded bg-cordel-card-bg border border-stone-300 text-[var(--encre-noire)] break-all">
+          {String(locale).startsWith('pt') ? BREVO_GREETING_SNIPPET.pt : BREVO_GREETING_SNIPPET.fr}
+        </code>
       </div>
 
       {errorMsg && (
@@ -161,7 +182,7 @@ export default function DiffusionBrevoSyncModal({
 
       {result?.success && (
         <div className="p-3 rounded border border-emerald-400 bg-emerald-50 text-[var(--color-cordel-vert)] text-xs font-bold space-y-1">
-          <div>✅ {t('diffusion.crm.brevoSyncSummary', { synced: result.synced || 0, skipped: result.skippedNoEmail || 0, errors: result.errors || 0 })}</div>
+          <div>✅ {t('diffusion.crm.brevoSyncSummaryWithBlocked', { synced: result.synced || 0, skipped: result.skippedNoEmail || 0, blocked: result.skippedBlocked || 0, errors: result.errors || 0 })}</div>
           {result.demo && <div className="text-[10px] opacity-80">{t('diffusion.crm.brevoDemoNotice')}</div>}
         </div>
       )}

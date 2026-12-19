@@ -5,6 +5,11 @@
 
 import { DIFFUSION_CONTACT_TYPES } from '../components/diffusion/diffusionUiTokens.js';
 import { detectCsvDelimiter, parseRfc4180Rows } from './diffusionCsvRfc4180.js';
+import {
+  normalizeProspectStatus,
+  normalizeTargetMonth,
+  normalizeBooleanFlag
+} from './diffusionProspectUtils.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CONTACT_MERGE_FIELDS = [
@@ -21,7 +26,11 @@ const HEADER_ALIASES = {
   ville: ['ville', 'commune', 'city', 'cidade', 'localite', 'lieu'],
   date_dernier_contact: ['datederniercontact', 'derniercontact', 'lastcontact', 'ultimocontato'],
   date_prochaine_relance: ['dateprochainerelance', 'prochainerelance', 'relance', 'nextfollowup', 'proximoretorno'],
-  notes: ['notes', 'note', 'commentaires', 'commentaire', 'remarques', 'observations', 'anotacoes']
+  notes: ['notes', 'note', 'commentaires', 'commentaire', 'remarques', 'observations', 'anotacoes'],
+  relation_directe: ['relationdirecte', 'contactdirect', 'direct', 'relacaodireta', 'contatodireto'],
+  statut_prospection: ['statutprospection', 'statutprospect', 'statut', 'statusprospection', 'statusprospeccao', 'status', 'etapeprospection'],
+  mois_cible: ['moiscible', 'mois', 'mesalvo', 'mes', 'targetmonth', 'month', 'periodecible'],
+  ne_pas_relancer: ['nepasrelancer', 'nopush', 'bloque', 'block', 'naoretornar', 'naocontatar', 'optout', 'stop']
 };
 
 function normalizeHeaderKey(raw) {
@@ -69,7 +78,8 @@ function buildStructureCityKey(structure, city) {
 function mapRowToContact(row, colMap) {
   const contact = {
     nom_structure: '', nom_contact: '', type: 'Autre', email: '', telephone: '',
-    ville: '', date_dernier_contact: '', date_prochaine_relance: '', notes: ''
+    ville: '', date_dernier_contact: '', date_prochaine_relance: '', notes: '',
+    relation_directe: undefined, statut_prospection: undefined, mois_cible: '', ne_pas_relancer: undefined
   };
   row.forEach((val, idx) => {
     const field = colMap[idx];
@@ -77,6 +87,9 @@ function mapRowToContact(row, colMap) {
     const trimmed = String(val ?? '').trim();
     if (field === 'type') contact.type = normalizeDiffusionContactType(trimmed);
     else if (field.startsWith('date_')) contact[field] = normalizeDateCell(trimmed);
+    else if (field === 'mois_cible') contact.mois_cible = normalizeTargetMonth(trimmed);
+    else if (field === 'statut_prospection') contact.statut_prospection = normalizeProspectStatus(trimmed, { allowEmpty: true });
+    else if (field === 'relation_directe' || field === 'ne_pas_relancer') contact[field] = normalizeBooleanFlag(trimmed, { allowEmpty: true });
     else contact[field] = trimmed;
   });
   return contact;
@@ -105,7 +118,11 @@ export function deduplicateDiffusionContacts(incomingContacts = [], existingCont
   for (let i = 0; i < list.length; i++) {
     const rowNumber = i + rowNumberOffset;
     const raw = list[i] || {};
-    const contact = {
+    const rawRel = normalizeBooleanFlag(raw.relation_directe, { allowEmpty: true });
+    const rawStatus = normalizeProspectStatus(raw.statut_prospection, { allowEmpty: true });
+    const rawBlocked = normalizeBooleanFlag(raw.ne_pas_relancer, { allowEmpty: true });
+    const rawMonth = normalizeTargetMonth(raw.mois_cible);
+    const baseContact = {
       nom_structure: String(raw.nom_structure || '').trim(),
       nom_contact: String(raw.nom_contact || '').trim(),
       type: normalizeDiffusionContactType(raw.type),
@@ -114,26 +131,29 @@ export function deduplicateDiffusionContacts(incomingContacts = [], existingCont
       ville: String(raw.ville || '').trim(),
       date_dernier_contact: normalizeDateCell(raw.date_dernier_contact),
       date_prochaine_relance: normalizeDateCell(raw.date_prochaine_relance),
-      notes: String(raw.notes || '').trim()
+      notes: String(raw.notes || '').trim(),
+      mois_cible: rawMonth
     };
-    if (!contact.nom_structure && !contact.nom_contact) {
+    if (!baseContact.nom_structure && !baseContact.nom_contact) {
       errors.push({ rowNumber, code: 'missing_name' });
       continue;
     }
-    if (contact.email && !EMAIL_RE.test(contact.email)) {
-      errors.push({ rowNumber, code: 'invalid_email', value: contact.email });
+    if (baseContact.email && !EMAIL_RE.test(baseContact.email)) {
+      errors.push({ rowNumber, code: 'invalid_email', value: baseContact.email });
       continue;
     }
-    const missingEmail = !contact.email;
-    const mailKey = contact.email.toLowerCase();
-    const scKey = buildStructureCityKey(contact.nom_structure, contact.ville);
+    const missingEmail = !baseContact.email;
+    const mailKey = baseContact.email.toLowerCase();
+    const scKey = buildStructureCityKey(baseContact.nom_structure, baseContact.ville);
     const match = (mailKey && emailIndex.get(mailKey)) || (scKey && structCityIndex.get(scKey)) || null;
     if (missingEmail) withoutEmailCount++;
     if (match) {
+      const dupContact = { ...baseContact, relation_directe: rawRel, statut_prospection: rawStatus, ne_pas_relancer: rawBlocked };
       const matchedBy = mailKey && emailIndex.has(mailKey) ? 'email' : 'structure_city';
-      duplicates.push({ rowNumber, contact, missingEmail, existingId: match.id, existingContact: match.contact, matchedBy, intraFile: match.intraFile });
+      duplicates.push({ rowNumber, contact: dupContact, missingEmail, existingId: match.id, existingContact: match.contact, matchedBy, intraFile: match.intraFile });
       continue;
     }
+    const contact = { ...baseContact, relation_directe: rawRel ?? false, statut_prospection: rawStatus ?? 'non_contacte', ne_pas_relancer: rawBlocked ?? false };
     validNew.push({ rowNumber, contact, missingEmail });
     if (mailKey) emailIndex.set(mailKey, { id: null, contact, intraFile: true });
     if (scKey && !structCityIndex.has(scKey)) structCityIndex.set(scKey, { id: null, contact, intraFile: true });
@@ -165,6 +185,14 @@ export function buildMergedContactUpdate(existing = {}, incoming = {}) {
     } else if (nextVal) {
       merged[field] = nextVal;
     }
+  }
+  const monthVal = normalizeTargetMonth(incoming.mois_cible);
+  if (monthVal) merged.mois_cible = monthVal;
+  const statusVal = normalizeProspectStatus(incoming.statut_prospection, { allowEmpty: true });
+  if (statusVal) merged.statut_prospection = statusVal;
+  for (const boolField of ['relation_directe', 'ne_pas_relancer']) {
+    const flag = normalizeBooleanFlag(incoming[boolField], { allowEmpty: true });
+    if (typeof flag === 'boolean') merged[boolField] = flag;
   }
   return merged;
 }

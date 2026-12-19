@@ -1,128 +1,100 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../firebase';
+import React, { useState, useMemo } from 'react';
 import CordelButton from '../CordelButton';
 import DiffusionContactsToolbar from './DiffusionContactsToolbar';
 import DiffusionContactsTable from './DiffusionContactsTable';
-import DiffusionContactFormModal from './DiffusionContactFormModal';
-import DiffusionContactsImportModal from './DiffusionContactsImportModal';
-import DiffusionOpenDataModal from './DiffusionOpenDataModal';
-import DiffusionBrevoSyncModal from './DiffusionBrevoSyncModal';
-import DiffusionBrevoCampaignModal from './DiffusionBrevoCampaignModal';
+import DiffusionContactsModals from './DiffusionContactsModals';
 import GigRelanceEmailModal from './GigRelanceEmailModal';
 import EmailStatusBanner from './EmailStatusBanner';
 import useConfirm from '../../hooks/useConfirm';
 import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
+import { useDiffusionContactsData } from '../../hooks/useDiffusionContactsData';
 import { isToRelance } from '../../utils/diffusionUtils.js';
 import { sortContactsByRelancePriority, buildRelanceGigFromContact } from '../../utils/diffusionContactUtils';
+import {
+  buildContactPipelineIndex,
+  getCurrentMonthCode,
+  matchesQuickProspectFilter,
+  resolveContactPipelineState
+} from '../../utils/diffusionProspectUtils';
 import { exportDiffusionContactsCsv } from '../../utils/diffusionCsvUtils';
+import { PROSPECT_QUICK_FILTERS } from './diffusionUiTokens';
 import { useTranslation } from '../LanguageContext';
 
 export { isToRelance };
 
 /**
- * Carnet de contacts CRM du Pôle Diffusion : recherche, tri par priorité de relance,
- * import/export CSV, synchronisation Brevo dédiée, relance e-mail et CRUD.
+ * Carnet de contacts CRM du Pôle Diffusion : voyants d'état, croisement `gigs_pipeline`,
+ * filtres mensuels/rapides, import/export CSV, préparation par vagues (60), synchro et campagnes Brevo.
  */
 export default function DiffusionContactsManager({
   groupId,
   associationSettings = {},
+  gigs = [],
   readOnly = false,
   onCreateGigFromContact
 }) {
   const { t } = useTranslation();
   const { confirm } = useConfirm();
   const { feedback, showFeedback } = useFeedbackBanner(5000);
-  const [contacts, setContacts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    contacts,
+    loading,
+    saving,
+    saveContact,
+    deleteContact,
+    cycleProspectStatus,
+    toggleDoNotFollowUp
+  } = useDiffusionContactsData({ groupId, readOnly, confirm, showFeedback, t });
+
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('all');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isImportOpen, setIsImportOpen] = useState(false);
-  const [isOpenDataOpen, setIsOpenDataOpen] = useState(false);
-  const [isBrevoSyncOpen, setIsBrevoSyncOpen] = useState(false);
-  const [isBrevoCampaignOpen, setIsBrevoCampaignOpen] = useState(false);
+  const [quickFilter, setQuickFilter] = useState('all');
+  const [activeModal, setActiveModal] = useState(null);
+  const [campaignOverride, setCampaignOverride] = useState(null);
   const [editingContact, setEditingContact] = useState(null);
   const [relanceContact, setRelanceContact] = useState(null);
-  const [saving, setSaving] = useState(false);
 
-  // Écoute temps réel de `contacts_diffusion` (tri côté client : aucune fiche sans `createdAt` n'est exclue)
-  useEffect(() => {
-    if (!groupId) return undefined;
-    setLoading(true);
-    const unsubscribe = onSnapshot(collection(db, 'associations', groupId, 'contacts_diffusion'), (snapshot) => {
-      setContacts(snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
-      setLoading(false);
-    }, (err) => {
-      console.error('DiffusionContactsManager - Erreur écoute contacts :', err);
-      setLoading(false);
-    });
-    return () => unsubscribe();
-  }, [groupId]);
+  const pipelineIndex = useMemo(() => buildContactPipelineIndex(gigs), [gigs]);
+  const currentMonth = useMemo(() => getCurrentMonthCode(), []);
+
+  const quickFilterCounts = useMemo(() => {
+    const counts = Object.fromEntries(PROSPECT_QUICK_FILTERS.map((key) => [key, 0]));
+    for (const c of contacts) {
+      const state = resolveContactPipelineState(c, pipelineIndex);
+      for (const key of PROSPECT_QUICK_FILTERS) {
+        if (matchesQuickProspectFilter(c, key, { pipelineState: state, currentMonth })) counts[key]++;
+      }
+    }
+    return counts;
+  }, [contacts, pipelineIndex, currentMonth]);
 
   const filteredContacts = useMemo(() => {
     const needle = searchQuery.toLowerCase();
     return sortContactsByRelancePriority(contacts).filter((c) => {
-      const matchesSearch = [c.nom_structure, c.nom_contact, c.email, c.ville].some((v) => (v || '').toLowerCase().includes(needle))
+      const matchesSearch = [c.nom_structure, c.nom_contact, c.email, c.ville]
+        .some((v) => (v || '').toLowerCase().includes(needle))
         || (c.telephone || '').includes(searchQuery);
-      return matchesSearch && (filterType === 'all' || c.type === filterType);
+      const matchesType = filterType === 'all' || c.type === filterType;
+      const state = resolveContactPipelineState(c, pipelineIndex);
+      const matchesQuick = matchesQuickProspectFilter(c, quickFilter, { pipelineState: state, currentMonth });
+      return matchesSearch && matchesType && matchesQuick;
     });
-  }, [contacts, searchQuery, filterType]);
+  }, [contacts, searchQuery, filterType, quickFilter, pipelineIndex, currentMonth]);
 
   const openForm = (contact = null) => {
     if (readOnly) return;
     setEditingContact(contact);
-    setIsModalOpen(true);
+    setActiveModal('form');
+  };
+
+  const handleSubmit = async (form) => {
+    if (await saveContact(form, editingContact)) setActiveModal(null);
   };
 
   const handleExportCsv = () => {
     if (filteredContacts.length === 0) return;
     exportDiffusionContactsCsv(filteredContacts, associationSettings?.nom || groupId, t);
     showFeedback(t('diffusion.crm.exportCsvSuccess', { count: filteredContacts.length }), 'success');
-  };
-
-  const handleSubmit = async (form) => {
-    if (readOnly) return;
-    if (!form.nom_structure.trim() && !form.nom_contact.trim()) {
-      showFeedback(t('diffusion.crm.errorNoName'), 'error');
-      return;
-    }
-    setSaving(true);
-    try {
-      const payload = {
-        nom_structure: form.nom_structure.trim(),
-        nom_contact: form.nom_contact.trim(),
-        email: form.email.trim(),
-        telephone: form.telephone.trim(),
-        ville: form.ville.trim(),
-        type: form.type,
-        notes: form.notes.trim(),
-        date_dernier_contact: form.date_dernier_contact,
-        date_prochaine_relance: form.date_prochaine_relance,
-        updatedAt: serverTimestamp()
-      };
-      if (editingContact) {
-        await updateDoc(doc(db, 'associations', groupId, 'contacts_diffusion', editingContact.id), payload);
-      } else {
-        await addDoc(collection(db, 'associations', groupId, 'contacts_diffusion'), { ...payload, createdAt: serverTimestamp() });
-      }
-      setIsModalOpen(false);
-    } catch (err) {
-      console.error('DiffusionContactsManager - Erreur de sauvegarde :', err);
-      showFeedback(t('diffusion.crm.errorSave', { message: err.message || String(err) }), 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDelete = async (contactId) => {
-    if (readOnly || !(await confirm(t('diffusion.crm.confirmDelete')))) return;
-    try {
-      await deleteDoc(doc(db, 'associations', groupId, 'contacts_diffusion', contactId));
-    } catch (err) {
-      console.error('DiffusionContactsManager - Erreur suppression contact :', err);
-      showFeedback(t('diffusion.crm.errorDelete', { message: err.message || String(err) }), 'error');
-    }
   };
 
   return (
@@ -132,13 +104,17 @@ export default function DiffusionContactsManager({
         onSearchChange={setSearchQuery}
         filterType={filterType}
         onFilterTypeChange={setFilterType}
+        quickFilter={quickFilter}
+        onQuickFilterChange={setQuickFilter}
+        quickFilterCounts={quickFilterCounts}
         filteredCount={filteredContacts.length}
         readOnly={readOnly}
         onExportCsv={handleExportCsv}
-        onOpenImport={() => setIsImportOpen(true)}
-        onOpenOpenData={() => setIsOpenDataOpen(true)}
-        onOpenBrevoSync={() => setIsBrevoSyncOpen(true)}
-        onOpenBrevoCampaign={() => setIsBrevoCampaignOpen(true)}
+        onOpenImport={() => setActiveModal('import')}
+        onOpenOpenData={() => setActiveModal('opendata')}
+        onOpenWaves={() => setActiveModal('wave')}
+        onOpenBrevoSync={() => setActiveModal('brevoSync')}
+        onOpenBrevoCampaign={() => { setCampaignOverride(null); setActiveModal('brevoCampaign'); }}
         onAddContact={() => openForm()}
       />
 
@@ -152,10 +128,13 @@ export default function DiffusionContactsManager({
         <div data-tour="contacts-table">
           <DiffusionContactsTable
             contacts={filteredContacts}
+            pipelineIndex={pipelineIndex}
             readOnly={readOnly}
             onEdit={openForm}
-            onDelete={handleDelete}
-            onRelance={(contact) => !readOnly && setRelanceContact(contact)}
+            onDelete={deleteContact}
+            onCycleStatus={cycleProspectStatus}
+            onToggleBlocked={toggleDoNotFollowUp}
+            onRelance={(contact) => !readOnly && !contact.ne_pas_relancer && setRelanceContact(contact)}
             onNewGig={(contact) => !readOnly && onCreateGigFromContact && onCreateGigFromContact(contact)}
           />
         </div>
@@ -164,62 +143,40 @@ export default function DiffusionContactsManager({
           <span className="text-3xl">📇</span>
           <p className="text-xs font-bold text-stone-700">{t('diffusion.emptyContactsNotice')}</p>
           {!readOnly && (
-            <CordelButton type="button" variant="vert" onClick={() => openForm()} className="text-xs">{t('diffusion.btnAddFirstContact')}</CordelButton>
+            <CordelButton type="button" variant="vert" onClick={() => openForm()} className="text-xs">
+              {t('diffusion.btnAddFirstContact')}
+            </CordelButton>
           )}
         </div>
       )}
 
-      {isModalOpen && !readOnly && (
-        <DiffusionContactFormModal contact={editingContact} saving={saving} onClose={() => setIsModalOpen(false)} onSubmit={handleSubmit} />
-      )}
+      <DiffusionContactsModals
+        groupId={groupId}
+        associationSettings={associationSettings}
+        contacts={contacts}
+        filteredContacts={filteredContacts}
+        gigs={gigs}
+        readOnly={readOnly}
+        saving={saving}
+        showFeedback={showFeedback}
+        t={t}
+        activeModal={activeModal}
+        setActiveModal={setActiveModal}
+        editingContact={editingContact}
+        campaignOverride={campaignOverride}
+        setCampaignOverride={setCampaignOverride}
+        onSubmitForm={handleSubmit}
+      />
 
       {!readOnly && (
-        <>
-          <DiffusionContactsImportModal
-            isOpen={isImportOpen}
-            onClose={() => setIsImportOpen(false)}
-            groupId={groupId}
-            existingContacts={contacts}
-            onImported={({ created, updated }) => showFeedback(t('diffusion.crm.importSuccess', { created, updated }), 'success')}
-          />
-
-          {isOpenDataOpen && (
-            <DiffusionOpenDataModal
-              onClose={() => setIsOpenDataOpen(false)}
-              groupId={groupId}
-              existingContacts={contacts}
-              onImported={({ created, updated }) => showFeedback(t('diffusion.crm.importSuccess', { created, updated }), 'success')}
-            />
-          )}
-
-          {isBrevoSyncOpen && (
-            <DiffusionBrevoSyncModal
-              onClose={() => setIsBrevoSyncOpen(false)}
-              groupId={groupId}
-              associationSettings={associationSettings}
-              contacts={filteredContacts}
-              onSynced={(res) => showFeedback(t('diffusion.crm.brevoSyncSummary', { synced: res.synced || 0, skipped: res.skippedNoEmail || 0, errors: res.errors || 0 }), 'success')}
-            />
-          )}
-
-          {isBrevoCampaignOpen && (
-            <DiffusionBrevoCampaignModal
-              onClose={() => setIsBrevoCampaignOpen(false)}
-              groupId={groupId}
-              associationSettings={associationSettings}
-              onDraftCreated={(res) => showFeedback(t('diffusion.crm.campaignDraftCreated', { id: res.campaignId }), 'success')}
-            />
-          )}
-
-          <GigRelanceEmailModal
-            isOpen={Boolean(relanceContact)}
-            onClose={() => setRelanceContact(null)}
-            gig={relanceContact ? buildRelanceGigFromContact(relanceContact, groupId) : null}
-            groupId={groupId}
-            associationSettings={associationSettings}
-            onSuccess={() => showFeedback(t('diffusion.crm.relanceSent'), 'success')}
-          />
-        </>
+        <GigRelanceEmailModal
+          isOpen={Boolean(relanceContact)}
+          onClose={() => setRelanceContact(null)}
+          gig={relanceContact ? buildRelanceGigFromContact(relanceContact, groupId) : null}
+          groupId={groupId}
+          associationSettings={associationSettings}
+          onSuccess={() => showFeedback(t('diffusion.crm.relanceSent'), 'success')}
+        />
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 import { doc, updateDoc, collection, query, where, getDocs, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
+import { PROSPECT_STATUSES } from './diffusionProspectUtils';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -12,7 +13,8 @@ function resolveUpdateParams(targetOrOptions, extraOptions = {}) {
     return {
       contactId: String(targetOrOptions.contactId || '').trim(),
       email: String(targetOrOptions.email || '').trim(),
-      nextRelanceDate: String(targetOrOptions.nextRelanceDate || '').trim()
+      nextRelanceDate: String(targetOrOptions.nextRelanceDate || '').trim(),
+      prospectStatus: String(targetOrOptions.prospectStatus || '').trim()
     };
   }
   const raw = String(targetOrOptions || '').trim();
@@ -20,19 +22,20 @@ function resolveUpdateParams(targetOrOptions, extraOptions = {}) {
   return {
     contactId: isEmail ? '' : raw,
     email: isEmail ? raw : String(extraOptions?.email || '').trim(),
-    nextRelanceDate: String(extraOptions?.nextRelanceDate || '').trim()
+    nextRelanceDate: String(extraOptions?.nextRelanceDate || '').trim(),
+    prospectStatus: String(extraOptions?.prospectStatus || '').trim()
   };
 }
 
 /**
- * Mise à jour automatique de `date_dernier_contact` (et optionnellement `date_prochaine_relance`)
- * dans `associations/{groupId}/contacts_diffusion` dès qu'un e-mail (Devis, Contrat, Facture, Relance) est expédié.
+ * Mise à jour automatique de `date_dernier_contact` (et optionnellement `date_prochaine_relance`
+ * et `statut_prospection`) dans `associations/{groupId}/contacts_diffusion`.
  */
 export async function updateContactLastDate(groupId, targetOrOptions, extraOptions = {}) {
   if (!groupId || !targetOrOptions) return;
 
   try {
-    const { contactId, email, nextRelanceDate } = resolveUpdateParams(targetOrOptions, extraOptions);
+    const { contactId, email, nextRelanceDate, prospectStatus } = resolveUpdateParams(targetOrOptions, extraOptions);
     const todayStr = new Date().toISOString().split('T')[0];
     const updates = {
       date_dernier_contact: todayStr,
@@ -40,6 +43,9 @@ export async function updateContactLastDate(groupId, targetOrOptions, extraOptio
     };
     if (ISO_DATE_RE.test(nextRelanceDate)) {
       updates.date_prochaine_relance = nextRelanceDate;
+    }
+    if (PROSPECT_STATUSES.includes(prospectStatus)) {
+      updates.statut_prospection = prospectStatus;
     }
 
     // Cas 1 : identifiant explicite du contact CRM (sans heuristique de longueur)

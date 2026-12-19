@@ -16,10 +16,11 @@ export default function DiffusionBrevoCampaignModal({
   onClose,
   groupId,
   associationSettings = {},
+  initialOverride = null,
   onDraftCreated
 }) {
   const { t } = useTranslation();
-  const [form, setForm] = useState(() => buildDiffusionCampaignPrefill({ groupId, associationSettings, t }));
+  const [form, setForm] = useState(() => buildDiffusionCampaignPrefill({ groupId, associationSettings, t, override: initialOverride }));
   const [mode, setMode] = useState('builder');
   const [templateId, setTemplateId] = useState('');
   const [templates, setTemplates] = useState([]);
@@ -111,6 +112,12 @@ export default function DiffusionBrevoCampaignModal({
         </>
       )}
     >
+      {initialOverride?.listId && (
+        <div className="p-2.5 rounded border border-[var(--color-cordel-vert)] bg-emerald-50 text-[var(--color-cordel-vert)] text-xs font-bold">
+          📦 {t('diffusion.crm.campaignWaveTargetNotice', { listId: initialOverride.listId, label: initialOverride.waveLabel || '', count: initialOverride.waveCount || 0 })}
+        </div>
+      )}
+
       {!hasListId && (
         <div className="p-2.5 rounded border border-amber-300 bg-amber-50 text-[var(--color-cordel-ocre)] text-xs font-bold">
           ⚠️ {t('diffusion.crm.campaignNoListIdWarning')}

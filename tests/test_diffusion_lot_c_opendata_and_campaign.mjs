@@ -27,6 +27,8 @@ import { pt } from '../src/locales/pt.js';
 
 const require = createRequire(import.meta.url);
 const {
+  BREVO_CONDITIONAL_GREETING_FR,
+  BREVO_CONDITIONAL_GREETING_PT,
   extractYouTubeVideoId,
   buildDiffusionCampaignHtml
 } = require('../functions/helpers/diffusionBrevoHtmlBuilder.js');
@@ -156,7 +158,7 @@ assert.equal(extractYouTubeVideoId('https://vimeo.com/123456'), '');
 
 const htmlWithoutBrochure = buildDiffusionCampaignHtml({
   groupName: 'Collectif <script>alert(1)</script> Soleil',
-  bodyText: 'Bonjour{% if contact.VILLE %} à {{ contact.VILLE }}{% endif %},\n\n- Déambulation <b>live</b>\n- Scène fixe',
+  bodyText: `${BREVO_CONDITIONAL_GREETING_FR}\n\nNous jouons{% if contact.VILLE %} à {{ contact.VILLE }}{% endif %}.\n\n- Déambulation <b>live</b>\n- Scène fixe`,
   videoUrl: 'https://youtu.be/AbCdEfGhIjK',
   vitrineUrl: 'https://mostrador.o-girador.com/soleil',
   brochureUrl: '',
@@ -165,11 +167,18 @@ const htmlWithoutBrochure = buildDiffusionCampaignHtml({
 });
 assert.ok(htmlWithoutBrochure.includes('https://img.youtube.com/vi/AbCdEfGhIjK/hqdefault.jpg'), 'Miniature YouTube attendue');
 assert.ok(htmlWithoutBrochure.includes('{{ unsubscribe }}'), 'Lien de désinscription Brevo obligatoire');
+assert.ok(htmlWithoutBrochure.includes(BREVO_CONDITIONAL_GREETING_FR), 'Salutation conditionnelle Brevo FR intacte (guillemets non échappés)');
 assert.ok(htmlWithoutBrochure.includes('{% if contact.VILLE %} à {{ contact.VILLE }}{% endif %}'), 'Balises Brevo préservées');
 assert.ok(!htmlWithoutBrochure.includes('<script>'), 'XSS <script> doit être échappé');
 assert.ok(!htmlWithoutBrochure.includes('<b>live</b>'), 'HTML brut dans le corps doit être échappé');
 assert.ok(!htmlWithoutBrochure.includes('Télécharger la plaquette'), 'Aucun bouton Plaquette si brochureUrl est vide');
 assert.ok(htmlWithoutBrochure.includes('#C85A17') && htmlWithoutBrochure.includes('#FAF6EE'), 'Palette sobre attendue');
+
+const htmlPtGreeting = buildDiffusionCampaignHtml({
+  groupName: 'Grupo Sol',
+  bodyText: `${BREVO_CONDITIONAL_GREETING_PT}\n\nTeste`
+});
+assert.ok(htmlPtGreeting.includes(BREVO_CONDITIONAL_GREETING_PT), 'Salutation conditionnelle Brevo PT intacte');
 
 const htmlWithBrochure = buildDiffusionCampaignHtml({
   groupName: 'Collectif Soleil',
@@ -323,6 +332,17 @@ assert.equal(prefill.replyToEmail, 'contact@horizon.org');
 assert.equal(prefill.vitrineUrl, 'https://www.troupe-horizon.fr');
 assert.equal(prefill.videoUrl, 'https://youtu.be/AbCdEfGhIjK');
 assert.equal(prefill.brochureUrl, '');
+assert.ok(prefill.bodyText.startsWith(BREVO_CONDITIONAL_GREETING_FR), 'Le corps par défaut doit utiliser la salutation conditionnelle Brevo');
+
+const prefillRelanceWave = buildDiffusionCampaignPrefill({
+  groupId: 'troupe_horizon',
+  associationSettings: { nom: 'Troupe Horizon', brevoDiffusionListId: '18' },
+  override: { listId: '88', waveLabel: 'Vague 1 (1-60)', templatePreset: 'relance' }
+});
+assert.equal(prefillRelanceWave.listId, '88');
+assert.ok(prefillRelanceWave.name.includes('Vague 1 (1-60)'));
+assert.ok(prefillRelanceWave.subject.includes('Suivi'));
+assert.ok(prefillRelanceWave.bodyText.startsWith(BREVO_CONDITIONAL_GREETING_FR));
 
 function flattenKeys(obj, prefix = '') {
   const keys = [];
@@ -346,7 +366,13 @@ const lotCFiles = [
   'src/components/diffusion/DiffusionBrevoCampaignContentFields.jsx',
   'src/components/diffusion/DiffusionBrevoCampaignModal.jsx',
   'functions/helpers/diffusionBrevoHtmlBuilder.js',
-  'functions/helpers/diffusionBrevoCampaignHelper.js'
+  'functions/helpers/diffusionBrevoCampaignHelper.js',
+  'src/utils/diffusionProspectNormalizers.js',
+  'src/utils/diffusionProspectUtils.js',
+  'src/hooks/useDiffusionContactsData.js',
+  'src/components/diffusion/DiffusionContactsModals.jsx',
+  'src/components/diffusion/DiffusionWaveStatsStrip.jsx',
+  'src/components/diffusion/DiffusionWaveDraftModal.jsx'
 ];
 for (const file of lotCFiles) {
   const txt = fs.readFileSync(file, 'utf8');

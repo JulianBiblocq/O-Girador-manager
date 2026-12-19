@@ -41,3 +41,13 @@ Utiliser exclusivement l'orthographe brésilienne pure (zéro apostrophe, zéro 
 ## RÈGLE STRICTE DES PORTS LOCAUX (ÉCOSYSTÈME O GIRADOR)
 - **Orquestrador** : `5170` | **Sequenciador** : `5174` | **Organizador** / **Mostrador** : `5175` | **Dançador** : `5176` | **Cantador** : `5177` | **Afinador** *(actif en production)* : `5178`
 - Interdiction de modifier le port local sans instruction explicite (`strictPort: true` obligatoire).
+
+---
+## 🎯 Routage Antigravity recommandé (Modèles Gemini 4)
+Grille de choix du modèle et du niveau d'effort (intégrant **Gemini 4 Helium** niveaux `1` à `4`) :
+- **Gemini 4 Hydrogen (`Medium` / `High`) & Gemini 4 Helium (`1` ou `2`) — Économique & rapide :** inspections rapides en lecture seule, vérifications ponctuelles, documentation, traductions `FR | PT-BR` et retouches UI/CSS très balisées.
+- **Gemini 4 Helium (`3` ou `4`) — Intermédiaire gradué :** audits multi-fichiers approfondis en lecture seule (`Helium 4`), plans d'implémentation chiffrés (`countUsefulLines`) et modifications modulaires bien circonscrites.
+- **Orchestrator (Neon) — Standard quotidien multi-fichiers :** implémentations validées touchant plusieurs composants/helpers avec exécution des tests et du build.
+- **Gemini 4 Neon (`High` / `Extra`) — Ingénierie approfondie :** refactorisations délicates, découpage de monolithes en Mode Cliquet et logique métier dense.
+- **Gemini 4 Carbon (`Medium` / `High`) — Dernier recours :** équations DSP/acoustiques, bugs temps-réel `AudioWorklet` tenaces ou arbitrages critiques sur `firestore.rules` / `storage.rules`.
+- **Multi-agent `/swarm` :** désactivé par défaut pour préserver le quota.

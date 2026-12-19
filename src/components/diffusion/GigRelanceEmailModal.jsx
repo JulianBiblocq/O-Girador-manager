@@ -6,6 +6,7 @@ import EmailStatusBanner, { recordGigExchangeHistory } from './EmailStatusBanner
 import { updateContactLastDate } from '../../utils/updateContactLastDate';
 import { sendAssociationEmail, formatPlainTextToHtml } from '../../utils/emailService';
 import { formatGigDate } from '../../utils/diffusionUtils';
+import { advanceProspectStatusOnSend } from '../../utils/diffusionProspectUtils';
 import { useTranslation } from '../LanguageContext';
 
 import { DIFFUSION_INPUT_CLASS, DIFFUSION_LABEL_CLASS } from './diffusionUiTokens';
@@ -43,6 +44,7 @@ export default function GigRelanceEmailModal({
   const [form, setForm] = useState(EMPTY_FORM);
   const [relanceMode, setRelanceMode] = useState('unchanged');
   const [customRelanceDate, setCustomRelanceDate] = useState('');
+  const [advanceStatus, setAdvanceStatus] = useState(true);
   const [sending, setSending] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
   const closeTimerRef = useRef(null);
@@ -69,13 +71,21 @@ export default function GigRelanceEmailModal({
     });
     setRelanceMode('unchanged');
     setCustomRelanceDate('');
+    setAdvanceStatus(true);
     setStatusMessage(null);
   }, [isOpen, gig?.id, gig?.contactId]);
 
   if (!isOpen || !gig) return null;
 
+  const isBlocked = gig?.ne_pas_relancer === true;
+  const nextAutoStatus = advanceProspectStatusOnSend(gig?.statut_prospection);
+
   const handleSendRelance = async (e) => {
     if (e?.preventDefault) e.preventDefault();
+    if (isBlocked) {
+      setStatusMessage({ type: 'error', title: t('diffusion.email.relanceBlockedTitle'), text: t('diffusion.email.relanceBlockedText') });
+      return;
+    }
     if (!form.recipientEmail.trim()) {
       setStatusMessage({ type: 'error', title: t('diffusion.email.missingRecipientTitle'), text: t('diffusion.email.missingRecipientText') });
       return;
@@ -100,7 +110,8 @@ export default function GigRelanceEmailModal({
         await updateContactLastDate(effectiveGroupId, {
           contactId: gig.contactId || '',
           email: recipient,
-          nextRelanceDate
+          nextRelanceDate,
+          prospectStatus: advanceStatus && nextAutoStatus ? nextAutoStatus : ''
         });
         await recordGigExchangeHistory(gig.id, {
           type: 'relance',
@@ -145,14 +156,30 @@ export default function GigRelanceEmailModal({
           <CordelButton type="button" variant="default" onClick={onClose} disabled={sending} className="text-xs">
             {t('diffusion.common.cancel')}
           </CordelButton>
-          <CordelButton type="submit" variant="vert" disabled={sending} className="text-xs font-extrabold">
+          <CordelButton type="submit" variant="vert" disabled={sending || isBlocked} className="text-xs font-extrabold">
             {sending ? t('diffusion.email.relanceSending') : t('diffusion.email.relanceSend')}
           </CordelButton>
         </>
       )}
     >
+      {isBlocked && (
+        <div className="p-2.5 rounded border border-[var(--color-cordel-rouge)] bg-red-50 text-[var(--color-cordel-rouge)] text-xs font-bold">
+          🚫 {t('diffusion.email.relanceBlockedText')}
+        </div>
+      )}
       <EmailStatusBanner statusMessage={statusMessage} />
-      <EmailComposeFields values={form} onChange={setField} disabled={sending} showSenderName={false} showRecipientName={false} />
+      <EmailComposeFields values={form} onChange={setField} disabled={sending || isBlocked} showSenderName={false} showRecipientName={false} />
+      {!isBlocked && nextAutoStatus && (
+        <label className="flex items-center gap-2 p-2.5 rounded border border-stone-200 bg-cordel-card-bg text-xs font-semibold text-[var(--encre-noire)] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={advanceStatus}
+            onChange={(e) => setAdvanceStatus(e.target.checked)}
+            disabled={sending}
+          />
+          <span>{t('diffusion.email.autoAdvanceStatusLabel', { status: t(`diffusion.crm.prospectStatus.${nextAutoStatus}`) })}</span>
+        </label>
+      )}
       <div className="p-3 rounded border border-stone-200 bg-cordel-card-bg flex flex-col gap-2">
         <label className={DIFFUSION_LABEL_CLASS}>⏰ {t('diffusion.email.nextFollowUpLabel')}</label>
         <div className="flex flex-wrap items-center gap-1.5">

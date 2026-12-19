@@ -26,26 +26,48 @@ export async function createDiffusionBrevoList({ groupId, associationName = '' }
   return res?.data || { success: false };
 }
 
-/** Synchronise les contacts Diffusion ciblés vers la liste Brevo dédiée `brevoDiffusionListId`. */
+/** Crée une sous-liste Brevo dédiée à une vague sans écraser `brevoDiffusionListId`. */
+export async function createDiffusionBrevoWaveList({ groupId, associationName = '', waveLabel = '' }) {
+  if (!groupId) throw new Error('Identifiant de groupe requis.');
+  const safeLabel = String(waveLabel || '').trim() || 'Vague 1';
+  if (isDemoMode()) {
+    return {
+      success: true,
+      demo: true,
+      listId: '901',
+      listName: `${associationName || groupId} - Diffusion ${safeLabel}`,
+      persisted: false
+    };
+  }
+  const fn = httpsCallable(functions, 'syncDiffusionContactsToBrevo');
+  const res = await fn({ groupId, action: 'create_wave_list', waveLabel: safeLabel });
+  return res?.data || { success: false };
+}
+
+/** Synchronise les contacts Diffusion ciblés vers la liste Brevo dédiée ou une sous-liste de vague. */
 export async function syncDiffusionContactsToBrevo({
   groupId,
   contactIds = [],
   listId = '',
+  persistListId = true,
   demoValidCount = 0,
-  demoSkippedCount = 0
+  demoSkippedCount = 0,
+  demoBlockedCount = 0
 }) {
   if (!groupId) throw new Error('Identifiant de groupe requis.');
+  const shouldPersist = persistListId !== false;
   if (isDemoMode()) {
     const parsedId = Number(listId || 42);
-    if (listId) {
+    if (listId && shouldPersist) {
       await setDoc(doc(db, 'associations', groupId), { brevoDiffusionListId: String(parsedId) }, { merge: true });
     }
     return {
       success: true,
       demo: true,
-      total: demoValidCount + demoSkippedCount,
+      total: demoValidCount + demoSkippedCount + demoBlockedCount,
       synced: demoValidCount,
       skippedNoEmail: demoSkippedCount,
+      skippedBlocked: demoBlockedCount,
       errors: 0,
       listId: parsedId,
       createdAttributes: []
@@ -55,6 +77,7 @@ export async function syncDiffusionContactsToBrevo({
   const res = await fn({
     groupId,
     action: 'sync',
+    persistListId: shouldPersist,
     contactIds: Array.isArray(contactIds) ? contactIds : [],
     ...(listId ? { listId: String(listId).trim() } : {})
   });
