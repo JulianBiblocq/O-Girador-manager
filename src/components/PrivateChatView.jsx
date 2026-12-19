@@ -501,17 +501,17 @@ export default function PrivateChatView({
                   <div
                     className={`px-3.5 py-2.5 rounded-[8px_12px_10px_9px] border-2 border-encre-noire flex flex-col gap-1 ${
                       isMe
-                        ? 'bg-cordel-wood text-cordel-bg-light shadow-[2.5px_2.5px_0px_0px_rgba(24,23,22,0.15)] rounded-tr-none'
-                        : 'bg-white text-encre-noire shadow-[2.5px_2.5px_0px_0px_rgba(24,23,22,0.15)] rounded-tl-none'
+                        ? 'bg-[var(--color-cordel-rouge)] text-white shadow-[2.5px_2.5px_0px_0px_rgba(24,23,22,0.15)] rounded-tr-none'
+                        : 'bg-white text-[#181716] shadow-[2.5px_2.5px_0px_0px_rgba(24,23,22,0.15)] rounded-tl-none'
                     }`}
                   >
                     {msg.replyTo && (
                       <div className={`p-1.5 mb-1 rounded text-[10px] border-l-2 ${
                         isMe
-                          ? 'bg-black/20 border-white/80 text-white/90'
-                          : 'bg-amber-50 border-cordel-wood text-encre-noire'
+                          ? 'bg-black/25 border-white/80 text-white'
+                          : 'bg-amber-50 border-[#8b2a1a] text-[#181716]'
                       }`}>
-                        <span className="font-bold block text-[9px] opacity-80">{msg.replyTo.senderName} :</span>
+                        <span className="font-bold block text-[9px] opacity-85">{msg.replyTo.senderName} :</span>
                         <p className="truncate italic">{msg.replyTo.content}</p>
                       </div>
                     )}
@@ -546,8 +546,8 @@ export default function PrivateChatView({
                           rel="noopener noreferrer"
                           className={`inline-flex items-center gap-2 px-3 py-2 rounded-[6px] border-2 text-xs font-bold transition-all shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none ${
                             isMe
-                              ? 'bg-amber-100/25 text-cordel-bg-light border-white/60 hover:bg-amber-100/35'
-                              : 'bg-cordel-bg text-encre-noire border-encre-noire hover:bg-amber-50'
+                              ? 'bg-black/20 text-white border-white/60 hover:bg-black/30'
+                              : 'bg-[#f4ecd8] text-[#181716] border-[#181716] hover:bg-amber-50'
                           }`}
                           title={t('forumExtra.downloadAttachmentTitle')}
                         >
@@ -578,7 +578,7 @@ export default function PrivateChatView({
                             content: msg.content || (msg.imageUrl ? t('forumExtra.photoLabel') : (msg.fileUrl ? `📎 ${msg.fileName || t('common.file')}` : ''))
                           })}
                           className={`text-[9px] font-bold cursor-pointer ${
-                            isMe ? 'text-white/80 hover:text-white' : 'text-cordel-master-dark/70 hover:text-encre-noire'
+                            isMe ? 'text-white/85 hover:text-white' : 'text-[#251c1a]/75 hover:text-[#181716]'
                           }`}
                           title={t('forumExtra.replyTooltip')}
                         >
@@ -611,12 +611,12 @@ export default function PrivateChatView({
 
                       <div className="flex items-center gap-1 shrink-0">
                         {msg.isEdited && (
-                          <span className={`text-[7px] italic font-semibold ${isMe ? 'text-white/70' : 'text-encre-noire/60'}`}>
+                          <span className={`text-[7px] italic font-semibold ${isMe ? 'text-white/75' : 'text-[#181716]/60'}`}>
                             {t('forumExtra.editedTag')}
                           </span>
                         )}
-                        <span className={`text-[8px] font-black uppercase text-right opacity-60 ${
-                          isMe ? 'text-cordel-bg-light' : 'text-encre-noire'
+                        <span className={`text-[8px] font-black uppercase text-right opacity-70 ${
+                          isMe ? 'text-white' : 'text-[#181716]'
                         }`}>
                           {formatMessageTime(msg.timestamp)}
                         </span>
@@ -652,8 +652,8 @@ export default function PrivateChatView({
                             onClick={() => toggleConvReaction && toggleConvReaction(msg.id, emoji)}
                             className={`px-1.5 py-0.5 text-[10px] rounded-full border flex items-center gap-1 cursor-pointer transition-all ${
                               hasReacted
-                                ? 'bg-amber-200 border-encre-noire font-black shadow-xs scale-105'
-                                : 'bg-white/80 border-cordel-master-dark/20 text-encre-noire hover:bg-amber-50'
+                                ? 'bg-amber-200 border-[#181716] text-[#181716] font-black shadow-xs scale-105'
+                                : 'bg-white/90 border-[#181716]/25 text-[#181716] hover:bg-amber-50'
                             }`}
                             title={t('forumExtra.reactionsCountTooltip', { count: uids.length })}
                           >

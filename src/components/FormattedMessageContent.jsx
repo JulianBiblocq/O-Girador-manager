@@ -2,10 +2,56 @@ import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import DOMPurify from 'dompurify';
 
+const LIGHT_BG_COLOR_RE = /^(?:white|ivory|cream|beige|linen|cornsilk|oldlace|floralwhite|seashell|whitesmoke|snow|honeydew|aliceblue|ghostwhite|mintcream|azure|lightyellow|lemonchiffon|papayawhip|blanchedalmond|moccasin|antiquewhite|wheat|yellow|lavenderblush)$/i;
+const LIGHT_BG_CLASS_RE = /^bg-(?:white|cream|(?:amber|yellow|orange|red|green|emerald|blue|sky|indigo|stone|neutral|gray|slate|zinc)-(?:50|100|200))(?:\/(?:[6-9]\d|100))?$/;
+const LIGHT_BG_TAGS = 'div, blockquote, pre, code, mark, p, span, td, th, li';
+
+function parseRgbValues(colorStr) {
+  const value = String(colorStr || '').trim().toLowerCase();
+  if (!value || value === 'transparent' || value === 'none') return null;
+  if (LIGHT_BG_COLOR_RE.test(value)) return [255, 255, 255, 1];
+  const hexMatch = value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hexMatch) {
+    const h = hexMatch[1];
+    const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+    return [parseInt(full.slice(0, 2), 16), parseInt(full.slice(2, 4), 16), parseInt(full.slice(4, 6), 16), 1];
+  }
+  const rgbMatch = value.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+  if (!rgbMatch) return null;
+  return [Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3]), rgbMatch[4] === undefined ? 1 : Number(rgbMatch[4])];
+}
+
+function isLightColor(colorStr) {
+  const parsed = parseRgbValues(colorStr);
+  if (!parsed || parsed[3] < 0.5) return false;
+  const luminance = (0.2126 * parsed[0] + 0.7152 * parsed[1] + 0.0722 * parsed[2]) / 255;
+  return luminance >= 0.65;
+}
+
+/**
+ * Marque automatiquement tout encadré interne HTML à fond clair/crème
+ * afin d'imposer une encre sombre fixe (#181716) dans les bulles vertes et en mode sombre.
+ */
+function markLightBackgroundElements(cleanHtml) {
+  if (!cleanHtml || typeof DOMParser === 'undefined') return cleanHtml;
+  const doc = new DOMParser().parseFromString(cleanHtml, 'text/html');
+  doc.body.querySelectorAll(LIGHT_BG_TAGS).forEach((el) => {
+    if (el.classList.contains('og-forum-mention')) return;
+    const isMark = el.tagName.toLowerCase() === 'mark';
+    const hasLightClass = Array.from(el.classList).some((cls) => LIGHT_BG_CLASS_RE.test(cls));
+    const hasLightInline = isLightColor(el.style?.backgroundColor);
+    if (isMark || hasLightClass || hasLightInline) {
+      el.classList.add('og-forum-msg-light-box');
+    }
+  });
+  return doc.body.innerHTML;
+}
+
 /**
  * FormattedMessageContent Component
  * - Parses YouTube, Vimeo, Dailymotion video URLs and converts them into responsive embed iframes
- * - Sanitizes raw HTML using DOMPurify to empcher XSS attacks while allowing safe tags (iframe, img, a, formatting)
+ * - Sanitizes raw HTML using DOMPurify to empêcher XSS attacks while allowing safe tags (iframe, img, a, formatting)
+ * - Locks dark ink contrast on light/cream nested boxes retroactively
  */
 export default function FormattedMessageContent({ content, className = '' }) {
   const [fullscreenImage, setFullscreenImage] = useState(null);
@@ -66,7 +112,7 @@ export default function FormattedMessageContent({ content, className = '' }) {
     // Mise en valeur des mentions de membres (@Prénom Nom ou @Prénom)
     const mentionRegex = /(^|[^\w@])@([a-zA-ZÀ-ÿ0-9_-]+(?:\s[a-zA-ZÀ-ÿ0-9_-]+)?)/g;
     html = html.replace(mentionRegex, (match, prefix, name) => {
-      return `${prefix}<span class="inline-flex items-center px-1.5 py-0.5 rounded font-black text-cordel-wood bg-amber-500/15 border border-amber-600/30 text-[11px] select-all shadow-xs">@${name}</span>`;
+      return `${prefix}<span class="og-forum-mention inline-flex items-center px-1.5 py-0.5 rounded font-black text-[11px] select-all shadow-xs">@${name}</span>`;
     });
 
     // Normalisation automatique des liens d'images Framaspace / Nextcloud
@@ -74,12 +120,13 @@ export default function FormattedMessageContent({ content, className = '' }) {
       return `${domain}/s/${token}/preview`;
     });
 
-    // Sanitize with DOMPurify
-    return DOMPurify.sanitize(html, {
+    // Sanitize with DOMPurify puis verrouillage rétroactif des encadrés clairs
+    const cleanHtml = DOMPurify.sanitize(html, {
       ADD_TAGS: ['iframe', 'img', 'span'],
       ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'scrolling', 'src', 'width', 'height', 'target', 'rel', 'class', 'style', 'alt', 'loading'],
       ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i
     });
+    return markLightBackgroundElements(cleanHtml);
   }, [content]);
 
   const handleContainerClick = (e) => {

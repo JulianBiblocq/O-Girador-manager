@@ -1,4 +1,8 @@
 /* Texture Vieux Papier Cordel, texte riche Vitrine & boutons modaux WCAG (extrait de src/index.css) */
+:root {
+  color-scheme: light;
+}
+
 .public-paper-bg {
   background-color: var(--public-bg, #F4ECD8);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='250' height='250' viewBox='0 0 250 250'%3E%3Cfilter id='paper-noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.35 0 0 0 0.35 0 0.3 0 0 0.28 0 0 0.25 0 0.22 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paper-noise)'/%3E%3C/svg%3E");
@@ -149,4 +153,53 @@
   .visual-step-led {
     background-color: color-mix(in srgb, var(--cordel-text) 10%, transparent);
   }
+}
+
+/* Contraste des bulles Porte-Voix : préserve le texte parent (blanc sur vert ou encre fixe sur blanc/jaune)
+   tout en forçant une encre sombre fixe (#181716) dans tout encadré interne clair/crème et un contraste net des @mentions. */
+.og-forum-msg-self,
+.og-forum-msg-self :is(p, strong, b, em, i, u, li, ul, ol, h1, h2, h3, h4, h5, h6, a, blockquote, code, span, pre) {
+  color: #ffffff !important;
+}
+
+.og-forum-msg-light,
+.og-forum-msg-light :is(p, strong, b, em, i, u, li, ul, ol, h1, h2, h3, h4, h5, h6, a, blockquote, code, span, pre) {
+  color: #181716 !important;
+}
+
+.og-forum-msg-other,
+.og-forum-msg-other :is(p, strong, b, em, i, u, li, ul, ol, h1, h2, h3, h4, h5, h6, a, blockquote, code, span, pre) {
+  color: var(--encre-noire) !important;
+}
+
+:is(.og-forum-msg-self, .og-forum-msg-light, .og-forum-msg-other) :is(
+  .og-forum-msg-light-box,
+  mark,
+  [style*="background:#fbf9f4" i],
+  [style*="background: #fbf9f4" i],
+  [style*="background-color:#fbf9f4" i],
+  [style*="background:#f4ecd8" i],
+  [style*="background:#fdfaf2" i],
+  [style*="background:#fff" i],
+  [style*="background: #fff" i],
+  [style*="background:white" i],
+  [style*="rgb(251, 249, 244)" i],
+  [style*="rgb(244, 236, 216)" i],
+  [style*="rgb(253, 250, 242)" i],
+  [style*="rgb(255, 255, 255)" i]
+),
+:is(.og-forum-msg-self, .og-forum-msg-light, .og-forum-msg-other) :is(.og-forum-msg-light-box, mark) * {
+  color: #181716 !important;
+}
+
+.og-forum-msg-self .og-forum-mention {
+  background-color: #fef3c7 !important;
+  color: #7c2d12 !important;
+  border: 1px solid #d97706 !important;
+}
+
+:is(.og-forum-msg-light, .og-forum-msg-other) .og-forum-mention {
+  background-color: #fde68a !important;
+  color: #7c2d12 !important;
+  border: 1px solid #b45309 !important;
 }

@@ -31,7 +31,7 @@ function buildValidationMessageHtml({ texte = "", mediaUrls = [], visualUrl = ""
   } else {
     html += "</p>";
   }
-  html += `<p><strong>Texte &amp; Hashtags proposés :</strong></p><pre style="white-space:pre-wrap;font-family:inherit;background:#fbf9f4;padding:8px;border:1px solid #ccc;border-radius:4px;">${escapeHtml(texte)}</pre>`;
+  html += `<p><strong>Texte &amp; Hashtags proposés :</strong></p><pre style="white-space:pre-wrap;font-family:inherit;background:#fbf9f4;color:#181716;padding:8px;border:1px solid #ccc;border-radius:4px;">${escapeHtml(texte)}</pre>`;
   return html;
 }
 

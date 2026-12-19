@@ -62,12 +62,12 @@ export default function ThreadValidationProgressBox({
     <div className="flex flex-col gap-2">
       {/* Jauge nominative des accords pair-à-pair */}
       {totalEligible > 0 && (
-        <div className="p-2.5 rounded border border-cordel-master-dark/25 bg-cordel-bg-light flex flex-col gap-1.5 text-xs">
+        <div className="p-2.5 rounded border border-encre-noire/25 bg-cordel-bg-light text-encre-noire flex flex-col gap-1.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-black text-encre-noire">
               ✅ {t('commsUi.validationPeersProgress', { done: approvedIds.length, total: totalEligible })}
             </span>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-cordel-master-dark/80">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-encre-noire/75">
               {modeBadge}
             </span>
           </div>
@@ -76,7 +76,7 @@ export default function ThreadValidationProgressBox({
             {approvedIds.map((uid) => (
               <span
                 key={`ok_${uid}`}
-                className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-[var(--color-cordel-vert)] border border-emerald-400"
+                className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-[#14532d] border border-emerald-400"
               >
                 ✓ {resolveName(uid)}
               </span>
@@ -84,7 +84,7 @@ export default function ThreadValidationProgressBox({
             {pendingIds.map((uid) => (
               <span
                 key={`wait_${uid}`}
-                className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-[var(--color-cordel-ocre)] border border-amber-300"
+                className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-[#9a3412] border border-amber-300"
               >
                 ⏳ {resolveName(uid)}
               </span>
@@ -95,7 +95,7 @@ export default function ThreadValidationProgressBox({
 
       {/* Bandeau compte à rebours d'auto-validation */}
       {statut === 'en_attente' && autoValidateFormatted && (
-        <div className="p-2 rounded bg-amber-50 border border-amber-300 text-[var(--color-cordel-ocre)] text-[11px] font-bold">
+        <div className="p-2 rounded bg-amber-50 border border-amber-300 text-[#9a3412] text-[11px] font-bold">
           ⏳ {t('commsUi.validationAutoCountdownBanner', { date: autoValidateFormatted })}
         </div>
       )}
@@ -103,7 +103,7 @@ export default function ThreadValidationProgressBox({
       {/* Dernière note de retouche */}
       {validationData.retoucheMessage && (
         <div className="p-2.5 bg-red-50 border border-red-300 text-red-900 rounded text-xs">
-          <strong className="block text-[10px] uppercase tracking-wider text-cordel-wood font-black mb-0.5">
+          <strong className="block text-[10px] uppercase tracking-wider text-[#8b2a1a] font-black mb-0.5">
             {t('commsUi.lastRetoucheNote')}
           </strong>
           {validationData.retoucheMessage}

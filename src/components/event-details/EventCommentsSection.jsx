@@ -118,7 +118,7 @@ export default function EventCommentsSection({ event, user, profileData, autoFoc
         <h3 className="panel-title text-sm font-extrabold uppercase tracking-wider text-cordel-wood flex items-center gap-2">
           💬 {t('agenda.discussionTitle') || "Discussion & questions logistiques"}
         </h3>
-        <span className="text-[10px] font-black uppercase tracking-widest text-cordel-master-dark opacity-60 bg-cordel-bg-light px-2 py-0.5 rounded border border-cordel-master-dark/15">
+        <span className="text-[10px] font-black uppercase tracking-widest text-encre-noire/65 bg-cordel-bg-light px-2 py-0.5 rounded border border-encre-noire/15">
           {comments.length > 1
             ? (t('agenda.commentsCountPlural', { count: comments.length }) || `${comments.length} commentaires`)
             : (t('agenda.commentsCount', { count: comments.length }) || `${comments.length} commentaire`)}
@@ -126,7 +126,7 @@ export default function EventCommentsSection({ event, user, profileData, autoFoc
       </div>
 
       {/* Explication d'aide */}
-      <p className="text-[10.5px] font-semibold text-cordel-master-dark opacity-75 leading-relaxed -mt-1">
+      <p className="text-[10.5px] font-semibold text-encre-noire/75 leading-relaxed -mt-1">
         {t('agenda.discussionIntro') || "Posez vos questions logistiques (covoiturage, horaires, matériel) ici pour échanger avec les organisateurs et les autres participants de cet événement."}
       </p>
 
@@ -138,8 +138,8 @@ export default function EventCommentsSection({ event, user, profileData, autoFoc
           </span>
         </div>
       ) : comments.length === 0 ? (
-        <div className="bg-cordel-bg-light/60 border border-dashed border-cordel-master-dark/20 p-4 rounded text-center my-1">
-          <p className="text-xs font-bold text-cordel-master-dark/60">
+        <div className="bg-cordel-bg-light/60 border border-dashed border-encre-noire/20 p-4 rounded text-center my-1">
+          <p className="text-xs font-bold text-encre-noire/65">
             {t('eventDetailsUi.noCommentsYet')}
           </p>
         </div>
@@ -170,7 +170,7 @@ export default function EventCommentsSection({ event, user, profileData, autoFoc
                       {c.auteurNom || t('eventDetailsUi.memberFallback')} {isAuthor && <span className="text-[9px] font-black text-amber-700 dark:text-amber-400 opacity-80">({t('eventDetailsUi.youTag')})</span>}
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[9px] font-bold text-cordel-master-dark opacity-50">
+                      <span className="text-[9px] font-bold text-encre-noire/55">
                         {formatCommentDate(c.dateCreation, c.dateCreationIso)}
                       </span>
                       {canDelete && (
@@ -229,7 +229,7 @@ export default function EventCommentsSection({ event, user, profileData, autoFoc
           </div>
         </form>
       ) : (
-        <div className="p-2.5 bg-neutral-100 border border-neutral-300 rounded text-center text-xs font-bold opacity-75">
+        <div className="p-2.5 bg-neutral-100 border border-neutral-300 text-[#181716] rounded text-center text-xs font-bold opacity-90">
           {t('eventDetailsUi.loginToDiscuss')}
         </div>
       )}

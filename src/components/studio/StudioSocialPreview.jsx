@@ -113,7 +113,7 @@ export default function StudioSocialPreview({
             />
             {!selectedEvent && !isFreeMode && (
               <div className="absolute inset-0 flex items-center justify-center bg-black/15 backdrop-blur-xs select-none">
-                <span className="text-xs font-black uppercase tracking-wider text-center p-4 bg-white/90 rounded border border-encre-noire shadow-md">
+                <span className="text-xs font-black uppercase tracking-wider text-center p-4 bg-white/90 text-[#181716] rounded border border-encre-noire shadow-md">
                   {t('studio.communication.veuillezSelectionnerUnEvenementPour')}
                 </span>
               </div>

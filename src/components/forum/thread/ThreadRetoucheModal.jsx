@@ -45,7 +45,7 @@ export default function ThreadRetoucheModal({
               placeholder={t('commsUi.retoucheModalPlaceholder')}
               rows={4}
               required
-              className="theme-input w-full text-xs p-2.5 font-medium border border-encre-noire bg-white rounded"
+              className="theme-input w-full text-xs p-2.5 font-medium border border-encre-noire rounded"
             />
 
             <div className="flex justify-end gap-2 pt-2 border-t border-dashed border-cordel-master-dark/20">

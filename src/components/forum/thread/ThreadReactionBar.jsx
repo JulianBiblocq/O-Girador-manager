@@ -51,8 +51,8 @@ export default function ThreadReactionBar({
             onClick={() => onToggle(emoji)}
             className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-[12px] text-[13px] font-black border transition-all cursor-pointer shadow-xs active:translate-y-[0.5px] ${
               hasReacted
-                ? 'bg-[var(--color-cordel-ocre)]/15 border-[#c05621]/40 text-[var(--color-cordel-ocre)]'
-                : 'bg-white/90 border-encre-noire/30 text-encre-noire/80 hover:bg-stone-100'
+                ? 'bg-amber-100 border-[#c05621] text-[#9a3412]'
+                : 'bg-white/90 border-[#181716]/30 text-[#181716] hover:bg-stone-100'
             }`}
             title={tooltipText}
           >

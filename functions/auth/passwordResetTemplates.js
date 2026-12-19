@@ -28,12 +28,13 @@ function wrapCordelEmailShell({ title, assoLabel, bodyHtml, footerNote }) {
   const safeTitle = escapeHtml(title);
   return `<!DOCTYPE html>
 <html lang="fr">
-<body style="margin:0;padding:24px 12px;background-color:#f4ecd8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a;">
-  <div style="max-width:540px;margin:0 auto;background-color:#fffdf8;border:2px solid #1a1a1a;border-radius:8px;padding:28px 24px;">
+<head><meta charset="UTF-8" /><meta name="color-scheme" content="light" /><meta name="supported-color-schemes" content="light" /></head>
+<body style="margin:0;padding:24px 12px;background-color:#f4ecd8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#181716;">
+  <div style="max-width:540px;margin:0 auto;background-color:#fffdf8;color:#181716;border:2px solid #1a1a1a;border-radius:8px;padding:28px 24px;">
     <div style="font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#8b2a1a;margin-bottom:6px;">
       O Girador • Organizador
     </div>
-    <h1 style="margin:0 0 14px 0;font-size:20px;line-height:1.3;color:#1a1a1a;border-bottom:2px dashed #1a1a1a;padding-bottom:10px;">
+    <h1 style="margin:0 0 14px 0;font-size:20px;line-height:1.3;color:#181716;border-bottom:2px dashed #1a1a1a;padding-bottom:10px;">
       ${safeTitle}
     </h1>
     <p style="margin:0 0 14px 0;font-size:13px;font-weight:700;color:#2d6a4f;">
@@ -62,7 +63,7 @@ function buildPasswordResetEmail({ locale, associationName, resetLink, hasGoogle
   if (lang === "pt") {
     const subject = `[Organizador] Redefinição da sua senha — ${assoLabel}`;
     const googleBlockHtml = hasGoogleProvider
-      ? `<div style="margin:16px 0;padding:12px 14px;background-color:#fef3c7;border:2px solid #c05621;border-radius:6px;font-size:13px;line-height:1.5;">
+      ? `<div style="margin:16px 0;padding:12px 14px;background-color:#fef3c7;color:#181716;border:2px solid #c05621;border-radius:6px;font-size:13px;line-height:1.5;">
           <strong>Conta vinculada ao Google:</strong> o seu acesso está conectado ao <strong>Google</strong>. Você pode clicar diretamente em <em>« Entrar com o Google »</em> no aplicativo, ou usar o botão acima para definir também uma senha clássica.
         </div>`
       : "";
@@ -71,7 +72,7 @@ function buildPasswordResetEmail({ locale, associationName, resetLink, hasGoogle
       : "";
 
     const bodyHtml = `
-      <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#181716;">
         Você solicitou (ou sua associação gerou para você) um link seguro para definir ou redefinir sua senha no <strong>Organizador</strong>.
       </p>
       <div style="text-align:center;margin:22px 0;">
@@ -103,7 +104,7 @@ function buildPasswordResetEmail({ locale, associationName, resetLink, hasGoogle
 
   const subject = `[Organizador] Réinitialisation de votre mot de passe — ${assoLabel}`;
   const googleBlockHtml = hasGoogleProvider
-    ? `<div style="margin:16px 0;padding:12px 14px;background-color:#fef3c7;border:2px solid #c05621;border-radius:6px;font-size:13px;line-height:1.5;">
+    ? `<div style="margin:16px 0;padding:12px 14px;background-color:#fef3c7;color:#181716;border:2px solid #c05621;border-radius:6px;font-size:13px;line-height:1.5;">
         <strong>Compte relié à Google :</strong> votre accès est connecté à <strong>Google</strong>. Vous pouvez cliquer directement sur <em>« Continuer avec Google »</em> dans l'application, ou utiliser le bouton ci-dessus pour définir un mot de passe classique en complément.
       </div>`
     : "";
@@ -112,7 +113,7 @@ function buildPasswordResetEmail({ locale, associationName, resetLink, hasGoogle
     : "";
 
   const bodyHtml = `
-    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;">
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#181716;">
       Vous avez demandé (ou votre association vous a transmis) un lien sécurisé pour définir ou réinitialiser votre mot de passe sur <strong>Organizador</strong>.
     </p>
     <div style="text-align:center;margin:22px 0;">
@@ -157,10 +158,10 @@ function buildAccountActivationInviteEmail({ locale, associationName, activation
   if (lang === "pt") {
     const subject = `[Organizador] Ative o seu acesso de membro — ${assoLabel}`;
     const bodyHtml = `
-      <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;">
+      <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#181716;">
         Sua adesão / ficha de membro está devidamente registrada em <strong>${escapeHtml(assoLabel)}</strong>, mas você ainda não criou uma senha de acesso no <strong>Organizador</strong>.
       </p>
-      <p style="margin:0 0 16px 0;font-size:13px;line-height:1.6;">
+      <p style="margin:0 0 16px 0;font-size:13px;line-height:1.6;color:#181716;">
         Clique no botão abaixo para abrir a tela de criação de conta com seu e-mail já preenchido (ou entre diretamente com o Google usando o mesmo e-mail):
       </p>
       <div style="text-align:center;margin:22px 0;">
@@ -188,10 +189,10 @@ function buildAccountActivationInviteEmail({ locale, associationName, activation
 
   const subject = `[Organizador] Activez votre accès membre — ${assoLabel}`;
   const bodyHtml = `
-    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;">
+    <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#181716;">
       Votre adhésion ou fiche membre est bien reconnue dans l'association <strong>${escapeHtml(assoLabel)}</strong>, mais aucun mot de passe n'a encore été créé pour votre accès sur <strong>Organizador</strong>.
     </p>
-    <p style="margin:0 0 16px 0;font-size:13px;line-height:1.6;">
+    <p style="margin:0 0 16px 0;font-size:13px;line-height:1.6;color:#181716;">
       Cliquez sur le bouton ci-dessous pour ouvrir l'écran de création de compte avec votre adresse e-mail pré-remplie (ou utilisez « Continuer avec Google » avec cette même adresse) :
     </p>
     <div style="text-align:center;margin:22px 0;">

@@ -216,7 +216,7 @@ exports.sendAssociationEmail = onRequest(
 
       const { groupId, sender, replyTo, to, subject, htmlContent, messageBody, attachment, deliveryConfig } = req.body || {};
       const finalHtmlContent = typeof messageBody === "string" && messageBody.trim()
-        ? sanitizeTextToHtml(messageBody)
+        ? `<div style="background-color:#ffffff;color:#181716;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;padding:12px;">${sanitizeTextToHtml(messageBody)}</div>`
         : htmlContent;
 
       if (!to || !subject || !finalHtmlContent) {
@@ -1259,18 +1259,18 @@ exports.sendContractEmail = onCall(
         const safeNotes = customNotes ? sanitizeTextToHtml(customNotes) : '';
         const safeSender = escapeHtml(emailSenderName);
 
-        let htmlBody = `<div style="font-family: sans-serif; color: #333; line-height: 1.6;">`;
-        htmlBody += `<p>Bonjour ${safeRecipient},</p>`;
-        htmlBody += `<p>Veuillez trouver ci-joint ou ci-dessous notre contrat de prestation concernant ${safeEvent}${safeDate}.</p>`;
-        if (safeCachet) htmlBody += `<p>Montant convenu : <strong>${safeCachet}</strong>.</p>`;
+        let htmlBody = `<div style="font-family: sans-serif; background-color: #ffffff; color: #181716; padding: 16px; line-height: 1.6;">`;
+        htmlBody += `<p style="color: #181716;">Bonjour ${safeRecipient},</p>`;
+        htmlBody += `<p style="color: #181716;">Veuillez trouver ci-joint ou ci-dessous notre contrat de prestation concernant ${safeEvent}${safeDate}.</p>`;
+        if (safeCachet) htmlBody += `<p style="color: #181716;">Montant convenu : <strong>${safeCachet}</strong>.</p>`;
         if (cleanUrl) {
           htmlBody += `<p style="margin: 20px 0;"><a href="${cleanUrl}" style="background-color: #2d6a4f; color: #fff; padding: 12px 20px; text-decoration: none; border-radius: 4px; display: inline-block; font-weight: bold;">📄 Télécharger et Consulter le Contrat</a></p>`;
         }
         if (safeNotes) {
-          htmlBody += `<div style="margin-top: 20px; padding: 15px; border-left: 4px solid #c05621; background-color: #fdfaf2;"><p style="margin-top: 0; font-weight: bold; color: #c05621;">Note de notre équipe :</p><p style="margin-bottom: 0;">${safeNotes}</p></div>`;
+          htmlBody += `<div style="margin-top: 20px; padding: 15px; border-left: 4px solid #c05621; background-color: #fdfaf2; color: #181716;"><p style="margin-top: 0; font-weight: bold; color: #c05621;">Note de notre équipe :</p><p style="margin-bottom: 0; color: #181716;">${safeNotes}</p></div>`;
         }
-        htmlBody += `<p style="margin-top: 30px;">Nous vous invitons à le consulter, le parapher et à nous le retourner signé avec la mention "Lu et approuvé - Bon pour accord".<br/>Nous restons à votre entière disposition pour tout échange logistique ou complémentaire.</p>`;
-        htmlBody += `<p>Cordialement,<br/><strong>L'équipe ${safeSender}</strong></p></div>`;
+        htmlBody += `<p style="margin-top: 30px; color: #181716;">Nous vous invitons à le consulter, le parapher et à nous le retourner signé avec la mention "Lu et approuvé - Bon pour accord".<br/>Nous restons à votre entière disposition pour tout échange logistique ou complémentaire.</p>`;
+        htmlBody += `<p style="color: #181716;">Cordialement,<br/><strong>L'équipe ${safeSender}</strong></p></div>`;
         payload.htmlContent = htmlBody;
       }
 

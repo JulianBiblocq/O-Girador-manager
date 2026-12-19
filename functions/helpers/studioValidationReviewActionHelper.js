@@ -26,7 +26,7 @@ async function handleRetoucheDecision({ db, threadRef, threadId, threadData, tar
   const reply = {
     auteurId: callerUid,
     auteurNom: callerName,
-    message: `<p>💬 Demande de retouche par <strong>${escapeHtml(callerName)}</strong> :</p><blockquote style="border-left:3px solid #8b2a1a;padding-left:8px;margin:4px 0;color:#8b2a1a;font-style:italic;">${escapeHtml(cleanNote)}</blockquote>`,
+    message: `<p>💬 Demande de retouche par <strong>${escapeHtml(callerName)}</strong> :</p><blockquote style="border-left:3px solid #8b2a1a;background:#fbf9f4;color:#181716;padding:6px 8px;margin:4px 0;border-radius:4px;font-style:italic;">${escapeHtml(cleanNote)}</blockquote>`,
     dateCreation: nowIso
   };
   const nextVd = {

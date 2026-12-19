@@ -86,7 +86,7 @@ export default function PollCard({
                 </span>
               )}
               {poll.auteurNom && (
-                <span className="text-[9px] text-cordel-master-dark/70 font-semibold truncate">
+                <span className="text-[9px] text-encre-noire/70 font-semibold truncate">
                   {t('commsUi.pollByAuthor', { author: poll.auteurNom })} {formattedDate && `• ${formattedDate}`}
                 </span>
               )}
@@ -103,7 +103,7 @@ export default function PollCard({
             <button
               type="button"
               onClick={() => onOpenEdit(poll)}
-              className="text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded border border-cordel-master-dark/30 bg-cordel-bg hover:bg-white text-encre-noire active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer shadow-xs transition-colors flex items-center gap-1"
+              className="text-[9px] font-black uppercase tracking-wider px-2 py-1 rounded border border-encre-noire/30 bg-cordel-bg hover:bg-cordel-hover text-encre-noire active:translate-x-[0.5px] active:translate-y-[0.5px] cursor-pointer shadow-xs transition-colors flex items-center gap-1"
               title={t('commsUi.pollEditTooltip')}
             >
               <span>✏️</span>
@@ -165,7 +165,7 @@ export default function PollCard({
                       {optLabel}
                     </span>
                     {isUserChoice && (
-                      <span className="text-[8px] font-black uppercase tracking-wider text-cordel-wood bg-amber-200/90 dark:bg-amber-900/60 px-1.5 py-0.2 rounded shrink-0">
+                      <span className="text-[8px] font-black uppercase tracking-wider text-[#8b2a1a] dark:text-amber-200 bg-amber-200/90 dark:bg-amber-900/60 px-1.5 py-0.2 rounded shrink-0">
                         {t('commsUi.pollYourChoice')}
                       </span>
                     )}
@@ -183,7 +183,7 @@ export default function PollCard({
       </div>
 
       {/* Pied de carte : Décompte des votants et règles */}
-      <div className="mt-3 pt-2 border-t border-dashed border-cordel-master-dark/15 flex flex-wrap justify-between items-center text-[10px] font-bold text-cordel-master-dark/75 gap-2">
+      <div className="mt-3 pt-2 border-t border-dashed border-encre-noire/15 flex flex-wrap justify-between items-center text-[10px] font-bold text-encre-noire/75 gap-2">
         <div className="flex items-center gap-2">
           <span>
             {uniqueVoters.size > 1
@@ -213,7 +213,7 @@ export default function PollCard({
       {/* Liste déroulante des participants */}
       {showVoters && uniqueVoters.size > 0 && (
         <div className="mt-2.5 pt-2 border-t border-dashed border-cordel-master-dark/10 flex flex-wrap gap-1 items-center">
-          <span className="text-[9px] font-black uppercase text-cordel-master-dark opacity-60 mr-1">{t('commsUi.pollVotersLabel')}</span>
+          <span className="text-[9px] font-black uppercase text-encre-noire/65 mr-1">{t('commsUi.pollVotersLabel')}</span>
           {Array.from(uniqueVoters).map((uid) => (
             <span key={uid} className="bg-cordel-bg border border-encre-noire/20 px-1.5 py-0.5 rounded text-[9px] font-bold text-encre-noire">
               {getUserName(uid)}

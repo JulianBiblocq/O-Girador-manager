@@ -58,6 +58,9 @@ function ThreadMessage({
     (reply.mentionedUserIds && Array.isArray(reply.mentionedUserIds) && reply.mentionedUserIds.includes(userId))
   );
 
+  const isHighlightedBubble = Boolean(isDirectlyMentioned || isTagTargeted);
+  const isGreenBubble = isCurrentUser && !isHighlightedBubble;
+
   // Accusé de lecture passif via IntersectionObserver
   const currentUserName = `${profileData?.prenom || ''} ${profileData?.nom || ''}`.trim() || t('commsUi.roleMember');
   const documentTargetId = reply.id || threadId;
@@ -89,27 +92,27 @@ function ThreadMessage({
         className={`
           border-2 p-3 shadow-[2px_2px_0px_0px_#181716] transition-colors relative group min-w-[220px] max-w-full
           ${isDirectlyMentioned
-            ? 'theme-bg-jaune border-cordel-wood rounded-[6px_10px_6px_10px] shadow-[3px_3px_0px_0px_#8b2a1a] ring-2 ring-cordel-wood/40 text-encre-noire'
+            ? 'theme-bg-jaune border-[#8b2a1a] rounded-[6px_10px_6px_10px] shadow-[3px_3px_0px_0px_#8b2a1a] ring-2 ring-[#8b2a1a]/40 text-[#181716]'
             : isTagTargeted
-              ? 'theme-bg-jaune border-cordel-wood rounded-[6px_10px_6px_10px] shadow-[2.5px_2.5px_0px_0px_#8b2a1a] text-encre-noire'
-              : isCurrentUser
+              ? 'theme-bg-jaune border-[#8b2a1a] rounded-[6px_10px_6px_10px] shadow-[2.5px_2.5px_0px_0px_#8b2a1a] text-[#181716]'
+              : isGreenBubble
                 ? 'theme-bg-vert border-encre-noire text-white rounded-[10px_2px_8px_10px]'
-                : 'bg-white border-encre-noire text-encre-noire rounded-[2px_10px_10px_8px]'}
+                : 'bg-white border-encre-noire text-[#181716] rounded-[2px_10px_10px_8px]'}
         `}
       >
         {isDirectlyMentioned ? (
-          <span className="text-[8.5px] font-black text-cordel-wood block mb-1 uppercase tracking-wider animate-pulse select-none bg-amber-200/70 border border-cordel-wood/40 px-2 py-0.5 rounded-[4px] w-fit shadow-xs">
+          <span className="text-[8.5px] font-black text-[#8b2a1a] block mb-1 uppercase tracking-wider animate-pulse select-none bg-amber-100/90 border border-[#8b2a1a]/45 px-2 py-0.5 rounded-[4px] w-fit shadow-xs">
             {t('commsUi.mentionedBanner')}
           </span>
         ) : isTagTargeted ? (
-          <span className="text-[8px] font-black text-cordel-wood block mb-1 uppercase tracking-wider animate-pulse select-none">
+          <span className="text-[8px] font-black text-[#7c2d12] block mb-1 uppercase tracking-wider animate-pulse select-none">
             {t('commsUi.targetedTagBanner', { tag: reply.targetTag })}
           </span>
         ) : null}
 
         <div className="flex justify-between items-start gap-4 mb-1">
           {!isCurrentUser ? (
-            <span className="text-[8px] font-extrabold uppercase tracking-widest text-cordel-wood select-none flex items-center gap-1.5">
+            <span className="text-[8px] font-extrabold uppercase tracking-widest text-[#8b2a1a] select-none flex items-center gap-1.5">
               <span>{reply.auteurNom}</span>
               {isAuthorOnline && (
                 <span className="relative flex h-2 w-2" title={t('commsUi.memberOnlineTooltip')}>
@@ -153,7 +156,7 @@ function ThreadMessage({
               <button
                 type="button"
                 onClick={() => onDeleteReply && onDeleteReply(index)}
-                className="text-red-600 hover:text-red-800 text-[10px] font-black cursor-pointer leading-none select-none p-0.5 ml-0.5"
+                className={`${isGreenBubble ? 'text-red-200 hover:text-white' : 'text-red-700 hover:text-red-900'} text-[10px] font-black cursor-pointer leading-none select-none p-0.5 ml-0.5`}
                 title={t('common.delete')}
               >
                 🗑️
@@ -165,7 +168,7 @@ function ThreadMessage({
         {reply.message ? (
           <FormattedMessageContent
             content={reply.message}
-            className={isCurrentUser ? '!text-white [&_*]:!text-white' : '!text-encre-noire [&_*]:!text-encre-noire'}
+            className={isGreenBubble ? 'og-forum-msg-self' : 'og-forum-msg-light'}
           />
         ) : null}
         {reply.videoAttachment?.url && <ForumVideoAttachmentCard videoAttachment={reply.videoAttachment} />}
@@ -179,7 +182,7 @@ function ThreadMessage({
         />
 
         {/* Pied du message : accusé de lecture WhatsApp Cordel & horodatage */}
-        <div className="flex items-center justify-between gap-2 mt-2 select-none border-t border-dashed border-encre-noire/10 pt-1.5">
+        <div className={`flex items-center justify-between gap-2 mt-2 select-none border-t border-dashed pt-1.5 ${isGreenBubble ? 'border-white/25' : 'border-[#181716]/15'}`}>
           <div className="flex items-center gap-1">
             <ReadReceiptBadge
               lectures={lecturesMap}

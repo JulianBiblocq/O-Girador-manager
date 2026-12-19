@@ -15,6 +15,7 @@ export default function ThreadValidationActionBar({
   canRequestRetouche = false,
   canForceApprove = false,
   submittingAction = false,
+  statut = 'en_attente',
   onCopyText,
   onDownloadPhotos,
   onOpenInStudio,
@@ -30,7 +31,7 @@ export default function ThreadValidationActionBar({
         <button
           type="button"
           onClick={onCopyText}
-          className="text-[11px] font-bold px-2.5 py-1 rounded border border-cordel-master-dark/30 bg-white hover:bg-cordel-bg text-encre-noire cursor-pointer"
+          className="text-[11px] font-bold px-2.5 py-1 rounded border border-[#181716]/30 bg-white hover:bg-[#f4ecd8] text-[#181716] cursor-pointer"
         >
           📋 {copySuccess ? t('commsUi.copiedBtn') : t('commsUi.copyTextBtn')}
         </button>
@@ -39,7 +40,7 @@ export default function ThreadValidationActionBar({
           <button
             type="button"
             onClick={onDownloadPhotos}
-            className="text-[11px] font-bold px-2.5 py-1 rounded border border-cordel-master-dark/30 bg-white hover:bg-cordel-bg text-encre-noire cursor-pointer"
+            className="text-[11px] font-bold px-2.5 py-1 rounded border border-[#181716]/30 bg-white hover:bg-[#f4ecd8] text-[#181716] cursor-pointer"
           >
             📥 {mediaCount > 1
               ? t('commsUi.downloadManyPhotosBtn', { count: mediaCount })
@@ -51,7 +52,7 @@ export default function ThreadValidationActionBar({
           <button
             type="button"
             onClick={onOpenInStudio}
-            className="text-[11px] font-bold px-2.5 py-1 rounded border border-cordel-wood/50 bg-cordel-bg-light hover:bg-white text-cordel-wood cursor-pointer"
+            className="text-[11px] font-bold px-2.5 py-1 rounded border border-cordel-wood/50 bg-cordel-bg-light hover:bg-white text-cordel-wood hover:text-[#8b2a1a] cursor-pointer"
           >
             ↗️ {t('commsUi.openInStudioBtn')}
           </button>
@@ -59,14 +60,14 @@ export default function ThreadValidationActionBar({
       </div>
 
       {(canPeerApprove || canRequestRetouche || canForceApprove) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t-2 border-dashed border-cordel-master-dark/20">
+        <div className={`flex flex-wrap items-center justify-between gap-2 pt-3 border-t-2 border-dashed ${statut === 'en_attente' ? 'border-[#181716]/20' : 'border-encre-noire/20'}`}>
           <div>
             {canForceApprove && (
               <button
                 type="button"
                 disabled={submittingAction}
                 onClick={onForceApprove}
-                className="text-[11px] font-bold text-cordel-master-dark hover:text-cordel-wood underline cursor-pointer disabled:opacity-50"
+                className="text-[11px] font-bold text-[#181716] hover:text-[#8b2a1a] underline cursor-pointer disabled:opacity-50"
               >
                 ⚡ {t('commsUi.validationForceLink')}
               </button>

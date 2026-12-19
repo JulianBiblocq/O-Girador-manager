@@ -48,7 +48,7 @@ function formatBodyTextToHtml(rawText) {
       const isBulletList = lines.every((line) => /^(?:[-*•])\s+/.test(line));
       if (isBulletList) {
         const items = lines
-          .map((line) => `<li style="margin:0 0 6px 0;">${escapeHtmlPreservingBrevoTags(line.replace(/^(?:[-*•])\s+/, ""))}</li>`)
+          .map((line) => `<li style="margin:0 0 6px 0;color:#2C1E16;">${escapeHtmlPreservingBrevoTags(line.replace(/^(?:[-*•])\s+/, ""))}</li>`)
           .join("");
         return `<ul style="margin:0 0 16px 0;padding-left:20px;color:#2C1E16;font-size:15px;line-height:1.6;">${items}</ul>`;
       }
@@ -114,11 +114,11 @@ function buildDiffusionCampaignHtml({
   }
 
   return [
-    `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /></head>`,
+    `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /><meta name="color-scheme" content="light" /><meta name="supported-color-schemes" content="light" /></head>`,
     `<body style="margin:0;padding:0;background-color:#FAF6EE;font-family:Arial,Helvetica,sans-serif;color:#2C1E16;">`,
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FAF6EE;padding:24px 12px;">`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#FAF6EE;color:#2C1E16;padding:24px 12px;">`,
     `<tr><td align="center">`,
-    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#FFFFFF;border:1px solid #E5DCCB;border-radius:8px;">`,
+    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#FFFFFF;color:#2C1E16;border:1px solid #E5DCCB;border-radius:8px;">`,
     `<tr><td style="padding:24px 28px 14px 28px;border-bottom:2px solid #C85A17;text-align:center;">`,
     `<h1 style="margin:0;font-size:22px;line-height:1.3;color:#2C1E16;letter-spacing:0.5px;">${safeGroup}</h1>`,
     `</td></tr>`,
