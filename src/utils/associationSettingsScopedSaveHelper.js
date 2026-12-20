@@ -4,6 +4,7 @@
  */
 
 import { saveStudioSettings, saveVitrineSettings } from '../services/commsStudioVitrineService.js';
+import { buildVideoALaUneSavePayload } from './videoALaUneConfigHelper.js';
 
 /** Construit le document de secrets privés (`private_settings/credentials`). */
 export function buildAssociationCredentialsPayload(formData, rawPublicBrevoKey = '') {
@@ -66,11 +67,7 @@ export async function saveScopedAssociationSettings({
       ),
       lienGoogleFormRecoltePhotos: formData.lienRecoltePhotosExternes || formData.lienGoogleFormRecoltePhotos || '',
       lienRecoltePhotosExternes: formData.lienRecoltePhotosExternes || formData.lienGoogleFormRecoltePhotos || '',
-      videoALaUne: {
-        url: formData.videoALaUne?.url || '',
-        titre: formData.videoALaUne?.titre || '',
-        active: Boolean(formData.videoALaUne?.active)
-      },
+      videoALaUne: buildVideoALaUneSavePayload(formData.videoALaUne),
       youtubePlaylists: cleanYoutubePlaylists
     };
 

@@ -1,8 +1,9 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import WidgetValidations from './dashboard/WidgetValidations';
 import DashboardWidgetsGrid from './dashboard/DashboardWidgetsGrid';
 import DashboardAgendaFocusView from './dashboard/DashboardAgendaFocusView';
 import { shouldShowInstrumentReminderBanner } from './dashboard/dashboardWidgetVisibilityUtils';
+import { useDashboardAccess } from '../hooks/useDashboardAccess';
 import { useDashboardWidgetsData } from '../hooks/useDashboardWidgetsData';
 import { useTranslation } from './LanguageContext';
 import { useTerminologie } from '../hooks/useTerminologie';
@@ -13,10 +14,7 @@ import AdminSetupHomeCard from './setup-guide/AdminSetupHomeCard';
 import PushActivationModal from './dashboard/PushActivationModal';
 import PushTutorialModal from './dashboard/PushTutorialModal';
 import { usePresenceContext } from '../context/PresenceContext';
-import { canPublishAnnonces } from '../utils/permissionUtils';
-import { resolveEffectiveUserTags } from '../utils/tagUtils';
 import HeaderBrandTitle from './common/HeaderBrandTitle';
-import { useViewSimulator } from '../context/ViewSimulatorContext';
 
 /**
  * Tableau de bord d'accueil de l'espace membre Organizador.
@@ -43,25 +41,18 @@ export default function Dashboard({
   const { t } = useTranslation();
   const { isPresenceEnabled } = usePresenceContext();
 
-  const { isSimulating, effectiveProfile, effectiveUserTags: simTags } = useViewSimulator();
-  const currentProfile = isSimulating && effectiveProfile ? effectiveProfile : profileData;
-
-  const isSystemOrSuperAdminOrMestre = Boolean(
-    !isSimulating &&
-      (currentProfile?.isSystemAdmin ||
-        currentProfile?.role === 'super-admin' ||
-        currentProfile?.role === 'mestre')
-  );
-
-  const effectiveUserTags = useMemo(() => {
-    if (isSimulating && simTags && simTags.length > 0) return simTags;
-    return resolveEffectiveUserTags(currentProfile?.tags || [], tagsDisponibles);
-  }, [isSimulating, simTags, currentProfile?.tags, tagsDisponibles]);
-
-  const canUserPublishAnnonces = useMemo(
-    () => canPublishAnnonces(currentProfile, _permissionsMatrice, effectiveUserTags, breakGlassActive),
-    [currentProfile, _permissionsMatrice, effectiveUserTags, breakGlassActive]
-  );
+  const {
+    currentProfile,
+    isSystemOrSuperAdminOrMestre,
+    effectiveUserTags,
+    canUserPublishAnnonces,
+    canEditFeaturedVideo
+  } = useDashboardAccess({
+    profileData,
+    permissionsMatrice: _permissionsMatrice,
+    breakGlassActive,
+    tagsDisponibles
+  });
 
   const [agendaFocusMode, setAgendaFocusMode] = useState(false);
   const [selectedEventForAgenda, setSelectedEventForAgenda] = useState(null);
@@ -82,7 +73,8 @@ export default function Dashboard({
     currentProfile,
     effectiveUserTags,
     canUserPublishAnnonces,
-    isSystemOrSuperAdminOrMestre
+    isSystemOrSuperAdminOrMestre,
+    canEditFeaturedVideo
   });
 
   if (agendaFocusMode) {
@@ -157,6 +149,7 @@ export default function Dashboard({
         effectiveUserTags={effectiveUserTags}
         canUserPublishAnnonces={canUserPublishAnnonces}
         isSystemOrSuperAdminOrMestre={isSystemOrSuperAdminOrMestre}
+        canEditFeaturedVideo={canEditFeaturedVideo}
         permissionsMatrice={_permissionsMatrice}
         breakGlassActive={breakGlassActive}
         tagsDisponibles={tagsDisponibles}

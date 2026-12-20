@@ -9,6 +9,7 @@ import {
   buildProfileConfigPayload,
   buildAgendaConfigPayload
 } from './associationConfigCorePayloads.js';
+import { buildVideoALaUneSavePayload } from './videoALaUneConfigHelper.js';
 
 const TAB_TO_SAVE_SCOPE = {
   identity: 'config-identity',
@@ -91,11 +92,7 @@ function buildModulesConfigPayload(formData, cleanYoutubePlaylists, uploaded, is
     nomenclature: formData.nomenclature || {},
     nomenclaturePreset: formData.nomenclaturePreset || '',
     youtubePlaylists: cleanYoutubePlaylists,
-    videoALaUne: {
-      url: formData.videoALaUne?.url || '',
-      titre: formData.videoALaUne?.titre || '',
-      active: Boolean(formData.videoALaUne?.active)
-    }
+    videoALaUne: buildVideoALaUneSavePayload(formData.videoALaUne)
   };
 
   if (isExecutiveSupervisor) {

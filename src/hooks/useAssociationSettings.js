@@ -33,6 +33,7 @@ import {
   saveScopedAssociationSettings,
   normalizeYoutubePlaylistsForSave
 } from '../utils/associationSettingsScopedSaveHelper.js';
+import { normalizeVideoALaUne } from '../utils/videoALaUneConfigHelper.js';
 import { buildConfigSectionSavePayload } from '../utils/associationConfigSavePayloadHelper.js';
 import { saveAssociationConfigSection } from '../services/associationConfigService.js';
 import {
@@ -265,7 +266,7 @@ export function useAssociationSettings(
     logisticsKits: [],
     defaultDropUrl: '',
     // Configuration de la vidéo à la une sur le tableau de bord (Accueil)
-    videoALaUne: { url: '', titre: '', active: false },
+    videoALaUne: normalizeVideoALaUne(null),
     // Registre dynamique des playlists YouTube de l'association
     youtubePlaylists: [],
     youtubeApiKey: ''
@@ -603,9 +604,7 @@ export function useAssociationSettings(
           // Configuration E-mail SaaS & Liste Brevo Diffusion
           ...mapEmailSettingsFromDoc(data, prev),
           // Vidéo à la une pour le Dashboard
-          videoALaUne: data.videoALaUne
-            ? { url: data.videoALaUne.url || '', titre: data.videoALaUne.titre || '', active: Boolean(data.videoALaUne.active) }
-            : { url: '', titre: '', active: false },
+          videoALaUne: normalizeVideoALaUne(data.videoALaUne),
           youtubePlaylists: Array.isArray(data.youtubePlaylists) ? data.youtubePlaylists : [],
           youtubeApiKey: prev.youtubeApiKey || data.youtubeApiKey || ''
         }));

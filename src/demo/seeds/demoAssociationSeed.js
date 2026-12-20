@@ -97,6 +97,21 @@ export function buildDemoAssociationSeed() {
       motDuMestre: "Bravo pour l'énergie du dernier filage ! On peaufine les appels de Baque Virado pour la Fête Maritime de la Ria.",
       motDuMestreAuteur: 'Mestre da Ria',
       motDuMestrePublie: true,
+      videoALaUne: {
+        active: true,
+        titre: 'Dernières vidéos du groupe',
+        url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE',
+        pinnedVideoTitle: "Filage d'ensemble — Stage d'hiver",
+        playlistId: '',
+        playlistUrl: '',
+        maxItems: 12,
+        items: [
+          { videoId: 'M7lc1UVf-VE', title: "Filage d'ensemble — Stage d'hiver", isPinned: true },
+          { videoId: 'aqz-KE-bpKQ', title: 'Captation scénique — Fête du port', isPinned: false },
+          { videoId: 'ScMzIvxBSi4', title: 'Atelier rythmique et cohésion de groupe', isPinned: false }
+        ],
+        updatedAt: '2026-11-15T10:00:00.000Z'
+      },
       diffusionFollowUpEnabled: true,
       diffusionFollowUpDelayDays: 20,
       diffusionFollowUpDayMode: 'business',

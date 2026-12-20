@@ -1,21 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import CordelCard from '../CordelCard';
-import LiteYouTubeEmbed, { extractYouTubeVideoId } from '../common/LiteYouTubeEmbed';
 import ModalVideoALaUne from './ModalVideoALaUne';
 import CinemaVideoModal from './CinemaVideoModal';
+import CinemaRibbonCarousel from './CinemaRibbonCarousel';
+import FeaturedVideoEmptyBanner from './FeaturedVideoEmptyBanner';
+import { normalizeVideoALaUne } from '../../utils/videoALaUneConfigHelper';
 import { useTranslation } from '../LanguageContext';
 
 /**
- * Composant : WidgetVideoALaUne
- *
- * Widget d'accueil présentant la vidéo à la une sélectionnée par l'équipe administrative.
- * Intègre un mode d'édition directe pour les Mestres et Administrateurs avec ModalVideoALaUne
- * ainsi qu'une modale plein écran « Mode Cinéma » adaptée aux vidéos portrait et paysage.
- *
- * @param {Object} videoALaUne - Données de la vidéo : { url: string, titre: string, active: boolean }
- * @param {string} [groupId] - Identifiant de l'association courante
- * @param {boolean} [isAuthorized=false] - Indique si l'utilisateur peut administrer la vidéo
- * @param {string} [className] - Classes CSS optionnelles pour adapter la disposition
+ * Carte d'accueil « À la une » présentant une vidéo unique ou un Ruban Cinéma
+ * multi-vidéos (3 cartes de front sur PC) avec lecture exclusive et Mode Cinéma plein écran.
  */
 export default function WidgetVideoALaUne({
   videoALaUne,
@@ -25,59 +19,44 @@ export default function WidgetVideoALaUne({
 }) {
   const { t } = useTranslation();
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isCinemaModalOpen, setIsCinemaModalOpen] = useState(false);
+  const [activePlayingId, setActivePlayingId] = useState(null);
+  const [cinemaIndex, setCinemaIndex] = useState(null);
 
-  const videoId = extractYouTubeVideoId(videoALaUne?.url);
-  const isVideoActive = videoALaUne?.active === true && Boolean(videoId);
+  const normalized = useMemo(() => normalizeVideoALaUne(videoALaUne), [videoALaUne]);
+  const items = normalized.items;
+  const isVideoActive = normalized.active === true && items.length > 0;
+  const isCinemaOpen = cinemaIndex !== null;
 
-  // 1. Cas où aucune vidéo n'est active
+  const openCinemaAt = (index) => {
+    setActivePlayingId(null);
+    setCinemaIndex(Math.max(0, Math.min(index, Math.max(0, items.length - 1))));
+  };
+
   if (!isVideoActive) {
-    // Si l'utilisateur est administrateur, afficher un bandeau d'invitation pour configurer la vidéo
-    if (isAuthorized) {
-      return (
-        <>
-          <CordelCard
-            variant="default"
-            useExtremeBorder={true}
-            className={`p-3.5 sm:p-4 bg-cordel-bg text-left select-none flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-2 border-dashed border-cordel-master-dark/30 ${className}`}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="text-xl shrink-0">🎬</span>
-              <div>
-                <h4 className="font-sans font-black text-xs uppercase tracking-wider text-cordel-wood">
-                  {t('lot9Ui.featuredVideoHomeTitle')}
-                </h4>
-                <p className="text-[10px] text-cordel-master-dark/75 font-semibold mt-0.5">
-                  {t('lot9Ui.featuredVideoEmptyDesc')}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(true)}
-              className="text-[10px] sm:text-xs font-black uppercase tracking-wider px-3 py-1.5 bg-[var(--color-cordel-vert,#2d6a4f)] text-white border-2 border-encre-noire rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-105 cursor-pointer shrink-0 self-start sm:self-center transition-all"
-            >
-              {t('lot9Ui.featuredVideoAddBtn')}
-            </button>
-          </CordelCard>
-
-          <ModalVideoALaUne
-            isOpen={isModalOpen}
-            onClose={() => setIsModalOpen(false)}
-            videoALaUne={videoALaUne}
-            groupId={groupId}
-          />
-        </>
-      );
-    }
-
-    // Masquage complet pour les simples adhérents / visiteurs
-    return null;
+    if (!isAuthorized) return null;
+    return (
+      <>
+        <FeaturedVideoEmptyBanner
+          onConfigure={() => setIsModalOpen(true)}
+          className={className}
+          t={t}
+        />
+        <ModalVideoALaUne
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          videoALaUne={normalized}
+          groupId={groupId}
+        />
+      </>
+    );
   }
 
-  // 2. Cas où la vidéo est active et valide
-  const titreVideo = (videoALaUne?.titre || '').trim() || t('lot9Ui.featuredVideoDefaultTitle');
+  const sectionTitle = normalized.titre || items[0]?.title || t('lot9Ui.featuredVideoDefaultTitle');
+  const playingIndex = activePlayingId ? items.findIndex((it) => it.videoId === activePlayingId) : -1;
+  const activeItem = items[playingIndex >= 0 ? playingIndex : 0] || items[0];
+  const externalYoutubeUrl = normalized.playlistId
+    ? `https://www.youtube.com/playlist?list=${encodeURIComponent(normalized.playlistId)}`
+    : `https://www.youtube.com/watch?v=${activeItem.videoId}`;
 
   return (
     <>
@@ -86,25 +65,28 @@ export default function WidgetVideoALaUne({
         useExtremeBorder={true}
         className={`p-4 sm:p-5 bg-cordel-bg text-left select-none flex flex-col gap-3 transition-all duration-300 ${className}`}
       >
-        {/* En-tête Cordel du widget */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-dashed border-cordel-master-dark/25 pb-2.5">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[9px] font-black uppercase tracking-widest text-cordel-wood bg-white/70 px-2 py-0.5 rounded border border-cordel-wood/30 shrink-0">
+              <span className="text-[9px] font-black uppercase tracking-widest text-cordel-wood bg-cordel-bg-light px-2 py-0.5 rounded border border-cordel-wood/30 shrink-0">
                 🎬 {t('dashboard.featuredBadge')}
               </span>
+              {items.length > 1 && (
+                <span className="text-[9px] font-black uppercase tracking-wider text-encre-noire bg-cordel-card-bg px-2 py-0.5 rounded border border-encre-noire/25 shrink-0">
+                  {t('lot9Ui.featuredVideoCountBadge', { count: items.length })}
+                </span>
+              )}
             </div>
             <h3 className="font-sans font-black text-sm sm:text-base text-encre-noire tracking-wide uppercase mt-1 truncate">
-              {titreVideo}
+              {sectionTitle}
             </h3>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-center flex-wrap">
-            {/* Bouton d'ouverture de la modale plein écran Mode Cinéma */}
+          <div className="flex items-center gap-2 shrink-0 self-start sm:self-center flex-wrap">
             <button
               type="button"
-              onClick={() => setIsCinemaModalOpen(true)}
-              className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 bg-white hover:bg-amber-100 text-encre-noire border border-encre-noire rounded-[4px_6px_3px_5px] shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none cursor-pointer flex items-center gap-1.5 transition-all"
+              onClick={() => openCinemaAt(playingIndex >= 0 ? playingIndex : 0)}
+              className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 bg-cordel-bg-light hover:brightness-95 text-encre-noire border border-encre-noire rounded-[4px_6px_3px_5px] shadow-[1.5px_1.5px_0px_0px_var(--color-encre-noire)] cursor-pointer flex items-center gap-1.5 transition-all"
               title={t('dashboard.btnCinemaMode')}
               aria-label={t('dashboard.btnCinemaMode')}
             >
@@ -112,70 +94,56 @@ export default function WidgetVideoALaUne({
               <span>{t('dashboard.btnCinemaMode')}</span>
             </button>
 
-            {/* Bouton d'administration réservé aux Mestres et Administrateurs */}
             {isAuthorized && (
               <button
                 type="button"
                 onClick={() => setIsModalOpen(true)}
-                className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 bg-white border border-encre-noire rounded-[4px_6px_3px_5px] shadow-[1.5px_1.5px_0px_0px_#181716] hover:bg-neutral-50 active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none cursor-pointer flex items-center gap-1 transition-all"
+                className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 bg-cordel-bg-light text-encre-noire border border-encre-noire rounded-[4px_6px_3px_5px] shadow-[1.5px_1.5px_0px_0px_var(--color-encre-noire)] hover:brightness-95 cursor-pointer flex items-center gap-1 transition-all"
                 title={t('dashboard.btnEditFeatured')}
               >
-                <span>✏️</span>
-                <span>{t('dashboard.btnEditFeatured')}</span>
+                <span>✏️ {t('dashboard.btnEditFeatured')}</span>
               </button>
             )}
 
-            {/* Lien externe vers YouTube */}
-            {videoALaUne?.url && (
-              <a
-                href={videoALaUne.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-black uppercase tracking-wider text-cordel-wood hover:text-encre-noire transition-colors ml-1"
-                title={t('lot9Ui.featuredVideoOpenYoutubeTitle')}
-              >
-                <span>YouTube</span>
-                <span className="text-xs">↗</span>
-              </a>
-            )}
+            <a
+              href={externalYoutubeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-black uppercase tracking-wider text-cordel-wood hover:text-encre-noire transition-colors ml-1"
+              title={
+                normalized.playlistId
+                  ? t('lot9Ui.featuredVideoOpenPlaylistYoutubeTitle')
+                  : t('lot9Ui.featuredVideoOpenYoutubeTitle')
+              }
+            >
+              <span>YouTube ↗</span>
+            </a>
           </div>
         </div>
 
-        {/* Lecteur vidéo standard (démonté pendant l'ouverture du Mode Cinéma pour éviter la double lecture) */}
-        <div className="w-full flex justify-center items-center py-1">
-          <div className="w-full max-w-xl lg:max-w-2xl">
-            {!isCinemaModalOpen ? (
-              <LiteYouTubeEmbed
-                videoId={videoId}
-                url={videoALaUne.url}
-                title={titreVideo}
-              />
-            ) : (
-              <div className="aspect-video w-full rounded-[8px_6px_10px_7px] border-2 border-encre-noire bg-black/90 text-[#f4ecd8] flex flex-col items-center justify-center gap-2 p-4 text-center">
-                <span className="text-2xl">🎬</span>
-                <span className="text-xs font-bold uppercase tracking-wider">
-                  {t('lot9Ui.featuredVideoPlayingCinema')}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
+        <CinemaRibbonCarousel
+          items={items}
+          activePlayingId={isCinemaOpen ? null : activePlayingId}
+          onPlayVideo={setActivePlayingId}
+          onOpenCinema={openCinemaAt}
+          t={t}
+        />
       </CordelCard>
 
-      {/* Modale plein écran Mode Cinéma */}
       <CinemaVideoModal
-        isOpen={isCinemaModalOpen}
-        onClose={() => setIsCinemaModalOpen(false)}
-        videoId={videoId}
-        url={videoALaUne.url}
-        title={titreVideo}
+        isOpen={isCinemaOpen}
+        onClose={() => setCinemaIndex(null)}
+        videos={items}
+        activeIndex={cinemaIndex ?? 0}
+        onChangeIndex={setCinemaIndex}
+        videoId={activeItem?.videoId}
+        title={activeItem?.title || sectionTitle}
       />
 
-      {/* Modale d'administration de la vidéo à la une */}
       <ModalVideoALaUne
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        videoALaUne={videoALaUne}
+        videoALaUne={normalized}
         groupId={groupId}
       />
     </>

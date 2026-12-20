@@ -21,7 +21,7 @@ export default function YouTubeVideoPickerModal({
 }) {
   const { t, locale } = useTranslation();
   const dateLocale = locale?.startsWith('pt') ? 'pt-BR' : 'fr-FR';
-  const { playlists: fetchedPlaylists, apiKey, loading: loadingPlaylists } = useYouTubePlaylists(groupId);
+  const { playlists: fetchedPlaylists, apiKey, loading: loadingPlaylists } = useYouTubePlaylists(groupId, { includeCredentials: true });
   const playlists = propPlaylists || fetchedPlaylists || [];
 
   const [activeTab, setActiveTab] = useState(defaultPlaylistIndex);

@@ -1,48 +1,50 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../LanguageContext';
 
 import { extractYouTubeVideoId } from '../../utils/mediaUrlUtils';
 export { extractYouTubeVideoId };
 
-
 /**
  * Composant LiteYouTubeEmbed
- * 
+ *
  * Lecteur vidéo ultra-performant basé sur le principe "Lite YouTube Embed" :
  * 1. Affiche initialement la miniature officielle YouTube au ratio 16:9 avec un bouton de lecture Cordel.
  * 2. Zéro script Google ni iframe téléchargés tant que l'utilisateur ne clique pas.
- * 3. Au clic, injecte immédiatement l'iframe youtube-nocookie avec autoplay=1.
- * 
+ * 3. Supporte un mode autonome par défaut ainsi qu'un mode contrôlé (`isPlaying`, `onActivate`).
+ *
  * @param {string} url - URL YouTube complète
  * @param {string} [videoId] - Identifiant de la vidéo (optionnel si url est fourni)
  * @param {string} [title] - Titre descriptif de la vidéo (pour l'accessibilité a11y)
  * @param {string} [className] - Classes CSS personnalisées pour le conteneur
+ * @param {boolean} [isPlaying] - État de lecture contrôlé (optionnel)
+ * @param {Function} [onActivate] - Callback déclenché au clic sur le bouton de lecture
  */
 export default function LiteYouTubeEmbed({
   url,
   videoId: propVideoId,
-  title = "YouTube",
-  className = ""
+  title = 'YouTube',
+  className = '',
+  isPlaying,
+  onActivate
 }) {
   const { t } = useTranslation();
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Résolution de l'identifiant vidéo (soit fourni directement, soit extrait de l'URL)
   const videoId = propVideoId || extractYouTubeVideoId(url);
+  const isControlled = typeof isPlaying === 'boolean';
+  const showPlayer = isControlled ? isPlaying : isLoaded;
 
-  // Gestion de la miniature HD (maxresdefault 1080p avec cascade vers sddefault et hqdefault)
   const [thumbUrl, setThumbUrl] = useState(
     videoId ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg` : ''
   );
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (videoId) {
       setThumbUrl(`https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`);
     }
   }, [videoId]);
 
   const handleThumbError = () => {
-    // Si maxresdefault n'existe pas (404 sur les vieilles vidéos), repli vers sddefault (640x480) puis hqdefault (480x360)
     if (thumbUrl.includes('maxresdefault.jpg')) {
       setThumbUrl(`https://img.youtube.com/vi/${videoId}/sddefault.jpg`);
     } else if (thumbUrl.includes('sddefault.jpg')) {
@@ -57,7 +59,12 @@ export default function LiteYouTubeEmbed({
   const embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`;
 
   const handleActivate = () => {
-    setIsLoaded(true);
+    if (!isControlled) {
+      setIsLoaded(true);
+    }
+    if (typeof onActivate === 'function') {
+      onActivate(videoId);
+    }
   };
 
   const handleKeyDown = (e) => {
@@ -69,9 +76,9 @@ export default function LiteYouTubeEmbed({
 
   return (
     <div
-      className={`relative aspect-video w-full overflow-hidden rounded-[8px_6px_10px_7px] border-2 border-encre-noire bg-black shadow-[2.5px_2.5px_0px_0px_#181716] ${className}`}
+      className={`relative aspect-video w-full overflow-hidden rounded-[8px_6px_10px_7px] border-2 border-encre-noire bg-black shadow-[2.5px_2.5px_0px_0px_var(--color-encre-noire)] ${className}`}
     >
-      {isLoaded ? (
+      {showPlayer ? (
         <iframe
           src={embedUrl}
           title={title}
@@ -88,7 +95,6 @@ export default function LiteYouTubeEmbed({
           aria-label={t('lot9Ui.liteYoutubePlayAria', { title })}
           className="w-full h-full cursor-pointer relative group overflow-hidden select-none outline-hidden focus-visible:ring-2 focus-visible:ring-cordel-wood"
         >
-          {/* Miniature officielle YouTube recadrée en plein ratio 16:9 avec zoom parfaitement centré */}
           <img
             src={thumbUrl}
             onError={handleThumbError}
@@ -98,17 +104,14 @@ export default function LiteYouTubeEmbed({
             className="absolute inset-0 w-full h-full object-cover object-center origin-center block transition-transform duration-500 ease-out group-hover:scale-105 opacity-90 group-hover:opacity-100 pointer-events-none"
           />
 
-          {/* Voile sombre dégradé pour faire ressortir le bouton et le titre */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20 pointer-events-none" />
 
-          {/* Bouton macaron de lecture Cordel parfaitement centré au milieu de la vidéo */}
           <div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-[var(--color-cordel-rouge,#8b2a1a)] border-2 border-encre-noire shadow-[3px_3px_0px_0px_#181716] flex items-center justify-center text-white origin-center transition-all duration-300 group-hover:scale-110 group-hover:bg-[#a63321] group-hover:shadow-[4px_4px_0px_0px_#181716] pointer-events-none"
+            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[var(--color-cordel-rouge)] border-2 border-encre-noire shadow-[3px_3px_0px_0px_var(--color-encre-noire)] flex items-center justify-center text-white origin-center transition-all duration-300 group-hover:scale-110 group-hover:brightness-110 pointer-events-none"
             title={t('lot9Ui.liteYoutubePlayTitle')}
           >
-            {/* Flèche de lecture vectorielle nette centrée avec micro-décalage optique pour équilibrer la forme triangulaire */}
             <svg
-              className="w-7 h-7 sm:w-8 sm:h-8 translate-x-0.5 text-white drop-shadow-md"
+              className="w-6 h-6 sm:w-7 sm:h-7 translate-x-0.5 text-white drop-shadow-md"
               viewBox="0 0 24 24"
               fill="currentColor"
               aria-hidden="true"

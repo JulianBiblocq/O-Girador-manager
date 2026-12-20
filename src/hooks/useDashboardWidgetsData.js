@@ -22,7 +22,8 @@ export function useDashboardWidgetsData({
   currentProfile,
   effectiveUserTags,
   canUserPublishAnnonces,
-  isSystemOrSuperAdminOrMestre
+  isSystemOrSuperAdminOrMestre,
+  canEditFeaturedVideo = isSystemOrSuperAdminOrMestre
 }) {
   const defaultLayout = useMemo(
     () => [
@@ -64,7 +65,11 @@ export function useDashboardWidgetsData({
         const data = docSnap.data();
         setAssociationDocData({ id: docSnap.id, ...data });
 
-        const activeLayout = computeActiveDashboardLayout(data, isSystemOrSuperAdminOrMestre);
+        const activeLayout = computeActiveDashboardLayout(
+          data,
+          isSystemOrSuperAdminOrMestre,
+          canEditFeaturedVideo
+        );
         setLayout(activeLayout);
         setCachedDashboardLayout(groupId, activeLayout);
 
@@ -82,7 +87,7 @@ export function useDashboardWidgetsData({
     );
 
     return () => unsubscribe();
-  }, [groupId, isSystemOrSuperAdminOrMestre, hasAuthSession]);
+  }, [groupId, isSystemOrSuperAdminOrMestre, canEditFeaturedVideo, hasAuthSession]);
 
   // Abonnement temps réel aux annonces actives visibles pour l'utilisateur courant
   useEffect(() => {

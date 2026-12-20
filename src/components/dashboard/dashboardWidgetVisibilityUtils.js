@@ -1,4 +1,31 @@
-import { extractYouTubeVideoId } from '../../utils/dashboardLayoutResolver';
+import { hasActiveFeaturedVideo } from '../../utils/videoALaUneConfigHelper.js';
+import { canAccessTabPermission } from '../../utils/permissionUtils.js';
+
+/**
+ * Détermine si le profil effectif (tenant compte du simulateur de vue) peut administrer
+ * la carte « Vidéo à la une » depuis l'Accueil (exécutif hors simulation ou pôle Studio).
+ */
+export function resolveCanEditFeaturedVideo({
+  currentProfile,
+  isSimulating = false,
+  isSystemOrSuperAdminOrMestre = false,
+  permissionsMatrice = null,
+  effectiveUserTags = [],
+  breakGlassActive = false,
+  tagsDisponibles = []
+}) {
+  if (isSystemOrSuperAdminOrMestre) return true;
+  if (!isSimulating && currentProfile?.role === 'admin') return true;
+  return canAccessTabPermission(
+    'studio-communication',
+    'studio',
+    currentProfile,
+    permissionsMatrice,
+    effectiveUserTags,
+    breakGlassActive,
+    tagsDisponibles
+  );
+}
 
 /**
  * Détermine si un bloc du tableau de bord doit être masqué selon l'état des données,
@@ -9,6 +36,7 @@ export function shouldHideDashboardWidget({
   layout = [],
   profileData,
   isSystemOrSuperAdminOrMestre = false,
+  canEditFeaturedVideo = false,
   motDuMestre = '',
   hasActiveAnnouncements = false,
   canUserPublishAnnonces = false,
@@ -38,6 +66,10 @@ export function shouldHideDashboardWidget({
     }
   }
 
+  if (widgetId === 'videoALaUne' && !canEditFeaturedVideo && !hasActiveFeaturedVideo(videoALaUne)) {
+    return true;
+  }
+
   if (!isSystemOrSuperAdminOrMestre) {
     if (widgetId === 'motMestre' && (!motDuMestre || !motDuMestre.trim())) {
       return true;
@@ -46,12 +78,6 @@ export function shouldHideDashboardWidget({
       return true;
     }
     if (widgetId === 'commandes' && !hasOpenCampaign) {
-      return true;
-    }
-    if (
-      widgetId === 'videoALaUne' &&
-      (!videoALaUne?.active || !extractYouTubeVideoId(videoALaUne?.url))
-    ) {
       return true;
     }
   }

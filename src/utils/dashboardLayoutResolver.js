@@ -5,6 +5,7 @@
  */
 
 import { extractYouTubeVideoId } from '../components/common/LiteYouTubeEmbed';
+import { hasActiveFeaturedVideo } from './videoALaUneConfigHelper.js';
 
 export { extractYouTubeVideoId };
 
@@ -18,7 +19,11 @@ const DEFAULT_BASE_LAYOUT = [
   'tresorerie'
 ];
 
-export function computeActiveDashboardLayout(data = {}, isSystemOrSuperAdminOrMestre = false) {
+export function computeActiveDashboardLayout(
+  data = {},
+  isSystemOrSuperAdminOrMestre = false,
+  canEditFeaturedVideo = isSystemOrSuperAdminOrMestre
+) {
   const bPosition = data.birthdayWidgetPosition || 'bottom';
   let baseLayout = [...DEFAULT_BASE_LAYOUT];
 
@@ -41,8 +46,8 @@ export function computeActiveDashboardLayout(data = {}, isSystemOrSuperAdminOrMe
     activeLayout.push('anniversaires');
   }
 
-  const isVideoActive = data.videoALaUne?.active === true && Boolean(extractYouTubeVideoId(data.videoALaUne?.url));
-  const shouldShowVideoWidget = isVideoActive || isSystemOrSuperAdminOrMestre;
+  const isVideoActive = hasActiveFeaturedVideo(data.videoALaUne);
+  const shouldShowVideoWidget = isVideoActive || Boolean(canEditFeaturedVideo);
 
   if (shouldShowVideoWidget && !activeLayout.includes('videoALaUne')) {
     let videoIndex = 0;

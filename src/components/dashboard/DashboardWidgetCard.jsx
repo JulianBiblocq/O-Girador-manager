@@ -22,7 +22,7 @@ export default function DashboardWidgetCard({ widgetId, ctx }) {
     currentProfile,
     effectiveUserTags,
     canUserPublishAnnonces,
-    isSystemOrSuperAdminOrMestre,
+    canEditFeaturedVideo,
     videoALaUne,
     hasOpenCampaign,
     permissionsMatrice,
@@ -90,7 +90,7 @@ export default function DashboardWidgetCard({ widgetId, ctx }) {
         <WidgetVideoALaUne
           videoALaUne={videoALaUne}
           groupId={currentProfile?.groupId}
-          isAuthorized={isSystemOrSuperAdminOrMestre}
+          isAuthorized={Boolean(canEditFeaturedVideo)}
         />
       );
     case 'commandes':
