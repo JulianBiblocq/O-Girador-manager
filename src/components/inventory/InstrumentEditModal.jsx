@@ -5,11 +5,12 @@ import { XiloClose } from '../XiloIcons';
 import XiloAvatar from '../XiloAvatar';
 import {
   ETAT_OPTIONS,
-  getAvailableInstrumentTypes,
   getDefaultInstrumentType,
   getInstrumentTypeLabel,
   getEtatLabel
 } from './inventoryConstants';
+import { resolveModalInstrumentTypes } from './instrumentFormUtils';
+import InstrumentAcousticSpecSection from './InstrumentAcousticSpecSection';
 import InstrumentAttributionSection from './InstrumentAttributionSection';
 import InstrumentHistoryAndPartsSection from './InstrumentHistoryAndPartsSection';
 import { useTranslation } from '../LanguageContext';
@@ -70,22 +71,10 @@ export default function InstrumentEditModal({
   useModalEscape(isOpen, onClose, saving);
 
   // Résolution dynamique des types d'instruments (Priorité 1: Asso, Priorité 2: Univers, Priorité 3: INSTRUMENT_TYPES)
-  const availableTypes = React.useMemo(() => {
-    const list = Array.isArray(propAvailableTypes) && propAvailableTypes.length > 0
-      ? [...propAvailableTypes]
-      : getAvailableInstrumentTypes(associationData, universeId);
-    
-    // Si le type actuel de l'instrument n'est pas dans la liste, l'inclure avant 'Autre'
-    if (formData.type && !list.some(t => t.toLowerCase() === formData.type.toLowerCase())) {
-      const autreIdx = list.indexOf('Autre');
-      if (autreIdx !== -1) {
-        list.splice(autreIdx, 0, formData.type);
-      } else {
-        list.push(formData.type);
-      }
-    }
-    return list;
-  }, [propAvailableTypes, associationData, universeId, formData.type]);
+  const availableTypes = React.useMemo(
+    () => resolveModalInstrumentTypes(propAvailableTypes, associationData, universeId, formData.type),
+    [propAvailableTypes, associationData, universeId, formData.type]
+  );
 
   if (!isOpen) return null;
 
@@ -360,6 +349,7 @@ export default function InstrumentEditModal({
               saving={saving}
               t={t}
             />
+            <InstrumentAcousticSpecSection formData={formData} setFormData={setFormData} saving={saving} t={t} />
 
             {/* Assignations (Membres désignés) */}
             <div className="flex flex-col gap-1 border-t border-dashed border-cordel-master-dark/15 pt-2">

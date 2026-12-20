@@ -45,7 +45,7 @@ export const ECOSYSTEM_APPS_REGISTRY = Object.freeze({
   mostrador: { key: 'mostrador', label: 'Mostrador', port: 5175, enabled: true, comingSoon: false },
   dancador: { key: 'dancador', label: 'Dançador', port: 5176, enabled: true, comingSoon: false },
   cantador: { key: 'cantador', label: 'Cantador', port: 5177, enabled: true, comingSoon: false },
-  afinador: { key: 'afinador', label: 'Afinador', port: 5178, enabled: false, comingSoon: true },
+  afinador: { key: 'afinador', label: 'Afinador', port: 5178, enabled: true, comingSoon: false },
 });
 
 export function getEnabledEcosystemApps() {

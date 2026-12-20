@@ -21,6 +21,7 @@ import {
   canAccessLot6Logistics,
   canAccessLot6TreasuryPayment
 } from '../utils/lot6PoleAccessUtils.js';
+import { mergeInstrumentLutherieSpecPatch } from '../utils/lutherieSpecUtils.js';
 import {
   makeDemoError,
   makeDemoId,
@@ -91,19 +92,19 @@ function simulateDemoLogisticsAndOrders({ action, payload, profile, assoc, group
     assertLog('inventory');
     if (payload.instrumentId) {
       const existing = requireDemoScopedDoc('inventory', payload.instrumentId, groupId, isSysAdmin);
-      updateDemoDoc('inventory', existing.id, { ...(payload.instrumentData || {}), groupId: existing.groupId });
+      updateDemoDoc('inventory', existing.id, { ...mergeInstrumentLutherieSpecPatch(existing.data, payload.instrumentData), groupId: existing.groupId });
       applyDemoSupplyDeltas(payload.supplyDeltas, existing.groupId, isSysAdmin);
       return { ok: true, demo: true, action, id: existing.id };
     }
     const id = makeDemoId('demo_inst');
-    setDemoDoc('inventory', id, { id, ...(payload.instrumentData || {}), groupId });
+    setDemoDoc('inventory', id, { id, ...mergeInstrumentLutherieSpecPatch(null, payload.instrumentData), groupId });
     applyDemoSupplyDeltas(payload.supplyDeltas, groupId, isSysAdmin);
     return { ok: true, demo: true, action, id };
   }
   if (action === 'update_instrument_fields') {
     assertLog('inventory');
     const inst = requireDemoScopedDoc('inventory', payload.instrumentId, groupId, isSysAdmin);
-    const patch = { ...(payload.updates || {}) };
+    const patch = mergeInstrumentLutherieSpecPatch(inst.data, payload.updates);
     if (payload.movementLogEntry) {
       patch.historiqueMouvements = [...(inst.data.historiqueMouvements || []), payload.movementLogEntry];
     }

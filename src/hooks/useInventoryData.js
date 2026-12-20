@@ -5,8 +5,12 @@ import { isDemoMode } from '../demo/demoManager';
 import useConfirm from './useConfirm';
 import { useAgendaToast } from './useAgendaToast';
 import { canonicalizeGroupId } from '../utils/tenantUtils';
-import { normalizeInstrumentAttribution } from '../components/inventory/inventoryConstants';
 import { exportInventoryToCsv } from '../components/inventory/inventoryCsvExport';
+import {
+  buildInstrumentPayload,
+  createEmptyInstrumentFormData,
+  mapInstrumentToFormData
+} from '../components/inventory/instrumentFormUtils';
 import { isActiveMember } from '../utils/memberUtils';
 import {
   saveInventoryInstrument,
@@ -72,22 +76,7 @@ export function useInventoryData(groupId, isAuthorized, t, options = {}) {
     historiqueControles: []
   });
 
-  const [formData, setFormData] = useState({
-    nom: '',
-    type: defaultInstrumentType || '',
-    etat: 'Bon',
-    proprietaire: 'Association',
-    localisationPhysique: 'Local',
-    assignations: [],
-    status: 'En stock',
-    borrowedBy: '',
-    etuiFourni: false,
-    kit: '',
-    modelId: '',
-    brokenParts: [],
-    kitChecklist: [],
-    nomenclature: []
-  });
+  const [formData, setFormData] = useState(() => createEmptyInstrumentFormData(defaultInstrumentType));
 
   // Synchronisation en temps réel de la liste des membres du groupe
   useEffect(() => {
@@ -187,56 +176,13 @@ export function useInventoryData(groupId, isAuthorized, t, options = {}) {
   }, [allUsersList, usersList]);
 
   const handleOpenAdd = useCallback(() => {
-    setFormData({
-      nom: '',
-      type: defaultInstrumentType || '',
-      etat: 'Bon',
-      proprietaire: 'Association',
-      localisationPhysique: 'Local',
-      assignations: [],
-      status: 'En stock',
-      borrowedBy: '',
-      etuiFourni: false,
-      kit: '',
-      modelId: '',
-      nomenclature: [],
-      kitChecklist: [],
-      regimeMiseADisposition: 'pret_gratuit',
-      cautionRequise: false,
-      caution: {
-        montant: 150,
-        statut: 'non_requise',
-        type: 'cheque',
-        referencePiece: '',
-        dateReception: null,
-        encaisse: false
-      }
-    });
+    setFormData(createEmptyInstrumentFormData(defaultInstrumentType));
     setEditingId(null);
     setIsFormOpen(true);
   }, [defaultInstrumentType]);
 
   const handleOpenEdit = useCallback((inst) => {
-    const attr = normalizeInstrumentAttribution(inst);
-    setFormData({
-      nom: inst.nom || '',
-      type: inst.type || '',
-      etat: inst.etat || 'Bon',
-      proprietaire: inst.proprietaire || 'Association',
-      localisationPhysique: inst.localisationPhysique || 'Local',
-      assignations: inst.assignations || [],
-      status: inst.status || 'En stock',
-      borrowedBy: inst.borrowedBy || '',
-      etuiFourni: inst.etuiFourni || false,
-      kit: inst.kit || '',
-      modelId: inst.modelId || '',
-      nomenclature: inst.nomenclature || [],
-      kitChecklist: inst.kitChecklist || [],
-      historiqueMouvements: inst.historiqueMouvements || [],
-      regimeMiseADisposition: attr.regimeMiseADisposition,
-      cautionRequise: attr.cautionRequise,
-      caution: attr.caution
-    });
+    setFormData(mapInstrumentToFormData(inst));
     setEditingId(inst.id);
     setIsFormOpen(true);
   }, []);
@@ -247,44 +193,8 @@ export function useInventoryData(groupId, isAuthorized, t, options = {}) {
 
     setSaving(true);
     try {
-      const isCautionReq = Boolean(formData.cautionRequise);
-      const cautionData = formData.caution || {};
-      const cautionStatut = isCautionReq
-        ? (cautionData.statut && cautionData.statut !== 'non_requise' ? cautionData.statut : 'en_attente')
-        : 'non_requise';
-      const refPiece = cautionData.referencePiece || cautionData.reference || '';
-      const typeGarantie = cautionData.type || cautionData.typeGarantie || 'cheque';
-
-      const payload = {
-        nom: formData.nom.trim(),
-        type: formData.type,
-        etat: formData.etat,
-        proprietaire: formData.proprietaire,
-        localisationPhysique: formData.localisationPhysique,
-        assignations: formData.assignations || [],
-        status: formData.status || 'En stock',
-        borrowedBy: formData.status === 'Emprunté' ? (formData.borrowedBy || null) : null,
-        etuiFourni: formData.etuiFourni || false,
-        kit: formData.kit || '',
-        modelId: formData.modelId || '',
-        nomenclature: formData.nomenclature || [],
-        kitChecklist: formData.kitChecklist || [],
-        regimeMiseADisposition: formData.regimeMiseADisposition || 'pret_gratuit',
-        cautionRequise: isCautionReq,
-        caution: {
-          montant: cautionData.montant !== undefined && cautionData.montant !== '' ? Number(cautionData.montant) : 150,
-          statut: cautionStatut,
-          type: typeGarantie,
-          typeGarantie: typeGarantie,
-          referencePiece: refPiece,
-          reference: refPiece,
-          dateReception: cautionData.dateReception || null,
-          dateRestitution: cautionData.dateRestitution || null,
-          encaisse: Boolean(cautionData.encaisse)
-        },
-        groupId: groupId
-      };
-
+      const existingInst = editingId ? instruments.find((i) => i.id === editingId) : null;
+      const payload = buildInstrumentPayload(formData, groupId, existingInst);
       await saveInventoryInstrument({
         groupId: canonicalGroupId || groupId,
         instrumentId: editingId || null,
@@ -298,7 +208,7 @@ export function useInventoryData(groupId, isAuthorized, t, options = {}) {
     } finally {
       setSaving(false);
     }
-  }, [groupId, canonicalGroupId, formData, editingId, notifyToast, t]);
+  }, [groupId, canonicalGroupId, formData, editingId, instruments, notifyToast, t]);
 
   // Fonctions pour les pièces détachées
   const handleOpenPartAdd = useCallback(() => {
@@ -630,44 +540,7 @@ export function useInventoryData(groupId, isAuthorized, t, options = {}) {
       const oldInst = isEdit ? instruments.find(i => i.id === editingId) : null;
       const oldChecklist = oldInst?.kitChecklist || [];
       const newChecklist = formData.kitChecklist || [];
-
-      const isCautionReq = Boolean(formData.cautionRequise);
-      const cautionData = formData.caution || {};
-      const cautionStatut = isCautionReq
-        ? (cautionData.statut && cautionData.statut !== 'non_requise' ? cautionData.statut : 'en_attente')
-        : 'non_requise';
-      const refPiece = cautionData.referencePiece || cautionData.reference || '';
-      const typeGarantie = cautionData.type || cautionData.typeGarantie || 'cheque';
-
-      const payload = {
-        nom: formData.nom.trim(),
-        type: formData.type,
-        etat: formData.etat,
-        proprietaire: formData.proprietaire,
-        localisationPhysique: formData.localisationPhysique,
-        assignations: formData.assignations || [],
-        status: formData.status || 'En stock',
-        borrowedBy: formData.status === 'Emprunté' ? (formData.borrowedBy || null) : null,
-        etuiFourni: formData.etuiFourni || false,
-        kit: formData.kit || '',
-        modelId: formData.modelId || '',
-        nomenclature: formData.nomenclature || [],
-        kitChecklist: newChecklist,
-        regimeMiseADisposition: formData.regimeMiseADisposition || 'pret_gratuit',
-        cautionRequise: isCautionReq,
-        caution: {
-          montant: cautionData.montant !== undefined && cautionData.montant !== '' ? Number(cautionData.montant) : 150,
-          statut: cautionStatut,
-          type: typeGarantie,
-          typeGarantie: typeGarantie,
-          referencePiece: refPiece,
-          reference: refPiece,
-          dateReception: cautionData.dateReception || null,
-          dateRestitution: cautionData.dateRestitution || null,
-          encaisse: Boolean(cautionData.encaisse)
-        },
-        groupId: canonicalGroupId || groupId
-      };
+      const payload = buildInstrumentPayload(formData, canonicalGroupId || groupId, oldInst);
 
       const supplyDeltas = [];
       if (Array.isArray(supplies) && supplies.length > 0) {

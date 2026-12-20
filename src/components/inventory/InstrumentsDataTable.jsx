@@ -12,6 +12,7 @@ import {
   getKitCompletionText,
   normalizeInstrumentAttribution
 } from './inventoryConstants';
+import InstrumentNameCell from './InstrumentNameCell';
 import InstrumentStatusBadgesCell from './InstrumentStatusBadgesCell';
 
 /**
@@ -189,29 +190,12 @@ export default function InstrumentsDataTable({
             return (
               <tr key={inst.id} className="hover:bg-cordel-hover/50 transition-colors">
                 {/* Colonne fixe 1 : Nom / Réf */}
-                <td className="p-2 border-r border-encre-noire/15 font-extrabold text-encre-noire sticky left-0 z-10 bg-cordel-bg shadow-[2px_0_5px_-2px_rgba(0,0,0,0.15)] min-w-[170px]">
-                  <div className="flex items-center gap-2">
-                    <img src={iconPath} alt={inst.type || t('logisticsUi.instrumentAlt')} className="w-5 h-5 object-contain shrink-0" />
-                    <input
-                      type="text"
-                      key={`${inst.id}_nom_${inst.nom}`}
-                      defaultValue={inst.nom || ''}
-                      onClick={(e) => e.stopPropagation()}
-                      onBlur={(e) => {
-                        const val = e.target.value.trim();
-                        if (val && val !== inst.nom && onInlineFieldChange) {
-                          onInlineFieldChange(inst.id, 'nom', val);
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') e.target.blur();
-                      }}
-                      className="theme-input text-xs font-extrabold py-1 px-1.5 bg-white/80 dark:bg-stone-800/80 focus:bg-white border-encre-noire/20 hover:border-encre-noire w-full rounded"
-                      placeholder={t('logistics.instrumentNamePlaceholder')}
-                      title={t('logistics.clickToEditNameTitle')}
-                    />
-                  </div>
-                </td>
+                <InstrumentNameCell
+                  inst={inst}
+                  iconPath={iconPath}
+                  onInlineFieldChange={onInlineFieldChange}
+                  t={t}
+                />
 
                 {/* Colonne 2 : Famille / Type */}
                 <td className="p-2 border-r border-encre-noire/10 min-w-[120px]">

@@ -9,6 +9,7 @@ import {
 } from './inventoryConstants';
 import { useTranslation } from '../LanguageContext';
 import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
+import { formatLutherieSpecSummary } from '../../utils/lutherieSpecUtils.js';
 
 /**
  * Composant de présentation sous forme de carte individuelle pour un élément d'inventaire.
@@ -30,6 +31,7 @@ export default function InventoryItemCard({ groupId, item, usersMap, onEdit, onD
   const { formatAmount } = useAssociationCurrency(groupId);
   const iconPath = getInstrumentIcon(item.type);
   const attr = normalizeInstrumentAttribution(item);
+  const lutherieSummary = formatLutherieSpecSummary(item.lutherieSpec, t);
 
   const getEtatBadgeClass = (etat) => {
     switch (etat) {
@@ -85,6 +87,7 @@ export default function InventoryItemCard({ groupId, item, usersMap, onEdit, onD
                 {t('logistics.kitLabel')} {kitCompletionText}
               </span>
             )}
+            {lutherieSummary && <span className="bg-cordel-bg-light px-2 py-0.5 rounded border border-cordel-master-dark/15 text-[9px] text-stone-600 dark:text-stone-300">{lutherieSummary}</span>}
 
             {/* Badge sobre de régime d'attribution */}
             {attr.regimeMiseADisposition === 'pret_gratuit' && (

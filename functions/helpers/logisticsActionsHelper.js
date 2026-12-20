@@ -31,18 +31,63 @@ function assertLogisticsPermission({ callerData, assocData, targetGroupId, tabId
   }
 }
 
+const VALID_TENSION_SYSTEMS = new Set([
+  "rope", "leather_rings", "single_rod", "dual_rod", "key_lugs", "fire", "metal", "gourd", "wire"
+]);
+const VALID_LUG_COUNTS = new Set([4, 5, 6, 7, 8, 9, 10, 12, 14, 16]);
+const MANAGED_LUTHERIE_KEYS = new Set([
+  "sectionId", "subTypeLabel", "diameterInches", "shellDepthValue", "shellDepthUnit", "tensionSystem", "lugCount"
+]);
+
+/** Normalise `lutherieSpec` côté serveur en préservant `sectionId` et les clés additionnelles. */
+function sanitizeLutherieSpecPayload(rawSpec, existingSpec = null) {
+  const hasRaw = rawSpec && typeof rawSpec === "object" && !Array.isArray(rawSpec);
+  const hasExisting = existingSpec && typeof existingSpec === "object" && !Array.isArray(existingSpec);
+  if (!hasRaw && !hasExisting) return null;
+  const src = hasRaw ? rawSpec : {};
+  const prev = hasExisting ? existingSpec : {};
+  const out = {};
+  for (const [k, v] of Object.entries(prev)) {
+    if (!MANAGED_LUTHERIE_KEYS.has(k) && v !== undefined) out[k] = v;
+  }
+  for (const [k, v] of Object.entries(src)) {
+    if (!MANAGED_LUTHERIE_KEYS.has(k) && v !== undefined) out[k] = v;
+  }
+  const sectionId = typeof src.sectionId === "string" && src.sectionId.trim()
+    ? src.sectionId.trim()
+    : (typeof prev.sectionId === "string" && prev.sectionId.trim() ? prev.sectionId.trim() : "");
+  if (sectionId) out.sectionId = sectionId;
+  const subType = typeof src.subTypeLabel === "string" ? src.subTypeLabel.trim() : "";
+  if (subType) out.subTypeLabel = subType;
+  const diam = src.diameterInches === "" || src.diameterInches === null || src.diameterInches === undefined ? NaN : Number(src.diameterInches);
+  if (Number.isFinite(diam) && diam >= 4 && diam <= 36) out.diameterInches = Number(diam.toFixed(2));
+  const depth = src.shellDepthValue === "" || src.shellDepthValue === null || src.shellDepthValue === undefined ? NaN : Number(src.shellDepthValue);
+  if (Number.isFinite(depth) && depth > 0 && depth <= 200) {
+    out.shellDepthValue = Number(depth.toFixed(2));
+    out.shellDepthUnit = src.shellDepthUnit === "in" ? "in" : "cm";
+  }
+  const tension = typeof src.tensionSystem === "string" ? src.tensionSystem.trim() : "";
+  if (VALID_TENSION_SYSTEMS.has(tension)) out.tensionSystem = tension;
+  const lugs = src.lugCount === "" || src.lugCount === null || src.lugCount === undefined ? NaN : Number(src.lugCount);
+  if (Number.isFinite(lugs) && VALID_LUG_COUNTS.has(lugs)) out.lugCount = lugs;
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 /** Exécute une action du périmètre Parc Instruments, Kits Pupitre ou Mallettes Régie. */
 async function executeLogisticsAction({ db, action, payload, callerData, isSystemAdmin }) {
   if (action === "save_instrument") {
     const instrumentId = payload.instrumentId ? String(payload.instrumentId).trim() : "";
     const cleanData = sanitizeMutableObject(payload.instrumentData);
     if (instrumentId) {
-      const { ref, groupId } = await loadGroupScopedDoc({
+      const { ref, data, groupId } = await loadGroupScopedDoc({
         db, collectionName: "inventory", docId: instrumentId,
         callerData, payloadGroupId: payload.groupId, isSystemAdmin, label: "instrument"
       });
       const { assocData } = await loadAssociationContext(db, groupId);
       assertLogisticsPermission({ callerData, assocData, targetGroupId: groupId, tabId: "inventory" });
+      if (Object.prototype.hasOwnProperty.call(cleanData, "lutherieSpec")) {
+        cleanData.lutherieSpec = sanitizeLutherieSpecPayload(cleanData.lutherieSpec, data?.lutherieSpec || null);
+      }
       await ref.update({ ...cleanData, groupId });
       await applyLutherieSupplyDeltas({ db, deltas: payload.supplyDeltas, rawGroupId: groupId });
       return { ok: true, action, id: instrumentId };
@@ -53,6 +98,9 @@ async function executeLogisticsAction({ db, action, payload, callerData, isSyste
     });
     const { assocData } = await loadAssociationContext(db, rawGroupId);
     assertLogisticsPermission({ callerData, assocData, targetGroupId: rawGroupId, tabId: "inventory" });
+    if (Object.prototype.hasOwnProperty.call(cleanData, "lutherieSpec")) {
+      cleanData.lutherieSpec = sanitizeLutherieSpecPayload(cleanData.lutherieSpec, null);
+    }
     const newRef = await db.collection("inventory").add({ ...cleanData, groupId: rawGroupId });
     await applyLutherieSupplyDeltas({ db, deltas: payload.supplyDeltas, rawGroupId });
     return { ok: true, action, id: newRef.id };
@@ -67,6 +115,9 @@ async function executeLogisticsAction({ db, action, payload, callerData, isSyste
     assertLogisticsPermission({ callerData, assocData, targetGroupId: groupId, tabId: "inventory" });
 
     const cleanUpdates = sanitizeMutableObject(payload.updates);
+    if (Object.prototype.hasOwnProperty.call(cleanUpdates, "lutherieSpec")) {
+      cleanUpdates.lutherieSpec = sanitizeLutherieSpecPayload(cleanUpdates.lutherieSpec, data?.lutherieSpec || null);
+    }
     if (payload.movementLogEntry && typeof payload.movementLogEntry === "object") {
       cleanUpdates.historiqueMouvements = FieldValue.arrayUnion(payload.movementLogEntry);
     }
@@ -154,5 +205,6 @@ async function executeLogisticsAction({ db, action, payload, callerData, isSyste
 
 module.exports = {
   LOGISTICS_INVENTORY_ACTIONS,
-  executeLogisticsAction
+  executeLogisticsAction,
+  sanitizeLutherieSpecPayload
 };
