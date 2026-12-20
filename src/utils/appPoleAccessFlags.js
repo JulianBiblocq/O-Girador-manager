@@ -29,7 +29,7 @@ export function computeAppPoleAccessFlags({
   const hasAccessSecretariat = hasPoleOrTabs('secretariat', [
     'export-annu', 'secretariat-reports', 'activity-reports', 'studio-events', 'varal-secretariat', 'secretariat-documents'
   ]);
-  const hasAccessDiffusion = hasPoleOrTabs('diffusion', ['gigs-pipeline']);
+  const hasAccessDiffusion = hasPoleOrTabs('diffusion', ['gigs-pipeline', 'diffusion-contacts']);
   const hasAccessTresorerie = hasPoleOrTabs('tresorerie', [
     'dashboard-finance', 'cotisations', 'events-finances', 'operations-diverses', 'frais-km', 'reports-exports'
   ]);

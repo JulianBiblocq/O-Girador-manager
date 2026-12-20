@@ -33,6 +33,8 @@ export default function GigsPipelineManager({
   groupId,
   associationSettings: propAssocSettings = {},
   onOpenAgendaEvent,
+  currentTab = null,
+  onChangeTab = null,
   initialTab = 'pipeline',
   hasAccessDiffusion,
   readOnly = false
@@ -41,11 +43,7 @@ export default function GigsPipelineManager({
   const { confirm } = useConfirm();
   const { feedback, showFeedback } = useFeedbackBanner(5000);
   const isReadOnly = Boolean(readOnly || hasAccessDiffusion === false);
-  const [activeTab, setActiveTab] = useState(isReadOnly ? 'pipeline' : initialTab);
-
-  useEffect(() => {
-    setActiveTab(isReadOnly ? 'pipeline' : (initialTab || 'pipeline'));
-  }, [initialTab, isReadOnly]);
+  const isContactsView = !isReadOnly && (currentTab === 'diffusion-contacts' || (!currentTab && initialTab === 'contacts'));
   const { gigs, loading, error, saving, createGig, updateGig, updateGigStatus, deleteGig } = useGigsPipeline(groupId);
 
   const [associationSettings, setAssociationSettings] = useState(
@@ -88,7 +86,7 @@ export default function GigsPipelineManager({
 
   // Création d'une prestation pré-remplie depuis une fiche contact du carnet CRM
   const handleCreateGigFromContact = (contact) => {
-    setActiveTab('pipeline');
+    if (onChangeTab) onChangeTab('gigs-pipeline');
     openGigForm(buildGigPrefillFromContact(contact, t('diffusion.crm.gigNotePrefix')));
   };
 
@@ -136,17 +134,9 @@ export default function GigsPipelineManager({
 
   return (
     <div className="flex flex-col gap-5 text-left select-none w-full max-w-none">
-      <GigsPipelineTabsBar
-        activeTab={activeTab}
-        onChangeTab={setActiveTab}
-        isReadOnly={isReadOnly}
-        onCreate={() => openGigForm(null)}
-        t={t}
-      />
-
       <EmailStatusBanner feedback={feedback} />
 
-      {!isReadOnly && activeTab === 'contacts' ? (
+      {isContactsView ? (
         <DiffusionContactsManager
           groupId={groupId}
           associationSettings={associationSettings}
@@ -156,9 +146,11 @@ export default function GigsPipelineManager({
         />
       ) : (
         <>
-          <div className="w-full text-xs text-encre-noire dark:text-cordel-bg-light opacity-85 border border-dashed border-cordel-master-dark/30 p-3.5 rounded-[6px_4px_8px_5px] bg-cordel-card-bg leading-relaxed">
-            🤝 {t('diffusion.bannerDesc')}
-          </div>
+          <GigsPipelineTabsBar
+            isReadOnly={isReadOnly}
+            onCreate={() => openGigForm(null)}
+            t={t}
+          />
 
           <GigsPipelineKpiStrip gigs={seasonFilteredGigs} t={t} associationSettings={associationSettings} />
 

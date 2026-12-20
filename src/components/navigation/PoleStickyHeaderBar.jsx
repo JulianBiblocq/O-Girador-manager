@@ -26,6 +26,47 @@ export default function PoleStickyHeaderBar({
       ? visibleTabs
       : visibleTabs.filter((tab) => checkTabAccess(tab.id, activePoleObj?.id)));
 
+  const tabRibbon = (
+    <HorizontalRibbonContainer activeTabId={currentTab} className="flex-1" navClassName="pr-12 lg:pr-2">
+      {displayedTabs.map((tab) => {
+        const isUnlocked = checkTabAccess(tab.id, activePoleObj?.id);
+        const isActive = currentTab === tab.id;
+        const isRestrictedTitle = t('common.accessRestricted') || 'Accès restreint';
+        const translatedLabel = tab.labelKey ? (tab.labelKey.startsWith('poles.') ? t(tab.labelKey) : t(`poles.${tab.labelKey}`)) : null;
+        let displayLabel = (translatedLabel && !translatedLabel.startsWith('poles.')) ? translatedLabel : tab.label;
+        if (tab.id === 'vestiaire' && activePoleObj?.id === 'mon-espace' && associationData?.wardrobeMemberMode === 'collective_workshop') {
+          displayLabel = t('lot9Ui.costumeWorkshopTabLabel');
+        }
+
+        if (!isUnlocked) {
+          return (
+            <button
+              key={tab.id} type="button" data-tab-id={tab.id} data-tab-active="false" disabled={true} title={isRestrictedTitle}
+              className="shrink-0 whitespace-nowrap min-h-[40px] px-3.5 py-1.5 text-sm lg:min-h-0 lg:px-2.5 lg:py-1 lg:text-xs font-black uppercase tracking-wider lg:tracking-wide rounded-[4px_6px_3px_5px] border-2 transition-all opacity-50 grayscale cursor-not-allowed bg-cordel-bg/50 text-encre-noire/50 border-encre-noire/20 select-none shadow-none flex items-center justify-center gap-1.5"
+            >
+              <span className="text-[11px] opacity-75">🔒</span>
+              <span>{displayLabel}</span>
+            </button>
+          );
+        }
+
+        return (
+          <button
+            key={tab.id} type="button" data-tab-id={tab.id} data-tab-active={isActive ? 'true' : 'false'}
+            onClick={() => onNavigateToTab && onNavigateToTab(tab.id)}
+            className={`shrink-0 whitespace-nowrap min-h-[40px] px-3.5 py-1.5 text-sm lg:min-h-0 lg:px-2.5 lg:py-1 lg:text-xs font-black uppercase tracking-wider lg:tracking-wide rounded-[4px_6px_3px_5px] border-2 transition-all cursor-pointer flex items-center justify-center ${
+              isActive
+                ? 'theme-bg-ocre text-encre-noire border-encre-noire shadow-none translate-x-[0.5px] translate-y-[0.5px]'
+                : 'bg-cordel-bg text-encre-noire border-encre-noire/30 hover:border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716]'
+            }`}
+          >
+            {displayLabel}
+          </button>
+        );
+      })}
+    </HorizontalRibbonContainer>
+  );
+
   return (
     <div className="flex flex-col w-[calc(100%+1.25rem)] sm:w-[calc(100%+3.5rem)] md:w-[calc(100%+4.5rem)] -mx-2.5 px-2.5 sm:-mx-7 sm:px-7 md:-mx-9 md:px-9 select-none shrink-0 sticky top-0 z-30 bg-[var(--cordel-bg,#F4ECD8)] pt-2.5 sm:pt-4 md:pt-5">
       {/* ÉTAGE 1 : Barre d'utilitaires Desktop (invisible sur mobile) */}
@@ -82,46 +123,15 @@ export default function PoleStickyHeaderBar({
       {/* ÉTAGE 2 : Ruban horizontal de sous-onglets + bouton d'aide mobile isolé à droite */}
       {displayedTabs.length > 0 && (
         <div className="flex items-center justify-between gap-2 border-b border-dashed border-cordel-master-dark/20 pb-2 mb-1 w-full max-w-full min-w-0 lg:flex-wrap bg-[var(--cordel-bg,#F4ECD8)]">
-          <div className="flex items-center min-w-0 flex-1 max-w-full overflow-hidden lg:overflow-visible">
-            <HorizontalRibbonContainer activeTabId={currentTab} className="flex-1" navClassName="pr-12 lg:pr-2">
-              {displayedTabs.map((tab) => {
-                const isUnlocked = checkTabAccess(tab.id, activePoleObj?.id);
-                const isActive = currentTab === tab.id;
-                const isRestrictedTitle = t('common.accessRestricted') || 'Accès restreint';
-                const translatedLabel = tab.labelKey ? (tab.labelKey.startsWith('poles.') ? t(tab.labelKey) : t(`poles.${tab.labelKey}`)) : null;
-                let displayLabel = (translatedLabel && !translatedLabel.startsWith('poles.')) ? translatedLabel : tab.label;
-                if (tab.id === 'vestiaire' && activePoleObj?.id === 'mon-espace' && associationData?.wardrobeMemberMode === 'collective_workshop') {
-                  displayLabel = t('lot9Ui.costumeWorkshopTabLabel');
-                }
-
-                if (!isUnlocked) {
-                  return (
-                    <button
-                      key={tab.id} type="button" data-tab-id={tab.id} data-tab-active="false" disabled={true} title={isRestrictedTitle}
-                      className="shrink-0 whitespace-nowrap min-h-[40px] px-3.5 py-1.5 text-sm lg:min-h-0 lg:px-2.5 lg:py-1 lg:text-xs font-black uppercase tracking-wider lg:tracking-wide rounded-[4px_6px_3px_5px] border-2 transition-all opacity-50 grayscale cursor-not-allowed bg-cordel-bg/50 text-encre-noire/50 border-encre-noire/20 select-none shadow-none flex items-center justify-center gap-1.5"
-                    >
-                      <span className="text-[11px] opacity-75">🔒</span>
-                      <span>{displayLabel}</span>
-                    </button>
-                  );
-                }
-
-                return (
-                  <button
-                    key={tab.id} type="button" data-tab-id={tab.id} data-tab-active={isActive ? 'true' : 'false'}
-                    onClick={() => onNavigateToTab && onNavigateToTab(tab.id)}
-                    className={`shrink-0 whitespace-nowrap min-h-[40px] px-3.5 py-1.5 text-sm lg:min-h-0 lg:px-2.5 lg:py-1 lg:text-xs font-black uppercase tracking-wider lg:tracking-wide rounded-[4px_6px_3px_5px] border-2 transition-all cursor-pointer flex items-center justify-center ${
-                      isActive
-                        ? 'theme-bg-ocre text-encre-noire border-encre-noire shadow-none translate-x-[0.5px] translate-y-[0.5px]'
-                        : 'bg-cordel-bg text-encre-noire border-encre-noire/30 hover:border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716]'
-                    }`}
-                  >
-                    {displayLabel}
-                  </button>
-                );
-              })}
-            </HorizontalRibbonContainer>
-          </div>
+          {poleId === 'diffusion' ? (
+            <div data-tour="gigs-crm-tabs" className="flex items-center min-w-0 flex-1 max-w-full overflow-hidden lg:overflow-visible">
+              {tabRibbon}
+            </div>
+          ) : (
+            <div className="flex items-center min-w-0 flex-1 max-w-full overflow-hidden lg:overflow-visible">
+              {tabRibbon}
+            </div>
+          )}
 
           <div className="lg:hidden flex items-center shrink-0 pl-1.5 border-l border-dashed border-cordel-master-dark/20">
             <InfoPoleHelpButton key={`help_btn_mob_${poleId}_${currentTab || 'default'}`} currentPole={poleId} currentTab={currentTab} />

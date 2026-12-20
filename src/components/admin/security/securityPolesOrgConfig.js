@@ -98,6 +98,13 @@ export const ORG_PERMISSION_POLES = [
         labelKey: "settings.security.tabSecurity.suiviDesPrestations",
         desc: "Gestion de l'entonnoir des prestations (demandes, devis, options, factures)",
         descKey: "settings.security.tabSecurity.gestionDeLEntonnoirDes"
+      },
+      {
+        id: "diffusion-contacts",
+        label: "Carnet de contacts",
+        labelKey: "poles.tabDiffusionContacts",
+        desc: "Accès au carnet de prospection, imports CSV/.mbox et campagnes Brevo (hérite de Suivi des Prestations si non défini)",
+        descKey: "settings.security.tabSecurity.carnetDeContactsDesc"
       }
     ]
   }

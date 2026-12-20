@@ -1879,10 +1879,11 @@ function AppContent() {
                       setCurrentTab('config-security');
                     }}
                   />
-                ) : (currentTab === 'gigs-pipeline' && checkTabAccess('gigs-pipeline', 'diffusion')) ? (
+                ) : ((currentTab === 'gigs-pipeline' || currentTab === 'diffusion-contacts') && checkTabAccess(currentTab, 'diffusion')) ? (
                   <GigsPipelineManager
                     groupId={profileData?.groupId}
-                    initialTab="pipeline"
+                    currentTab={currentTab}
+                    onChangeTab={setCurrentTab}
                     onOpenAgendaEvent={(eventId) => handleNavigateToView('agenda', { eventId })}
                   />
                 ) : (TREASURY_SUB_TABS.includes(currentTab) && checkTabAccess(currentTab, 'tresorerie')) ? (
@@ -2103,7 +2104,6 @@ function AppContent() {
                 ) : (currentTab === 'ca-prestations' && checkTabAccess('ca-prestations', 'gouvernance')) ? (
                   <GigsPipelineManager
                     groupId={profileData?.groupId}
-                    initialTab="pipeline"
                     hasAccessDiffusion={caPrestationsBridge.hasAccessDiffusion}
                     readOnly={caPrestationsBridge.readOnly}
                     onOpenAgendaEvent={(eventId) => handleNavigateToView('agenda', { eventId })}

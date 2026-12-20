@@ -69,11 +69,13 @@ assert(poleHeaderCode.includes('min-h-[40px]'), "PoleStickyHeaderBar doit appliq
 assert(poleHeaderCode.includes('data-tab-active'), "PoleStickyHeaderBar doit renseigner data-tab-active");
 console.log("✅ Test 5 validé : Ruban défilant intégré et ruban orphelin nettoyé.\n");
 
-// 6. Intégration dans GigsPipelineManager.jsx, InventoryManager.jsx, WardrobeManager.jsx
+// 6. Diffusion aplatie en onglets N2 (PoleStickyHeaderBar) & autres gestionnaires de pôles
 console.log("▶️ Test 6 : Vérification des autres gestionnaires de pôles...");
-const gigsCode = fs.readFileSync('src/components/diffusion/GigsPipelineManager.jsx', 'utf8');
-assert(gigsCode.includes('HorizontalRibbonContainer'), "GigsPipelineManager doit utiliser HorizontalRibbonContainer");
-assert(gigsCode.includes('min-h-[40px]'), "GigsPipelineManager doit appliquer min-h-[40px]");
+const polesConfigCode = fs.readFileSync('src/config/appPolesConfig.js', 'utf8');
+assert(polesConfigCode.includes("id: 'gigs-pipeline'") && polesConfigCode.includes("id: 'diffusion-contacts'"), "appPolesConfig doit exposer gigs-pipeline et diffusion-contacts au niveau N2");
+const gigsTabsBarCode = fs.readFileSync('src/components/diffusion/GigsPipelineTabsBar.jsx', 'utf8');
+assert(!gigsTabsBarCode.includes('HorizontalRibbonContainer'), "GigsPipelineTabsBar ne doit plus dupliquer le ruban d'onglets");
+assert(gigsTabsBarCode.includes('min-h-[40px]'), "GigsPipelineTabsBar doit garder un bouton tactile min-h-[40px]");
 
 const invCode = fs.readFileSync('src/components/InventoryManager.jsx', 'utf8');
 assert(invCode.includes('HorizontalRibbonContainer'), "InventoryManager doit utiliser HorizontalRibbonContainer");

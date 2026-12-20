@@ -11,6 +11,7 @@ import {
   buildNormalizedUserTagSet,
   extractMatriceEntryList,
   matchesMatriceAllowedList,
+  matchesTabMatricePermission,
   hasExplicitSubTabRules
 } from './permissionTagMatcher.js';
 
@@ -295,6 +296,7 @@ export const TAB_TO_POLE_MAP = {
 
   // Diffusion
   'gigs-pipeline': 'diffusion',
+  'diffusion-contacts': 'diffusion',
 
   // Secrétariat
   'export-annu': 'secretariat',
@@ -479,23 +481,11 @@ export function canAccessTabPermission(tabId, poleIdOrProfile, profileDataArg = 
     return true;
   }
 
-  // 2. Vérification spécifique par onglet (et alias historiques) dans la matrice de permissions
+  // 2. Vérification spécifique par onglet (alias historiques & héritage non verrouillé)
   if (permissionsMatrice && typeof permissionsMatrice === 'object') {
-    const aliasMap = {
-      'secretariat-reports': ['activity-reports'],
-      'activity-reports': ['secretariat-reports'],
-      orders: ['orders-manager'],
-      'orders-manager': ['orders'],
-      'config-badges': ['tag-manager'],
-      'wardrobe-projects': ['wardrobe-couture'],
-      'wardrobe-pieces': ['wardrobe-inventory']
-    };
-    const candidateKeys = [tabId, ...(aliasMap[tabId] || [])];
     const userTagSet = buildNormalizedUserTagSet(profileData, effectiveUserTags, tagsDisponibles);
-    for (const key of candidateKeys) {
-      if (matchesMatriceAllowedList(userTagSet, permissionsMatrice[key], tagsDisponibles)) {
-        return true;
-      }
+    if (matchesTabMatricePermission(tabId, userTagSet, permissionsMatrice, tagsDisponibles)) {
+      return true;
     }
   }
 

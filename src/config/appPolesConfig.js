@@ -41,7 +41,8 @@ export const POLES_CONFIG = [
     { id: 'secretariat-documents', label: 'Chartes, Santé & Liens', labelKey: 'tabSecretariatDocuments' }
   ]),
   makePole('diffusion', 'Diffusion', [
-    { id: 'gigs-pipeline', label: 'Suivi des prestations & Carnet de prospection', labelKey: 'tabGigsPipeline' }
+    { id: 'gigs-pipeline', label: 'Suivi des prestations', labelKey: 'tabGigsPipeline' },
+    { id: 'diffusion-contacts', label: 'Carnet de contacts', labelKey: 'tabDiffusionContacts' }
   ]),
   makePole('tresorerie', 'Trésorerie', [
     { id: 'dashboard-finance', label: 'Synthèse', labelKey: 'tabDashboard' },

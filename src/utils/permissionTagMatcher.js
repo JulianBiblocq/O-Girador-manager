@@ -175,3 +175,45 @@ export function hasExplicitSubTabRules(poleId, permissionsMatrice, tabToPoleMap 
   const subTabs = getPoleSubTabIds(poleId, tabToPoleMap);
   return subTabs.some((tabId) => extractMatriceEntryList(permissionsMatrice[tabId]).length > 0);
 }
+
+const TAB_PERMISSION_ALIASES = {
+  'secretariat-reports': ['activity-reports'],
+  'activity-reports': ['secretariat-reports'],
+  orders: ['orders-manager'],
+  'orders-manager': ['orders'],
+  'config-badges': ['tag-manager'],
+  'wardrobe-projects': ['wardrobe-couture'],
+  'wardrobe-pieces': ['wardrobe-inventory']
+};
+
+/**
+ * Héritage par défaut uniquement lorsque la clé du nouvel onglet N2 n'est pas
+ * encore définie explicitement dans `permissionsMatrice` (un tableau `[]` verrouille l'accès).
+ */
+const TAB_INHERIT_IF_UNSET = {
+  'diffusion-contacts': 'gigs-pipeline'
+};
+
+/**
+ * Vérifie les droits explicites d'un onglet (avec alias historiques et héritage non verrouillé)
+ * dans `permissionsMatrice`.
+ */
+export function matchesTabMatricePermission(tabId, userTagSet, permissionsMatrice, tagsDisponibles = []) {
+  if (!permissionsMatrice || typeof permissionsMatrice !== 'object') return false;
+  const hasExplicitEntry =
+    Object.prototype.hasOwnProperty.call(permissionsMatrice, tabId) &&
+    permissionsMatrice[tabId] !== undefined &&
+    permissionsMatrice[tabId] !== null;
+  const fallbackKey = !hasExplicitEntry ? TAB_INHERIT_IF_UNSET[tabId] : null;
+  const candidateKeys = [
+    tabId,
+    ...(TAB_PERMISSION_ALIASES[tabId] || []),
+    ...(fallbackKey ? [fallbackKey] : [])
+  ];
+  for (const key of candidateKeys) {
+    if (matchesMatriceAllowedList(userTagSet, permissionsMatrice[key], tagsDisponibles)) {
+      return true;
+    }
+  }
+  return false;
+}

@@ -52,6 +52,7 @@ export const STATIC_VIEW_ROUTE_MAP = {
 
   diffusion: { poleId: 'diffusion', tabId: 'gigs-pipeline' },
   'gigs-pipeline': { poleId: 'diffusion', tabId: 'gigs-pipeline' },
+  'diffusion-contacts': { poleId: 'diffusion', tabId: 'diffusion-contacts' },
 
   'studio-social': { poleId: 'studio', tabId: 'studio-social' },
   'studio-lexique': { poleId: 'studio', tabId: 'studio-lexique' },

@@ -16,7 +16,6 @@ export const LEGACY_VIEW_TO_CANONICAL = {
   'costumerie-sizes': { poleId: 'costumerie', tabId: 'wardrobe-sizes' },
   'varal-pedagogy': { poleId: 'pedagogie', tabId: 'varal-manager' },
   'vitrine-editor': { poleId: 'vitrine', tabId: 'vitrine-apparence' },
-  'diffusion-contacts': { poleId: 'diffusion', tabId: 'gigs-pipeline' },
   'layout-editor': { poleId: 'config', tabId: 'config-modules' },
   'member-layout': { poleId: 'config', tabId: 'config-modules' },
   'config-member-layout': { poleId: 'config', tabId: 'config-modules' },
@@ -118,7 +117,7 @@ export function isModuleEnabled(tabId, poleId, ctx = {}) {
     if (tabId === 'forum' && enabledModules.forum === false) return false;
   }
 
-  if (['gigs-pipeline', 'ca-prestations'].includes(tabId) && enabledModules.diffusion === false) return false;
+  if (['gigs-pipeline', 'diffusion-contacts', 'ca-prestations'].includes(tabId) && enabledModules.diffusion === false) return false;
   if (['dashboard-finance', 'cotisations', 'events-finances', 'operations-diverses', 'frais-km', 'reports-exports', 'ca-finances'].includes(tabId) && enabledModules.tresorerie === false) return false;
   if (['inventory', 'logistics-kits', 'logistics-carpool'].includes(tabId) && enabledModules.logistique === false) return false;
   if (['orders', 'orders-manager'].includes(tabId) && enabledModules.commandes === false) return false;
