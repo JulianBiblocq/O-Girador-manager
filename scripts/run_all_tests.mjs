@@ -181,7 +181,8 @@ const testScripts = [
   'scripts/test_choral_score_syllabics_and_creator_mode.mjs',
   'scripts/test_vocal_tab4e_triplets.mjs',
   'scripts/test_event_ticket_date_stub.mjs',
-  'scripts/test_lutherie_spec_organizador_bridge.mjs'
+  'scripts/test_lutherie_spec_organizador_bridge.mjs',
+  'scripts/test_pwa_chunk_recovery_and_404_guard.mjs'
 ];
 
 console.log("===============================================================");

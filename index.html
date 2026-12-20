@@ -73,7 +73,7 @@
       })();
     </script>
     <script>
-      // Détection de secours : si la feuille de style Tailwind/Cordel est bloquée par un cache HTTP corrompu
+      // Détection de secours : vérification réseau unique par session si la feuille CSS est bloquée ou corrompue
       window.addEventListener('DOMContentLoaded', function() {
         setTimeout(function() {
           try {
@@ -83,13 +83,34 @@
             var isStyled = window.getComputedStyle(probe).display === 'none';
             document.body.removeChild(probe);
             if (!isStyled) {
-              console.warn('[O Girador] Styles manquants détectés, réapplication forcée avec cache-buster...');
+              var guardKey = 'og_css_recovery_attempted';
+              if (sessionStorage.getItem(guardKey) === '1') {
+                return;
+              }
+              sessionStorage.setItem(guardKey, '1');
+              console.warn('[O Girador] Styles manquants détectés, vérification réseau unique...');
               var links = document.querySelectorAll('link[rel="stylesheet"]');
-              links.forEach(function(l) {
-                var href = l.getAttribute('href');
-                if (href && !href.includes('?v=')) {
-                  l.href = href + '?v=' + Date.now();
-                }
+              links.forEach(function(oldLink) {
+                var href = oldLink.getAttribute('href');
+                if (!href) return;
+                fetch(href, { cache: 'reload' }).then(function(res) {
+                  var contentType = (res.headers.get('content-type') || '').toLowerCase();
+                  if (!res.ok || contentType.indexOf('text/css') === -1) {
+                    return;
+                  }
+                  var freshLink = document.createElement('link');
+                  freshLink.rel = 'stylesheet';
+                  freshLink.crossOrigin = oldLink.getAttribute('crossorigin') || 'anonymous';
+                  freshLink.href = href;
+                  freshLink.onload = function() {
+                    if (oldLink.parentNode) {
+                      oldLink.parentNode.removeChild(oldLink);
+                    }
+                  };
+                  if (oldLink.parentNode) {
+                    oldLink.parentNode.insertBefore(freshLink, oldLink.nextSibling);
+                  }
+                }).catch(function() {});
               });
             }
           } catch (_) {}

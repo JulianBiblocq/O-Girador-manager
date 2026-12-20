@@ -13,8 +13,8 @@
     "preview": "vite preview",
     "audit-deps": "npx npm-check-updates",
     "update-deps": "npx npm-check-updates -u",
-    "deploy": "npm run build && firebase deploy --only hosting",
-    "deploy:hosting": "npm run build && firebase deploy --only hosting",
+    "deploy": "npm run build && firebase deploy --only hosting:organizador,hosting:organizador-legacy,hosting:mostrador",
+    "deploy:hosting": "npm run build && firebase deploy --only hosting:organizador,hosting:organizador-legacy,hosting:mostrador",
     "deploy:functions": "firebase deploy --only functions"
   },
   "dependencies": {

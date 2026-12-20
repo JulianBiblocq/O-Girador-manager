@@ -33,11 +33,16 @@ if (fs.existsSync(indexCssPath)) {
     `/* O Girador Organizador - Feuille de styles principale v${version} */`
   );
 
-  // Remplacement de la variable CSS de cache-busting
-  css = css.replace(
-    /--v-release-bust:\s*['"][^'"]+['"];/,
-    `--v-release-bust: '${version}';`
-  );
+  // Remplacement de la variable CSS de cache-busting (préserve un suffixe explicite sur la même version)
+  const existingBustMatch = css.match(/--v-release-bust:\s*['"]([^'"]+)['"];/);
+  const existingBust = existingBustMatch ? existingBustMatch[1] : '';
+  const hasSameVersionSuffix = existingBust.startsWith(`${version}-`);
+  if (!hasSameVersionSuffix) {
+    css = css.replace(
+      /--v-release-bust:\s*['"][^'"]+['"];/,
+      `--v-release-bust: '${version}';`
+    );
+  }
 
   if (css !== initialCss) {
     fs.writeFileSync(indexCssPath, css, 'utf-8');

@@ -13,7 +13,7 @@
 }
 
 :root {
-  --v-release-bust: '1.9.1';
+  --v-release-bust: '1.9.1-pwa-fix';
   /* Mode Clair par défaut (Thème papier crème Cordel) */
   --cordel-bg: #f4ecd8;
   --color-cordel-bg: #f4ecd8;

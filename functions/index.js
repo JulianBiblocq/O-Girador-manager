@@ -1432,6 +1432,7 @@ const {
   buildInviteBotHtml,
   buildFallbackSeoHtml
 } = require("./helpers/serveDynamicAppSeoHelper");
+const { replyIfMissingStaticAsset, resolveHostingCandidates } = require("./helpers/serveDynamicAppGuardHelper");
 const { buildDynamicManifestPayload } = require("./manifestDynamicHelper");
 
 /**
@@ -1480,6 +1481,7 @@ async function fetchHostingAppHtml(candidateDomains) {
  * et injecte dynamiquement les balises SEO (<title>, <meta name="description">, <link rel="canonical">, Open Graph).
  */
 exports.serveDynamicApp = onRequest(async (req, res) => {
+  if (replyIfMissingStaticAsset(req, res)) return;
   const rawHost = resolveIncomingHost(req);
   const cleanHost = normalizeDomainHost(rawHost);
   const isCustomDomain = Boolean(cleanHost) && !isInternalPlatformHost(cleanHost);
@@ -1488,11 +1490,7 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
   const isBot = isSocialBotOrCrawler(userAgent);
 
   // Détermination de l'ordre des sites Firebase Hosting sources pour app.html
-  const hostingCandidates = isCustomDomain
-    ? ["o-girador-7828c.web.app", "o-girador-mostrador.web.app", "o-girador-organizador.web.app"]
-    : (cleanHost.includes("mostrador") && !cleanHost.includes("organizador"))
-      ? ["o-girador-mostrador.web.app", "o-girador-7828c.web.app", "o-girador-organizador.web.app"]
-      : ["o-girador-organizador.web.app", "o-girador-7828c.web.app"];
+  const hostingCandidates = resolveHostingCandidates({ cleanHost, isCustomDomain });
   const primaryHostingDomain = hostingCandidates[0];
   const effectiveHost = cleanHost || rawHost || "organizador.o-girador.com";
   const queryString = req.url && req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : "";

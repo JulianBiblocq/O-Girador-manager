@@ -8,6 +8,7 @@ import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { ConfirmProvider } from './context/ConfirmContext.jsx';
 import { TenantProvider } from './context/TenantContext.jsx';
 import GlobalCordelToastHost from './components/common/GlobalCordelToastHost.jsx';
+import { installChunkErrorRecovery } from './utils/chunkRecovery.js';
 
 // ✂️ Nettoyage silencieux et immédiat du paramètre de cache-busting (_upd) dans l'URL
 if (typeof window !== 'undefined') {
@@ -21,40 +22,11 @@ if (typeof window !== 'undefined') {
   } catch {}
 }
 
-// Rechargement automatique en cas d'erreur de module obsolète après un nouveau déploiement
-const handleStaleChunkError = (reason) => {
-  const msg = String(reason?.message || reason || '');
-  const isChunkError = 
-    msg.includes('Failed to fetch dynamically imported module') ||
-    msg.includes('Importing a module script failed') ||
-    msg.includes('Expected a JavaScript-or-Wasm module script') ||
-    msg.includes('MIME type') ||
-    msg.includes('text/html');
-  
-  if (isChunkError && typeof window !== 'undefined') {
-    const key = 'chunk_reload_retry';
-    try {
-      const lastReload = sessionStorage.getItem(key);
-      if (!lastReload || Date.now() - parseInt(lastReload, 10) > 8000) {
-        sessionStorage.setItem(key, String(Date.now()));
-        if ('caches' in window) {
-          caches.keys().then((keys) => Promise.all(keys.map(k => caches.delete(k))))
-            .finally(() => window.location.reload());
-        } else {
-          window.location.reload();
-        }
-      }
-    } catch {
-      window.location.reload();
-    }
-  }
-};
-
 if (typeof window !== 'undefined') {
-  window.addEventListener('error', (e) => handleStaleChunkError(e?.error || e?.message));
-  window.addEventListener('unhandledrejection', (e) => handleStaleChunkError(e?.reason));
+  installChunkErrorRecovery();
 
-  // Purge ciblée du cache du Service Worker uniquement en cas de montée de version réelle
+  // Demande de mise à jour du Service Worker uniquement en cas de montée de version réelle
+  // (sans supprimer CacheStorage sous les pieds d'un Worker encore actif)
   try {
     const CURRENT_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';
     const storedVersion = localStorage.getItem('app_build_version');
@@ -66,13 +38,6 @@ if (typeof window !== 'undefined') {
             registration.update().catch(() => {});
           });
         }).catch(() => {});
-      }
-      if ('caches' in window) {
-        caches.keys().then((names) => {
-          names.forEach((name) => {
-            caches.delete(name);
-          });
-        }).catch(err => console.error("Erreur vidage cache PWA :", err));
       }
     }
     localStorage.setItem('app_build_version', CURRENT_VERSION);

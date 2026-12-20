@@ -156,7 +156,7 @@ export default defineConfig({
           }
         ],
         navigateFallback: 'app.html',
-        navigateFallbackDenylist: [/^\/__/, /^\/robots\.txt$/, /^\/sitemap\.xml$/, /^\/version\.json$/, /^\/api\/manifest\.webmanifest/, /^\/manifest\.webmanifest/, /^\/manifest\.json$/],
+        navigateFallbackDenylist: [/^\/__/, /^\/assets\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/, /^\/version\.json$/, /^\/api\/manifest\.webmanifest/, /^\/manifest\.webmanifest/, /^\/manifest\.json$/],
         importScripts: ['/firebase-messaging-sw.js', '/share-target-sw.js'],
         cleanupOutdatedCaches: true,
         skipWaiting: true,

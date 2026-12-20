@@ -73,21 +73,32 @@ for (const file of brandingsToSync) {
   }
 }
 
-// 4. Synchronisation automatique de version.json avec package.json
+// 4. Synchronisation automatique de version.json avec package.json et identifiant de build unique
 const packageJsonPath = path.resolve('package.json');
 if (fs.existsSync(packageJsonPath)) {
   try {
     const pkg = JSON.parse(fs.readFileSync(packageJsonPath, 'utf-8'));
-    const versionPayload = JSON.stringify({ version: pkg.version }, null, 2) + '\n';
-    
+    let jsHash = '';
+    if (fs.existsSync(appHtmlPath)) {
+      const appHtmlContent = fs.readFileSync(appHtmlPath, 'utf-8');
+      const match = appHtmlContent.match(/\/assets\/index-([A-Za-z0-9_-]+)\.js/);
+      if (match && match[1]) {
+        jsHash = match[1];
+      }
+    }
+    const buildTime = new Date().toISOString();
+    const buildId = `${pkg.version}-${jsHash || Date.now().toString(36)}`;
+    const versionPayload =
+      JSON.stringify({ version: pkg.version, buildId, buildTime }, null, 2) + '\n';
+
     // Mise à jour de public/version.json
     fs.writeFileSync(path.resolve('public/version.json'), versionPayload, 'utf-8');
-    console.log(`✅ public/version.json synchronisé avec la version ${pkg.version}`);
+    console.log(`✅ public/version.json synchronisé : ${buildId}`);
 
     // Mise à jour de dist/version.json si dist existe
     if (fs.existsSync(distDir)) {
       fs.writeFileSync(path.join(distDir, 'version.json'), versionPayload, 'utf-8');
-      console.log(`✅ dist/version.json synchronisé avec la version ${pkg.version}`);
+      console.log(`✅ dist/version.json synchronisé : ${buildId}`);
     }
   } catch (err) {
     console.error('⚠️ Erreur lors de la synchronisation de version.json :', err);
