@@ -1,24 +1,19 @@
 import React from 'react';
 import { extractYouTubeVideoId } from '../../utils/mediaUrlUtils';
 import FeaturedVideoPlaylistSourceSection from './FeaturedVideoPlaylistSourceSection';
+import FeaturedVideoUniversalInput from './FeaturedVideoUniversalInput';
 
 /**
- * Champs de configuration Cordel du ruban « Vidéo à la une » (statut, titre, source playlist,
- * vidéo épinglée en n°1 et ajout manuel de liens YouTube).
+ * Champs de configuration Cordel du ruban « Vidéo à la une » :
+ * statut d'affichage, titre, playlists rapides en 1 clic, champ universel et titre épinglé.
  */
-export default function FeaturedVideoEditorFields({
-  editor,
-  disabled = false,
-  onOpenPicker = null,
-  t
-}) {
-  const { draft } = editor;
+export default function FeaturedVideoEditorFields({ editor, disabled = false, t }) {
+  const { draft, universalInput, parsedInput } = editor;
   const isBusy = disabled || editor.saving || editor.loadingPlaylist;
   const pinnedId = extractYouTubeVideoId(draft.url);
 
   return (
     <div className="flex flex-col gap-3.5">
-      {/* Statut d'affichage sur l'Accueil */}
       <div className="p-3 bg-cordel-bg-light border border-encre-noire/25 rounded flex items-center justify-between gap-3">
         <div>
           <span className="text-xs font-black uppercase text-encre-noire block">
@@ -44,7 +39,6 @@ export default function FeaturedVideoEditorFields({
         </label>
       </div>
 
-      {/* Titre du bandeau */}
       <div>
         <label className="block text-[10px] font-black uppercase tracking-wider text-cordel-master-dark mb-1">
           {t('lot9Ui.modalVideoTitleLabel')}
@@ -60,87 +54,47 @@ export default function FeaturedVideoEditorFields({
       </div>
 
       <FeaturedVideoPlaylistSourceSection
+        groupId={editor.groupId}
         draft={draft}
         playlists={editor.playlists}
-        sourceMode={editor.sourceMode}
         loadingPlaylist={editor.loadingPlaylist}
         isBusy={isBusy}
-        onSelectSource={editor.handleSourceSelection}
+        onSelectSavedPlaylist={editor.handleSelectSavedPlaylist}
         onUpdateField={editor.updateField}
-        onLoadPlaylist={editor.handleLoadPlaylist}
+        onRefreshPlaylist={editor.handleLoadPlaylist}
+        onClearPlaylist={editor.handleClearPlaylist}
+        onSelectPickedVideo={editor.handleSelectPickedVideo}
         t={t}
       />
 
-      {/* Vidéo épinglée en position n°1 (optionnelle) */}
-      <div className="p-3 bg-cordel-bg-light border border-cordel-master-dark/25 rounded flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
+      <FeaturedVideoUniversalInput
+        universalInput={universalInput}
+        parsedInput={parsedInput}
+        loadingPlaylist={editor.loadingPlaylist}
+        isBusy={isBusy}
+        onChange={editor.handleUniversalInputChange}
+        onLoadPlaylist={editor.handleLoadPlaylistFromUrl}
+        onAddVideo={editor.handleAddVideoFromInput}
+        onPinVideo={editor.handlePinVideoFromInput}
+        t={t}
+      />
+
+      {pinnedId && (
+        <div className="px-3 py-2 bg-cordel-card-bg/60 border border-cordel-master-dark/25 rounded flex flex-col gap-1">
           <label className="text-[10px] font-black uppercase tracking-wider text-cordel-master-dark">
             📌 {t('lot9Ui.featuredVideoPinnedLabel')}
           </label>
-          {typeof onOpenPicker === 'function' && (
-            <button
-              type="button"
-              onClick={onOpenPicker}
-              disabled={isBusy}
-              className="text-[9.5px] font-extrabold uppercase tracking-wider px-2 py-0.5 bg-[var(--color-cordel-ocre)] text-white rounded hover:brightness-110 cursor-pointer disabled:opacity-50"
-            >
-              {t('studio.communication.choisirParmiNosVideos')}
-            </button>
-          )}
-        </div>
-
-        <input
-          type="text"
-          value={draft.url}
-          onChange={(e) => editor.updateField('url', e.target.value)}
-          onBlur={editor.handlePinnedUrlBlur}
-          placeholder="https://www.youtube.com/watch?v=... / https://youtu.be/..."
-          disabled={isBusy}
-          className="w-full px-3 py-1.5 text-xs font-semibold bg-cordel-bg text-encre-noire border border-cordel-master-dark/35 rounded focus:outline-hidden focus:border-cordel-wood"
-        />
-
-        {pinnedId && (
           <input
             type="text"
             value={draft.pinnedVideoTitle}
             onChange={(e) => editor.updateField('pinnedVideoTitle', e.target.value)}
+            onBlur={editor.handlePinnedUrlBlur}
             placeholder={t('lot9Ui.featuredVideoPinnedTitlePlaceholder')}
             disabled={isBusy}
-            className="w-full px-3 py-1.5 text-xs font-semibold bg-cordel-bg text-encre-noire border border-cordel-master-dark/30 rounded focus:outline-hidden focus:border-cordel-wood"
+            className="w-full px-3 py-1.5 text-xs font-semibold bg-cordel-bg-light text-encre-noire border border-cordel-master-dark/30 rounded focus:outline-hidden focus:border-cordel-wood"
           />
-        )}
-      </div>
-
-      {/* Ajout manuel de vidéos supplémentaires au ruban */}
-      <div className="flex flex-col gap-1.5">
-        <label className="text-[10px] font-black uppercase tracking-wider text-cordel-master-dark">
-          {t('lot9Ui.featuredVideoAddManualLabel')}
-        </label>
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={editor.manualUrlInput}
-            onChange={(e) => editor.setManualUrlInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                editor.handleAddManualVideo();
-              }
-            }}
-            placeholder={t('lot9Ui.featuredVideoAddManualPlaceholder')}
-            disabled={isBusy}
-            className="flex-1 min-w-0 px-3 py-1.5 text-xs font-semibold bg-cordel-bg-light text-encre-noire border border-cordel-master-dark/35 rounded focus:outline-hidden focus:border-cordel-wood"
-          />
-          <button
-            type="button"
-            onClick={() => editor.handleAddManualVideo()}
-            disabled={isBusy || !editor.manualUrlInput.trim()}
-            className="text-[10px] font-black uppercase tracking-wider px-3 py-1.5 bg-[var(--color-cordel-vert)] text-white border border-encre-noire rounded shadow-[1.5px_1.5px_0px_0px_var(--color-encre-noire)] hover:brightness-105 cursor-pointer disabled:opacity-50 shrink-0"
-          >
-            {t('lot9Ui.featuredVideoAddManualBtn')}
-          </button>
         </div>
-      </div>
+      )}
     </div>
   );
 }

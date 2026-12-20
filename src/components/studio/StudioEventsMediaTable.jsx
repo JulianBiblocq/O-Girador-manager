@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { collection, query, where, onSnapshot, doc, updateDoc, getDocs, addDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc, getDocs, deleteDoc } from 'firebase/firestore';
 import { db, auth } from '../../firebase';
 import { isDemoMode } from '../../demo/demoManager';
 import useStudioFramaspaceProvision from '../../hooks/useStudioFramaspaceProvision';
@@ -10,7 +10,7 @@ import useConfirm from '../../hooks/useConfirm';
 import { useAgendaToast } from '../../hooks/useAgendaToast';
 import AgendaToastBanner from '../agenda/AgendaToastBanner';
 import { resolveIntlLocale } from '../../utils/standaloneI18n';
-import { buildEventAlbumVaralDoc, mergeEventMediaRowStates } from '../../utils/studioEventAlbumVaralHelper';
+import { syncStudioEventAlbumDocument, mergeEventMediaRowStates } from '../../utils/studioEventAlbumVaralHelper';
 
 /**
  * Composant : StudioEventsMediaTable
@@ -167,45 +167,24 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
     }));
 
     try {
-      const isVaralPublished = event.publierSurVaral === true || (event.publierSurVaral !== false && cleanUrl);
+      const isVaralPublished = event.publierSurVaral === true;
 
       // A. Mise à jour de l'événement dans 'events'
       const eventRef = doc(db, 'events', eventId);
       await updateDoc(eventRef, {
-        albumPhotosUrl: cleanUrl,
-        ...(cleanUrl && event.publierSurVaral === undefined ? { publierSurVaral: true } : {})
+        albumPhotosUrl: cleanUrl
       });
 
       // B. Synchronisation dans la collection 'documents' pour le Varal Photos
-      const docsRef = collection(db, 'documents');
-      const qDoc = query(
-        docsRef,
-        where('groupId', '==', groupId),
-        where('eventId', '==', eventId),
-        where('categoryId', '==', 'PhotosPrestations')
-      );
-      const existingSnap = await getDocs(qDoc);
-
-      if (cleanUrl && isVaralPublished) {
-        // Si l'album existe déjà dans documents, mettre à jour le lien
-        if (!existingSnap.empty) {
-          const docItem = existingSnap.docs[0];
-          await updateDoc(doc(db, 'documents', docItem.id), {
-            titre: `[Album] ${event.titre || 'Événement'}`,
-            fileUrl: cleanUrl,
-            dateAjout: event.dateDebut || event.date || new Date().toISOString()
-          });
-        } else {
-          await addDoc(docsRef, buildEventAlbumVaralDoc({ groupId, event, fileUrl: cleanUrl, intlLocale, t }));
-        }
-      } else {
-        // Si l'URL a été vidée ou si publierSurVaral est désactivé, supprimer le document associé s'il existait
-        if (!existingSnap.empty) {
-          for (const d of existingSnap.docs) {
-            await deleteDoc(doc(db, 'documents', d.id));
-          }
-        }
-      }
+      await syncStudioEventAlbumDocument({
+        db,
+        groupId,
+        event,
+        fileUrl: cleanUrl,
+        shouldPublish: isVaralPublished,
+        intlLocale,
+        t
+      });
 
       setRowStates((prev) => ({
         ...prev,
@@ -263,34 +242,18 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
         [fieldName]: nextValue
       });
 
-      // Si on désactive la publication Varal, nettoyer documents
-      if (fieldName === 'publierSurVaral' && nextValue === false) {
-        const docsRef = collection(db, 'documents');
-        const qDoc = query(
-          docsRef,
-          where('groupId', '==', groupId),
-          where('eventId', '==', ev.id)
-        );
-        const existingSnap = await getDocs(qDoc);
-        for (const d of existingSnap.docs) {
-          await deleteDoc(doc(db, 'documents', d.id));
-        }
-      } else if (fieldName === 'publierSurVaral' && nextValue === true) {
-        // Si on active la publication Varal, utiliser l'album ou à défaut le lien de dépôt
-        const targetUrl = ev.albumPhotosUrl || ev.lienDepotMedias;
-        if (targetUrl) {
-          const docsRef = collection(db, 'documents');
-          const qDoc = query(
-            docsRef,
-            where('groupId', '==', groupId),
-            where('eventId', '==', ev.id),
-            where('categoryId', '==', 'PhotosPrestations')
-          );
-          const existingSnap = await getDocs(qDoc);
-          if (existingSnap.empty) {
-            await addDoc(docsRef, buildEventAlbumVaralDoc({ groupId, event: ev, fileUrl: targetUrl, intlLocale, t }));
-          }
-        }
+      // Si on bascule la publication Varal, synchroniser proprement le livret PhotosPrestations
+      if (fieldName === 'publierSurVaral') {
+        const targetUrl = nextValue ? (ev.albumPhotosUrl || ev.lienDepotMedias || '') : '';
+        await syncStudioEventAlbumDocument({
+          db,
+          groupId,
+          event: ev,
+          fileUrl: targetUrl,
+          shouldPublish: nextValue,
+          intlLocale,
+          t
+        });
       }
     } catch (err) {
       console.error(`Erreur mise à jour ${fieldName} pour l'événement ${ev.id} :`, err);
@@ -326,7 +289,8 @@ export default function StudioEventsMediaTable({ groupId, canWrite = false, onSw
       const qDoc = query(
         docsRef,
         where('groupId', '==', groupId),
-        where('eventId', '==', ev.id)
+        where('eventId', '==', ev.id),
+        where('categoryId', '==', 'PhotosPrestations')
       );
       const existingSnap = await getDocs(qDoc);
       for (const d of existingSnap.docs) {

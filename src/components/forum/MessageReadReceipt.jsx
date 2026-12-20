@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from '../LanguageContext';
+import '../../styles/zap-bubbles.css';
 
 /**
  * Sous-composant MessageReadReceipt
@@ -25,7 +26,7 @@ export default function MessageReadReceipt({
   if (isRead) {
     return (
       <span
-        className={`inline-flex items-center justify-center shrink-0 align-middle ml-0.5 select-none text-amber-300 drop-shadow-[0_0_2px_rgba(252,211,77,0.7)] ${className}`}
+        className={`inline-flex items-center justify-center shrink-0 align-middle ml-0.5 select-none text-[var(--zap-own-accent)] font-black ${className}`}
         title={title || t('commsUi.readByAll')}
         aria-label={t('commsUi.readAria')}
       >
@@ -58,7 +59,7 @@ export default function MessageReadReceipt({
   // Statut distribué / envoyé (coche simple neutre)
   return (
     <span
-      className={`inline-flex items-center justify-center shrink-0 align-middle ml-0.5 select-none text-cordel-bg-light/60 dark:text-stone-300/60 ${className}`}
+      className={`inline-flex items-center justify-center shrink-0 align-middle ml-0.5 select-none text-[var(--zap-own-muted)] ${className}`}
       title={title || t('commsUi.sentAndDelivered')}
       aria-label={t('commsUi.sentAria')}
     >

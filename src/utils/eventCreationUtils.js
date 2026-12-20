@@ -102,7 +102,7 @@ export function buildEventCreationPayload({
     enableRoadbook: formData.enableRoadbook !== undefined ? Boolean(formData.enableRoadbook) : (rawConfig.enableRoadbook !== undefined ? Boolean(rawConfig.enableRoadbook) : ['prestation', 'stage'].includes(formData.type)),
     enableInscriptions: formData.enableInscriptions !== false, hasCommissions: Boolean(formData.hasCommissions),
     activerRecolteMedias: isRecolteActiveForDoc,
-    publierSurVaral: formData.publierSurVaral !== undefined ? Boolean(formData.publierSurVaral) : (isRecolteActiveForDoc !== false),
+    publierSurVaral: formData.publierSurVaral !== undefined ? Boolean(formData.publierSurVaral) : false,
     sendPushNotification: formData.sendPushNotification !== false,
     clientNotified: true,
     description: formData.description || '',

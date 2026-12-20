@@ -3,13 +3,8 @@ import { db } from '../firebase';
 
 /**
  * Synchronise le livret « Photos prestations » du Varal avec le lien Cloud d'un événement :
- * met à jour le document existant ou en crée un nouveau (type dossier externe).
- *
- * @param {Object} params
- * @param {string} params.groupId - Identifiant de l'association
- * @param {Object} params.ev - Événement concerné
- * @param {string} params.finalUrl - Lien final (album prioritaire, sinon dépôt)
- * @param {boolean} params.hasAlbum - Vrai si un album finalisé existe
+ * utilise la vraie date de mise en ligne (`publishedAt` / `dateAjout`) et conserve la date
+ * de l'événement dans `eventDate`.
  */
 export async function syncPhotosPrestationsDoc({ groupId, ev, finalUrl, hasAlbum }) {
   if (!finalUrl) return;
@@ -22,16 +17,29 @@ export async function syncPhotosPrestationsDoc({ groupId, ev, finalUrl, hasAlbum
   ));
 
   const titre = hasAlbum ? `[Album] ${ev.titre || 'Événement'}` : `[Collecte Photos] ${ev.titre || 'Événement'}`;
-  const dateAjout = ev.dateDebut || ev.date || new Date().toISOString();
+  const eventDate = ev.dateDebut || ev.date || '';
+  const nowIso = new Date().toISOString();
 
   if (!existingSnap.empty) {
+    const existingData = existingSnap.docs[0].data() || {};
+    const publishedAt = existingData.publishedAt || nowIso;
     await updateDoc(doc(db, 'documents', existingSnap.docs[0].id), {
-      titre, fileUrl: finalUrl, dateAjout, isDropOnly: !hasAlbum, hasAlbum
+      titre,
+      fileUrl: finalUrl,
+      publishedAt,
+      dateAjout: publishedAt,
+      eventDate,
+      manuallyPublishedOnVaral: true,
+      isDropOnly: !hasAlbum,
+      hasAlbum
     });
     return;
   }
 
-  const dateLabel = new Date(ev.dateDebut || ev.date || Date.now()).toLocaleDateString('fr-FR');
+  const parsedDate = eventDate ? new Date(eventDate) : null;
+  const dateLabel = parsedDate && !Number.isNaN(parsedDate.getTime())
+    ? parsedDate.toLocaleDateString('fr-FR')
+    : '';
   await addDoc(docsRef, {
     groupId,
     eventId: ev.id,
@@ -40,25 +48,26 @@ export async function syncPhotosPrestationsDoc({ groupId, ev, finalUrl, hasAlbum
     categorie: 'PhotosPrestations',
     categoryId: 'PhotosPrestations',
     type: 'dossier_externe',
-    dateAjout,
+    publishedAt: nowIso,
+    dateAjout: nowIso,
+    eventDate,
+    manuallyPublishedOnVaral: true,
     description: hasAlbum
-      ? `Album photos officiel de l'événement "${ev.titre || ''}" du ${dateLabel}.`
-      : `Dossier partagé pour déposer et collecter des médias liés à l'événement "${ev.titre || ''}".`,
+      ? `Album photos officiel de l'événement "${ev.titre || ''}"${dateLabel ? ` du ${dateLabel}` : ''}.`
+      : `Dossier partagé pour déposer et collecter des médias liés à l'événement "${ev.titre || ''}"${dateLabel ? ` du ${dateLabel}` : ''}.`,
     isDropOnly: !hasAlbum,
     hasAlbum
   });
 }
 
 /**
- * Enregistre sur l'événement les liens Framaspace générés et le rend visible sur le Varal.
- * @param {string} eventId - Identifiant de l'événement
- * @param {Object} fields - { lienDepotMedias, albumPhotosUrl, folderSlug }
+ * Enregistre sur l'événement les liens Framaspace générés sans forcer la publication Varal.
  */
-export async function saveProvisionedEventLinks(eventId, { lienDepotMedias, albumPhotosUrl, folderSlug }) {
+export async function saveProvisionedEventLinks(eventId, { lienDepotMedias, albumPhotosUrl, folderSlug, publierSurVaral }) {
   await updateDoc(doc(db, 'events', eventId), {
     ...(lienDepotMedias ? { lienDepotMedias } : {}),
     ...(albumPhotosUrl ? { albumPhotosUrl } : {}),
-    publierSurVaral: true,
+    ...(publierSurVaral !== undefined ? { publierSurVaral: Boolean(publierSurVaral) } : {}),
     activerRecolteMedias: true,
     ...(folderSlug ? { framaspaceFolder: folderSlug } : {}),
     framaspaceProvisionedAt: new Date().toISOString()

@@ -1,8 +1,26 @@
+import { collection, query, where, doc, updateDoc, getDocs, addDoc, deleteDoc } from 'firebase/firestore';
+
 /**
  * Construit le document Varal `PhotosPrestations` synchronisé depuis le Studio Médias.
+ * Sépare strictement la vraie date de mise en ligne (`publishedAt` / `dateAjout`)
+ * de la date de l'événement (`eventDate`).
  */
-export function buildEventAlbumVaralDoc({ groupId, event, fileUrl, intlLocale, t }) {
-  const eventDate = event.dateDebut || event.date || Date.now();
+export function buildEventAlbumVaralDoc({
+  groupId,
+  event,
+  fileUrl,
+  existingDoc = null,
+  nowIso = new Date().toISOString(),
+  intlLocale,
+  t
+}) {
+  const rawEventDate = event.dateDebut || event.date || '';
+  const publishedAt = existingDoc?.publishedAt || nowIso;
+  const parsedEventDate = rawEventDate ? new Date(rawEventDate) : null;
+  const dateLabel = parsedEventDate && !Number.isNaN(parsedEventDate.getTime())
+    ? parsedEventDate.toLocaleDateString(intlLocale)
+    : '';
+
   return {
     groupId,
     eventId: event.id,
@@ -11,12 +29,66 @@ export function buildEventAlbumVaralDoc({ groupId, event, fileUrl, intlLocale, t
     categorie: 'PhotosPrestations',
     categoryId: 'PhotosPrestations',
     type: 'dossier_externe',
-    dateAjout: event.dateDebut || event.date || new Date().toISOString(),
+    publishedAt,
+    dateAjout: publishedAt,
+    eventDate: rawEventDate,
+    manuallyPublishedOnVaral: true,
     description: t('studioVaralUi.eventAlbumOfficialDesc', {
       title: event.titre || '',
-      date: new Date(eventDate).toLocaleDateString(intlLocale)
+      date: dateLabel
     })
   };
+}
+
+/**
+ * Synchronise le livret `[Album]` d'un événement dans `documents` (catégorie `PhotosPrestations`)
+ * selon le choix explicite `shouldPublish`.
+ */
+export async function syncStudioEventAlbumDocument({
+  db,
+  groupId,
+  event,
+  fileUrl = '',
+  shouldPublish = false,
+  intlLocale,
+  t
+}) {
+  const docsRef = collection(db, 'documents');
+  const qDoc = query(
+    docsRef,
+    where('groupId', '==', groupId),
+    where('eventId', '==', event.id),
+    where('categoryId', '==', 'PhotosPrestations')
+  );
+  const existingSnap = await getDocs(qDoc);
+  const cleanUrl = String(fileUrl || '').trim();
+
+  if (cleanUrl && shouldPublish) {
+    const existingDoc = !existingSnap.empty ? existingSnap.docs[0].data() : null;
+    const payload = buildEventAlbumVaralDoc({
+      groupId,
+      event,
+      fileUrl: cleanUrl,
+      existingDoc,
+      intlLocale,
+      t
+    });
+
+    if (!existingSnap.empty) {
+      await updateDoc(doc(db, 'documents', existingSnap.docs[0].id), payload);
+      return 'updated';
+    }
+    await addDoc(docsRef, payload);
+    return 'created';
+  }
+
+  if (!existingSnap.empty) {
+    for (const d of existingSnap.docs) {
+      await deleteDoc(doc(db, 'documents', d.id));
+    }
+    return 'deleted';
+  }
+  return 'noop';
 }
 
 /**

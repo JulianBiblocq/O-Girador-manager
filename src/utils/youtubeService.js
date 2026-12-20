@@ -1,35 +1,22 @@
 /**
- * Service de communication avec l'API YouTube Data v3 (playlistItems.list)
- * et l'endpoint oEmbed sans clé, avec mise en cache mémoire et sessionStorage.
+ * Service de communication avec l'API YouTube Data v3 (playlistItems.list),
+ * l'endpoint oEmbed sans clé et la résolution hybride serveur (clé privée -> RSS public).
  */
 
 import { extractYouTubeVideoId } from './mediaUrlUtils.js';
+import { isDemoMode } from '../demo/demoManager.js';
+import { resolveYoutubePlaylistSettings } from '../services/commsStudioVitrineService.js';
+import {
+  invalidatePlaylistCache,
+  readCachedPlaylist,
+  writeCachedPlaylist
+} from './youtubeCacheHelper.js';
 
-// Cache mémoire local de session pour éviter toute requête redondante
-const MEMORY_CACHE = new Map();
-
-/**
- * Purge explicitement le cache mémoire et sessionStorage pour une playlist donnée.
- *
- * @param {string} playlistId - Identifiant de playlist YouTube (ex: PL...)
- */
-export function invalidatePlaylistCache(playlistId) {
-  if (!playlistId) return;
-  MEMORY_CACHE.delete(playlistId);
-  try {
-    sessionStorage.removeItem(`yt_cache_${playlistId}`);
-  } catch {
-    // sessionStorage indisponible ou désactivé
-  }
-}
+export { invalidatePlaylistCache };
 
 /**
  * Récupère les métadonnées légères (titre) d'une vidéo YouTube via oEmbed (sans clé API).
  * Retourne un repli silencieux `{ videoId, title: '' }` en cas d'erreur réseau ou d'annulation.
- *
- * @param {string} urlOrVideoId - URL YouTube ou identifiant de 11 caractères
- * @param {AbortSignal} [signal] - Signal d'annulation optionnel
- * @returns {Promise<{ videoId: string|null, title: string }>}
  */
 export async function fetchYouTubeVideoOEmbedMeta(urlOrVideoId, signal) {
   const videoId = extractYouTubeVideoId(urlOrVideoId);
@@ -50,36 +37,13 @@ export async function fetchYouTubeVideoOEmbedMeta(urlOrVideoId, signal) {
 }
 
 /**
- * Récupère les vidéos d'une playlist YouTube via l'API Data v3.
- *
- * @param {string} playlistId - Identifiant YouTube de la playlist (ex: PL...)
- * @param {string} apiKey - Clé API YouTube Data v3
- * @param {AbortSignal} [signal] - Signal d'annulation optionnel
- * @returns {Promise<Array<{ videoId: string, title: string, publishedAt: string, thumbnail: string, url: string }>>}
+ * Récupère les vidéos d'une playlist YouTube via l'API Data v3 côté navigateur.
  */
 export async function fetchPlaylistVideos(playlistId, apiKey, signal) {
   if (!playlistId) return [];
+  const cached = readCachedPlaylist(playlistId);
+  if (cached) return cached;
 
-  // 1. Vérification du cache mémoire
-  if (MEMORY_CACHE.has(playlistId)) {
-    return MEMORY_CACHE.get(playlistId);
-  }
-
-  // 2. Vérification du sessionStorage du navigateur
-  try {
-    const cachedSession = sessionStorage.getItem(`yt_cache_${playlistId}`);
-    if (cachedSession) {
-      const parsed = JSON.parse(cachedSession);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        MEMORY_CACHE.set(playlistId, parsed);
-        return parsed;
-      }
-    }
-  } catch {
-    // sessionStorage indisponible ou désactivé
-  }
-
-  // 3. Validation de la clé API
   const effectiveKey =
     apiKey ||
     import.meta.env.VITE_YOUTUBE_API_KEY ||
@@ -89,34 +53,25 @@ export async function fetchPlaylistVideos(playlistId, apiKey, signal) {
     throw new Error("Clé API YouTube manquante (VITE_YOUTUBE_API_KEY). Veuillez la renseigner dans l'environnement.");
   }
 
-  // 4. Appel réseau vers l'endpoint YouTube Data v3
   const endpoint = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=${encodeURIComponent(playlistId)}&key=${encodeURIComponent(effectiveKey)}`;
   const response = await fetch(endpoint, signal ? { signal } : undefined);
   if (!response.ok) {
     const errorJson = await response.json().catch(() => ({}));
-    const message = errorJson?.error?.message || `Erreur YouTube (${response.status})`;
-    throw new Error(message);
+    throw new Error(errorJson?.error?.message || `Erreur YouTube (${response.status})`);
   }
 
   const data = await response.json();
-
-  // 5. Normalisation et assainissement des éléments (élimination des vidéos privées ou supprimées)
   const items = (data.items || [])
     .map((item) => {
       const snippet = item?.snippet;
       const videoId = snippet?.resourceId?.videoId;
       const title = snippet?.title;
-
-      if (!videoId || title === 'Private video' || title === 'Deleted video') {
-        return null;
-      }
-
+      if (!videoId || title === 'Private video' || title === 'Deleted video') return null;
       const thumbnail =
         snippet?.thumbnails?.high?.url ||
         snippet?.thumbnails?.medium?.url ||
         snippet?.thumbnails?.default?.url ||
         `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
-
       return {
         videoId,
         title,
@@ -127,13 +82,51 @@ export async function fetchPlaylistVideos(playlistId, apiKey, signal) {
     })
     .filter(Boolean);
 
-  // 6. Mise en cache
-  MEMORY_CACHE.set(playlistId, items);
-  try {
-    sessionStorage.setItem(`yt_cache_${playlistId}`, JSON.stringify(items));
-  } catch {
-    // Quota sessionStorage dépassé ou bloqué
+  writeCachedPlaylist(playlistId, items);
+  return items;
+}
+
+/**
+ * Résout une playlist de manière hybride : cache, clé API client directe,
+ * ou callable serveur `resolve_youtube_playlist` (clé privée -> RSS sans clé -> Démo).
+ */
+export async function resolvePlaylistItemsHybrid({
+  groupId,
+  playlistId,
+  apiKey = '',
+  maxItems = 12,
+  forceRefresh = false,
+  signal
+}) {
+  if (!playlistId) return { items: [], playlistTitle: '', source: 'empty' };
+  if (forceRefresh) invalidatePlaylistCache(playlistId);
+
+  const cached = !forceRefresh ? readCachedPlaylist(playlistId) : null;
+  if (cached) return { items: cached.slice(0, maxItems), playlistTitle: '', source: 'cache' };
+
+  const clientKey = String(apiKey || '').trim();
+  if (!isDemoMode() && clientKey) {
+    try {
+      const apiVideos = await fetchPlaylistVideos(playlistId, clientKey, signal);
+      if (apiVideos.length > 0) {
+        return { items: apiVideos.slice(0, maxItems), playlistTitle: '', source: 'youtube_api' };
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+    }
   }
 
-  return items;
+  const res = await resolveYoutubePlaylistSettings({ groupId, playlistId, maxItems });
+  const items = (res?.items || [])
+    .filter((entry) => entry?.videoId)
+    .map((entry) => ({
+      videoId: entry.videoId,
+      title: entry.title || '',
+      publishedAt: '',
+      thumbnail: `https://i.ytimg.com/vi/${entry.videoId}/hqdefault.jpg`,
+      url: `https://www.youtube.com/watch?v=${entry.videoId}`
+    }));
+
+  if (items.length > 0) writeCachedPlaylist(playlistId, items);
+  return { items, playlistTitle: res?.playlistTitle || '', source: res?.source || 'youtube_rss' };
 }

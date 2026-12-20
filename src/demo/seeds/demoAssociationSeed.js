@@ -97,6 +97,10 @@ export function buildDemoAssociationSeed() {
       motDuMestre: "Bravo pour l'énergie du dernier filage ! On peaufine les appels de Baque Virado pour la Fête Maritime de la Ria.",
       motDuMestreAuteur: 'Mestre da Ria',
       motDuMestrePublie: true,
+      youtubePlaylists: [
+        { id: 'pl_demo_prestations', label: 'Prestations', playlistId: 'PLdemoPrestations01' },
+        { id: 'pl_demo_ateliers', label: 'Ateliers & Filages', playlistId: 'PLdemoAteliers02' }
+      ],
       videoALaUne: {
         active: true,
         titre: 'Dernières vidéos du groupe',

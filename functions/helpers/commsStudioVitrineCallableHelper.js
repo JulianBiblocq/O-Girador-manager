@@ -21,6 +21,7 @@ const {
   executeSaveStudioSettings,
   executeSaveVitrineSettings
 } = require("./studioVitrineSettingsActionsHelper");
+const { executeResolveYoutubePlaylist } = require("./youtubePlaylistResolverHelper");
 const {
   executeSaveStudioValidationConfig,
   executeSubmitStudioValidation,
@@ -47,6 +48,7 @@ const ACTION_HANDLERS = {
   // C. Studio & Vitrine Admin (`associations/{groupId}` en liste blanche)
   save_studio_settings: executeSaveStudioSettings,
   save_vitrine_settings: executeSaveVitrineSettings,
+  resolve_youtube_playlist: executeResolveYoutubePlaylist,
 
   // D. Circuit de validation pair-à-pair Studio Social
   save_studio_validation_config: executeSaveStudioValidationConfig,

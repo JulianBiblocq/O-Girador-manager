@@ -80,6 +80,10 @@ export const saveStudioSettings = ({ groupId, assocPatch = null, credentialsPatc
 export const saveVitrineSettings = ({ groupId, assocPatch, credentialsPatch = null }, invoker) =>
   callManageCommsStudioVitrine({ action: 'save_vitrine_settings', groupId, assocPatch, credentialsPatch }, invoker);
 
+/** Résout une playlist YouTube côté serveur (clé privée -> repli flux RSS public sans clé). */
+export const resolveYoutubePlaylistSettings = ({ groupId, playlistId, maxItems = 12 }, invoker) =>
+  callManageCommsStudioVitrine({ action: 'resolve_youtube_playlist', groupId, playlistId, maxItems }, invoker);
+
 // --- D. Circuit de validation pair-à-pair Studio Social ---
 
 /** Enregistre la configuration du circuit de validation Studio (`reviewerTags`, salon, mode, délai). */

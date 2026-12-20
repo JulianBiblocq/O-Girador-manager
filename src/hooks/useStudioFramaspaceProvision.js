@@ -50,14 +50,16 @@ export default function useStudioFramaspaceProvision({ groupId, canWrite, setPro
         }));
       }
 
-      // Relier et synchroniser automatiquement le livret Varal (PhotosPrestations)
+      // Enregistrer les liens sur l'événement et synchroniser le Varal uniquement si publié
       try {
         await saveProvisionedEventLinks(ev.id, {
           lienDepotMedias: newLienDepot, albumPhotosUrl: newAlbumUrl, folderSlug: data.folderSlug
         });
-        await syncPhotosPrestationsDoc({
-          groupId, ev, finalUrl: newAlbumUrl || newLienDepot, hasAlbum: Boolean(newAlbumUrl)
-        });
+        if (ev.publierSurVaral === true) {
+          await syncPhotosPrestationsDoc({
+            groupId, ev, finalUrl: newAlbumUrl || newLienDepot, hasAlbum: Boolean(newAlbumUrl)
+          });
+        }
       } catch (syncErr) {
         console.warn("Provisionnement Studio - Avertissement synchronisation Firestore :", syncErr);
       }

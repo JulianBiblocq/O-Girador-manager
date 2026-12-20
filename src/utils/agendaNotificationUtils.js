@@ -173,7 +173,7 @@ export function triggerFramaspaceEventProvisioning({
       eventTitle: titre,
       eventType: type || 'prestation',
       eventDate: dateVal || new Date().toISOString(),
-      publierSurVaral: publierSurVaral !== undefined ? Boolean(publierSurVaral) : true
+      publierSurVaral: publierSurVaral === true
     }).catch((framaErr) => {
       console.warn('Avertissement : Provisioning Framaspace différé ou non configuré :', framaErr?.message);
     });

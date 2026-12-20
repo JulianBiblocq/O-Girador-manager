@@ -410,7 +410,7 @@ export default function WidgetAgenda({
     enableInscriptions: true,
     hasCommissions: false,
     activerRecolteMedias: true,
-    publierSurVaral: true,
+    publierSurVaral: false,
     sendPushNotification: true,
     description: '',
     latitude: null,
@@ -604,7 +604,7 @@ export default function WidgetAgenda({
       enableVolunteers: typeCfg.enableVolunteers !== undefined ? Boolean(typeCfg.enableVolunteers) : (typeCfg.agendaEnableVolunteerShifts !== undefined ? Boolean(typeCfg.agendaEnableVolunteerShifts) : true),
       volunteerReferentIds: [],
       activerRecolteMedias: typeCfg.activerRecolteMedias !== undefined ? Boolean(typeCfg.activerRecolteMedias) : true,
-      publierSurVaral: typeCfg.publierSurVaral !== undefined ? Boolean(typeCfg.publierSurVaral) : true,
+      publierSurVaral: typeCfg.publierSurVaral === true,
       sendPushNotification: true, dropUrl: '', videoUrl: '',
       enableVideoDrop: typeCfg.enableVideoDrop !== undefined
         ? Boolean(typeCfg.enableVideoDrop)

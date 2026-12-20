@@ -1,17 +1,17 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useYouTubePlaylists } from './useYouTubePlaylists';
-import { extractYouTubePlaylistId } from '../utils/mediaUrlUtils';
+import { parseYouTubeMedia } from '../utils/mediaUrlUtils';
 import { normalizeVideoALaUne } from '../utils/videoALaUneConfigHelper';
 import {
-  detectFeaturedVideoSourceMode,
   moveFeaturedVideoItem,
+  pinFeaturedVideoItem,
   removeFeaturedVideoItem
 } from '../utils/featuredVideoEditorActions';
 import { useFeaturedVideoAsyncActions } from './useFeaturedVideoAsyncActions';
 
 /**
- * Hook partagé par `ModalVideoALaUne` et `FeaturedVideoStudioBlock` pour configurer
- * le ruban vidéo « À la une » et persister exclusivement via `saveStudioSettings`.
+ * Hook partagé par `ModalVideoALaUne` et `FeaturedVideoStudioBlock` pour piloter
+ * le champ universel Vidéo / Playlist, les playlists enregistrées et `saveStudioSettings`.
  */
 export function useFeaturedVideoEditor({
   videoALaUne,
@@ -23,20 +23,16 @@ export function useFeaturedVideoEditor({
   onSaved = null,
   t
 }) {
-  const { playlists: fetchedPlaylists, apiKey } = useYouTubePlaylists(groupId, {
-    includeCredentials: true
-  });
+  const { playlists: fetchedPlaylists, apiKey } = useYouTubePlaylists(groupId, { includeCredentials: true });
   const playlists = useMemo(
-    () =>
-      Array.isArray(playlistsOverride) && playlistsOverride.length > 0
-        ? playlistsOverride
-        : fetchedPlaylists,
+    () => (Array.isArray(playlistsOverride) && playlistsOverride.length > 0 ? playlistsOverride : fetchedPlaylists),
     [playlistsOverride, fetchedPlaylists]
   );
 
   const [draft, setDraft] = useState(() => normalizeVideoALaUne(videoALaUne));
-  const [sourceMode, setSourceMode] = useState('manual');
-  const [manualUrlInput, setManualUrlInput] = useState('');
+  const [universalInput, setUniversalInput] = useState('');
+  const lastAutoPlaylistRef = useRef('');
+  const parsedInput = useMemo(() => parseYouTubeMedia(universalInput), [universalInput]);
 
   const applyDraft = useCallback(
     (updater) => {
@@ -50,78 +46,80 @@ export function useFeaturedVideoEditor({
   );
 
   const asyncActions = useFeaturedVideoAsyncActions({
-    groupId,
-    draft,
-    apiKey,
-    manualUrlInput,
-    setManualUrlInput,
-    setDraft,
-    applyDraft,
-    onDraftChange,
-    onSaved,
-    t
+    groupId, draft, apiKey, universalInput, setUniversalInput, setDraft, applyDraft, onDraftChange, onSaved, t
   });
-  const { setErrorMsg, clearFeedback } = asyncActions;
+  const { setErrorMsg, clearFeedback, handleLoadPlaylistFromUrl, handleAddVideoFromInput, handlePinVideoFromInput } = asyncActions;
 
   useEffect(() => {
     if (!isOpen) return;
     const normalized = normalizeVideoALaUne(videoALaUne);
-    const isEmpty =
-      !videoALaUne || (!normalized.url && !normalized.playlistId && normalized.items.length === 0);
-    const nextDraft =
-      isEmpty && initialActiveWhenEmpty ? { ...normalized, active: true } : normalized;
+    const isEmpty = !videoALaUne || (!normalized.url && !normalized.playlistId && normalized.items.length === 0);
+    const nextDraft = isEmpty && initialActiveWhenEmpty ? { ...normalized, active: true } : normalized;
     setDraft(nextDraft);
-    setSourceMode(detectFeaturedVideoSourceMode(nextDraft, playlists));
+    setUniversalInput('');
+    lastAutoPlaylistRef.current = nextDraft.playlistId || '';
     clearFeedback();
-  }, [isOpen, videoALaUne, initialActiveWhenEmpty, playlists, clearFeedback]);
+  }, [isOpen, videoALaUne, initialActiveWhenEmpty, clearFeedback]);
 
   const updateField = useCallback(
     (field, value) => {
       setErrorMsg('');
-      applyDraft((prev) => ({
-        ...prev,
-        [field]: value,
-        ...(field === 'playlistUrl' ? { playlistId: extractYouTubePlaylistId(value) || '' } : {})
-      }));
+      applyDraft((prev) => ({ ...prev, [field]: value }));
     },
     [applyDraft, setErrorMsg]
   );
 
-  const handleSourceSelection = useCallback(
-    (selectedValue) => {
+  const handleUniversalInputChange = useCallback(
+    (value) => {
+      setUniversalInput(value);
       setErrorMsg('');
-      if (selectedValue === 'manual' || selectedValue === 'custom') {
-        setSourceMode(selectedValue);
-        applyDraft((prev) => ({ ...prev, playlistId: '', playlistUrl: '' }));
-        return;
+      const parsed = parseYouTubeMedia(value);
+      if (parsed?.isPlaylistOnly && parsed.playlistId) {
+        const playlistUrl = `https://www.youtube.com/playlist?list=${parsed.playlistId}`;
+        applyDraft((prev) => ({ ...prev, playlistId: parsed.playlistId, playlistUrl }));
+        if (value.includes('list=') && lastAutoPlaylistRef.current !== parsed.playlistId) {
+          lastAutoPlaylistRef.current = parsed.playlistId;
+          handleLoadPlaylistFromUrl(value.trim(), false);
+        }
       }
-      setSourceMode('configured');
-      const playlistUrl = `https://www.youtube.com/playlist?list=${selectedValue}`;
-      applyDraft((prev) => ({ ...prev, playlistId: selectedValue, playlistUrl }));
     },
-    [applyDraft, setErrorMsg]
+    [applyDraft, setErrorMsg, handleLoadPlaylistFromUrl]
   );
 
-  const handleMoveItem = useCallback(
-    (idx, delta) => applyDraft((prev) => moveFeaturedVideoItem(prev, idx, delta)),
-    [applyDraft]
+  const handleSelectSavedPlaylist = useCallback(
+    (pl) => {
+      if (!pl?.playlistId) return;
+      lastAutoPlaylistRef.current = pl.playlistId;
+      setUniversalInput('');
+      handleLoadPlaylistFromUrl(`https://www.youtube.com/playlist?list=${pl.playlistId}`, false);
+    },
+    [handleLoadPlaylistFromUrl]
   );
 
-  const handleRemoveItem = useCallback(
-    (vid) => applyDraft((prev) => removeFeaturedVideoItem(prev, vid)),
-    [applyDraft]
+  const handleClearPlaylist = useCallback(() => {
+    lastAutoPlaylistRef.current = '';
+    setErrorMsg('');
+    applyDraft((prev) => ({ ...prev, playlistId: '', playlistUrl: '' }));
+  }, [applyDraft, setErrorMsg]);
+
+  const handleMoveItem = useCallback((idx, delta) => applyDraft((prev) => moveFeaturedVideoItem(prev, idx, delta)), [applyDraft]);
+  const handlePinItem = useCallback((vid) => applyDraft((prev) => pinFeaturedVideoItem(prev, vid)), [applyDraft]);
+  const handleRemoveItem = useCallback((vid) => applyDraft((prev) => removeFeaturedVideoItem(prev, vid)), [applyDraft]);
+
+  const handleSelectPickedVideo = useCallback(
+    (videoObj) => {
+      if (!videoObj?.url && !videoObj?.videoId) return;
+      const exists = draft.items.some((it) => it.videoId === videoObj.videoId);
+      if (exists) handlePinVideoFromInput(videoObj);
+      else handleAddVideoFromInput(videoObj);
+    },
+    [draft.items, handleAddVideoFromInput, handlePinVideoFromInput]
   );
 
   return {
-    draft,
-    playlists,
-    sourceMode,
-    manualUrlInput,
-    setManualUrlInput,
-    updateField,
-    handleSourceSelection,
-    handleMoveItem,
-    handleRemoveItem,
+    groupId, draft, playlists, universalInput, parsedInput, setUniversalInput,
+    updateField, handleUniversalInputChange, handleSelectSavedPlaylist, handleClearPlaylist,
+    handleMoveItem, handlePinItem, handleRemoveItem, handleSelectPickedVideo,
     ...asyncActions
   };
 }

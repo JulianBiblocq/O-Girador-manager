@@ -42,6 +42,7 @@ const {
 const { reconcilePendingPaymentOnUserCreate } = require("./helpers/userCreateReconciliationHelper");
 const { validateQrSessionApproval } = require("./helpers/qrSessionGuardHelper");
 const { autoValidateStudioPublications } = require("./helpers/studioValidationAutoCronHelper");
+const { syncEventVaralAlbumDoc, persistFramaspaceAlbumMediaCount } = require("./helpers/framaspaceVaralAlbumHelper");
 const {
   escapeHtml,
   sanitizeTextToHtml,
@@ -2922,39 +2923,10 @@ async function provisionFramaspaceForEvent(eventId, eventData, options = {}) {
       framaspaceProvisionedAt: new Date().toISOString()
     });
 
-    // 5. Synchronisation atomique du livret sur le Varal Photos (collection 'documents')
-    const isVaralPublished = eventData.publierSurVaral !== false;
-    if (urlLectureSeule && isVaralPublished) {
+    // 5. Synchronisation atomique du livret sur le Varal Photos (uniquement si publierSurVaral === true)
+    if (urlLectureSeule) {
       try {
-        const docsRef = db.collection("documents");
-        const existingSnap = await docsRef
-          .where("groupId", "==", groupId)
-          .where("eventId", "==", eventId)
-          .where("categoryId", "==", "PhotosPrestations")
-          .get();
-
-        const eventTitle = eventData.titre || eventData.nom || "Événement";
-        const eventDateStr = eventData.dateDebut || eventData.date || new Date().toISOString();
-        const dateFormatted = new Date(eventDateStr).toLocaleDateString('fr-FR');
-        const docPayload = {
-          groupId,
-          eventId,
-          titre: `[Album] ${eventTitle}`,
-          fileUrl: urlLectureSeule,
-          categorie: 'PhotosPrestations',
-          categoryId: 'PhotosPrestations',
-          type: 'dossier_externe',
-          dateAjout: eventDateStr,
-          description: `Album photos officiel de l'événement "${eventTitle}" du ${dateFormatted}.`
-        };
-
-        if (!existingSnap.empty) {
-          await existingSnap.docs[0].ref.update(docPayload);
-          console.log(`provisionFramaspaceForEvent - Livret Varal mis à jour dans documents (${existingSnap.docs[0].id})`);
-        } else {
-          const newDoc = await docsRef.add(docPayload);
-          console.log(`provisionFramaspaceForEvent - Nouveau livret Varal créé dans documents (${newDoc.id})`);
-        }
+        await syncEventVaralAlbumDoc({ db, groupId, eventId, eventData, albumUrl: urlLectureSeule });
       } catch (syncDocErr) {
         console.warn("provisionFramaspaceForEvent - Erreur synchronisation livret documents :", syncDocErr.message);
       }
@@ -3510,14 +3482,15 @@ exports.getFramaspaceAlbumMedia = onCall(
     }
 
     const data = request.data || {};
-    const { albumUrl, eventId, groupId } = data;
+    const { albumUrl, shareUrl, eventId, groupId, docId } = data;
+    const rawAlbumUrl = albumUrl || shareUrl;
 
-    if (!albumUrl || typeof albumUrl !== "string") {
-      return { success: false, items: [], error: "L'URL de l'album est requise." };
+    if (!rawAlbumUrl || typeof rawAlbumUrl !== "string") {
+      return { success: false, items: [], mediaCount: null, error: "L'URL de l'album est requise." };
     }
 
     // Extraction de l'instance de base et du token de partage public
-    const cleanUrl = albumUrl.trim();
+    const cleanUrl = rawAlbumUrl.trim();
     let instanceUrl = "";
     let token = "";
 
@@ -3551,6 +3524,9 @@ exports.getFramaspaceAlbumMedia = onCall(
 
     console.log(`getFramaspaceAlbumMedia - Interrogation de l'album sur ${instanceUrl} (token: ${token.substring(0, 5)}...)`);
 
+    let publicWebdavSucceeded = false;
+    let techWebdavSucceeded = false;
+
     try {
       // 1. Requête WebDAV PROPFIND sur /public.php/webdav/ avec auth Basic (token:)
       const webdavPublicUrl = `${instanceUrl}/public.php/webdav/`;
@@ -3571,6 +3547,7 @@ exports.getFramaspaceAlbumMedia = onCall(
         });
 
         if (infinityRes.status === 207 || infinityRes.status === 200) {
+          publicWebdavSucceeded = true;
           const xmlText = await infinityRes.text();
           const parsed = parseWebdavMultistatus(xmlText, instanceUrl, token, "/public.php/webdav/");
           if (parsed.items.length > 0) {
@@ -3596,6 +3573,7 @@ exports.getFramaspaceAlbumMedia = onCall(
         });
 
         if (davRes.status === 207 || davRes.status === 200) {
+          publicWebdavSucceeded = true;
           const xmlText = await davRes.text();
           const parsed = parseWebdavMultistatus(xmlText, instanceUrl, token, "/public.php/webdav/");
           allItems = [...parsed.items];
@@ -3647,10 +3625,12 @@ exports.getFramaspaceAlbumMedia = onCall(
 
       if (allItems.length > 0) {
         console.log(`getFramaspaceAlbumMedia - ${allItems.length} médias extraits avec succès au total pour le token ${token.substring(0, 5)}...`);
+        await persistFramaspaceAlbumMediaCount({ db: getFirestore(), groupId, docId, eventId, shareUrl: cleanUrl, mediaCount: allItems.length });
         return {
           success: true,
           items: allItems,
-          count: allItems.length
+          count: allItems.length,
+          mediaCount: allItems.length
         };
       }
 
@@ -3685,6 +3665,7 @@ exports.getFramaspaceAlbumMedia = onCall(
               });
 
               if (techRes.status === 207 || techRes.status === 200) {
+                techWebdavSucceeded = true;
                 const xmlText = await techRes.text();
                 const parsed = parseWebdavMultistatus(xmlText, instanceUrl, token, baseFolderDavPath);
                 let techItems = [...parsed.items];
@@ -3721,10 +3702,12 @@ exports.getFramaspaceAlbumMedia = onCall(
 
                 if (techItems.length > 0) {
                   console.log(`getFramaspaceAlbumMedia (Fallback technique) - ${techItems.length} médias extraits (incluant sous-dossiers).`);
+                  await persistFramaspaceAlbumMediaCount({ db: getFirestore(), groupId, docId, eventId, shareUrl: cleanUrl, mediaCount: techItems.length });
                   return {
                     success: true,
                     items: techItems,
-                    count: techItems.length
+                    count: techItems.length,
+                    mediaCount: techItems.length
                   };
                 }
               }
@@ -3736,9 +3719,15 @@ exports.getFramaspaceAlbumMedia = onCall(
       }
     }
 
+    if (publicWebdavSucceeded || techWebdavSucceeded) {
+      await persistFramaspaceAlbumMediaCount({ db: getFirestore(), groupId, docId, eventId, shareUrl: cleanUrl, mediaCount: 0 });
+      return { success: true, items: [], count: 0, mediaCount: 0 };
+    }
+
     return {
       success: false,
       items: [],
+      mediaCount: null,
       error: "Impossible de récupérer les médias depuis ce partage Framaspace."
     };
   }

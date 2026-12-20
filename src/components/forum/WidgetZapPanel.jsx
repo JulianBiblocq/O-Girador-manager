@@ -11,6 +11,7 @@ import CordelPlusIcon from '../common/CordelPlusIcon';
 import { extractFirstYouTubeIdFromText } from './ChatYouTubePreview';
 import { useTranslation } from '../LanguageContext';
 import { isBlockedByOnboardingSas } from '../../utils/lot6PoleAccessUtils';
+import '../../styles/zap-bubbles.css';
 
 /** Mini-tchat interactif branché en temps réel sur « 💬 Le Zap » (`general_${groupId}`). */
 export default function WidgetZapPanel({
@@ -92,7 +93,7 @@ export default function WidgetZapPanel({
       <div className="flex items-center justify-between gap-2 pb-2 border-b border-dashed border-cordel-master-dark/20">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {!isMobile && (
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[var(--color-cordel-vert)] text-white border-2 border-encre-noire flex items-center justify-center text-sm shrink-0 shadow-[1px_1px_0px_0px_#181716]">💬</div>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[var(--zap-own-border)] text-white border-2 border-encre-noire flex items-center justify-center text-sm shrink-0 shadow-[1px_1px_0px_0px_var(--encre-noire)]">💬</div>
           )}
           <div className="min-w-0">
             {!isMobile && (
@@ -127,14 +128,14 @@ export default function WidgetZapPanel({
             return (
               <div key={msg.id} className={`flex items-end gap-1.5 w-full ${isMe ? 'justify-end' : 'justify-start'}`}>
                 {!isMe && <XiloAvatar src={msg.senderAvatar} name={msg.senderName || shortName} size={22} />}
-                <div className={`max-w-[85%] px-2.5 py-1.5 border text-[11px] shadow-2xs flex flex-col gap-0.5 ${isMe ? 'bg-[var(--color-cordel-vert)]/15 border-[var(--color-cordel-vert)]/45 rounded-[10px_2px_10px_8px] text-encre-noire' : 'bg-cordel-bg border-encre-noire/25 rounded-[2px_10px_8px_10px] text-encre-noire'}`}>
+                <div className={`max-w-[85%] px-2.5 py-1.5 border text-[11px] shadow-2xs flex flex-col gap-0.5 ${isMe ? 'bg-[var(--zap-own-bg)] border-[var(--zap-own-border-soft)] rounded-[10px_2px_10px_8px] text-[var(--zap-own-text)]' : 'bg-cordel-bg border-encre-noire/25 rounded-[2px_10px_8px_10px] text-encre-noire'}`}>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className={`text-[9.5px] font-black ${isMe ? 'text-[var(--color-cordel-vert)]' : 'text-cordel-wood'}`}>{shortName}</span>
-                    <span className="text-[8px] font-bold opacity-60 shrink-0">{formatTimeDiscrete(msg.timestamp)}</span>
+                    <span className={`text-[9.5px] font-black ${isMe ? 'text-[var(--zap-own-accent)]' : 'text-cordel-wood'}`}>{shortName}</span>
+                    <span className={`text-[8px] font-bold shrink-0 ${isMe ? 'text-[var(--zap-own-muted)]' : 'opacity-60'}`}>{formatTimeDiscrete(msg.timestamp)}</span>
                   </div>
                   {(msg.thumbnailUrl || msg.imageUrl) && <img src={msg.thumbnailUrl || msg.imageUrl} alt={msg.mediaName || t('forum.sharedPhotoAlt', 'Photo')} loading="lazy" className="mt-0.5 max-h-16 w-auto rounded border border-encre-noire/25 object-cover self-start" />}
-                  {ytId && <span className="text-[9.5px] font-extrabold text-cordel-wood">🎥 {t('commsUi.youtubeLabel')}</span>}
-                  {hasUrl && <span className="text-[9.5px] font-extrabold text-cordel-wood">🔗 {t('common.url', 'Lien')}</span>}
+                  {ytId && <span className={`text-[9.5px] font-extrabold ${isMe ? 'text-[var(--zap-own-accent)]' : 'text-cordel-wood'}`}>🎥 {t('commsUi.youtubeLabel')}</span>}
+                  {hasUrl && <span className={`text-[9.5px] font-extrabold ${isMe ? 'text-[var(--zap-own-accent)]' : 'text-cordel-wood'}`}>🔗 {t('common.url', 'Lien')}</span>}
                   {msg.content && <p className="font-semibold leading-snug line-clamp-2 break-words">{msg.content}</p>}
                 </div>
               </div>
@@ -144,12 +145,12 @@ export default function WidgetZapPanel({
       </div>
 
       {photoError && (
-        <div role="alert" onClick={(e) => { e.stopPropagation(); clearPhotoError(); }} title={t('common.close', 'Fermer')} className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-bold rounded-[4px_6px_4px_6px] border border-[var(--color-cordel-rouge,#8b2a1a)] bg-[var(--color-cordel-rouge,#8b2a1a)]/10 text-[var(--color-cordel-rouge,#8b2a1a)] cursor-pointer">⚠️ {photoError}</div>
+        <div role="alert" onClick={(e) => { e.stopPropagation(); clearPhotoError(); }} title={t('common.close', 'Fermer')} className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-bold rounded-[4px_6px_4px_6px] border border-[var(--color-cordel-rouge)] bg-[var(--color-cordel-rouge)]/10 text-[var(--color-cordel-rouge)] cursor-pointer">⚠️ {photoError}</div>
       )}
 
       <form onSubmit={handleSendText} onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5 pt-1 w-full">
         <input ref={fileInputRef} type="file" accept="image/*,image/heic,image/heif,.heic,.heif" onChange={(e) => { if (!isSasBlocked) handlePhotoChange(e); }} className="hidden" />
-        <button type="button" disabled={isSasBlocked || uploadingPhoto || sending || !effectiveGroupId} onClick={() => fileInputRef.current?.click()} title={t?.('widgetForum.sendPhotoTitle') || 'Envoyer une photo sur le Zap'} aria-label={t?.('widgetForum.sendPhotoTitle') || 'Envoyer une photo sur le Zap'} className="w-8 h-8 rounded-[5px_7px_4px_6px] border-2 border-encre-noire bg-cordel-wood text-cordel-bg-light hover:opacity-90 flex items-center justify-center text-xs shadow-[1px_1px_0px_0px_#181716] cursor-pointer shrink-0 disabled:opacity-50">
+        <button type="button" disabled={isSasBlocked || uploadingPhoto || sending || !effectiveGroupId} onClick={() => fileInputRef.current?.click()} title={t?.('widgetForum.sendPhotoTitle') || 'Envoyer une photo sur le Zap'} aria-label={t?.('widgetForum.sendPhotoTitle') || 'Envoyer une photo sur le Zap'} className="w-8 h-8 rounded-[5px_7px_4px_6px] border-2 border-encre-noire bg-cordel-wood text-cordel-bg-light hover:opacity-90 flex items-center justify-center text-xs shadow-[1px_1px_0px_0px_var(--encre-noire)] cursor-pointer shrink-0 disabled:opacity-50">
           {uploadingPhoto ? '⏳' : <CordelPlusIcon size={16} />}
         </button>
         <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} disabled={isSasBlocked || sending || uploadingPhoto} placeholder={isSasBlocked ? (t?.('onboarding.sasWriteBlocked') || '🔒 Finalisez votre inscription') : (t?.('widgetForum.zapPlaceholder') || 'Écrire sur le Zap...')} className="theme-input text-xs font-semibold py-1.5 px-2.5 flex-1 min-w-0 h-8 bg-cordel-bg-light" />

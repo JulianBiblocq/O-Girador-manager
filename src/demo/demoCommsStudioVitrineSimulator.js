@@ -22,6 +22,7 @@ import {
 } from '../utils/commsStudioVitrineAccessUtils.js';
 import { makeDemoError } from './demoLutherieSimulatorHelper.js';
 import { simulateDemoStudioValidationActions } from './demoStudioValidationSimulator.js';
+import { simulateDemoResolveYoutubePlaylist } from '../utils/demoYoutubePlaylistHelper.js';
 
 const STUDIO_FIELDS = new Set([
   'studioValidationConfig',
@@ -72,13 +73,11 @@ export function simulateDemoCommsStudioVitrine(payload = {}) {
     serverMode: true
   };
 
-  if (
-    action === 'save_studio_validation_config' ||
-    action === 'submit_studio_validation' ||
-    action === 'review_studio_validation' ||
-    action === 'auto_validate_studio_publication'
-  ) {
-    return simulateDemoStudioValidationActions({ action, payload, profile, groupId, assoc, ctx });
+  const validationResult = simulateDemoStudioValidationActions({ action, payload, profile, groupId, assoc, ctx });
+  if (validationResult) return validationResult;
+
+  if (action === 'resolve_youtube_playlist') {
+    return simulateDemoResolveYoutubePlaylist({ payload, ctx, assoc });
   }
 
   if (action === 'save_forum_channel' || action === 'reorder_forum_channels' || action === 'delete_forum_channel') {

@@ -193,7 +193,7 @@ export default function EventFormFields({
       }
 
       if (updated.publierSurVaral === undefined) {
-        updated.publierSurVaral = updated.activerRecolteMedias !== false;
+        updated.publierSurVaral = false;
       }
 
       return applyScheduleTransitionOnFormChange(prev, updated, eventTypeConfigs);

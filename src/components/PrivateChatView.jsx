@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { collection, query, where, onSnapshot, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import XiloAvatar from './XiloAvatar';
 import { useTerminologie } from '../hooks/useTerminologie';
 import { useTranslation } from './LanguageContext';
 import useConfirm from '../hooks/useConfirm';
@@ -10,15 +9,14 @@ import GroupMembersModal from './forum/GroupMembersModal';
 import PrivateChatHeader from './forum/PrivateChatHeader';
 import PrivateChatModals from './forum/PrivateChatModals';
 import PrivateChatComposer from './forum/PrivateChatComposer';
+import PrivateChatMessageBubble from './chat/PrivateChatMessageBubble';
 import { useSpeechToText } from '../hooks/useSpeechToText';
 import { appendSpokenSegment } from '../utils/speechSilenceWatchdog';
 import { isBlockedByOnboardingSas } from '../utils/lot6PoleAccessUtils';
 import { useConversationMessages } from '../hooks/useConversationMessages';
 import { uploadChatAttachment, formatAttachmentUploadError } from '../utils/attachmentUploadUtils';
 import { dispatchInAppAndPushNotification, NOTIFICATION_TYPES } from '../utils/inAppNotificationService';
-import MessageReadReceipt from './forum/MessageReadReceipt';
-import ChatYouTubePreview from './forum/ChatYouTubePreview';
-import { isMessageReadByAll, shouldMarkConversationAsRead, getTimestampMs } from '../utils/readReceiptUtils';
+import { shouldMarkConversationAsRead, getTimestampMs } from '../utils/readReceiptUtils';
 import { isGeneralGroupConversation, resolveZapDisplayName } from '../utils/generalGroupChatUtils';
 import { useAgendaToast } from '../hooks/useAgendaToast';
 import AgendaToastBanner from './agenda/AgendaToastBanner';
@@ -485,201 +483,26 @@ export default function PrivateChatView({
             const isHighlighted = highlightedId === msg.id;
 
             return (
-              <div
+              <PrivateChatMessageBubble
                 key={msg.id}
-                id={`chat-msg-${msg.id}`}
-                className={`flex flex-col w-full transition-all duration-300 ${isMe ? 'items-end' : 'items-start'} ${isHighlighted ? 'ring-2 ring-[var(--color-cordel-ocre)] bg-amber-100/50 rounded-lg p-1.5' : ''}`}
-              >
-                {isGroup && !isMe && (
-                  <div className="flex items-center gap-1.5 mb-1 pl-1">
-                    <XiloAvatar src={msg.senderAvatar || senderProfile.photoURL} name={senderDisplayName} size={18} />
-                    <span className="text-[10px] font-extrabold text-cordel-wood">{senderDisplayName}</span>
-                  </div>
-                )}
-
-                <div className="relative group max-w-[80%] flex flex-col">
-                  <div
-                    className={`px-3.5 py-2.5 rounded-[8px_12px_10px_9px] border-2 border-encre-noire flex flex-col gap-1 ${
-                      isMe
-                        ? 'bg-[var(--color-cordel-rouge)] text-white shadow-[2.5px_2.5px_0px_0px_rgba(24,23,22,0.15)] rounded-tr-none'
-                        : 'bg-white text-[#181716] shadow-[2.5px_2.5px_0px_0px_rgba(24,23,22,0.15)] rounded-tl-none'
-                    }`}
-                  >
-                    {msg.replyTo && (
-                      <div className={`p-1.5 mb-1 rounded text-[10px] border-l-2 ${
-                        isMe
-                          ? 'bg-black/25 border-white/80 text-white'
-                          : 'bg-amber-50 border-[#8b2a1a] text-[#181716]'
-                      }`}>
-                        <span className="font-bold block text-[9px] opacity-85">{msg.replyTo.senderName} :</span>
-                        <p className="truncate italic">{msg.replyTo.content}</p>
-                      </div>
-                    )}
-
-                    {msg.imageUrl && (
-                      <div
-                        className="mt-1 mb-1 rounded-[6px_8px_6px_7px] overflow-hidden border-2 border-encre-noire shadow-[2px_2px_0px_0px_#181716] cursor-pointer bg-black/10 group/img relative max-w-[240px] sm:max-w-[300px]"
-                        onClick={() => setLightboxUrl(msg.imageUrl)}
-                        title={t('forumExtra.clickToZoomPhoto')}
-                      >
-                        <img
-                          src={msg.thumbnailUrl || msg.imageUrl}
-                          alt={msg.mediaName || t('forum.sharedPhotoAlt')}
-                          loading="lazy"
-                          decoding="async"
-                          onError={(e) => {
-                            if (msg.imageUrl && e.target.src !== msg.imageUrl) e.target.src = msg.imageUrl;
-                          }}
-                          className="w-full max-h-60 object-cover object-center block group-hover/img:scale-105 transition-transform duration-200"
-                        />
-                        <div className="absolute inset-0 bg-black/30 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1 select-none">
-                          <span>{t('forumExtra.zoomBtn')}</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {msg.fileUrl && (
-                      <div className="mt-1 mb-1">
-                        <a
-                          href={msg.fileUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={`inline-flex items-center gap-2 px-3 py-2 rounded-[6px] border-2 text-xs font-bold transition-all shadow-[1.5px_1.5px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none ${
-                            isMe
-                              ? 'bg-black/20 text-white border-white/60 hover:bg-black/30'
-                              : 'bg-[#f4ecd8] text-[#181716] border-[#181716] hover:bg-amber-50'
-                          }`}
-                          title={t('forumExtra.downloadAttachmentTitle')}
-                        >
-                          <span className="text-sm shrink-0">📄</span>
-                          <span className="truncate max-w-[190px] underline decoration-dashed">
-                            {msg.fileName || t('forumExtra.attachedDocDefault')}
-                          </span>
-                          <span className="text-[10px] opacity-75 shrink-0 font-mono">↗</span>
-                        </a>
-                      </div>
-                    )}
-
-                    {msg.content && msg.content !== '📷 Photo' && (!msg.fileUrl || msg.content !== `📎 ${msg.fileName}`) && (
-                      <p className="text-xs font-semibold whitespace-pre-wrap leading-relaxed select-text">
-                        {msg.content}
-                      </p>
-                    )}
-
-                    {msg.content && <ChatYouTubePreview text={msg.content} />}
-
-                    <div className="flex items-center justify-between gap-2 mt-0.5">
-                      <div className="flex items-center gap-1.5 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                        <button
-                          type="button"
-                          onClick={() => setReplyingTo({
-                            id: msg.id,
-                            senderName: isMe ? t('common.you') : senderDisplayName,
-                            content: msg.content || (msg.imageUrl ? t('forumExtra.photoLabel') : (msg.fileUrl ? `📎 ${msg.fileName || t('common.file')}` : ''))
-                          })}
-                          className={`text-[9px] font-bold cursor-pointer ${
-                            isMe ? 'text-white/85 hover:text-white' : 'text-[#251c1a]/75 hover:text-[#181716]'
-                          }`}
-                          title={t('forumExtra.replyTooltip')}
-                        >
-                          {t('forumExtra.replyBtn')}
-                        </button>
-
-                        {isMe && (
-                          <>
-                            {msg.content && msg.content !== '📷 Photo' && (!msg.fileUrl || msg.content !== `📎 ${msg.fileName}`) && (
-                              <button
-                                type="button"
-                                onClick={() => handleStartEdit(msg)}
-                                className="text-[9px] font-bold cursor-pointer text-amber-200 hover:text-white transition-colors"
-                                title={t('forumExtra.editTooltip')}
-                              >
-                                {t('forumExtra.editBtn')}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteMessage(msg)}
-                              className="text-[9px] font-bold cursor-pointer text-red-200 hover:text-red-100 transition-colors"
-                              title={t('forumExtra.deleteTooltip')}
-                            >
-                              {t('forumExtra.deleteBtn')}
-                            </button>
-                          </>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        {msg.isEdited && (
-                          <span className={`text-[7px] italic font-semibold ${isMe ? 'text-white/75' : 'text-[#181716]/60'}`}>
-                            {t('forumExtra.editedTag')}
-                          </span>
-                        )}
-                        <span className={`text-[8px] font-black uppercase text-right opacity-70 ${
-                          isMe ? 'text-white' : 'text-[#181716]'
-                        }`}>
-                          {formatMessageTime(msg.timestamp)}
-                        </span>
-                        {isMe && (
-                          <MessageReadReceipt
-                            status={
-                              isMessageReadByAll({
-                                message: msg,
-                                currentUserId: user?.uid,
-                                readStatus: effectiveReadStatus,
-                                participantIds: effectiveParticipantIds,
-                                isGroup,
-                                otherUserId: effectiveOtherUser?.id
-                              })
-                                ? 'read'
-                                : 'sent'
-                            }
-                          />
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {msg.reactions && Object.keys(msg.reactions).length > 0 && (
-                    <div className={`flex flex-wrap gap-1 mt-1 ${isMe ? 'justify-end' : 'justify-start'}`}>
-                      {Object.entries(msg.reactions).map(([emoji, uids]) => {
-                        if (!Array.isArray(uids) || uids.length === 0) return null;
-                        const hasReacted = uids.includes(user.uid);
-                        return (
-                          <button
-                            key={emoji}
-                            type="button"
-                            onClick={() => toggleConvReaction && toggleConvReaction(msg.id, emoji)}
-                            className={`px-1.5 py-0.5 text-[10px] rounded-full border flex items-center gap-1 cursor-pointer transition-all ${
-                              hasReacted
-                                ? 'bg-amber-200 border-[#181716] text-[#181716] font-black shadow-xs scale-105'
-                                : 'bg-white/90 border-[#181716]/25 text-[#181716] hover:bg-amber-50'
-                            }`}
-                            title={t('forumExtra.reactionsCountTooltip', { count: uids.length })}
-                          >
-                            <span>{emoji}</span>
-                            <span className="text-[8px]">{uids.length}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <div className={`opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 mt-0.5 ${isMe ? 'justify-end' : 'justify-start'}`}>
-                    {['👍', '❤️', '👏', '😂'].map((emoji) => (
-                      <button
-                        key={emoji}
-                        type="button"
-                        onClick={() => toggleConvReaction && toggleConvReaction(msg.id, emoji)}
-                        className="text-xs hover:scale-125 transition-transform p-0.5 cursor-pointer"
-                        title={t('forumExtra.reactWithTooltip', { emoji })}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
+                msg={msg}
+                isMe={isMe}
+                isGroup={isGroup}
+                isHighlighted={isHighlighted}
+                senderProfile={senderProfile}
+                senderDisplayName={senderDisplayName}
+                currentUserId={user?.uid}
+                readStatus={effectiveReadStatus}
+                participantIds={effectiveParticipantIds}
+                otherUserId={effectiveOtherUser?.id}
+                formattedTime={formatMessageTime(msg.timestamp)}
+                onOpenLightbox={setLightboxUrl}
+                onReply={setReplyingTo}
+                onStartEdit={handleStartEdit}
+                onDelete={handleDeleteMessage}
+                onToggleReaction={toggleConvReaction}
+                t={t}
+              />
             );
           })
         )}

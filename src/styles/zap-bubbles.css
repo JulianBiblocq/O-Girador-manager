@@ -1,0 +1,26 @@
+/* Jetons CSS immuables des bulles envoyées du Zap (indépendants du branding d'association). */
+
+:root {
+  --zap-own-bg: #dcebd8;
+  --zap-own-border: #2d6a4f;
+  --zap-own-border-soft: rgba(45, 106, 79, 0.48);
+  --zap-own-text: #181716;
+  --zap-own-accent: #1f543d;
+  --zap-own-muted: rgba(24, 23, 22, 0.62);
+  --zap-own-surface: rgba(45, 106, 79, 0.12);
+  --zap-own-danger: #8b2a1a;
+}
+
+[data-theme="dark"],
+html.dark,
+body.dark,
+.dark {
+  --zap-own-bg: #1e3a2f;
+  --zap-own-border: #40916c;
+  --zap-own-border-soft: rgba(116, 198, 157, 0.45);
+  --zap-own-text: #f4ecd8;
+  --zap-own-accent: #8ce0b1;
+  --zap-own-muted: rgba(244, 236, 216, 0.68);
+  --zap-own-surface: rgba(0, 0, 0, 0.24);
+  --zap-own-danger: #fca5a5;
+}

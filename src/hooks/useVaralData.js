@@ -37,6 +37,8 @@ import {
   canUserDepositOnProjectRope,
   canUserManageProjectDoc
 } from '../utils/projectVaralUtils';
+import { shouldHideAutoEmptyEventAlbum } from '../utils/varalNewestDocHelper';
+import { useVerifyNewestFramaspaceAlbum } from './useVerifyNewestFramaspaceAlbum';
 
 export {
   DEFAULT_VARAL_CATEGORIES,
@@ -277,31 +279,17 @@ export default function useVaralData({
     return () => unsubscribe();
   }, [groupId, hasAuthUid]);
 
-  // 5. Identification globale du tout dernier document ajouté sur l'ensemble du Varal
-  const newestDocumentId = useMemo(() => {
-    if (!documents || documents.length === 0) return null;
+  const accessibleDocuments = useMemo(
+    () => documents.filter((d) => canAccessReunionOrDocItem(d)),
+    [documents, canAccessReunionOrDocItem]
+  );
 
-    let newestId = null;
-    let newestTimestamp = -Infinity;
-
-    documents.forEach((docItem) => {
-      let ts = 0;
-      if (docItem.dateAjout) {
-        ts = new Date(docItem.dateAjout).getTime();
-      } else if (docItem.createdAt) {
-        ts = typeof docItem.createdAt.toMillis === 'function'
-          ? docItem.createdAt.toMillis()
-          : new Date(docItem.createdAt).getTime();
-      }
-
-      if (!isNaN(ts) && ts > newestTimestamp) {
-        newestTimestamp = ts;
-        newestId = docItem.id;
-      }
-    });
-
-    return newestId || (documents[0] ? documents[0].id : null);
-  }, [documents]);
+  // 5. Identification globale du dernier vrai document visible mis en ligne (Option 2A)
+  const { newestDocumentId, emptyAlbumIds } = useVerifyNewestFramaspaceAlbum({
+    documents: accessibleDocuments,
+    eventsById: allEventsMap,
+    groupId
+  });
 
   // 5b. Détection dynamique des cordes de projets à partir des documents publiés
   const dynamicProjectCategories = useMemo(() => {
@@ -374,6 +362,11 @@ export default function useVaralData({
 
     allDocs.forEach((docItem) => {
       const catId = resolveVaralDocCategoryId(docItem, allVaralCategories, normalizeVaralCategoryId);
+
+      // Masquer les dossiers photos d'événements vides, futurs ou dépubliés
+      if (emptyAlbumIds.has(docItem.id) || shouldHideAutoEmptyEventAlbum(docItem, allEventsMap)) {
+        return;
+      }
 
       // Règle d'audience et de confidentialité (Huis clos / Demi-huis clos / CA vs Publique)
       if (!canAccessReunionOrDocItem(docItem)) {
@@ -579,12 +572,7 @@ export default function useVaralData({
     });
 
     return groups;
-  }, [documents, instrumentModels, allVaralCategories, eventsWithMedia, reunions, isAuthorized, poleId, canSeeHidden, canAccessReunionOrDocItem]);
-
-  const accessibleDocuments = useMemo(
-    () => documents.filter((d) => canAccessReunionOrDocItem(d)),
-    [documents, canAccessReunionOrDocItem]
-  );
+  }, [documents, instrumentModels, allVaralCategories, eventsWithMedia, reunions, isAuthorized, poleId, canSeeHidden, canAccessReunionOrDocItem, allEventsMap, emptyAlbumIds, locale, groupId]);
 
   const accessibleReunions = useMemo(
     () => reunions.filter((r) => canAccessReunionOrDocItem(r)),

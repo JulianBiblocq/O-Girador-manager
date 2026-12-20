@@ -70,6 +70,7 @@ export default function ModalVideoALaUne({ isOpen, onClose, videoALaUne, groupId
           <FeaturedVideoItemsStrip
             items={editor.draft.items}
             onMoveItem={editor.handleMoveItem}
+            onPinItem={editor.handlePinItem}
             onRemoveItem={editor.handleRemoveItem}
             statusMsg={editor.statusMsg}
             errorMsg={editor.errorMsg}

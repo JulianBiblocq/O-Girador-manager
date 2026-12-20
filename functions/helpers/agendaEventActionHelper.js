@@ -15,6 +15,7 @@ const {
   executeBatchCreateEvents
 } = require("./agendaEventBatchHelper");
 const { executeSyncPollEdit } = require("./agendaEventPollSyncHelper");
+const { syncEventVaralAlbumDoc } = require("./framaspaceVaralAlbumHelper");
 
 const ALLOWED_ACTIONS = new Set([
   "create_event",
@@ -104,6 +105,19 @@ async function executeTargetedEventAction({ db, action, payload, callerData, cal
   }
 
   await eventRef.update({ ...cleanUpdates, updatedAt: FieldValue.serverTimestamp() });
+  if (Object.prototype.hasOwnProperty.call(cleanUpdates, "publierSurVaral")) {
+    try {
+      await syncEventVaralAlbumDoc({
+        db,
+        groupId: rawGroupId,
+        eventId,
+        eventData: { ...existingData, ...cleanUpdates },
+        albumUrl: cleanUpdates.albumPhotosUrl || existingData.albumPhotosUrl || ""
+      });
+    } catch (syncErr) {
+      console.warn("manageAgendaEvent - Synchronisation Varal album non bloquante :", syncErr.message);
+    }
+  }
   return { ok: true, action: "update_event", eventId, isReportRedacteurOnly: decision.isReportRedacteurOnly };
 }
 
