@@ -101,3 +101,31 @@ export const reviewStudioValidation = ({ groupId, threadId, decision, note = '' 
 /** Déclenche l'auto-validation opportuniste d'une publication dont l'échéance est dépassée. */
 export const autoValidateStudioPublication = ({ groupId, threadId }, invoker) =>
   callManageCommsStudioVitrine({ action: 'auto_validate_studio_publication', groupId, threadId }, invoker);
+
+// --- E. Mégaphone (`announcements` & notifications) ---
+
+/** Publie une annonce Mégaphone et distribue ses notifications côté serveur via RBAC. */
+export const createAnnouncement = ({ groupId, announcementData, recipientIds = [] }, invoker) =>
+  callManageCommsStudioVitrine({
+    action: 'create_announcement',
+    groupId,
+    announcementData,
+    recipientIds
+  }, invoker);
+
+/** Met à jour une annonce Mégaphone du groupe (édition ou épinglage). */
+export const updateAnnouncement = ({ groupId, announcementId, updates }, invoker) =>
+  callManageCommsStudioVitrine({
+    action: 'update_announcement',
+    groupId,
+    announcementId,
+    updates
+  }, invoker);
+
+/** Supprime une annonce Mégaphone du groupe côté serveur via RBAC. */
+export const deleteAnnouncement = ({ groupId, announcementId }, invoker) =>
+  callManageCommsStudioVitrine({
+    action: 'delete_announcement',
+    groupId,
+    announcementId
+  }, invoker);

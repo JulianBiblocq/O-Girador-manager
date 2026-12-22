@@ -1,9 +1,47 @@
 import { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, deleteDoc, doc, limit } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, limit } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { isDemoMode } from '../demo/demoManager';
 import { setCachedAnnouncements } from '../utils/dashboardCacheUtils';
+import { deleteAnnouncement } from '../services/commsStudioVitrineService';
+import { dispatchBulkInAppAndPushNotification } from '../utils/inAppNotificationService';
+import { showCordelToast } from '../utils/cordelToastBus';
 import useConfirm from './useConfirm';
+
+/** Persiste localement une annonce et ses alertes en Mode Démo sans appel Cloud Function. */
+export async function persistDemoAnnouncement({ payload, groupId, recipientIds, targetUrl }) {
+  if (payload.publishToDashboard !== false) {
+    await addDoc(collection(db, 'announcements'), payload);
+  }
+  if (payload.sendPushNotification && recipientIds.length > 0) {
+    await dispatchBulkInAppAndPushNotification({
+      recipientIds,
+      groupId,
+      titre: payload.titre,
+      message: payload.message,
+      targetUrl,
+      sendPush: true
+    });
+  }
+}
+
+/** Retourne un message d'erreur localisé détaillé (permission-denied, hors-ligne ou générique). */
+export function resolveAnnouncementErrorMessage(err, t, fallbackKey = 'lot9Ui.announcementPublishError') {
+  const code = String(err?.code || '').toLowerCase();
+  const msg = String(err?.message || '').toLowerCase();
+  if (code.includes('permission-denied') || msg.includes('permission-denied') || msg.includes('droits')) {
+    return t('lot9Ui.announcementPermissionDeniedError');
+  }
+  const isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+    code.includes('unavailable') ||
+    code.includes('network') ||
+    msg.includes('network') ||
+    msg.includes('offline');
+  if (isOffline) {
+    return t('lot9Ui.announcementOfflineError');
+  }
+  return t(fallbackKey);
+}
 
 /**
  * Hook personnalisé : useAnnoncesData
@@ -86,9 +124,14 @@ export function useAnnoncesData(groupId, t, announcements, setAnnouncements) {
     });
     if (ok) {
       try {
-        await deleteDoc(doc(db, 'announcements', annId));
+        if (isDemoMode()) {
+          await deleteDoc(doc(db, 'announcements', annId));
+        } else {
+          await deleteAnnouncement({ groupId, announcementId: annId });
+        }
       } catch (err) {
-        console.error('useAnnoncesData - Erreur suppression :', err);
+        console.error('[WidgetAnnonces]', err);
+        showCordelToast(resolveAnnouncementErrorMessage(err, t, 'lot9Ui.announcementDeleteError'), 'error');
       }
     }
   };

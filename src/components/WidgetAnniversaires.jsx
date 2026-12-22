@@ -5,20 +5,9 @@ import { isDemoMode } from '../demo/demoManager';
 import CordelCard from './CordelCard';
 import XiloAvatar from './XiloAvatar';
 import { useTranslation } from './LanguageContext';
+import { getLocalizedBirthdayRole } from '../utils/birthdayRoleUtils';
 
-/**
- * Détermine le titre d'anniversaire genré localisé (FR / PT-BR) selon le genre du membre.
- */
-const getLocalizedBirthdayRole = (genreStr, t) => {
-  const g = String(genreStr || '').toLowerCase().trim();
-  if (g === 'femme' || g === 'feminin' || g === 'female' || g === 'f') {
-    return `${t('lot9Ui.birthdayArtFem')}${t('lot9Ui.birthdayQueen')}`;
-  }
-  if (g === 'homme' || g === 'masculin' || g === 'male' || g === 'm') {
-    return `${t('lot9Ui.birthdayArtMasc')}${t('lot9Ui.birthdayKing')}`;
-  }
-  return `${t('lot9Ui.birthdayArtStar')}${t('lot9Ui.birthdayStar')}`;
-};
+export { getLocalizedBirthdayRole };
 
 export default function WidgetAnniversaires({ groupId, currentUser, profileData, onContactUser, onHasBirthdaysChange }) {
   const { t } = useTranslation();

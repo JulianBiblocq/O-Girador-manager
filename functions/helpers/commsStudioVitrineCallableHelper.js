@@ -30,6 +30,11 @@ const {
 const {
   executeAutoValidateStudioPublication
 } = require("./studioValidationAutoCronHelper");
+const {
+  executeCreateAnnouncement,
+  executeUpdateAnnouncement,
+  executeDeleteAnnouncement
+} = require("./commsAnnouncementActionsHelper");
 
 const ACTION_HANDLERS = {
   // A. Salons Porte-Voix (`forum_channels`)
@@ -54,7 +59,12 @@ const ACTION_HANDLERS = {
   save_studio_validation_config: executeSaveStudioValidationConfig,
   submit_studio_validation: executeSubmitStudioValidation,
   review_studio_validation: executeReviewStudioValidation,
-  auto_validate_studio_publication: executeAutoValidateStudioPublication
+  auto_validate_studio_publication: executeAutoValidateStudioPublication,
+
+  // E. Mégaphone (`announcements` + notifications Cloche & Push)
+  create_announcement: executeCreateAnnouncement,
+  update_announcement: executeUpdateAnnouncement,
+  delete_announcement: executeDeleteAnnouncement
 };
 
 /**

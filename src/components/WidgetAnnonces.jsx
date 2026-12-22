@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { collection, addDoc, doc, updateDoc, arrayUnion } from 'firebase/firestore';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { doc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { db, messaging } from '../firebase';
+import { isDemoMode } from '../demo/demoManager';
+import { createAnnouncement } from '../services/commsStudioVitrineService';
 import { getToken } from 'firebase/messaging';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
@@ -12,8 +14,7 @@ import { canPublishAnnonces } from '../utils/permissionUtils';
 import { resolveEffectiveUserTags } from '../utils/tagUtils';
 import { getCachedAnnouncements } from '../utils/dashboardCacheUtils';
 import { isAnnouncementVisibleForUser, resolveTargetRecipientIds } from '../utils/announcementUtils';
-import { dispatchBulkInAppAndPushNotification } from '../utils/inAppNotificationService';
-import { useAnnoncesData } from '../hooks/useAnnoncesData';
+import { useAnnoncesData, resolveAnnouncementErrorMessage, persistDemoAnnouncement } from '../hooks/useAnnoncesData';
 import { useAutoSyncPushToken } from '../hooks/useAutoSyncPushToken';
 import AnnonceCardItem from './annonces/AnnonceCardItem';
 import AnnonceForm from './annonces/AnnonceForm';
@@ -35,6 +36,7 @@ export default function WidgetAnnonces({
   const [isAdding, setIsAdding] = useState(false);
   const [initialFormValues, setInitialFormValues] = useState(null);
   const [saving, setSaving] = useState(false);
+  const submittingRef = useRef(false);
   const [isSubscribingPush, setIsSubscribingPush] = useState(false);
   const [hasLocalToken, setHasLocalToken] = useState(false);
 
@@ -119,32 +121,38 @@ export default function WidgetAnnonces({
   };
 
   const handleSubmitForm = async (formData) => {
-    if (!groupId) return;
+    if (!groupId || submittingRef.current) return;
+    submittingRef.current = true;
     setSaving(true);
     try {
       const payload = {
-        ...formData, groupId, auteurId: user?.uid || null, dateCreation: new Date().toISOString(), clientNotified: Boolean(formData.sendPushNotification),
+        ...formData,
+        groupId,
+        auteurId: user?.uid || null,
+        dateCreation: new Date().toISOString(),
+        clientNotified: true,
+        publishToDashboard: formData.publishOnApp !== false,
         titre: stripForbiddenMegaphones(formData.titre).trim(),
         message: stripForbiddenMegaphones(formData.message).trim(),
         actionText: stripForbiddenMegaphones(formData.actionText || '').trim(),
         auteurNom: `${profileData?.prenom || 'Admin'} ${profileData?.nom || ''}`.trim() || 'Association'
       };
-      await addDoc(collection(db, 'announcements'), payload);
+      const recipientIds = formData.sendPushNotification
+        ? resolveTargetRecipientIds({ announcement: payload, allMembers, authorId: user?.uid })
+        : [];
+      const targetUrl = payload.actionLink && payload.actionLink.trim() ? payload.actionLink.trim() : '/app';
 
-      if (formData.sendPushNotification) {
-        const recipientIds = resolveTargetRecipientIds({ announcement: payload, allMembers, authorId: user?.uid });
-        if (recipientIds.length > 0) {
-          const targetUrl = payload.actionLink && payload.actionLink.trim() ? payload.actionLink.trim() : '/app';
-          await dispatchBulkInAppAndPushNotification({
-            recipientIds, groupId, titre: payload.titre, message: payload.message, targetUrl, sendPush: true
-          });
-        }
+      if (isDemoMode()) {
+        await persistDemoAnnouncement({ payload, groupId, recipientIds, targetUrl });
+      } else {
+        await createAnnouncement({ groupId, announcementData: payload, recipientIds });
       }
       setIsAdding(false);
     } catch (err) {
-      console.error('WidgetAnnonces - Erreur sauvegarde :', err);
-      showCordelToast(t('lot9Ui.announcementPublishError'), 'error');
+      console.error('[WidgetAnnonces]', err);
+      showCordelToast(resolveAnnouncementErrorMessage(err, t, 'lot9Ui.announcementPublishError'), 'error');
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   };

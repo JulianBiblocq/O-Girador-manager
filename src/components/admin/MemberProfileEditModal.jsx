@@ -2,12 +2,13 @@ import React, { useState, useMemo } from 'react';
 import CordelButton from '../CordelButton';
 import { computePupitresList } from '../../utils/tagUtils';
 import { DEFAULT_CUSTOM_CATEGORIES } from '../../utils/categoryUtils';
-import { XiloUser, XiloShirt, XiloPhone, XiloSparkles } from '../XiloIcons';
+import { XiloShirt, XiloPhone, XiloSparkles } from '../XiloIcons';
 import { getUniverseDefaultInstruments } from '../../constants/universeDefaults';
 import { resolvePupitreSpecialtiesMap, readMemberPupitreRoles, getInitialRolesOnMemberValidation } from '../../utils/pupitreSpecialtiesUtils';
 import { buildInitialMemberFormData, buildMemberProfileSavePayload } from '../../utils/memberProfileModalUtils';
 import { hasAssociationDanceSection } from '../../utils/associationSectionsHelper';
 import MemberInstrumentSpecialtiesBlock from './MemberInstrumentSpecialtiesBlock';
+import MemberProfileIdentitySection from './MemberProfileIdentitySection';
 import MemberProfileTagsSection from './MemberProfileTagsSection';
 import PendingMemberOneClickApproval from './PendingMemberOneClickApproval';
 import { useTranslation } from '../LanguageContext';
@@ -198,30 +199,8 @@ export default function MemberProfileEditModal({
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
           <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs text-encre-noire">
-            {/* Section 1 : Identité */}
-            <div className="border border-dashed border-cordel-master-dark/20 p-4 rounded bg-white/40 flex flex-col gap-3">
-              <h4 className="font-extrabold uppercase text-cordel-wood text-[11px] flex items-center gap-1.5">
-                <XiloUser size={14} /> {t('adminMembersUi.modalSec1Identity')}
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[9px] uppercase font-bold text-cordel-master-dark mb-0.5">{t('userProfile.firstName')}</label>
-                  <input type="text" name="prenom" value={formData.prenom} onChange={handleChange} className="theme-input text-xs font-bold w-full py-1 px-2" required />
-                </div>
-                <div>
-                  <label className="block text-[9px] uppercase font-bold text-cordel-master-dark mb-0.5">{t('userProfile.lastName')}</label>
-                  <input type="text" name="nom" value={formData.nom} onChange={handleChange} className="theme-input text-xs font-bold w-full py-1 px-2" required />
-                </div>
-                <div>
-                  <label className="block text-[9px] uppercase font-bold text-cordel-master-dark mb-0.5">{t('onboarding.surnom')}</label>
-                  <input type="text" name="surnom" value={formData.surnom} onChange={handleChange} className="theme-input text-xs font-bold w-full py-1 px-2" />
-                </div>
-              </div>
-              <div>
-                <label className="block text-[9px] uppercase font-bold text-cordel-master-dark mb-0.5">{t('userProfile.birthdate')}</label>
-                <input type="date" name="dateNaissance" value={formData.dateNaissance} onChange={handleChange} className="theme-input text-xs font-bold w-full py-1 px-2" />
-              </div>
-            </div>
+            {/* Section 1 : Identité & Genre */}
+            <MemberProfileIdentitySection formData={formData} onChange={handleChange} t={t} />
 
             {/* Section 2 : Coordonnées */}
             <div className="border border-dashed border-cordel-master-dark/20 p-4 rounded bg-white/40 flex flex-col gap-3">

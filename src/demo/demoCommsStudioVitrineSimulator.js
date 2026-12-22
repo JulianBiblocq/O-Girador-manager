@@ -23,6 +23,7 @@ import {
 import { makeDemoError } from './demoLutherieSimulatorHelper.js';
 import { simulateDemoStudioValidationActions } from './demoStudioValidationSimulator.js';
 import { simulateDemoResolveYoutubePlaylist } from '../utils/demoYoutubePlaylistHelper.js';
+import { canPublishAnnonces } from '../utils/permissionUtils.js';
 
 const STUDIO_FIELDS = new Set([
   'studioValidationConfig',
@@ -78,6 +79,24 @@ export function simulateDemoCommsStudioVitrine(payload = {}) {
 
   if (action === 'resolve_youtube_playlist') {
     return simulateDemoResolveYoutubePlaylist({ payload, ctx, assoc });
+  }
+
+  if (action === 'create_announcement' || action === 'update_announcement' || action === 'delete_announcement') {
+    const canPub = canPublishAnnonces(profile, assoc?.permissionsMatrice || null, profile?.tags || [], isSysAdmin);
+    if (!canPub) {
+      throw makeDemoError('permission-denied', 'Droits Mégaphone requis (Mode Démo).');
+    }
+    if (action === 'create_announcement') {
+      const id = `demo_ann_${Date.now()}`;
+      setDemoDoc('announcements', id, { ...(payload.announcementData || {}), groupId, clientNotified: true }, { merge: true });
+      return { ok: true, demo: true, id, groupId, notifiedCount: 0 };
+    }
+    if (action === 'update_announcement') {
+      updateDemoDoc('announcements', payload.announcementId, payload.updates || {});
+      return { ok: true, demo: true, id: payload.announcementId };
+    }
+    deleteDemoDoc('announcements', payload.announcementId);
+    return { ok: true, demo: true, deletedId: payload.announcementId };
   }
 
   if (action === 'save_forum_channel' || action === 'reorder_forum_channels' || action === 'delete_forum_channel') {

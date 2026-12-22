@@ -22,9 +22,14 @@ const POLE_TABS = {
   diffusion: ["gigs-pipeline"],
   secretariat: ["secretariat-documents", "export-annu"],
   tresorerie: ["dashboard-finance", "events-finances"],
-  studio: ["studio-communication", "newsletter"],
+  studio: ["studio-communication", "newsletter", "annonces-publish", "annonces"],
   agenda: ["studio-events"]
 };
+
+/** Normalise une chaîne en minuscules sans accents pour comparaison RBAC. */
+function foldRbacToken(val) {
+  return String(val || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
 
 /** Échappe les caractères spéciaux HTML. */
 function escapeHtml(raw) {
@@ -107,22 +112,28 @@ async function authorizeGroupEmailSender({ db, uid, groupId, allowedPoles = ["di
     return { ok: false, status: 403, error: "Accès refusé : association cible non autorisée." };
   }
 
-  const assocSnap = await db.collection("associations").doc(cleanGroup).get();
+  let assocSnap = await db.collection("associations").doc(cleanGroup).get();
+  if (!assocSnap.exists && cleanGroup.toLowerCase() !== cleanGroup) {
+    assocSnap = await db.collection("associations").doc(cleanGroup.toLowerCase()).get();
+  }
   const assocData = assocSnap.exists ? (assocSnap.data() || {}) : {};
   const roleOff = String(callerData.roleOfficiel || "").toLowerCase().trim();
   if (EXEC_ROLES.includes(callerRole) || EXEC_ROLES.includes(roleOff)) {
     return { ok: true, callerData, assocData };
   }
 
-  const callerTags = extractNormalizedCallerTagStrings(callerData, assocData.tagsDisponibles || assocData.tags || []);
+  const assocTags = assocData.tagsDisponibles || assocData.tags || [];
+  const callerTags = extractNormalizedCallerTagStrings(callerData, assocTags);
+  const foldedCallerTags = new Set(callerTags.map(foldRbacToken).filter(Boolean));
   const matrice = assocData.permissionsMatrice;
   if (matrice && typeof matrice === "object") {
-    const norm = (arr) => (Array.isArray(arr) ? arr : []).map((t) =>
-      String(typeof t === "string" ? t : (t?.id || t?.nomF || t?.nomM || "")).toLowerCase().trim()
-    );
+    const norm = (arr) => (Array.isArray(arr) ? arr : []).flatMap((t) => {
+      const keys = typeof t === "string" ? [t] : [t?.id, t?.nomF, t?.nomM, t?.name];
+      return keys.map(foldRbacToken).filter(Boolean);
+    });
     for (const pole of allowedPoles) {
       const allowedTags = [...norm(matrice[pole]), ...(POLE_TABS[pole] || []).flatMap((tab) => norm(matrice[tab]))];
-      if (allowedTags.some((tag) => tag && callerTags.includes(tag))) {
+      if (allowedTags.some((tag) => foldedCallerTags.has(tag))) {
         return { ok: true, callerData, assocData };
       }
     }
