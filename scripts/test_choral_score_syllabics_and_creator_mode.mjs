@@ -249,8 +249,20 @@ assert(
   supportsDrawerSrc.includes("const isMestre = mode === 'mestre'") &&
   supportsDrawerSrc.includes('isMestre={isMestre}') &&
   scoreMiniCardSrc.includes('resolveScoreCreatorMode') &&
-  scoreMiniCardSrc.includes('creatorMode={resolvedCreatorMode}'),
-  'La chaîne MemberRepertoireView -> PupitreSupportsDrawer -> PupitreScoreMiniCard doit verrouiller creatorMode côté membre'
+  scoreMiniCardSrc.includes('creatorMode={resolvedCreatorMode}') &&
+  !scoreMiniCardSrc.includes('canWrite: isMestre') &&
+  !scoreMiniCardSrc.includes('creatorMode: isMestre'),
+  'La chaîne MemberRepertoireView -> PupitreSupportsDrawer -> PupitreScoreMiniCard doit verrouiller creatorMode côté membre sans court-circuit canWrite/creatorMode'
+);
+assert.strictEqual(
+  resolveScoreCreatorMode({ isCreatorContext: true, profileData: simulatedMember }),
+  false,
+  'Profil simulé en contexte Mestre (alignement PupitreScoreMiniCard / PieceLyricsModal) -> creatorMode false'
+);
+assert.strictEqual(
+  resolveScoreCreatorMode({ isCreatorContext: true, profileData: null }),
+  false,
+  'Profil null en contexte Mestre -> creatorMode false'
 );
 assert(
   memberViewSrc.includes('<MemberMediaModals') &&

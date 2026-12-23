@@ -56,9 +56,7 @@ export default function PupitreScoreMiniCard({
   );
   const resolvedCreatorMode = resolveScoreCreatorMode({
     isCreatorContext: isMestre,
-    profileData,
-    canWrite: isMestre,
-    creatorMode: isMestre
+    profileData
   });
 
   const mobileSubtitle =
