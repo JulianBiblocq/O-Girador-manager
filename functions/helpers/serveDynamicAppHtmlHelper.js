@@ -64,6 +64,7 @@ function buildMinimalSeoDocument({
   siteName,
   image,
   ogLocale,
+  robotsContent = "noindex, nofollow",
   extraHead = [],
   bodyHtml = ""
 }) {
@@ -79,6 +80,7 @@ function buildMinimalSeoDocument({
   const headLines = [
     '<meta charset="utf-8" />',
     '<meta name="viewport" content="width=device-width, initial-scale=1.0" />',
+    `<meta name="robots" content="${escapeHtmlMeta(robotsContent)}" />`,
     `<title>${title}</title>`,
     `<meta name="description" content="${desc}" />`,
     `<link rel="canonical" href="${canonical}" />`,
@@ -125,6 +127,7 @@ function buildInviteBotHtml({ seoTitle, seoDesc, seoImage, seoUrl, canonicalUrl,
     siteName: "O Girador",
     image,
     ogLocale: escapeHtmlMeta(localeInfo?.ogLocale || "fr_FR"),
+    robotsContent: "noindex, nofollow",
     extraHead,
     bodyHtml
   });
@@ -133,7 +136,7 @@ function buildInviteBotHtml({ seoTitle, seoDesc, seoImage, seoUrl, canonicalUrl,
 /**
  * Génère le document HTML SEO minimal bilingue de secours si `app.html` est indisponible.
  */
-function buildFallbackSeoHtml({ seoTitle, seoDesc, seoImage, canonicalUrl, siteName, manifestHref, localeInfo }) {
+function buildFallbackSeoHtml({ seoTitle, seoDesc, seoImage, canonicalUrl, siteName, manifestHref, localeInfo, robotsContent = "noindex, nofollow" }) {
   const title = escapeHtmlMeta(seoTitle);
   const desc = escapeHtmlMeta(seoDesc);
   const canonical = escapeHtmlMeta(canonicalUrl);
@@ -146,6 +149,7 @@ function buildFallbackSeoHtml({ seoTitle, seoDesc, seoImage, canonicalUrl, siteN
     siteName: escapeHtmlMeta(siteName),
     image: escapeHtmlMeta(seoImage),
     ogLocale: escapeHtmlMeta(localeInfo?.ogLocale || "fr_FR"),
+    robotsContent,
     extraHead: [`<link id="app-manifest" rel="manifest" href="${escapeHtmlMeta(manifestHref)}" />`],
     bodyHtml: `<body><h1>${title}</h1><p>${desc}</p></body>`
   });

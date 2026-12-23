@@ -1424,7 +1424,8 @@ const {
   findAssociationByCustomDomain,
   findAssociationByGroupId,
   extractInternalGroupId,
-  injectSeoIntoHtml
+  injectSeoIntoHtml,
+  resolveRobotsDirective
 } = require("./seoDynamicHelper");
 const {
   resolveDynamicSeoLocale,
@@ -1530,6 +1531,7 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
       Boolean(groupId && (query.mode || query.signup || query.invitation))
     );
     const isInternalAppRoute = urlPath.startsWith("/app") || urlPath.startsWith("/login") || urlPath.startsWith("/setup");
+    const robotsContent = resolveRobotsDirective({ cleanHost, isCustomDomain, urlPath });
     const isVitrineRequest = isDedicatedMostrador || (!isInviteOrSignup && !isInternalAppRoute && (
       urlPath.startsWith("/vitrine") ||
       urlPath.startsWith("/mostrador") ||
@@ -1574,6 +1576,7 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
       });
 
       res.set("Content-Type", "text/html; charset=utf-8");
+      res.set("X-Robots-Tag", "noindex, nofollow");
       res.set("Vary", "Host, X-Forwarded-Host, x-fh-requested-host, Accept-Language");
       res.set("Cache-Control", "public, max-age=120, s-maxage=300");
       return res.status(200).send(botHtml);
@@ -1606,6 +1609,7 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
         seoImage,
         canonicalUrl,
         siteName,
+        robotsContent,
         manifestHref,
         appleWebAppTitle,
         appleTouchIcon
@@ -1613,6 +1617,7 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
       const htmlContent = applyLocaleToHtml(seoHtml, localeInfo, { allowTranslate: isVitrineRequest });
 
       res.set("Content-Type", "text/html; charset=utf-8");
+      res.set("X-Robots-Tag", robotsContent);
       res.set("Vary", "Host, X-Forwarded-Host, x-fh-requested-host, Accept-Language");
       res.set("Cache-Control", "public, max-age=60, s-maxage=120");
       return res.status(200).send(htmlContent);
@@ -1625,9 +1630,11 @@ exports.serveDynamicApp = onRequest(async (req, res) => {
         canonicalUrl,
         siteName,
         manifestHref,
-        localeInfo
+        localeInfo,
+        robotsContent
       });
       res.set("Content-Type", "text/html; charset=utf-8");
+      res.set("X-Robots-Tag", robotsContent);
       res.set("Cache-Control", "no-store");
       return res.status(200).send(fallbackHtml);
     }
@@ -1709,108 +1716,18 @@ exports.serveDynamicManifest = onRequest({ cors: true, invoker: "public" }, asyn
 
 /**
  * Cloud Function HTTP (v2) : syncSealsAdmin
- * Endpoint d'administration pour synchroniser immédiatement les sceaux combinés dans Firestore.
+ * Endpoint historique neutralisé par sécurité (Sprint 1 P0) :
+ * exige un jeton Bearer valide puis retourne 410 Gone sans écrire dans Firestore/Storage.
  */
 exports.syncSealsAdmin = onRequest({ invoker: "public" }, async (req, res) => {
-  try {
-    const db = getFirestore();
-    const { getStorage } = require("firebase-admin/storage");
-    const bucket = getStorage().bucket();
-
-    const mirrorAssetToStorage = async (cdnUrl, objectPath) => {
-      try {
-        const resp = await fetch(`${cdnUrl}?t=${Date.now()}`, { cache: "no-store" });
-        if (!resp.ok) return cdnUrl;
-        const buf = Buffer.from(await resp.arrayBuffer());
-        const file = bucket.file(objectPath);
-        let token = crypto.randomUUID();
-        const [exists] = await file.exists();
-        if (exists) {
-          const [meta] = await file.getMetadata();
-          const existingTok = meta?.metadata?.firebaseStorageDownloadTokens;
-          if (existingTok) token = String(existingTok).split(",")[0];
-        }
-        await file.save(buf, {
-          resumable: false,
-          contentType: "image/png",
-          metadata: {
-            cacheControl: "public, max-age=86400",
-            metadata: { firebaseStorageDownloadTokens: token }
-          }
-        });
-        return `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(objectPath)}?alt=media&token=${token}`;
-      } catch (storageErr) {
-        console.warn(`syncSealsAdmin - Repli CDN pour ${objectPath}:`, storageErr.message);
-        return cdnUrl;
-      }
-    };
-
-    const samCdnAny = "https://organizador.o-girador.com/brandings/logoOGSamambaia.png";
-    const samCdnMask = "https://organizador.o-girador.com/brandings/logoOGSamambaia-maskable.png";
-    const sambaCdnAny = "https://organizador.o-girador.com/brandings/logoOGSambabulles.png";
-    const sambaCdnMask = "https://organizador.o-girador.com/brandings/logoOGSambabulles-maskable.png";
-
-    const [samambaiaUrl, samambaiaMaskableUrl, sambabullesUrl, sambabullesMaskableUrl] = await Promise.all([
-      mirrorAssetToStorage(samCdnAny, "brandings/Samambaia/combined-logo.png"),
-      mirrorAssetToStorage(samCdnMask, "brandings/Samambaia/combined-logo-maskable.png"),
-      mirrorAssetToStorage(sambaCdnAny, "brandings/sambabulles/combined-logo.png"),
-      mirrorAssetToStorage(sambaCdnMask, "brandings/sambabulles/combined-logo-maskable.png")
-    ]);
-
-    const samambaiaSeoTitle = "Samambaia — Maracatú & Percussions Brésiliennes | Association Répercussion (Auray)";
-    const samambaiaSeoDesc = "Depuis 1997 à Auray (Morbihan), l'association Répercussion fait vibrer vos événements avec Samambaia, groupe de Maracatú : percussions, chants et danses du Brésil.";
-    const samambaiaDomains = ["samambaia-maracatu.fr", "www.samambaia-maracatu.fr"];
-
-    await db.collection("associations").doc("Samambaia").set({
-      branding: {
-        combinedLogoUrl: samambaiaUrl,
-        combinedLogoMaskableUrl: samambaiaMaskableUrl,
-        customFaviconUrl: samambaiaUrl
-      },
-      combinedLogoUrl: samambaiaUrl,
-      combinedLogoMaskableUrl: samambaiaMaskableUrl,
-      customFaviconUrl: samambaiaUrl
-    }, { merge: true });
-
-    await db.collection("associations").doc("samambaia").set({
-      branding: {
-        combinedLogoUrl: samambaiaUrl,
-        combinedLogoMaskableUrl: samambaiaMaskableUrl
-      },
-      combinedLogoUrl: samambaiaUrl,
-      combinedLogoMaskableUrl: samambaiaMaskableUrl
-    }, { merge: true });
-
-    await db.collection("associations").doc("Samambaia").update({
-      customDomains: samambaiaDomains,
-      seoTitle: samambaiaSeoTitle,
-      seoDescription: samambaiaSeoDesc,
-      "publicTheme.seoTitle": samambaiaSeoTitle,
-      "publicTheme.seoDescription": samambaiaSeoDesc
-    });
-
-    await db.collection("associations").doc("sambabulles").set({
-      branding: {
-        combinedLogoUrl: sambabullesUrl,
-        combinedLogoMaskableUrl: sambabullesMaskableUrl,
-        customFaviconUrl: sambabullesUrl
-      },
-      combinedLogoUrl: sambabullesUrl,
-      combinedLogoMaskableUrl: sambabullesMaskableUrl,
-      customFaviconUrl: sambabullesUrl
-    }, { merge: true });
-
-    res.json({
-      success: true,
-      updated: {
-        Samambaia: { any: samambaiaUrl, maskable: samambaiaMaskableUrl },
-        sambabulles: { any: sambabullesUrl, maskable: sambabullesMaskableUrl }
-      }
-    });
-  } catch (err) {
-    console.error("syncSealsAdmin error:", err);
-    res.status(500).json({ success: false, error: err.message });
+  const authCheck = await verifyBearerAuthHeader(getAuth(), req);
+  if (!authCheck.ok) {
+    return res.status(authCheck.status).json({ success: false, error: authCheck.error });
   }
+  return res.status(410).json({
+    success: false,
+    error: "Endpoint syncSealsAdmin désactivé."
+  });
 });
 
 /**

@@ -52,7 +52,7 @@ export default function EcosystemAppLauncher({ urls, associationData, currentGro
     { key: 'sequenciador', url: getEcosystemUrl('sequenciador'), img: '/ecosystem/sequenciador.png', label: 'Sequenciador', subtitle: t('navigation.sequenciadorSubtitle') || 'Partitions & Rythmes', isPublic: false, enabled: true },
     { key: 'dancador', url: getEcosystemUrl('dancador'), img: '/ecosystem/dancador.png', label: 'Dançador', subtitle: t('navigation.dancadorSubtitle') || 'Atelier chorégraphique', isPublic: false, enabled: true },
     { key: 'cantador', url: getEcosystemUrl('cantador'), img: '/ecosystem/cantador.png', label: 'Cantador', subtitle: t('navigation.cantadorSubtitle') || 'Atelier vocal & Toadas', isPublic: false, enabled: true },
-    { key: 'afinador', url: getEcosystemUrl('afinador'), img: '', icon: '🎚️', label: 'Afinador', subtitle: t('navigation.afinadorSubtitle') || 'Accordeur acoustique', isPublic: false, enabled: true },
+    { key: 'afinador', url: getEcosystemUrl('afinador'), img: '/ecosystem/afinador.png', icon: '🎚️', label: 'Afinador', subtitle: t('navigation.afinadorSubtitle') || 'Accordeur acoustique', isPublic: false, enabled: true },
     { key: 'hub', url: getEcosystemUrl('hub'), img: '/ecosystem/orquestrador.png', label: 'Orquestrador', subtitle: t('navigation.orquestradorSubtitle') || 'Portail central O Girador', isPublic: false, enabled: true }
   ].filter(app => app.enabled !== false);
 

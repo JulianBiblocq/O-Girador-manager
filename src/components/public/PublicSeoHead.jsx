@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useTranslation } from '../LanguageContext';
 import { isCustomDomainHost } from '../../utils/tenantUtils';
+import { isLockedVitrineHost } from '../../utils/vitrineLockUtils';
 import { resolveVitrineUniversePresets } from '../../utils/vitrineUniverseDefaults';
 
 /**
@@ -102,6 +103,10 @@ export default function PublicSeoHead({ publicTheme = {}, associationName = '', 
     upsertSingleMetaTag('name', 'keywords', finalKeywords);
     upsertSingleMetaTag('name', 'generator', 'O Girador');
     upsertSingleMetaTag('name', 'author', 'O Girador');
+    const robotsDirective = (typeof window !== 'undefined' && isLockedVitrineHost(window.location.hostname))
+      ? 'index, follow'
+      : 'noindex, nofollow';
+    upsertSingleMetaTag('name', 'robots', robotsDirective);
     upsertSingleMetaTag('property', 'og:type', 'website');
     upsertSingleMetaTag('property', 'og:locale', ogLocale);
     upsertSingleMetaTag('property', 'og:site_name', siteName);

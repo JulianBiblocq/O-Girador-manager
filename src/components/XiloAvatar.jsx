@@ -47,6 +47,7 @@ export default function XiloAvatar({ src, name, size = 80, className = '' }) {
         alt={name}
         loading="lazy"
         decoding="async"
+        referrerPolicy="no-referrer"
         onError={() => setError(true)}
         className="w-full h-full object-cover object-center block grayscale contrast-[130%] sepia-[40%] mix-blend-multiply brightness-[95%]"
       />

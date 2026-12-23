@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import CordelCard from '../CordelCard';
 import { XiloMandacaru } from '../XiloIcons';
 
@@ -26,6 +26,17 @@ export default function DashboardProfileHeader({
   onNavigateToView
 }) {
   const roleLabel = tRole(profileData?.role || 'membre', profileData?.genre);
+  const avatarSrc =
+    profileData?.photoURL ||
+    profileData?.avatarUrl ||
+    profileData?.photoUrl ||
+    user?.photoURL ||
+    null;
+  const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [avatarSrc]);
   const normalizedRole = normalizeBadgeLabel(roleLabel);
   const rawRoleKey = normalizeBadgeLabel(profileData?.role || '');
 
@@ -70,13 +81,15 @@ export default function DashboardProfileHeader({
         <CordelCard variant="default" useExtremeBorder={true} className="py-3 px-4">
           <div className="flex items-center gap-3 text-left">
             <div className="relative shrink-0">
-              {profileData?.photoURL || user?.photoURL ? (
+              {avatarSrc && !avatarError ? (
                 <img
-                  src={profileData?.photoURL || user?.photoURL}
+                  src={avatarSrc}
                   alt={`${profileData?.prenom || user?.displayName || ''} ${profileData?.nom || ''}`.trim() || 'Utilisateur'}
                   width={40}
                   height={40}
                   loading="eager"
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarError(true)}
                   className="w-10 h-10 rounded-[var(--theme-border-radius-sm)] border border-encre-noire shadow-[1.5px_1.5px_0px_0px_#181716] object-cover grayscale contrast-[130%] sepia-[40%] mix-blend-multiply brightness-[95%] select-none pointer-events-none"
                 />
               ) : (

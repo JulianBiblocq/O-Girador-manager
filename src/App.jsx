@@ -37,6 +37,7 @@ import PendingValidationScreen from './components/auth/PendingValidationScreen';
 import ArchivedAccountScreen from './components/auth/ArchivedAccountScreen';
 import ProfileNetworkRetryScreen, { hasKnownCompletedProfile, markKnownCompletedProfile, clearKnownCompletedProfile, checkIsProfileComplete } from './components/auth/ProfileNetworkRetryScreen';
 import { useOnboardingWizardTrigger } from './hooks/useOnboardingWizardTrigger';
+import { useClientRouteAndRobotsHead } from './hooks/useClientRouteAndRobotsHead';
 import { isMemberArchived } from './utils/memberUtils';
 import { useTenantContext } from './context/TenantContext';
 import DemoTopBanner from './components/demo/DemoTopBanner';
@@ -114,27 +115,7 @@ function AppContent() {
     return '/';
   });
 
-  // Nettoyage silencieux de l'URL au montage (_upd et routes privées résiduelles sur domaine Vitrine verrouillé)
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const url = new URL(window.location.href);
-        let mutated = false;
-        if (url.searchParams.has('_upd')) {
-          url.searchParams.delete('_upd');
-          mutated = true;
-        }
-        const safePath = sanitizeLockedVitrinePathname(url.hostname, url.pathname);
-        if (safePath !== url.pathname) {
-          url.pathname = safePath;
-          mutated = true;
-        }
-        if (mutated) {
-          window.history.replaceState({}, document.title, url.pathname + (url.search || '') + url.hash);
-        }
-      } catch {}
-    }
-  }, []);
+  // Nettoyage d'URL et étanchéité robots pilotés par useClientRouteAndRobotsHead
 
   // ✂️ Rétrocompatibilité Mostrador : migration automatique et silencieuse de ?tenant=xxx vers /xxx
   useEffect(() => {
@@ -336,6 +317,8 @@ function AppContent() {
     if (Array.isArray(associationData?.customDomains)) customDomainList.push(...associationData.customDomains);
     return customDomainList.some(d => d && (hostname === d || hostname.replace(/^www\./, '') === d.replace(/^www\./, '')));
   }, [appMode, currentRoute, associationData]);
+
+  useClientRouteAndRobotsHead({ currentRoute, isVitrineMode });
 
   // Hook modulaire générant dynamiquement le favicon :
   // - Mode pure pour Mostrador (logo de l'association seul)

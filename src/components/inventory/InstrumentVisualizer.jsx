@@ -296,7 +296,7 @@ export default function InstrumentVisualizer({
   };
 
   return (
-    <div className="w-full flex justify-center items-center p-4 bg-[url('/img/kraft-texture.png')] bg-cover border border-cordel-master-dark/20 rounded shadow-inner">
+    <div className="w-full flex justify-center items-center p-4 public-paper-bg border border-cordel-master-dark/20 rounded shadow-inner">
       {renderSVG()}
     </div>
   );

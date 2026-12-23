@@ -5,7 +5,8 @@
 
 const RESERVED_PATH_SEGMENTS = new Set([
   "api", "login", "setup", "app", "vitrine", "mostrador",
-  "demo", "agenda", "events", "invite", "rejoindre", "assets", "brandings"
+  "demo", "agenda", "events", "invite", "rejoindre", "assets", "brandings",
+  "orquestrador", "organizador", "sequenciador", "cantador", "dancador", "afinador"
 ]);
 
 /**
@@ -72,6 +73,33 @@ function isInternalPlatformHost(host) {
   if (h.endsWith(".web.app") || h.endsWith(".firebaseapp.com")) return true;
   if (h.endsWith(".a.run.app") || h.endsWith(".cloudfunctions.net")) return true;
   return false;
+}
+
+/**
+ * Détermine si l'hôte entrant correspond à une vitrine publique Mostrador
+ * (domaine personnalisé d'association ou sous-domaine Mostrador mutualisé).
+ */
+function isMostradorPublicHost(rawHost) {
+  const cleanHost = normalizeDomainHost(rawHost);
+  if (!cleanHost) return false;
+  if (!isInternalPlatformHost(cleanHost)) return true;
+  if (cleanHost.includes("organizador") || cleanHost.includes("manager")) return false;
+  return cleanHost.includes("mostrador");
+}
+
+/**
+ * Calcule la directive `<meta name="robots">` / `X-Robots-Tag` :
+ * - `"index, follow"` uniquement sur un hôte public Mostrador hors routes internes privées.
+ * - `"noindex, nofollow"` sur Organizador, cibles non-Mostrador, `/app`, `/setup`, `/login`, `/invite`, `/rejoindre`.
+ */
+function resolveRobotsDirective({ cleanHost = "", isCustomDomain = false, urlPath = "/" } = {}) {
+  const normPath = String(urlPath || "/").split(/[?#]/)[0].trim().toLowerCase() || "/";
+  const isPrivatePath = /^\/(?:app|setup|login|invite|rejoindre)(?:\/|$)/.test(normPath);
+  if (isPrivatePath) return "noindex, nofollow";
+  if (Boolean(isCustomDomain) || isMostradorPublicHost(cleanHost)) {
+    return "index, follow";
+  }
+  return "noindex, nofollow";
 }
 
 /**
@@ -185,6 +213,7 @@ function injectSeoIntoHtml(
     seoImage,
     canonicalUrl,
     siteName = "O Girador",
+    robotsContent = "index, follow",
     manifestHref = "",
     appleWebAppTitle = "",
     appleTouchIcon = ""
@@ -195,6 +224,7 @@ function injectSeoIntoHtml(
   const safeImage = escapeHtmlMeta(seoImage);
   const safeCanonical = escapeHtmlMeta(canonicalUrl);
   const safeSiteName = escapeHtmlMeta(siteName);
+  const safeRobots = escapeHtmlMeta(robotsContent || "noindex, nofollow");
 
   const canonicalTag = `<link rel="canonical" href="${safeCanonical}" />`;
   const isDefaultSquareSeal = /og-girador-frame\.png|combined-logo\.png|logoOG/i.test(seoImage || "");
@@ -225,6 +255,13 @@ function injectSeoIntoHtml(
     updated = updated
       .replace(new RegExp(`\\s*<meta\\s+property=(?:"og:image:width"|'og:image:width')\\s+${attrContent}\\s*\\/?>`, "i"), "")
       .replace(new RegExp(`\\s*<meta\\s+property=(?:"og:image:height"|'og:image:height')\\s+${attrContent}\\s*\\/?>`, "i"), "");
+  }
+
+  const robotsTag = `<meta name="robots" content="${safeRobots}" />`;
+  if (/<meta\s+name=(?:"robots"|'robots')\s+[^>]*>/i.test(updated)) {
+    updated = updated.replace(/<meta\s+name=(?:"robots"|'robots')\s+[^>]*>/i, robotsTag);
+  } else {
+    updated = updated.replace(/<\/head>/i, `    ${robotsTag}\n  </head>`);
   }
 
   if (/<link\s+rel=(?:"canonical"|'canonical')[^>]*>/i.test(updated)) {
@@ -269,11 +306,14 @@ function injectSeoIntoHtml(
 }
 
 module.exports = {
+  RESERVED_PATH_SEGMENTS,
   escapeHtmlMeta,
   stripHtmlTags,
   resolveIncomingHost,
   normalizeDomainHost,
   isInternalPlatformHost,
+  isMostradorPublicHost,
+  resolveRobotsDirective,
   scoreAssociationDoc,
   findAssociationByCustomDomain,
   findAssociationByGroupId,

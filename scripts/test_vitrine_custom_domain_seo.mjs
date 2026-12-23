@@ -110,16 +110,59 @@ console.log('🧪 DÉBUT DU TEST : VERROUILLAGE VITRINE & SEO DOMAINES PERSONNAL
   console.log('  ✅ [PASS] Injection <title>, <meta name="description">, <link rel="canonical"> et OpenGraph dans index.html');
 }
 
-// 4. Vérification de la synchronisation client (react-helmet-async), App.jsx et post-build Hosting
+// 4. Vérification de la synchronisation client, étanchéité robots/sitemap, App.jsx et post-build Hosting
 {
+  const {
+    RESERVED_PATH_SEGMENTS,
+    isMostradorPublicHost,
+    resolveRobotsDirective
+  } = require('../functions/seoDynamicHelper.js');
+  const { createServeSitemap, createServeRobotsTxt } = require('../functions/helpers/sitemapRobotsHelper.js');
+
+  for (const appSeg of ['orquestrador', 'organizador', 'mostrador', 'sequenciador', 'cantador', 'dancador', 'afinador']) {
+    assert.ok(RESERVED_PATH_SEGMENTS.has(appSeg), `RESERVED_PATH_SEGMENTS doit inclure "${appSeg}"`);
+  }
+
+  assert.equal(isMostradorPublicHost('organizador.o-girador.com'), false);
+  assert.equal(isMostradorPublicHost('o-girador-organizador.web.app'), false);
+  assert.equal(isMostradorPublicHost('mostrador.o-girador.com'), true);
+  assert.equal(isMostradorPublicHost('baque-do-sol.fr'), true);
+
+  assert.equal(resolveRobotsDirective({ cleanHost: 'organizador.o-girador.com', isCustomDomain: false, urlPath: '/' }), 'noindex, nofollow');
+  assert.equal(resolveRobotsDirective({ cleanHost: 'mostrador.o-girador.com', isCustomDomain: false, urlPath: '/app' }), 'noindex, nofollow');
+  assert.equal(resolveRobotsDirective({ cleanHost: 'mostrador.o-girador.com', isCustomDomain: false, urlPath: '/setup' }), 'noindex, nofollow');
+  assert.equal(resolveRobotsDirective({ cleanHost: 'mostrador.o-girador.com', isCustomDomain: false, urlPath: '/sambabulles' }), 'index, follow');
+  assert.equal(resolveRobotsDirective({ cleanHost: 'baque-do-sol.fr', isCustomDomain: true, urlPath: '/' }), 'index, follow');
+
+  const noindexInjected = injectSeoIntoHtml(fs.readFileSync(path.resolve('index.html'), 'utf-8'), {
+    seoTitle: 'Organizador',
+    seoDesc: 'Privé',
+    seoImage: 'https://organizador.o-girador.com/og-girador-frame.png',
+    canonicalUrl: 'https://organizador.o-girador.com/',
+    robotsContent: 'noindex, nofollow'
+  });
+  assert.ok(noindexInjected.includes('<meta name="robots" content="noindex, nofollow" />'));
+
+  assert.equal(typeof createServeSitemap, 'function');
+  assert.equal(typeof createServeRobotsTxt, 'function');
+  const sitemapHelperSrc = fs.readFileSync(path.resolve('functions/helpers/sitemapRobotsHelper.js'), 'utf-8');
+  assert.ok(sitemapHelperSrc.includes('Disallow: /\\n'), 'serveRobotsTxt doit bloquer les hôtes non-Mostrador');
+  assert.ok(sitemapHelperSrc.includes('X-Robots-Tag'), 'serveRobotsTxt/serveSitemap doivent émettre X-Robots-Tag');
+
+  const staticRobots = fs.readFileSync(path.resolve('public/robots.txt'), 'utf-8');
+  assert.ok(staticRobots.includes('Disallow: /'), 'public/robots.txt de secours doit être fail-closed (Disallow: /)');
+
   const seoHeadSrc = fs.readFileSync(path.resolve('src/components/public/PublicSeoHead.jsx'), 'utf-8');
-  assert.ok(seoHeadSrc.includes("from 'react-helmet-async'"), 'PublicSeoHead doit utiliser react-helmet-async');
-  assert.ok(seoHeadSrc.includes('<Helmet'), 'PublicSeoHead doit rendre <Helmet>');
+  assert.ok(seoHeadSrc.includes("upsertSingleMetaTag('name', 'robots'"), 'PublicSeoHead doit synchroniser meta robots');
   assert.ok(seoHeadSrc.includes('document.title = displayTitle'), 'PublicSeoHead doit synchroniser document.title');
   assert.ok(seoHeadSrc.includes("upsertSingleMetaTag('name', 'description', displayDescription)"), 'PublicSeoHead doit synchroniser meta description sans doublon');
   assert.ok(seoHeadSrc.includes('upsertCanonicalLink(canonicalUrl)'), 'PublicSeoHead doit synchroniser link rel="canonical"');
 
+  const routeHeadSrc = fs.readFileSync(path.resolve('src/hooks/useClientRouteAndRobotsHead.js'), 'utf-8');
+  assert.ok(routeHeadSrc.includes('noindex, nofollow'), 'useClientRouteAndRobotsHead doit imposer noindex, nofollow sur Organizador');
+
   const appSrc = fs.readFileSync(path.resolve('src/App.jsx'), 'utf-8');
+  assert.ok(appSrc.includes('useClientRouteAndRobotsHead('), 'App.jsx doit appeler useClientRouteAndRobotsHead');
   const deepLinkHookSrc = fs.existsSync(path.resolve('src/hooks/useAppDeepLinking.js'))
     ? fs.readFileSync(path.resolve('src/hooks/useAppDeepLinking.js'), 'utf-8')
     : '';
@@ -135,7 +178,21 @@ console.log('🧪 DÉBUT DU TEST : VERROUILLAGE VITRINE & SEO DOMAINES PERSONNAL
   const postBuildSrc = fs.readFileSync(path.resolve('scripts/post_build_prepare_hosting.mjs'), 'utf-8');
   assert.ok(postBuildSrc.includes('fs.unlinkSync(indexHtmlPath)'), 'post_build_prepare_hosting.mjs doit supprimer dist/index.html');
   assert.ok(postBuildSrc.includes('fs.unlinkSync(staticSitemapPath)'), 'post_build_prepare_hosting.mjs doit déléguer sitemap.xml à serveSitemap');
-  console.log('  ✅ [PASS] Synchronisation client (react-helmet-async), gardes App.jsx et post-build Hosting conformes');
+  assert.ok(postBuildSrc.includes('fs.unlinkSync(staticRobotsPath)'), 'post_build_prepare_hosting.mjs doit déléguer robots.txt à serveRobotsTxt');
+
+  const fnIndexSrc = fs.readFileSync(path.resolve('functions/index.js'), 'utf-8');
+  assert.ok(fnIndexSrc.includes('res.set("X-Robots-Tag"'), 'serveDynamicApp doit définir X-Robots-Tag');
+  assert.ok(!fnIndexSrc.includes('logoOGSamambaia.png'), 'syncSealsAdmin ne doit plus contenir logoOGSamambaia.png');
+  assert.ok(fnIndexSrc.includes('status(410)'), 'syncSealsAdmin doit retourner 410 Gone');
+
+  const visualizerSrc = fs.readFileSync(path.resolve('src/components/inventory/InstrumentVisualizer.jsx'), 'utf-8');
+  assert.ok(!visualizerSrc.includes('kraft-texture.png'), 'InstrumentVisualizer ne doit plus référencer kraft-texture.png');
+
+  const launcherSrc = fs.readFileSync(path.resolve('src/components/navigation/EcosystemAppLauncher.jsx'), 'utf-8');
+  assert.ok(launcherSrc.includes("img: '/ecosystem/afinador.png'"), 'EcosystemAppLauncher doit pointer vers /ecosystem/afinador.png');
+  assert.ok(fs.existsSync(path.resolve('public/ecosystem/afinador.png')), 'public/ecosystem/afinador.png doit exister');
+
+  console.log('  ✅ [PASS] Étanchéité SEO Organizador/Mostrador, garde syncSealsAdmin et assets conformes');
 }
 
 console.log('\n🎉 TOUS LES CONTRÔLES VITRINE & SEO MULTI-DOMAINES SONT 100 % VALIDÉS !');

@@ -10,6 +10,7 @@ import { hasAssociationDanceSection } from '../../utils/associationSectionsHelpe
 import MemberInstrumentSpecialtiesBlock from './MemberInstrumentSpecialtiesBlock';
 import MemberProfileIdentitySection from './MemberProfileIdentitySection';
 import MemberProfileTagsSection from './MemberProfileTagsSection';
+import MemberAvatarThumb from './MemberAvatarThumb';
 import PendingMemberOneClickApproval from './PendingMemberOneClickApproval';
 import { useTranslation } from '../LanguageContext';
 
@@ -157,13 +158,7 @@ export default function MemberProfileEditModal({
         {/* 1. En-tête de la modale */}
         <div className="bg-cordel-bg border-b-2 border-dashed border-cordel-master-dark/30 px-6 py-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            {userItem.photoUrl ? (
-              <img src={userItem.photoUrl} alt={userItem.prenom} className="w-10 h-10 rounded-full border border-encre-noire object-cover shrink-0" />
-            ) : (
-              <div className="w-10 h-10 rounded-full border border-encre-noire bg-cordel-bg-light flex items-center justify-center font-black text-cordel-wood shrink-0">
-                {userItem.prenom?.charAt(0)}{userItem.nom?.charAt(0)}
-              </div>
-            )}
+            <MemberAvatarThumb member={userItem} />
             <div className="flex flex-col min-w-0">
               <h3 className="font-extrabold text-base uppercase text-encre-noire truncate leading-tight">
                 {t('adminMembersUi.memberCardHeading', { name: `${userItem.prenom || ''} ${userItem.nom || ''}`.trim() })}

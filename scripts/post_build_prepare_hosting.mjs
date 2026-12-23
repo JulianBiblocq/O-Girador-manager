@@ -28,12 +28,17 @@ if (fs.existsSync(indexHtmlPath)) {
   console.warn('⚠️ Aucun index.html ou app.html trouvé dans dist/ !');
 }
 
-// 2b. Suppression de sitemap.xml et manifest.webmanifest statiques éventuels dans dist/
-// (Note : conserver dist/robots.txt statique car Firebase Hosting n'applique jamais les rewrites sur /robots.txt)
+// 2b. Suppression de sitemap.xml, robots.txt et manifest.webmanifest statiques éventuels dans dist/
+// afin que Firebase Hosting délègue chaque route dynamique à la Cloud Function dédiée par hôte.
 const staticSitemapPath = path.join(distDir, 'sitemap.xml');
 if (fs.existsSync(staticSitemapPath)) {
   fs.unlinkSync(staticSitemapPath);
   console.log('✅ dist/sitemap.xml supprimé (délégué à la Cloud Function serveSitemap par domaine)');
+}
+const staticRobotsPath = path.join(distDir, 'robots.txt');
+if (fs.existsSync(staticRobotsPath)) {
+  fs.unlinkSync(staticRobotsPath);
+  console.log('✅ dist/robots.txt supprimé (délégué à la Cloud Function serveRobotsTxt par domaine)');
 }
 const staticWebmanifestPath = path.join(distDir, 'manifest.webmanifest');
 if (fs.existsSync(staticWebmanifestPath)) {

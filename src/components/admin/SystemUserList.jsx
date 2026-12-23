@@ -6,6 +6,7 @@ import { getMigratedRoleAndTags, VALID_SYSTEM_ROLES } from '../../utils/roleMigr
 import { DEFAULT_CUSTOM_CATEGORIES } from '../../utils/categoryUtils';
 import MemberProfileEditModal from './MemberProfileEditModal';
 import MemberAccessRescueModal from './MemberAccessRescueModal';
+import MemberAvatarThumb from './MemberAvatarThumb';
 import SystemUserFilterBar from './SystemUserFilterBar';
 import UserAppRightsToggles from './UserAppRightsToggles';
 import CordelAccordion, { CordelAccordionGroup } from '../CordelAccordion';
@@ -151,17 +152,7 @@ export default function SystemUserList({
 
           const userTitleContent = (
             <div className="flex items-center gap-3 pr-8">
-              {userItem.photoUrl ? (
-                <div className="w-10 h-10 border border-encre-noire rounded-full overflow-hidden bg-white shrink-0">
-                  <img src={userItem.photoUrl} alt={userItem.prenom} className="w-full h-full object-cover" />
-                </div>
-              ) : (
-                <div className="w-10 h-10 border border-encre-noire rounded-full bg-cordel-bg-light/60 flex items-center justify-center shrink-0">
-                  <span className="text-xs uppercase font-black text-cordel-wood">
-                    {userItem.prenom?.charAt(0)}{userItem.nom?.charAt(0)}
-                  </span>
-                </div>
-              )}
+              <MemberAvatarThumb member={userItem} />
               <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-sm font-black uppercase text-encre-noire truncate leading-none">
