@@ -3,6 +3,10 @@ import { distractorPool } from '../data/distractorPool.js';
 import { cleanPromptTitle, sanitizeQuizText, sanitizeQuizQuestions } from './quizSanitizer.js';
 import { buildDeterministicQuizQuestionId } from './quizOverrideKeyHelper.js';
 import { translateQuiz } from './quizI18nHelper.js';
+import {
+  getChoreoRepertoirePieceId,
+  normalizeDancadorChoreography,
+} from './dancadorChoreoNormalizer.js';
 
 const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
 
@@ -25,8 +29,25 @@ export function buildPieceDanceAndPostureQuestions(pieceDoc, contextData = {}, c
   const stepsList = contextData.stepsData || contextData.dancadorSteps || [];
 
   // 1. Question Rythme / Audio ➔ Pas ou Chorégraphie Dançador
-  const choreo = pieceDoc.activeChoreography || contextData.choreography || (contextData.allChoreographies || []).find((c) => c.id === pieceDoc.dancadorChoreoId);
-  const linkedStepName = sanitizeQuizText(pieceDoc.pasDeBase || choreo?.pasDeBase || choreo?.nom || (pieceDoc.rythme ? `Pas de base ${pieceDoc.rythme}` : ''));
+  const rawChoreo =
+    pieceDoc.activeChoreography ||
+    contextData.choreography ||
+    (contextData.allChoreographies || []).find(
+      (c) =>
+        (pieceDoc.dancadorChoreoId && c.id === pieceDoc.dancadorChoreoId) ||
+        (pieceDoc.id && getChoreoRepertoirePieceId(c) === pieceDoc.id)
+    );
+  const choreo = normalizeDancadorChoreography(rawChoreo);
+  const firstLinkedStep = choreo?.stepIds?.length
+    ? stepsList.find((s) => choreo.stepIds.includes(s.id))
+    : null;
+  const linkedStepName = sanitizeQuizText(
+    pieceDoc.pasDeBase ||
+      choreo?.pasDeBase ||
+      firstLinkedStep?.nom ||
+      choreo?.title ||
+      (pieceDoc.rythme ? `Pas de base ${pieceDoc.rythme}` : '')
+  );
   if (choreo || pieceDoc.dancadorChoreoId || pieceDoc.dancadorStepIds?.length || pieceDoc.pasDeBase) {
     const correctStep = linkedStepName || 'Pas de base Baque Virado';
     const stepPool = [

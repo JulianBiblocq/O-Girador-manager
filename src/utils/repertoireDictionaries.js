@@ -3,6 +3,11 @@
  * des ressources liées aux morceaux du Répertoire.
  */
 import { normalizeString } from './repertoireFinders.js';
+import {
+  getChoreoPresetId,
+  getChoreoRepertoirePieceId,
+  getChoreoTitle,
+} from './dancadorChoreoNormalizer.js';
 
 /**
  * Construit un ensemble de dictionnaires indexés pour une résolution en temps constant.
@@ -62,15 +67,22 @@ export function buildResolutionDictionaries({
   // Index Chorégraphies Dançador
   const choreosById = new Map();
   const choreosBySeqId = new Map();
+  const choreosByPieceId = new Map();
   const choreosByNormTitle = new Map();
   (choreographies || []).forEach((ch) => {
     if (ch.id) choreosById.set(ch.id, ch);
+    const presetRef = getChoreoPresetId(ch);
+    if (presetRef) choreosBySeqId.set(presetRef, ch);
     if (ch.sequenceurId) choreosBySeqId.set(ch.sequenceurId, ch);
     if (ch.presetId) choreosBySeqId.set(ch.presetId, ch);
     if (ch.audioMasterId) choreosBySeqId.set(ch.audioMasterId, ch);
     if (ch.audioId) choreosBySeqId.set(ch.audioId, ch);
+    const linkedPieceId = getChoreoRepertoirePieceId(ch);
+    if (linkedPieceId && !choreosByPieceId.has(linkedPieceId)) {
+      choreosByPieceId.set(linkedPieceId, ch);
+    }
 
-    const norm = normalizeString(ch.nom || ch.titre);
+    const norm = normalizeString(getChoreoTitle(ch));
     if (norm && !choreosByNormTitle.has(norm)) {
       choreosByNormTitle.set(norm, ch);
     }
@@ -98,6 +110,7 @@ export function buildResolutionDictionaries({
     cultureByNormTitle,
     choreosById,
     choreosBySeqId,
+    choreosByPieceId,
     choreosByNormTitle,
     cantadorById,
     cantadorByNormTitle,

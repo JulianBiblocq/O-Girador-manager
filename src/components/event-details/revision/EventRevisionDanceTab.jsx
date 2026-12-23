@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import CordelButton from '../../CordelButton';
 import { launchDancador } from '../../../utils/dancadorLauncher';
 import { launchCrossApp } from '../../../utils/crossAppAuth';
+import {
+  getChoreoTitle,
+  normalizeDancadorChoreography,
+} from '../../../utils/dancadorChoreoNormalizer';
 import { useTranslation } from '../../LanguageContext';
 import { useTerminologyContext } from '../../TerminologyContext';
 
@@ -36,19 +40,25 @@ export default function EventRevisionDanceTab({
         <p className="text-[11px] italic opacity-60 mb-4">{t('agenda.noChoreographyLinked')}</p>
       ) : (
         <div className="flex flex-col gap-4 mb-4">
-          {eventChoreographies.map((choreo) => {
-            const elements = choreo.elements || [];
-            const stepIdsInChoreo = [...new Set(elements.filter((e) => e.type === 'step').map((e) => e.stepId))];
-            const stepsForChoreo = allSteps.filter((s) => stepIdsInChoreo.includes(s.id));
-            const choreoSeqId = choreo.presetId || choreo.sequenceurId || (repertoirePieces.find((p) => p.dancadorChoreoId === choreo.id)?.sequenceurId);
+          {eventChoreographies.map((rawChoreo) => {
+            const choreo = normalizeDancadorChoreography(rawChoreo);
+            if (!choreo) return null;
+            const stepsForChoreo = allSteps.filter((s) => choreo.stepIds.includes(s.id));
+            const linkedPiece = repertoirePieces.find(
+              (p) => (choreo.repertoirePieceId && p.id === choreo.repertoirePieceId) || p.dancadorChoreoId === choreo.id
+            );
+            const linkedPieceId = choreo.repertoirePieceId || linkedPiece?.id || undefined;
+            const choreoSeqId = choreo.presetId || linkedPiece?.sequenceurId || '';
+            const openStudentView = (target) =>
+              onOpenDancador({ ...target, groupId, pieceId: linkedPieceId, mode: 'student' });
 
             return (
               <div key={choreo.id} className="border-2 border-cordel-master-dark/10 rounded-lg p-3 bg-white shadow-sm flex flex-col gap-3">
                 <div className="flex justify-between items-start">
                   <div>
-                    <h4 className="font-bold text-sm text-cordel-wood uppercase tracking-wider">{choreo.nom}</h4>
+                    <h4 className="font-bold text-sm text-cordel-wood uppercase tracking-wider">{choreo.title}</h4>
                     <p className="text-[10px] text-encre-noire/60 font-semibold">
-                      {t('eventAgendaExtraUi.danceElementsCount', { count: elements.length })}
+                      {t('eventAgendaExtraUi.danceElementsCount', { count: choreo.blocksCount })}
                     </p>
                   </div>
                   {isAuthorized && (
@@ -74,7 +84,7 @@ export default function EventRevisionDanceTab({
                         <button
                           key={step.id}
                           type="button"
-                          onClick={() => onOpenDancador({ stepId: step.id, groupId })}
+                          onClick={() => openStudentView({ stepId: step.id })}
                           className="flex flex-col items-center bg-cordel-bg-light hover:bg-neutral-100 transition-colors rounded border border-cordel-master-dark/10 p-1 overflow-hidden cursor-pointer group"
                           title={t('eventAgendaExtraUi.danceOpenStepTitle', { name: step.nom })}
                         >
@@ -94,7 +104,7 @@ export default function EventRevisionDanceTab({
                 <div className="flex flex-col sm:flex-row items-center gap-2 mt-1">
                   <button
                     type="button"
-                    onClick={() => onOpenDancador({ choreoId: choreo.id, groupId })}
+                    onClick={() => openStudentView({ choreoId: choreo.id })}
                     className="theme-btn theme-bg-ocre text-encre-noire px-3 py-1.5 text-[10px] font-black rounded-[4px_6px_3px_5px] shadow-[1px_1px_0px_0px_rgba(0,0,0,0.15)] inline-flex items-center justify-center gap-1.5 hover:brightness-105 flex-1 text-center w-full sm:w-auto cursor-pointer"
                   >
                     💃 {t('eventAgendaExtraUi.danceOpenChoreoBtn')}
@@ -142,7 +152,7 @@ export default function EventRevisionDanceTab({
                       : t('eventAgendaExtraUi.danceSelectPlaceholder')}
                 </option>
                 {allChoreographies.filter((c) => !dancadorChoreoIds.includes(c.id)).map((choreo) => (
-                  <option key={choreo.id} value={choreo.id}>💃 {choreo.nom}</option>
+                  <option key={choreo.id} value={choreo.id}>💃 {getChoreoTitle(choreo)}</option>
                 ))}
               </select>
             </div>

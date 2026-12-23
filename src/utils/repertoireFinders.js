@@ -3,6 +3,11 @@
  * (presets Sequenciador, toadas, fiches culturelles, chorégraphies Dançador et packs Cantador).
  */
 
+import {
+  getChoreoRepertoirePieceId,
+  getChoreoTitle,
+} from './dancadorChoreoNormalizer.js';
+
 const isRecord = (value) => typeof value === 'object' && value !== null;
 
 /**
@@ -116,8 +121,14 @@ export function findMatchingChoreography(pieceOrTitle, choreographies = []) {
     if (seqMatch) return seqMatch;
   }
 
+  const pieceId = isObj ? pieceOrTitle.id : null;
+  if (pieceId) {
+    const pieceMatch = choreographies.find((c) => getChoreoRepertoirePieceId(c) === pieceId);
+    if (pieceMatch) return pieceMatch;
+  }
+
   return normTitle
-    ? choreographies.find((c) => normalizeString(c.nom || c.titre) === normTitle) || null
+    ? choreographies.find((c) => normalizeString(getChoreoTitle(c)) === normTitle) || null
     : null;
 }
 

@@ -7,7 +7,9 @@ import { ToadaRevealMiniPreview, BaqueMiniPreview, CantadorMiniPreview, Dancador
 import { extractBaquePreview, extractPieceDisplayTitle } from '../../utils/repertoirePreviewHelpers';
 import { resolveRepertoireVocalFlags } from '../../utils/repertoireCantadorUrl';
 import { launchGlobalSequencer, launchCantador } from '../../utils/trainingLauncher';
-import { launchDancador } from '../../utils/dancadorLauncher';
+import { launchDancador, canEditDancadorFromOrganizador } from '../../utils/dancadorLauncher';
+import { getChoreoTitle } from '../../utils/dancadorChoreoNormalizer';
+import { useViewSimulator } from '../../context/ViewSimulatorContext';
 import { useTranslation } from '../LanguageContext';
 import { useTerminologyContext } from '../TerminologyContext';
 
@@ -29,21 +31,41 @@ export default function PupitreTrainDrawer({
 }) {
   const { t } = useTranslation();
   const { hasDanceSection } = useTerminologyContext();
-
-  if (!piece || !resourceSummary?.hasTrain) return null;
+  const { isSimulating } = useViewSimulator();
 
   const isMestre = mode === 'mestre';
+  const canEditDancador = canEditDancadorFromOrganizador({
+    profileData,
+    isMestre,
+    isSimulated: Boolean(isSimulating || profileData?.isSimulated)
+  });
+  const hasLinkedChoreo = Boolean(
+    resourceSummary?.hasChoreo &&
+    (hasDanceSection || piece?.dancadorChoreoId || resourceSummary?.choreoId)
+  );
+  const showCreateChoreo = Boolean(piece && !hasLinkedChoreo && canEditDancador && hasDanceSection);
+
+  if (!piece || (!resourceSummary?.hasTrain && !showCreateChoreo)) return null;
+
   const sequencerPresetId = piece.sequenceurId || piece.preset?.id || '';
   const hasSequencerCard = Boolean(resourceSummary.hasSequencer && sequencerPresetId);
   const baque = hasSequencerCard ? extractBaquePreview(piece) : null;
   const vocalFlags = resourceSummary.hasCantadorAction
     ? resolveRepertoireVocalFlags(piece, piece.activeToada || null, isMestre)
     : null;
-  const choreoName =
-    piece.activeChoreography?.nom ||
-    piece.activeChoreography?.titre ||
-    extractPieceDisplayTitle(piece, t('repertoire.untitledPiece'));
+  const choreoName = getChoreoTitle(
+    piece.activeChoreography,
+    extractPieceDisplayTitle(piece, t('repertoire.untitledPiece'))
+  );
   const hasTrainings = resourceSummary.pieceTrainings.length > 0;
+  const openDancador = (choreoId = undefined) =>
+    launchDancador({
+      choreoId,
+      pieceId: piece.id,
+      presetId: canEditDancador ? (sequencerPresetId || undefined) : undefined,
+      groupId,
+      mode: canEditDancador ? 'edit' : 'student'
+    });
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 text-left">
@@ -119,7 +141,7 @@ export default function PupitreTrainDrawer({
         </PupitreMiniCard>
       )}
 
-      {resourceSummary.hasChoreo && (hasDanceSection || Boolean(piece?.dancadorChoreoId || resourceSummary.choreoId)) && (
+      {hasLinkedChoreo && (
         <PupitreMiniCard
           icon={<XiloSparkles size={15} />}
           title={t('repertoire.btnDancadorShort')}
@@ -128,13 +150,28 @@ export default function PupitreTrainDrawer({
           actionLabel={t('repertoire.cardActionOpenDancador')}
           isExternal={true}
           titleAttr={t('repertoire.tooltipDancador')}
-          onClick={() => launchDancador({ choreoId: resourceSummary.choreoId, groupId })}
+          onClick={() => openDancador(resourceSummary.choreoId)}
         >
           <DancadorMiniPreview
             choreoName={choreoName}
             subtitleLabel={t('repertoire.cardDancadorPreviewSub')}
           />
         </PupitreMiniCard>
+      )}
+
+      {showCreateChoreo && (
+        <div className="col-span-full flex justify-start pt-1">
+          <button
+            type="button"
+            title={t('repertoire.tooltipCreateDancadorChoreo')}
+            onClick={() => openDancador()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-dashed border-encre-noire/40 bg-cordel-bg/70 hover:bg-cordel-hover text-cordel-wood hover:text-encre-noire text-[11px] font-bold transition-colors cursor-pointer select-none"
+          >
+            <XiloSparkles size={13} />
+            <span>{t('repertoire.btnCreateDancadorChoreo')}</span>
+            <span className="text-[10px] opacity-65">↗</span>
+          </button>
+        </div>
       )}
     </div>
   );

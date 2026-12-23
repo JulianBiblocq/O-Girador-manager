@@ -14,6 +14,9 @@ import PupitreVideosDrawer from './PupitreVideosDrawer';
 import { computePieceResourceSummary } from '../../utils/repertoirePupitreUtils';
 import { buildDrawerSummaries } from '../../utils/repertoireCatalogFilterUtils';
 import { extractPieceDisplayTitle } from '../../utils/repertoirePreviewHelpers';
+import { canEditDancadorFromOrganizador } from '../../utils/dancadorLauncher';
+import { useTerminologyContext } from '../TerminologyContext';
+import { useViewSimulator } from '../../context/ViewSimulatorContext';
 import { useTranslation } from '../LanguageContext';
 
 /**
@@ -39,15 +42,23 @@ export default function RepertoirePupitrePanel({
   onOpenCulture
 }) {
   const { t } = useTranslation();
+  const { hasDanceSection } = useTerminologyContext();
+  const { isSimulating } = useViewSimulator();
+  const canEditDancador = canEditDancadorFromOrganizador({
+    profileData,
+    isMestre: mode === 'mestre',
+    isSimulated: Boolean(isSimulating || profileData?.isSimulated)
+  });
 
   const summary = useMemo(
     () =>
       computePieceResourceSummary(piece, {
         trainings,
         mode,
-        hasExtraSupports: Boolean(supportsExtraActionsSlot)
+        hasExtraSupports: Boolean(supportsExtraActionsSlot),
+        canCreateChoreo: Boolean(canEditDancador && hasDanceSection)
       }),
-    [piece, trainings, mode, supportsExtraActionsSlot]
+    [piece, trainings, mode, supportsExtraActionsSlot, canEditDancador, hasDanceSection]
   );
 
   // Mémorisation de l'interaction utilisateur liée à l'ID du morceau courant (zéro setState dans un effet)

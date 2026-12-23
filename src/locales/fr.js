@@ -3938,6 +3938,8 @@ export const fr = {
     btnCultureShort: "Culture",
     btnDancadorShort: "Dançador",
     tooltipDancador: "Ouvrir la chorégraphie dans Dançador",
+    btnCreateDancadorChoreo: "Créer la chorégraphie dans Dançador",
+    tooltipCreateDancadorChoreo: "Ouvrir la Table Chorégraphique Dançador pour créer la chorégraphie de ce morceau",
     trainingsSectionLabel: "Entraînements Sequenciador",
     videoCountSingular: "{{count}} vidéo",
     videoCountPlural: "{{count}} vidéos",

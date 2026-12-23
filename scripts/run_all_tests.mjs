@@ -186,7 +186,8 @@ const testScripts = [
   'scripts/test_etape5_lutherie_community_publish.mjs',
   'scripts/test_zap_day_separators.mjs',
   'scripts/test_lot1a_physical_inventory_contract.mjs',
-  'scripts/test_lot2a_diapason_precision_and_badge.mjs'
+  'scripts/test_lot2a_diapason_precision_and_badge.mjs',
+  'scripts/test_lot4a_dancador_repertoire_bridge.mjs'
 ];
 
 console.log("===============================================================");

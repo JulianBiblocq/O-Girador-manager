@@ -14,40 +14,115 @@ function canOpenDancadorListener(groupId, profileData) {
 }
 
 /**
- * Hook pour récupérer le catalogue des pas de danse (`steps`) du groupe courant en temps réel.
+ * Construit les variantes de casse dédupliquées d'un groupId (`[raw, lower, Capitalized]`)
+ * afin de relire les documents historiques (casse mixte) et normalisés (minuscules) sans index composite.
  */
-export function useDancadorSteps(groupId, profileData = null) {
-  const [steps, setSteps] = useState([]);
+export function buildDancadorGroupCaseVariants(groupId) {
+  const raw = typeof groupId === 'string' ? groupId.trim() : '';
+  if (!raw) return [];
+  const lower = raw.toLowerCase();
+  const capitalized = lower.charAt(0).toUpperCase() + lower.slice(1);
+  return Array.from(new Set([raw, lower, capitalized]));
+}
+
+const isPublishedChoreography = (docItem) => docItem?.isPublished === true;
+
+/**
+ * Écoute en temps réel une collection Dançador sur les deux clés `tenantId` et `groupId`
+ * (sans index composite), avec fusion dédupliquée par `doc.id`.
+ */
+function useDualFieldDancadorCollection({
+  collectionName,
+  groupId,
+  profileData = null,
+  filterFn = null,
+  warnLabel,
+  useErrorLog = false,
+}) {
+  const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const canListen = canOpenDancadorListener(groupId, profileData);
+  const variantsKey = buildDancadorGroupCaseVariants(groupId).join('|');
 
   useEffect(() => {
-    if (!canListen) {
-      setSteps([]);
+    const variants = variantsKey ? variantsKey.split('|') : [];
+    if (!canListen || variants.length === 0) {
+      setItems([]);
       setLoading(false);
       return undefined;
     }
 
     setLoading(true);
-    const q = query(collection(db, 'steps'), where('tenantId', '==', groupId));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        setSteps(snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
-        setLoading(false);
-      },
-      (err) => {
-        console.warn('useDancadorSteps - Lecture non disponible pour ce groupe :', err?.message || err);
-        setError(err);
-        setSteps([]);
-        setLoading(false);
-      }
-    );
+    setError(null);
+    const docsBySource = {
+      tenantId: new Map(),
+      groupId: new Map(),
+    };
+    const resolved = { tenantId: false, groupId: false };
+    let isActive = true;
 
-    return () => unsubscribe();
-  }, [groupId, canListen]);
+    const emitMerged = () => {
+      if (!isActive) return;
+      const merged = new Map();
+      docsBySource.tenantId.forEach((docItem, id) => merged.set(id, docItem));
+      docsBySource.groupId.forEach((docItem, id) => merged.set(id, docItem));
+      const allDocs = Array.from(merged.values());
+      setItems(filterFn ? allDocs.filter(filterFn) : allDocs);
+      if (resolved.tenantId && resolved.groupId) setLoading(false);
+    };
 
+    const subscribeField = (fieldName) => {
+      const q = query(collection(db, collectionName), where(fieldName, 'in', variants));
+      return onSnapshot(
+        q,
+        (snapshot) => {
+          const nextMap = new Map();
+          snapshot.docs.forEach((docSnap) => {
+            nextMap.set(docSnap.id, { id: docSnap.id, ...docSnap.data() });
+          });
+          docsBySource[fieldName] = nextMap;
+          resolved[fieldName] = true;
+          emitMerged();
+        },
+        (err) => {
+          if (useErrorLog) {
+            console.error(`${warnLabel} (${fieldName}) :`, err);
+          } else {
+            console.warn(`${warnLabel} (${fieldName}) :`, err?.message || err);
+          }
+          if (!isActive) return;
+          setError(err);
+          docsBySource[fieldName] = new Map();
+          resolved[fieldName] = true;
+          emitMerged();
+        }
+      );
+    };
+
+    const unsubTenant = subscribeField('tenantId');
+    const unsubGroup = subscribeField('groupId');
+
+    return () => {
+      isActive = false;
+      unsubTenant();
+      unsubGroup();
+    };
+  }, [collectionName, variantsKey, canListen, filterFn, warnLabel, useErrorLog]);
+
+  return { items, loading, error };
+}
+
+/**
+ * Hook pour récupérer le catalogue des pas de danse (`steps`) du groupe courant en temps réel.
+ */
+export function useDancadorSteps(groupId, profileData = null) {
+  const { items: steps, loading, error } = useDualFieldDancadorCollection({
+    collectionName: 'steps',
+    groupId,
+    profileData,
+    warnLabel: 'useDancadorSteps - Lecture non disponible pour ce groupe',
+  });
   return { steps, loading, error };
 }
 
@@ -55,41 +130,13 @@ export function useDancadorSteps(groupId, profileData = null) {
  * Hook pour récupérer le catalogue des chorégraphies publiées du groupe courant en temps réel.
  */
 export function useDancadorChoreographies(groupId, profileData = null) {
-  const [choreographies, setChoreographies] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const canListen = canOpenDancadorListener(groupId, profileData);
-
-  useEffect(() => {
-    if (!canListen) {
-      setChoreographies([]);
-      setLoading(false);
-      return undefined;
-    }
-
-    setLoading(true);
-    const q = query(
-      collection(db, 'choreographies'),
-      where('tenantId', '==', groupId),
-      where('isPublished', '==', true)
-    );
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        setChoreographies(snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
-        setLoading(false);
-      },
-      (err) => {
-        console.warn('useDancadorChoreographies - Lecture non disponible pour ce groupe :', err?.message || err);
-        setError(err);
-        setChoreographies([]);
-        setLoading(false);
-      }
-    );
-
-    return () => unsubscribe();
-  }, [groupId, canListen]);
-
+  const { items: choreographies, loading, error } = useDualFieldDancadorCollection({
+    collectionName: 'choreographies',
+    groupId,
+    profileData,
+    filterFn: isPublishedChoreography,
+    warnLabel: 'useDancadorChoreographies - Lecture non disponible pour ce groupe',
+  });
   return { choreographies, loading, error };
 }
 
@@ -97,36 +144,12 @@ export function useDancadorChoreographies(groupId, profileData = null) {
  * Hook pour récupérer le catalogue des dessins de scène (`formations_catalogue`) du groupe courant.
  */
 export function useDancadorFormations(groupId, profileData = null) {
-  const [formations, setFormations] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const canListen = canOpenDancadorListener(groupId, profileData);
-
-  useEffect(() => {
-    if (!canListen) {
-      setFormations([]);
-      setLoading(false);
-      return undefined;
-    }
-
-    setLoading(true);
-    const q = query(collection(db, 'formations_catalogue'), where('groupId', '==', groupId));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        setFormations(snapshot.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() })));
-        setLoading(false);
-      },
-      (err) => {
-        console.error('useDancadorFormations - Erreur de lecture :', err);
-        setError(err);
-        setFormations([]);
-        setLoading(false);
-      }
-    );
-
-    return () => unsubscribe();
-  }, [groupId, canListen]);
-
+  const { items: formations, loading, error } = useDualFieldDancadorCollection({
+    collectionName: 'formations_catalogue',
+    groupId,
+    profileData,
+    warnLabel: 'useDancadorFormations - Erreur de lecture',
+    useErrorLog: true,
+  });
   return { formations, loading, error };
 }

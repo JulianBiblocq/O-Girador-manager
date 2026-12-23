@@ -69,6 +69,8 @@ export function resolvePieceLiveTechnicalData(piece, dicts) {
   let activeChoreography = null;
   if (piece.dancadorChoreoId && d.choreosById?.has(piece.dancadorChoreoId)) {
     activeChoreography = d.choreosById.get(piece.dancadorChoreoId);
+  } else if (piece.id && d.choreosByPieceId?.has(piece.id)) {
+    activeChoreography = d.choreosByPieceId.get(piece.id);
   } else if (piece.sequenceurId && d.choreosBySeqId?.has(piece.sequenceurId)) {
     activeChoreography = d.choreosBySeqId.get(piece.sequenceurId);
   } else if (preset?.id && d.choreosBySeqId?.has(preset.id)) {

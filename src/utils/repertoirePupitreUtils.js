@@ -37,7 +37,7 @@ function countUniqueVideos(videoBlocks) {
  */
 export function computePieceResourceSummary(
   piece,
-  { trainings = [], mode = 'member', hasExtraSupports = false } = {}
+  { trainings = [], mode = 'member', hasExtraSupports = false, canCreateChoreo = false } = {}
 ) {
   const safePiece = piece || {};
   const isMestre = mode === 'mestre';
@@ -110,7 +110,8 @@ export function computePieceResourceSummary(
       hasSequencer ||
       pieceTrainings.length > 0 ||
       hasCantadorAction ||
-      hasChoreo
+      hasChoreo ||
+      canCreateChoreo
     )
   );
 
