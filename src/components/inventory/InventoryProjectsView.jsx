@@ -23,7 +23,7 @@ import { computeNextProjectSlotState, persistProjectSlotWorkflow } from '../../u
 import { useAgendaToast } from '../../hooks/useAgendaToast';
 import AgendaToastBanner from '../agenda/AgendaToastBanner';
 import ProjectListCards from './ProjectListCards';
-import { getAvailableInstrumentTypes, getDefaultInstrumentType } from './inventoryConstants';
+import { buildBaptizedInstrumentPayload } from './baptismPayloadUtils';
 import { translateLutherieUnit } from './lutherieDisplayUtils';
 
 export default function InventoryProjectsView({ user = null, groupId, isAuthorized, profileData, _t, inventoryParts, _onCreateInstrument, onNavigateToView }) {
@@ -209,21 +209,7 @@ export default function InventoryProjectsView({ user = null, groupId, isAuthoriz
   const handleValidateBaptism = async (project, model, formData) => {
     try {
       const assignedPartsIds = (project.piecesAssignees || []).map(a => a.inventoryPartId).filter(Boolean);
-      const kitChecklist = formData.kitAccessoires
-        ? formData.kitAccessoires.split(',').map(s => s.trim()).filter(Boolean).map((nom, idx) => ({ id: Date.now() + idx, nom, checked: true }))
-        : [];
-
-      const instrumentData = {
-        groupId,
-        nom: formData.nom,
-        type: model.type || getDefaultInstrumentType(getAvailableInstrumentTypes(settingsData || {}, settingsData?.universeId || settingsData?.universe)) || model.nom,
-        etat: 'Neuf',
-        proprietaire: formData.proprietaire || 'Association',
-        localisationPhysique: formData.localisationPhysique || 'Local',
-        status: 'En stock',
-        assignations: [],
-        kitChecklist
-      };
+      const instrumentData = buildBaptizedInstrumentPayload({ groupId, model, formData, settingsData });
 
       await baptizeProjectInstrument({
         groupId,

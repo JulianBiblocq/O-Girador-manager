@@ -7,8 +7,24 @@ import { DEMO_GROUP_ID } from './demoSeedHelpers.js';
 
 export function buildDemoLutherieSeed() {
   const instrumentModels = [
-    { id: 'demo_model_alfaia_20', groupId: DEMO_GROUP_ID, nom: 'Alfaia Macaíba 20" Traditionnelle', type: 'Alfaia Marcante', diametrePouces: 20, nbTirants: 8, notes: 'Fût bois contreplaqué cintré + cordage chanvre 6mm.' },
-    { id: 'demo_model_caixa_14', groupId: DEMO_GROUP_ID, nom: 'Caixa de Guerra 14" Inox', type: 'Caixa', diametrePouces: 14, nbTirants: 6, notes: 'Timbre double brin sur peau supérieure.' }
+    {
+      id: 'demo_model_alfaia_20',
+      groupId: DEMO_GROUP_ID,
+      nom: 'Alfaia Macaíba 20" Traditionnelle',
+      type: 'Alfaia',
+      diameterInches: 20,
+      lutherieSpec: { diameterInches: 20, lugCount: 8, tensionSystem: 'rope', membraneKind: 'natural' },
+      notes: 'Fût bois contreplaqué cintré + cordage chanvre 6mm.'
+    },
+    {
+      id: 'demo_model_caixa_14',
+      groupId: DEMO_GROUP_ID,
+      nom: 'Caixa de Guerra 14" Inox',
+      type: 'Caixa',
+      diameterInches: 14,
+      lutherieSpec: { diameterInches: 14, lugCount: 6, tensionSystem: 'single_rod', membraneKind: 'synthetic' },
+      notes: 'Timbre double brin sur peau supérieure.'
+    }
   ];
 
   const inventoryParts = [

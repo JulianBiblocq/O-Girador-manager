@@ -43,9 +43,9 @@ assert.ok(getEnabledEcosystemApps().some((app) => app.key === 'afinador'), 'afin
 // 2. Normalisation, bornes & préservation intacte de sectionId et clés Afinador
 assert.ok(LUTHERIE_TENSION_SYSTEMS.includes('leather_rings'));
 assert.ok(LUTHERIE_TENSION_SYSTEMS.includes('fire'));
-assert.deepEqual(getSubTypeSuggestionsForType('Alfaia'), ['Marcante', 'Meião', 'Repique']);
-assert.deepEqual(getSubTypeSuggestionsForType('Caixa'), ['Tarol', 'Caixa']);
-assert.deepEqual(getSubTypeSuggestionsForType('Surdo'), ['Surdo 1', 'Surdo 2', 'Surdo 3']);
+assert.deepEqual(getSubTypeSuggestionsForType('Alfaia'), ['Cerclage bois', 'Fût profond', 'Fût court']);
+assert.deepEqual(getSubTypeSuggestionsForType('Caixa'), ['Fût piccolo', 'Fût standard', 'Fût profond']);
+assert.deepEqual(getSubTypeSuggestionsForType('Surdo'), ['Fût court', 'Fût standard', 'Fût profond']);
 
 const existingSpec = {
   sectionId: 'meiao',

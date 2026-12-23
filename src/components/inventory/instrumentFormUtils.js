@@ -2,10 +2,19 @@
  * Helpers purs pour initialiser, normaliser et construire les payloads du formulaire d'inventaire.
  */
 import {
-  getAvailableInstrumentTypes,
+  getPhysicalInventoryFamilies,
   normalizeInstrumentAttribution
 } from './inventoryConstants.js';
 import { normalizeLutherieSpec } from '../../utils/lutherieSpecUtils.js';
+
+export {
+  extractLutherieClipboard,
+  saveLutherieClipboard,
+  readLutherieClipboard,
+  applyLutherieClipboard,
+  buildDuplicatedInstrumentFormData,
+  computeInventorySupplyDeltas
+} from './instrumentClipboardUtils.js';
 
 const DEFAULT_CAUTION = Object.freeze({
   montant: 150,
@@ -75,7 +84,7 @@ export function buildInstrumentPayload(formData, targetGroupId, existingInst = n
   const typeGarantie = cautionData.type || cautionData.typeGarantie || 'cheque';
   const nextSpec = formData.lutherieSpec === undefined
     ? existingInst?.lutherieSpec || null
-    : normalizeLutherieSpec(formData.lutherieSpec, existingInst?.lutherieSpec || null);
+    : normalizeLutherieSpec(formData.lutherieSpec, existingInst?.lutherieSpec || null, { instrumentType: formData.type });
 
   return {
     nom: formData.nom.trim(),
@@ -109,11 +118,12 @@ export function buildInstrumentPayload(formData, targetGroupId, existingInst = n
   };
 }
 
-/** Résout la liste des types proposés dans la modale d'édition d'instrument. */
+/** Résout la liste des familles physiques proposées dans la modale d'édition d'instrument. */
 export function resolveModalInstrumentTypes(propAvailableTypes, associationData, universeId, currentType) {
+  const effectiveUniverse = universeId || associationData?.universeId || associationData?.universe;
   const list = Array.isArray(propAvailableTypes) && propAvailableTypes.length > 0
     ? [...propAvailableTypes]
-    : getAvailableInstrumentTypes(associationData, universeId);
+    : getPhysicalInventoryFamilies(effectiveUniverse, currentType);
   if (currentType && !list.some((tOpt) => tOpt.toLowerCase() === currentType.toLowerCase())) {
     const autreIdx = list.indexOf('Autre');
     if (autreIdx !== -1) list.splice(autreIdx, 0, currentType);

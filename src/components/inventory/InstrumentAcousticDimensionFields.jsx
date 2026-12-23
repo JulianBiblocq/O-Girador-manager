@@ -2,10 +2,16 @@ import React from 'react';
 import {
   LUTHERIE_DIAMETER_PRESETS,
   LUTHERIE_LUG_COUNTS,
+  LUTHERIE_MEMBRANE_KINDS,
   LUTHERIE_TENSION_SYSTEMS,
   formatShellDepthEquivalence,
   toggleShellDepthUnit
 } from '../../utils/lutherieSpecUtils.js';
+
+const MEMBRANE_KEY_MAP = {
+  natural: 'inventory.lutherieMembraneNatural',
+  synthetic: 'inventory.lutherieMembraneSynthetic'
+};
 
 const TENSION_KEY_MAP = {
   rope: 'inventory.lutherieTensionRope',
@@ -19,12 +25,13 @@ const TENSION_KEY_MAP = {
   wire: 'inventory.lutherieTensionWire'
 };
 
-/** Champs Diamètre, Profondeur (cm | " sans conversion), Tension et Tirants d'un instrument. */
+/** Champs Diamètre (masqué si affiché au 1er plan), Profondeur, Tension, Peau et Tirants. */
 export default function InstrumentAcousticDimensionFields({
   spec = {},
   patchSpec,
   setFormData,
   pillClass,
+  hideDiameter = false,
   saving = false,
   t
 }) {
@@ -40,28 +47,30 @@ export default function InstrumentAcousticDimensionFields({
 
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-          {t('inventory.lutherieDiameterLabel')}
-        </label>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <input
-            type="number"
-            min={4}
-            max={36}
-            step="0.5"
-            value={spec.diameterInches ?? ''}
-            disabled={saving}
-            onChange={(e) => patchSpec({ diameterInches: e.target.value })}
-            className="theme-input text-xs font-bold py-1 w-20"
-          />
-          {LUTHERIE_DIAMETER_PRESETS.map((d) => (
-            <button key={d} type="button" disabled={saving} onClick={() => patchSpec({ diameterInches: d })} className={pillClass(Number(spec.diameterInches) === d)}>
-              {d}&quot;
-            </button>
-          ))}
+      {!hideDiameter && (
+        <div className="flex flex-col gap-1">
+          <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
+            {t('inventory.lutherieDiameterLabel')}
+          </label>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <input
+              type="number"
+              min={4}
+              max={36}
+              step="0.5"
+              value={spec.diameterInches ?? ''}
+              disabled={saving}
+              onChange={(e) => patchSpec({ diameterInches: e.target.value })}
+              className="theme-input text-xs font-bold py-1 w-20"
+            />
+            {LUTHERIE_DIAMETER_PRESETS.map((d) => (
+              <button key={d} type="button" disabled={saving} onClick={() => patchSpec({ diameterInches: d })} className={pillClass(Number(spec.diameterInches) === d)}>
+                {d}&quot;
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="flex flex-col gap-1">
         <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
@@ -108,6 +117,26 @@ export default function InstrumentAcousticDimensionFields({
           <option value="">{t('inventory.lutherieTensionNone')}</option>
           {LUTHERIE_TENSION_SYSTEMS.map((ts) => (
             <option key={ts} value={ts}>{t(TENSION_KEY_MAP[ts])}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
+          {t('inventory.lutherieMembraneLabel')}
+        </label>
+        <select
+          value={spec.membraneKind || ''}
+          disabled={saving}
+          onChange={(e) => {
+            const val = e.target.value;
+            patchSpec(val === 'synthetic' ? { membraneKind: val, naturalSkinPrep: undefined } : { membraneKind: val });
+          }}
+          className="theme-input text-xs font-bold py-1 bg-cordel-bg-light"
+        >
+          <option value="">{t('inventory.lutherieMembraneUnspecified')}</option>
+          {LUTHERIE_MEMBRANE_KINDS.map((mk) => (
+            <option key={mk} value={mk}>{t(MEMBRANE_KEY_MAP[mk])}</option>
           ))}
         </select>
       </div>

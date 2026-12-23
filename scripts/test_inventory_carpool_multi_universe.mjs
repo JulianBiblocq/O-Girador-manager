@@ -1,6 +1,7 @@
 import assert from 'assert/strict';
 import { 
   getAvailableInstrumentTypes, 
+  getPhysicalInventoryFamilies,
   getInstrumentIcon, 
   getKitCompletionText, 
   getKitCompletionRatio 
@@ -113,7 +114,18 @@ const instSurdoEmpty = {
 };
 assert.equal(getKitCompletionText(instSurdoEmpty, logisticsKits), 'Vide');
 assert.equal(getKitCompletionRatio(instSurdoEmpty, logisticsKits), 0);
-console.log('  ✅ Kit matching is strictly case- and whitespace-insensitive');
+
+// Tolérance famille physique (inventaire 'Surdo' / 'Alfaia' vs kits configurés sur rôles ou pluriels)
+assert.equal(getKitCompletionText({ type: 'Surdo', kitChecklist: ['tala_1', 'macaneta_1'] }, logisticsKits), 'Complet');
+assert.equal(getKitCompletionText({ type: 'Alfaia Marcante', kitChecklist: ['talabarte_alfaia'] }, logisticsKits), '1/2');
+assert.equal(getKitCompletionRatio({ type: 'Surdo', kitChecklist: ['tala_1'] }, [{ pupitre: 'Surdos', accessories: ['tala_1', 'macaneta_1'] }]), 0.5);
+
+// Séparation familles physiques (inventaire) vs rôles musicaux (membres)
+const batucadaFamilies = getPhysicalInventoryFamilies('batucada');
+assert.ok(batucadaFamilies.includes('Surdo') && batucadaFamilies.includes('Accessoire'));
+assert.ok(!batucadaFamilies.includes('Surdo 1'), 'Les familles physiques ne doivent pas mélanger les rôles numérotés');
+assert.ok(getAvailableInstrumentTypes({ universeId: 'batucada' }, 'batucada').includes('Surdo 1'), 'Les rôles membres restent intacts');
+console.log('  ✅ Kit matching handles case, whitespace, plural and physical family normalization');
 
 // ============================================================================
 // 4. CARPOOL: Terminology per Universe

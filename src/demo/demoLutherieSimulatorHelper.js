@@ -10,6 +10,7 @@ import {
   canValidateLot6WorkshopStep
 } from '../utils/lot6PoleAccessUtils.js';
 import { simulateDemoLutherieCatalog } from './demoLutherieCatalogSimulator.js';
+import { mergeInstrumentLutherieSpecPatch } from '../utils/lutherieSpecUtils.js';
 
 /** Construit une erreur conforme au contrat `HttpsError`. */
 export function makeDemoError(code, message) {
@@ -136,7 +137,7 @@ export function simulateDemoLutherieAction({ action, payload, profile, assoc, ca
     }
     const instId = makeDemoId('demo_inst');
     const partIds = Array.isArray(payload.assignedPartsIds) ? payload.assignedPartsIds : [];
-    setDemoDoc('inventory', instId, { id: instId, ...(payload.instrumentData || {}), groupId, nomenclature: partIds, createdAt: nowIso });
+    setDemoDoc('inventory', instId, { id: instId, ...mergeInstrumentLutherieSpecPatch(null, payload.instrumentData), groupId, nomenclature: partIds, createdAt: nowIso });
     partIds.forEach((pid) => {
       requireDemoScopedDoc('inventory_parts', pid, groupId, isSysAdmin);
       updateDemoDoc('inventory_parts', pid, { status: 'Assemble', instrumentAssocie_id: instId });

@@ -7,10 +7,9 @@ import useConfirm from '../../hooks/useConfirm';
 import { useTranslation } from '../LanguageContext';
 import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
 import ModelNomenclatureSection from './ModelNomenclatureSection';
-import {
-  resolveModelInstrumentTypes,
-  getDefaultModelInstrumentType
-} from '../inventory/lutherieDisplayUtils';
+import ModelIdentityFields from '../lutherie/ModelIdentityFields';
+import { getPhysicalInventoryFamilies, getDefaultInstrumentType } from '../inventory/inventoryConstants';
+import { normalizeLutherieSpec } from '../../utils/lutherieSpecUtils.js';
 
 export default function InstrumentModelEditor({
   model,
@@ -26,18 +25,31 @@ export default function InstrumentModelEditor({
   const { t } = useTranslation();
   const confirm = useConfirm();
   const { symbol: currencySymbol } = useAssociationCurrency();
-  const allTypes = useMemo(
-    () => resolveModelInstrumentTypes({ association: associationData, universeId, existingModels, currentType: model?.type }),
-    [associationData, universeId, existingModels, model?.type]
-  );
+  const effectiveUniverse = universeId || associationData?.universeId || associationData?.universe;
+  const allTypes = useMemo(() => {
+    const base = getPhysicalInventoryFamilies(effectiveUniverse, model?.type);
+    const seen = new Set();
+    const out = [];
+    const add = (raw) => {
+      const clean = String(raw || '').trim();
+      if (!clean || seen.has(clean.toLowerCase())) return;
+      seen.add(clean.toLowerCase());
+      out.push(clean);
+    };
+    base.filter((item) => item !== 'Autre').forEach(add);
+    (existingModels || []).forEach((m) => add(m?.type));
+    ['Maintenance', 'Costume', 'Autre'].forEach(add);
+    return out;
+  }, [effectiveUniverse, existingModels, model?.type]);
 
-  const fallbackType = getDefaultModelInstrumentType({ association: associationData, universeId, availableTypes: allTypes });
+  const fallbackType = getDefaultInstrumentType(allTypes) || 'Autre';
   const defaultType = model?.type || fallbackType;
   const initialIsCustom = Boolean(model?.type) && !allTypes.includes(model.type);
 
   const [formData, setFormData] = useState({
     nom: model?.nom || '',
     type: defaultType,
+    diameterInches: model?.diameterInches ?? model?.lutherieSpec?.diameterInches ?? '',
     categoryId: model?.categoryId || 'TutosFabrication',
     description: model?.description || '',
     budgetEstime: model?.budgetEstime ?? '',
@@ -108,7 +120,17 @@ export default function InstrumentModelEditor({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!formData.nom.trim()) return;
-    onSave(formData);
+    const nextSpec = normalizeLutherieSpec(
+      { ...(model?.lutherieSpec || {}), diameterInches: formData.diameterInches },
+      model?.lutherieSpec || null,
+      { instrumentType: formData.type }
+    );
+    const validDiam = nextSpec?.diameterInches ?? null;
+    onSave({
+      ...formData,
+      diameterInches: validDiam,
+      ...(nextSpec ? { lutherieSpec: nextSpec } : {})
+    });
   };
 
   if (editingPart) {
@@ -138,56 +160,17 @@ export default function InstrumentModelEditor({
       </h3>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="flex flex-col gap-1">
-            <label className="text-[10px] uppercase font-bold text-cordel-master-dark">{t('lutherie.modelNameLabel')}</label>
-            <input 
-              type="text" 
-              name="nom" 
-              value={formData.nom} 
-              onChange={handleChange} 
-              className="theme-input text-xs font-bold py-2"
-              placeholder={t('lutherieUi.modelNamePlaceholderGeneric')}
-              required
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-[10px] uppercase font-bold text-cordel-master-dark">{t('lutherie.familyCategoryLabel')}</label>
-            {!isCustomType ? (
-              <select
-                name="type"
-                value={formData.type}
-                onChange={handleTypeSelectChange}
-                className="theme-input text-xs font-bold py-2 bg-white cursor-pointer"
-              >
-                {allTypes.map(typeItem => <option key={typeItem} value={typeItem}>{typeItem === 'Autre' ? t('inventory.other') : typeItem}</option>)}
-                <option value="---custom---">{t('lutherie.btnNewCategory')}</option>
-              </select>
-            ) : (
-              <div className="flex items-center gap-2">
-                <input 
-                  type="text" 
-                  name="type" 
-                  value={formData.type} 
-                  onChange={handleChange} 
-                  className="theme-input text-xs font-bold py-2 flex-1"
-                  placeholder={t('lutherie.newCategoryPlaceholder')}
-                  autoFocus
-                />
-                <button 
-                  type="button" 
-                  onClick={() => {
-                    setIsCustomType(false);
-                    setFormData(prev => ({ ...prev, type: fallbackType }));
-                  }}
-                  className="text-[10px] text-cordel-master-dark underline cursor-pointer hover:text-black"
-                >
-                  {t('common.cancel')}
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+        <ModelIdentityFields
+          formData={formData}
+          setFormData={setFormData}
+          allTypes={allTypes}
+          fallbackType={fallbackType}
+          isCustomType={isCustomType}
+          setIsCustomType={setIsCustomType}
+          onInputChange={handleChange}
+          onTypeSelectChange={handleTypeSelectChange}
+          t={t}
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="flex flex-col gap-1">

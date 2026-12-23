@@ -6,7 +6,7 @@ import { useAssociationCurrency } from '../../hooks/useAssociationCurrency';
 import {
   ETAT_OPTIONS,
   getInstrumentIcon,
-  getAvailableInstrumentTypes,
+  getPhysicalInventoryFamilies,
   getInstrumentTypeLabel,
   getEtatLabel,
   getKitCompletionText,
@@ -64,7 +64,7 @@ export default function InstrumentsDataTable({
   const availableTypes = React.useMemo(() => {
     return Array.isArray(availableInstrumentTypes) && availableInstrumentTypes.length > 0
       ? availableInstrumentTypes
-      : getAvailableInstrumentTypes(associationData, universeId);
+      : getPhysicalInventoryFamilies(universeId || associationData?.universeId || associationData?.universe);
   }, [availableInstrumentTypes, associationData, universeId]);
 
   const renderSortChevron = (key) => {

@@ -29,7 +29,7 @@ import AgendaToastBanner from './agenda/AgendaToastBanner';
 
 import {
   getKitCompletionText,
-  getAvailableInstrumentTypes,
+  getPhysicalInventoryFamilies,
   getDefaultInstrumentType
 } from './inventory/inventoryConstants';
 import { filterAndSortInstruments } from './inventory/inventorySortUtils';
@@ -73,11 +73,9 @@ export default function InventoryManager({
   const [viewMode, setViewMode] = useState('table');
   const [sortConfig, setSortConfig] = useState({ key: 'nom', direction: 'asc' });
 
-  // Résolution dynamique des types d'instruments selon l'univers et la configuration de l'association
+  // Résolution dynamique des familles physiques selon l'univers actif
   const currentUniverse = (settings?.universeId || settings?.universe || 'maracatu').toLowerCase().trim();
-  const availableInstrumentTypes = useMemo(() => {
-    return getAvailableInstrumentTypes(settings, currentUniverse);
-  }, [settings, currentUniverse]);
+  const availableInstrumentTypes = useMemo(() => getPhysicalInventoryFamilies(currentUniverse), [currentUniverse]);
 
   const defaultInstrumentType = useMemo(
     () => getDefaultInstrumentType(availableInstrumentTypes),
@@ -345,6 +343,7 @@ export default function InventoryManager({
         onInputChange={handleInputChange}
         onAssignationToggle={handleAssignationToggle}
         onSave={(e) => handleSaveWithSupplies(e, supplies)}
+        onSaveAndDuplicate={() => handleSaveWithSupplies(null, supplies, { keepOpenAndDuplicate: true })}
         onDelete={(id) => handleDeleteWithSupplies(id, supplies)}
         saving={saving}
         usersList={usersList}

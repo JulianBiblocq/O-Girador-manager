@@ -3,8 +3,11 @@
  * partagée entre Organizador (`/inventory`) et Afinador (`batuqueTuning`).
  */
 
+import { isPhysicalFamilyTunable } from '../constants/physicalInstrumentFamilies.js';
+
 export const LUTHERIE_DIAMETER_PRESETS = Object.freeze([6, 8, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 26, 28]);
 export const LUTHERIE_LUG_COUNTS = Object.freeze([4, 5, 6, 7, 8, 9, 10, 12, 14, 16]);
+export const LUTHERIE_MEMBRANE_KINDS = Object.freeze(['natural', 'synthetic']);
 export const LUTHERIE_TENSION_SYSTEMS = Object.freeze([
   'rope', 'leather_rings', 'single_rod', 'dual_rod', 'key_lugs', 'fire', 'metal', 'gourd', 'wire'
 ]);
@@ -12,18 +15,25 @@ export const LUTHERIE_TENSION_SYSTEMS = Object.freeze([
 const CM_PER_INCH = 2.54;
 const TENSION_SET = new Set(LUTHERIE_TENSION_SYSTEMS);
 const LUG_SET = new Set(LUTHERIE_LUG_COUNTS);
+const MEMBRANE_SET = new Set(LUTHERIE_MEMBRANE_KINDS);
 const MANAGED_KEYS = new Set([
-  'sectionId', 'subTypeLabel', 'diameterInches', 'shellDepthValue', 'shellDepthUnit', 'tensionSystem', 'lugCount'
+  'sectionId', 'subTypeLabel', 'diameterInches', 'shellDepthValue',
+  'shellDepthUnit', 'tensionSystem', 'lugCount', 'membraneKind', 'isTunable'
 ]);
 
+// Suggestions purement organologiques et physiques (aucun rôle musical)
 const SUBTYPE_SUGGESTIONS = [
-  ['alfaia', ['Marcante', 'Meião', 'Repique']],
-  ['caixa', ['Tarol', 'Caixa']],
-  ['surdo', ['Surdo 1', 'Surdo 2', 'Surdo 3']],
-  ['atabaque', ['Rum', 'Rumpi', 'Lê']],
-  ['berimbau', ['Gunga', 'Médio', 'Viola']],
-  ['ilu', ['Grande', 'Médio', 'Melê']],
-  ['zabumba', ['Zabumba']]
+  ['alfaia', ['Cerclage bois', 'Fût profond', 'Fût court']],
+  ['caixa', ['Fût piccolo', 'Fût standard', 'Fût profond']],
+  ['tarol', ['Fût piccolo', 'Fût plat']],
+  ['surdo', ['Fût court', 'Fût standard', 'Fût profond']],
+  ['repinique', ['Fût court', 'Fût standard']],
+  ['repique', ['Fût court', 'Fût standard']],
+  ['atabaque', ['Fût bois douelles', 'Cerclage métal']],
+  ['berimbau', ['Calebasse grande', 'Calebasse moyenne', 'Calebasse petite']],
+  ['gongue', ['Simple cloche', 'Double cloche']],
+  ['agogo', ['2 cloches', '3 cloches', '4 cloches']],
+  ['zabumba', ['Fût plat', 'Fût profond']]
 ];
 
 const TENSION_LABEL_KEYS = {
@@ -59,12 +69,16 @@ export function getSubTypeSuggestionsForType(instrumentType) {
 
 /**
  * Normalise `lutherieSpec` tout en préservant intact le `sectionId` et les clés
- * additionnelles déjà enregistrées par Afinador (`pairedLugs`, `membraneKind`, etc.).
+ * additionnelles déjà enregistrées par Afinador (`pairedLugs`, etc.).
+ * Filtre strictement toute chaîne vide, `null` ou valeur hors enum (`membraneKind`, `isTunable`).
  */
-export function normalizeLutherieSpec(rawSpec, existingSpec = null) {
+export function normalizeLutherieSpec(rawSpec, existingSpec = null, options = {}) {
   const hasRaw = rawSpec && typeof rawSpec === 'object' && !Array.isArray(rawSpec);
   const hasPrev = existingSpec && typeof existingSpec === 'object' && !Array.isArray(existingSpec);
-  if (!hasRaw && !hasPrev) return null;
+  const rawType = typeof options?.instrumentType === 'string' ? options.instrumentType.trim() : '';
+  const isNonTunableType = Boolean(rawType) && !isPhysicalFamilyTunable(rawType);
+  if (!hasRaw && !hasPrev && !isNonTunableType) return null;
+
   const src = hasRaw ? rawSpec : {};
   const prev = hasPrev ? existingSpec : {};
   const out = {};
@@ -86,6 +100,24 @@ export function normalizeLutherieSpec(rawSpec, existingSpec = null) {
   if (TENSION_SET.has(tension)) out.tensionSystem = tension;
   const lugs = parseOptionalNumber(src.lugCount);
   if (Number.isFinite(lugs) && LUG_SET.has(lugs)) out.lugCount = lugs;
+
+  const rawMembrane = Object.prototype.hasOwnProperty.call(src, 'membraneKind')
+    ? src.membraneKind
+    : prev.membraneKind;
+  const membrane = typeof rawMembrane === 'string' ? rawMembrane.trim() : '';
+  if (MEMBRANE_SET.has(membrane)) out.membraneKind = membrane;
+  if (out.membraneKind === 'synthetic' || out.naturalSkinPrep === '' || out.naturalSkinPrep === null) {
+    delete out.naturalSkinPrep;
+  }
+
+  if (isNonTunableType) {
+    out.isTunable = false;
+  } else if (typeof src.isTunable === 'boolean') {
+    out.isTunable = src.isTunable;
+  } else if (!rawType && typeof prev.isTunable === 'boolean') {
+    out.isTunable = prev.isTunable;
+  }
+
   return Object.keys(out).length > 0 ? out : null;
 }
 
@@ -127,8 +159,16 @@ export function formatLutherieSpecSummary(spec, t) {
 /** Applique la normalisation `lutherieSpec` sur un patch instrument sans écraser `sectionId`. */
 export function mergeInstrumentLutherieSpecPatch(existingData, nextData) {
   const safeNext = nextData && typeof nextData === 'object' ? { ...nextData } : {};
-  if (Object.prototype.hasOwnProperty.call(safeNext, 'lutherieSpec')) {
-    safeNext.lutherieSpec = normalizeLutherieSpec(safeNext.lutherieSpec, existingData?.lutherieSpec || null);
+  const instrumentType = safeNext.type ?? existingData?.type;
+  const hasSpecProp = Object.prototype.hasOwnProperty.call(safeNext, 'lutherieSpec');
+  const hasTypeProp = Object.prototype.hasOwnProperty.call(safeNext, 'type');
+  const needsTypeSync = hasTypeProp && (
+    Boolean(existingData?.lutherieSpec) ||
+    (typeof safeNext.type === 'string' && safeNext.type.trim() && !isPhysicalFamilyTunable(safeNext.type))
+  );
+  if (hasSpecProp || needsTypeSync) {
+    const rawSpec = hasSpecProp ? safeNext.lutherieSpec : existingData?.lutherieSpec || null;
+    safeNext.lutherieSpec = normalizeLutherieSpec(rawSpec, existingData?.lutherieSpec || null, { instrumentType });
   }
   return safeNext;
 }

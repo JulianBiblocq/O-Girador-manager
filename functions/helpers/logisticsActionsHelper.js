@@ -35,41 +35,53 @@ const VALID_TENSION_SYSTEMS = new Set([
   "rope", "leather_rings", "single_rod", "dual_rod", "key_lugs", "fire", "metal", "gourd", "wire"
 ]);
 const VALID_LUG_COUNTS = new Set([4, 5, 6, 7, 8, 9, 10, 12, 14, 16]);
+const VALID_MEMBRANE_KINDS = new Set(["natural", "synthetic"]);
 const MANAGED_LUTHERIE_KEYS = new Set([
-  "sectionId", "subTypeLabel", "diameterInches", "shellDepthValue", "shellDepthUnit", "tensionSystem", "lugCount"
+  "sectionId", "subTypeLabel", "diameterInches", "shellDepthValue",
+  "shellDepthUnit", "tensionSystem", "lugCount", "membraneKind", "isTunable"
 ]);
+const NON_TUNABLE_TYPE_RE = /\b(?:accessoires?|sangles?|housses?|mailloches?|baguettes?|stands?|porte[- ]?instruments?|pieds?|apitos?|sifflets?|autre|agbes?|xequeres?|shekeres?|mineiros?|ganzas?|chocalhos?|rocars?|shakers?|frigideiras?|triangulos?)\b/;
+
+const parseOptNum = (v) => (v === "" || v === null || v === undefined ? NaN : Number(v));
+const isNonTunableType = (t) => Boolean(t) && NON_TUNABLE_TYPE_RE.test(String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase());
 
 /** Normalise `lutherieSpec` côté serveur en préservant `sectionId` et les clés additionnelles. */
-function sanitizeLutherieSpecPayload(rawSpec, existingSpec = null) {
-  const hasRaw = rawSpec && typeof rawSpec === "object" && !Array.isArray(rawSpec);
-  const hasExisting = existingSpec && typeof existingSpec === "object" && !Array.isArray(existingSpec);
-  if (!hasRaw && !hasExisting) return null;
-  const src = hasRaw ? rawSpec : {};
-  const prev = hasExisting ? existingSpec : {};
+function sanitizeLutherieSpecPayload(rawSpec, existingSpec = null, options = {}) {
+  const src = rawSpec && typeof rawSpec === "object" && !Array.isArray(rawSpec) ? rawSpec : null;
+  const prev = existingSpec && typeof existingSpec === "object" && !Array.isArray(existingSpec) ? existingSpec : null;
+  const rawType = typeof options?.instrumentType === "string" ? options.instrumentType.trim() : "";
+  const forceNonTunable = isNonTunableType(rawType);
+  if (!src && !prev && !forceNonTunable) return null;
+  const s = src || {};
+  const p = prev || {};
   const out = {};
-  for (const [k, v] of Object.entries(prev)) {
-    if (!MANAGED_LUTHERIE_KEYS.has(k) && v !== undefined) out[k] = v;
+  for (const bag of [p, s]) {
+    for (const [k, v] of Object.entries(bag)) {
+      if (!MANAGED_LUTHERIE_KEYS.has(k) && v !== undefined) out[k] = v;
+    }
   }
-  for (const [k, v] of Object.entries(src)) {
-    if (!MANAGED_LUTHERIE_KEYS.has(k) && v !== undefined) out[k] = v;
-  }
-  const sectionId = typeof src.sectionId === "string" && src.sectionId.trim()
-    ? src.sectionId.trim()
-    : (typeof prev.sectionId === "string" && prev.sectionId.trim() ? prev.sectionId.trim() : "");
+  const sectionId = String(s.sectionId || p.sectionId || "").trim();
   if (sectionId) out.sectionId = sectionId;
-  const subType = typeof src.subTypeLabel === "string" ? src.subTypeLabel.trim() : "";
+  const subType = typeof s.subTypeLabel === "string" ? s.subTypeLabel.trim() : "";
   if (subType) out.subTypeLabel = subType;
-  const diam = src.diameterInches === "" || src.diameterInches === null || src.diameterInches === undefined ? NaN : Number(src.diameterInches);
+  const diam = parseOptNum(s.diameterInches);
   if (Number.isFinite(diam) && diam >= 4 && diam <= 36) out.diameterInches = Number(diam.toFixed(2));
-  const depth = src.shellDepthValue === "" || src.shellDepthValue === null || src.shellDepthValue === undefined ? NaN : Number(src.shellDepthValue);
+  const depth = parseOptNum(s.shellDepthValue);
   if (Number.isFinite(depth) && depth > 0 && depth <= 200) {
     out.shellDepthValue = Number(depth.toFixed(2));
-    out.shellDepthUnit = src.shellDepthUnit === "in" ? "in" : "cm";
+    out.shellDepthUnit = s.shellDepthUnit === "in" ? "in" : "cm";
   }
-  const tension = typeof src.tensionSystem === "string" ? src.tensionSystem.trim() : "";
+  const tension = typeof s.tensionSystem === "string" ? s.tensionSystem.trim() : "";
   if (VALID_TENSION_SYSTEMS.has(tension)) out.tensionSystem = tension;
-  const lugs = src.lugCount === "" || src.lugCount === null || src.lugCount === undefined ? NaN : Number(src.lugCount);
+  const lugs = parseOptNum(s.lugCount);
   if (Number.isFinite(lugs) && VALID_LUG_COUNTS.has(lugs)) out.lugCount = lugs;
+  const rawMem = Object.prototype.hasOwnProperty.call(s, "membraneKind") ? s.membraneKind : p.membraneKind;
+  const membrane = typeof rawMem === "string" ? rawMem.trim() : "";
+  if (VALID_MEMBRANE_KINDS.has(membrane)) out.membraneKind = membrane;
+  if (out.membraneKind === "synthetic" || out.naturalSkinPrep === "" || out.naturalSkinPrep === null) delete out.naturalSkinPrep;
+  if (forceNonTunable) out.isTunable = false;
+  else if (typeof s.isTunable === "boolean") out.isTunable = s.isTunable;
+  else if (!rawType && typeof p.isTunable === "boolean") out.isTunable = p.isTunable;
   return Object.keys(out).length > 0 ? out : null;
 }
 
@@ -85,8 +97,8 @@ async function executeLogisticsAction({ db, action, payload, callerData, isSyste
       });
       const { assocData } = await loadAssociationContext(db, groupId);
       assertLogisticsPermission({ callerData, assocData, targetGroupId: groupId, tabId: "inventory" });
-      if (Object.prototype.hasOwnProperty.call(cleanData, "lutherieSpec")) {
-        cleanData.lutherieSpec = sanitizeLutherieSpecPayload(cleanData.lutherieSpec, data?.lutherieSpec || null);
+      if (Object.prototype.hasOwnProperty.call(cleanData, "lutherieSpec") || isNonTunableType(cleanData.type ?? data?.type)) {
+        cleanData.lutherieSpec = sanitizeLutherieSpecPayload(cleanData.lutherieSpec ?? data?.lutherieSpec, data?.lutherieSpec || null, { instrumentType: cleanData.type ?? data?.type });
       }
       await ref.update({ ...cleanData, groupId });
       await applyLutherieSupplyDeltas({ db, deltas: payload.supplyDeltas, rawGroupId: groupId });
@@ -98,8 +110,8 @@ async function executeLogisticsAction({ db, action, payload, callerData, isSyste
     });
     const { assocData } = await loadAssociationContext(db, rawGroupId);
     assertLogisticsPermission({ callerData, assocData, targetGroupId: rawGroupId, tabId: "inventory" });
-    if (Object.prototype.hasOwnProperty.call(cleanData, "lutherieSpec")) {
-      cleanData.lutherieSpec = sanitizeLutherieSpecPayload(cleanData.lutherieSpec, null);
+    if (Object.prototype.hasOwnProperty.call(cleanData, "lutherieSpec") || isNonTunableType(cleanData.type)) {
+      cleanData.lutherieSpec = sanitizeLutherieSpecPayload(cleanData.lutherieSpec, null, { instrumentType: cleanData.type });
     }
     const newRef = await db.collection("inventory").add({ ...cleanData, groupId: rawGroupId });
     await applyLutherieSupplyDeltas({ db, deltas: payload.supplyDeltas, rawGroupId });
@@ -115,8 +127,11 @@ async function executeLogisticsAction({ db, action, payload, callerData, isSyste
     assertLogisticsPermission({ callerData, assocData, targetGroupId: groupId, tabId: "inventory" });
 
     const cleanUpdates = sanitizeMutableObject(payload.updates);
-    if (Object.prototype.hasOwnProperty.call(cleanUpdates, "lutherieSpec")) {
-      cleanUpdates.lutherieSpec = sanitizeLutherieSpecPayload(cleanUpdates.lutherieSpec, data?.lutherieSpec || null);
+    const hasSpec = Object.prototype.hasOwnProperty.call(cleanUpdates, "lutherieSpec");
+    const hasType = Object.prototype.hasOwnProperty.call(cleanUpdates, "type");
+    const nextType = cleanUpdates.type ?? data?.type;
+    if (hasSpec || (hasType && (data?.lutherieSpec || isNonTunableType(nextType)))) {
+      cleanUpdates.lutherieSpec = sanitizeLutherieSpecPayload(hasSpec ? cleanUpdates.lutherieSpec : data?.lutherieSpec, data?.lutherieSpec || null, { instrumentType: nextType });
     }
     if (payload.movementLogEntry && typeof payload.movementLogEntry === "object") {
       cleanUpdates.historiqueMouvements = FieldValue.arrayUnion(payload.movementLogEntry);

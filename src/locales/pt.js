@@ -1596,8 +1596,9 @@ export const pt = {
     lutherieSectionTitle: "Dimensões e Afinação (Afinador)",
     lutherieOptionalHint: "Opcional · compartilhado com o Afinador",
     lutherieSubTypeLabel: "Corte / Subtipo",
-    lutherieSubTypePlaceholder: "Ex: Marcante, Tarol, Surdo 2...",
+    lutherieSubTypePlaceholder: "Ex: Casco fundo, Casco piccolo, Aro de madeira...",
     lutherieDiameterLabel: "Diâmetro (polegadas)",
+    lutherieDiameterQuickHint: "Diâmetro padrão (polegadas)",
     lutherieDepthLabel: "Profundidade / Altura do casco",
     lutherieUnitCm: "cm",
     lutherieUnitIn: "\"",
@@ -1617,7 +1618,16 @@ export const pt = {
     lutherieRopesUnit: "cordas",
     lutherieRingsUnit: "anéis de couro",
     lutherieClearBtn: "Limpar dimensões",
-    lutherieSectionIdLinked: "Naipe Afinador vinculado"
+    lutherieSectionIdLinked: "Naipe Afinador vinculado",
+    familyAccessoire: "Acessório",
+    lutherieMembraneLabel: "Tipo de pele",
+    lutherieMembraneUnspecified: "Não informado",
+    lutherieMembraneNatural: "Pele animal (natural)",
+    lutherieMembraneSynthetic: "Pele sintética",
+    lutherieCopySpecsBtn: "Copiar specs de lutheria",
+    lutherieSpecsCopied: "Specs copiadas",
+    lutheriePasteSpecsBtn: "Colar specs",
+    saveAndDuplicateBtn: "Salvar e duplicar"
   },
   tagManager: {
     title: "Gerenciador de Insígnias",

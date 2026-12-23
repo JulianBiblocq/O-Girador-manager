@@ -3,6 +3,7 @@ import {
   formatLutherieSpecSummary,
   getSubTypeSuggestionsForType
 } from '../../utils/lutherieSpecUtils.js';
+import { getPhysicalFamilyMeta } from '../../constants/physicalInstrumentFamilies.js';
 import InstrumentAcousticDimensionFields from './InstrumentAcousticDimensionFields';
 
 /** Section optionnelle des cotes et du système de tension partagés avec Afinador. */
@@ -10,8 +11,9 @@ export default function InstrumentAcousticSpecSection({ formData = {}, setFormDa
   const rawSpec = formData.lutherieSpec;
   const spec = rawSpec && typeof rawSpec === 'object' ? rawSpec : {};
   const hasInitialData = Boolean(
-    spec.subTypeLabel || spec.diameterInches || spec.shellDepthValue || spec.tensionSystem || spec.lugCount
+    spec.subTypeLabel || spec.diameterInches || spec.shellDepthValue || spec.tensionSystem || spec.lugCount || spec.membraneKind
   );
+  const hideDiameter = getPhysicalFamilyMeta(formData.type).requiresDiameterInches;
   const [expanded, setExpanded] = useState(hasInitialData);
   const suggestions = useMemo(() => getSubTypeSuggestionsForType(formData.type), [formData.type]);
   const summary = useMemo(() => formatLutherieSpecSummary(rawSpec, t), [rawSpec, t]);
@@ -89,6 +91,7 @@ export default function InstrumentAcousticSpecSection({ formData = {}, setFormDa
             patchSpec={patchSpec}
             setFormData={setFormData}
             pillClass={pillClass}
+            hideDiameter={hideDiameter}
             saving={saving}
             t={t}
           />

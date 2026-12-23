@@ -4,12 +4,17 @@ import CordelButton from '../CordelButton';
 import useModalEscape from '../../hooks/useModalEscape';
 import { useAgendaToast } from '../../hooks/useAgendaToast';
 import AgendaToastBanner from '../agenda/AgendaToastBanner';
+import { getPhysicalFamilyMeta } from '../../constants/physicalInstrumentFamilies.js';
 
 export default function InstrumentBaptismModal({ project, model, onClose, onValidate, onToast }) {
   const { t } = useTranslation();
   const { toast, showToast, clearToast } = useAgendaToast();
+  const initialDiam = model?.diameterInches ?? model?.lutherieSpec?.diameterInches ?? '';
+  const familyMeta = getPhysicalFamilyMeta(model?.type);
+  const showDiameter = familyMeta.requiresDiameterInches || (initialDiam !== '' && initialDiam !== null);
   const [formData, setFormData] = useState({
     nom: `${model.nom} - ${project.nom}`,
+    diameterInches: initialDiam,
     kitAccessoires: '',
     localisationPhysique: 'Local',
     proprietaire: 'Association'
@@ -89,6 +94,38 @@ export default function InstrumentBaptismModal({ project, model, onClose, onVali
                 autoFocus
               />
             </div>
+
+            {showDiameter && (
+              <div className="flex flex-col gap-1">
+                <label className="text-[10px] font-bold uppercase text-encre-noire">{t('inventory.lutherieDiameterLabel')}</label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="number"
+                    name="diameterInches"
+                    min={4}
+                    max={36}
+                    step="0.5"
+                    value={formData.diameterInches}
+                    onChange={handleChange}
+                    className="theme-input w-20"
+                  />
+                  {familyMeta.defaultDiameters.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, diameterInches: d }))}
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded border cursor-pointer ${
+                        Number(formData.diameterInches) === d
+                          ? 'bg-cordel-wood text-cordel-bg-light border-encre-noire'
+                          : 'bg-white border-encre-noire/20 text-encre-noire'
+                      }`}
+                    >
+                      {d}&quot;
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-col gap-1">
               <label className="text-[10px] font-bold uppercase text-encre-noire">{t('lutherie.physicalLocationLabel')}</label>

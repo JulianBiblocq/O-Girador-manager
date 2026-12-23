@@ -7,10 +7,18 @@ import { useAgendaToast } from './useAgendaToast';
 import { canonicalizeGroupId } from '../utils/tenantUtils';
 import { exportInventoryToCsv } from '../components/inventory/inventoryCsvExport';
 import {
+  buildDuplicatedInstrumentFormData,
   buildInstrumentPayload,
+  computeInventorySupplyDeltas,
   createEmptyInstrumentFormData,
   mapInstrumentToFormData
 } from '../components/inventory/instrumentFormUtils';
+
+const EMPTY_PART_FORM_DATA = {
+  nom: '', typePiece: '', etat: 'Neuf', status: 'En stock', instrumentAssocie_id: null,
+  modelId: '', partId: '', notesAtelier: '', currentStepIndex: 0, quantite: 1,
+  statutEtape: 'en_cours', historiqueControles: []
+};
 import { isActiveMember } from '../utils/memberUtils';
 import {
   saveInventoryInstrument,
@@ -61,20 +69,7 @@ export function useInventoryData(groupId, isAuthorized, t, options = {}) {
   const [isPartFormOpen, setIsPartFormOpen] = useState(false);
   const [editingPartId, setEditingPartId] = useState(null);
 
-  const [partFormData, setPartFormData] = useState({
-    nom: '',
-    typePiece: '',
-    etat: 'Neuf',
-    status: 'En stock',
-    instrumentAssocie_id: null,
-    modelId: '',
-    partId: '',
-    notesAtelier: '',
-    currentStepIndex: 0,
-    quantite: 1,
-    statutEtape: 'en_cours',
-    historiqueControles: []
-  });
+  const [partFormData, setPartFormData] = useState(EMPTY_PART_FORM_DATA);
 
   const [formData, setFormData] = useState(() => createEmptyInstrumentFormData(defaultInstrumentType));
 
@@ -212,20 +207,7 @@ export function useInventoryData(groupId, isAuthorized, t, options = {}) {
 
   // Fonctions pour les pièces détachées
   const handleOpenPartAdd = useCallback(() => {
-    setPartFormData({
-      nom: '',
-      typePiece: '',
-      etat: 'Neuf',
-      status: 'En stock',
-      instrumentAssocie_id: null,
-      modelId: '',
-      partId: '',
-      notesAtelier: '',
-      currentStepIndex: 0,
-      quantite: 1,
-      statutEtape: 'en_cours',
-      historiqueControles: []
-    });
+    setPartFormData(EMPTY_PART_FORM_DATA);
     setEditingPartId(null);
     setIsPartFormOpen(true);
   }, []);
@@ -530,7 +512,7 @@ export function useInventoryData(groupId, isAuthorized, t, options = {}) {
   }, [t, canonicalGroupId, groupId, notifyToast]);
 
   // Sauvegarde avec synchronisation atomique et résiliente des stocks de consommables/fournitures
-  const handleSaveWithSupplies = useCallback(async (e, supplies = []) => {
+  const handleSaveWithSupplies = useCallback(async (e, supplies = [], saveOptions = {}) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!groupId || !formData.nom.trim()) return;
 
@@ -538,19 +520,12 @@ export function useInventoryData(groupId, isAuthorized, t, options = {}) {
     try {
       const isEdit = Boolean(editingId);
       const oldInst = isEdit ? instruments.find(i => i.id === editingId) : null;
-      const oldChecklist = oldInst?.kitChecklist || [];
-      const newChecklist = formData.kitChecklist || [];
       const payload = buildInstrumentPayload(formData, canonicalGroupId || groupId, oldInst);
-
-      const supplyDeltas = [];
-      if (Array.isArray(supplies) && supplies.length > 0) {
-        newChecklist.filter(item => !oldChecklist.includes(item)).forEach((supplyId) => {
-          if (supplies.some(s => s.id === supplyId)) supplyDeltas.push({ supplyId, delta: -1 });
-        });
-        oldChecklist.filter(item => !newChecklist.includes(item)).forEach((supplyId) => {
-          if (supplies.some(s => s.id === supplyId)) supplyDeltas.push({ supplyId, delta: 1 });
-        });
-      }
+      const supplyDeltas = computeInventorySupplyDeltas(
+        oldInst?.kitChecklist || [],
+        formData.kitChecklist || [],
+        supplies
+      );
       await saveInventoryInstrument({
         groupId: canonicalGroupId || groupId,
         instrumentId: editingId || null,
@@ -558,7 +533,12 @@ export function useInventoryData(groupId, isAuthorized, t, options = {}) {
         supplyDeltas
       });
 
-      setIsFormOpen(false);
+      if (saveOptions?.keepOpenAndDuplicate && !isEdit) {
+        setFormData(buildDuplicatedInstrumentFormData(formData));
+        setEditingId(null);
+      } else {
+        setIsFormOpen(false);
+      }
     } catch (err) {
       console.error("useInventoryData - Erreur sauvegarde inventaire :", err);
       notifyToast(t('logisticsUi.toastSaveInstrumentError'), 'error');

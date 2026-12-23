@@ -3,13 +3,9 @@ import React from 'react';
 import CordelButton from '../CordelButton';
 import { XiloClose } from '../XiloIcons';
 import XiloAvatar from '../XiloAvatar';
-import {
-  ETAT_OPTIONS,
-  getDefaultInstrumentType,
-  getInstrumentTypeLabel,
-  getEtatLabel
-} from './inventoryConstants';
 import { resolveModalInstrumentTypes } from './instrumentFormUtils';
+import InstrumentIdentityAndLutherieSection from './InstrumentIdentityAndLutherieSection';
+import InstrumentKitChecklistSection from './InstrumentKitChecklistSection';
 import InstrumentAcousticSpecSection from './InstrumentAcousticSpecSection';
 import InstrumentAttributionSection from './InstrumentAttributionSection';
 import InstrumentHistoryAndPartsSection from './InstrumentHistoryAndPartsSection';
@@ -51,6 +47,7 @@ export default function InstrumentEditModal({
   onInputChange,
   onAssignationToggle,
   onSave,
+  onSaveAndDuplicate,
   onDelete,
   saving = false,
   usersList = [],
@@ -83,12 +80,6 @@ export default function InstrumentEditModal({
     if (onSave) onSave(e);
   };
 
-  const activeKit = (logisticsKits || []).find((k) => 
-    (k.pupitre || '').trim().toLowerCase() === (formData.type || '').trim().toLowerCase()
-  );
-  const kitAccessories = activeKit?.accessories || [];
-  const checkedKitItems = formData.kitChecklist || [];
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs select-none animate-fadeIn">
       <div className="relative w-full max-w-2xl max-h-90-safe flex flex-col rounded-lg bg-[var(--theme-bg)] border-2 border-encre-noire shadow-2xl overflow-hidden text-left mt-2 sm:mt-0">
@@ -117,152 +108,25 @@ export default function InstrumentEditModal({
         <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* 2. Body (Défilable verticalement) */}
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 flex flex-col gap-3.5 text-left">
-            {/* Nom / Numéro d'inventaire */}
-            <div className="flex flex-col gap-1">
-              <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                {t('inventory.instNameLabel')}
-              </label>
-              <input
-                type="text"
-                name="nom"
-                value={formData.nom || ''}
-                onChange={onInputChange}
-                required
-                placeholder={t('logisticsUi.instNamePlaceholder', {
-                  example: getDefaultInstrumentType(availableTypes) || t('logisticsUi.instrumentAlt')
-                })}
-                disabled={saving}
-                className="theme-input text-xs font-bold py-1.5"
-              />
-            </div>
+            <InstrumentIdentityAndLutherieSection
+              groupId={groupId}
+              formData={formData}
+              setFormData={setFormData}
+              onInputChange={onInputChange}
+              availableTypes={availableTypes}
+              instrumentModels={instrumentModels}
+              saving={saving}
+              t={t}
+            />
 
-            {/* Type / Famille et Modèle */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="flex flex-col gap-3">
-                {/* Type de pupitre */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    {t('inventory.instTypeLabel')}
-                  </label>
-                  <select
-                    name="type"
-                    value={formData.type || getDefaultInstrumentType(availableTypes) || ''}
-                    onChange={onInputChange}
-                    disabled={saving}
-                    className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light"
-                  >
-                    {availableTypes.map((tOpt) => (
-                      <option key={tOpt} value={tOpt}>{getInstrumentTypeLabel(tOpt, t)}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Modèle d'Instrument (Fabrication / Lutherie) */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    {t('logistics.instrumentModelFabrication')}
-                  </label>
-                  <select
-                    name="modelId"
-                    value={formData.modelId || ''}
-                    onChange={onInputChange}
-                    disabled={saving}
-                    className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light"
-                  >
-                    <option value="">{t('logistics.noSpecificModel')}</option>
-                    {instrumentModels.map((m) => (
-                      <option key={m.id} value={m.id}>{m.nom}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-3">
-                {/* État physique */}
-                <div className="flex flex-col gap-1">
-                  <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark">
-                    {t('logistics.physicalState')}
-                  </label>
-                  <select
-                    name="etat"
-                    value={formData.etat || 'Bon'}
-                    onChange={onInputChange}
-                    disabled={saving}
-                    className="theme-input text-xs font-bold py-1.5 bg-cordel-bg-light"
-                  >
-                    {ETAT_OPTIONS.map((e) => (
-                      <option key={e} value={e}>{getEtatLabel(e, t)}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Kit Accessoires Dynamique */}
-            <div className="flex flex-col gap-1 pt-1 border-t border-dashed border-cordel-master-dark/15">
-              <label className="text-[8px] uppercase font-bold tracking-wider text-cordel-master-dark mb-1 flex items-center justify-between">
-                <span>{t('logistics.kitAssociatedAccessories')}</span>
-                {kitAccessories.length > 0 && (
-                  <span className="text-[9px] bg-cordel-master-dark/10 px-1 rounded text-cordel-master-dark font-bold">
-                    {checkedKitItems.filter((accId) => 
-                      kitAccessories.some((k) => (typeof k === 'string' ? k === accId : k.supplyId === accId))
-                    ).length}/{kitAccessories.length}
-                  </span>
-                )}
-              </label>
-
-              <div className="flex flex-col gap-1.5 p-2 bg-cordel-bg-light/50 border border-encre-noire/10 rounded">
-                {kitAccessories.length === 0 ? (
-                  <span className="text-[9px] text-stone-500 italic mt-1">
-                    {t('logistics.noKitConfiguredForPupitre')}
-                  </span>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5 mt-1">
-                    {kitAccessories.map((acc) => {
-                      const supplyId = typeof acc === 'string' ? acc : acc.supplyId;
-                      const fallbackName = typeof acc === 'string' ? acc : acc.name;
-                      const isChecked = checkedKitItems.includes(supplyId);
-                      const supplyInfo = supplies.find((s) => s.id === supplyId);
-                      const supplyName = supplyInfo ? supplyInfo.nom : fallbackName;
-                      const stockCount = supplyInfo ? supplyInfo.quantiteStock : '?';
-
-                      return (
-                        <label
-                          key={supplyId}
-                          className={`flex items-center gap-1.5 p-1 px-1.5 rounded text-[10px] font-bold cursor-pointer transition-colors border ${
-                            isChecked
-                              ? 'bg-cordel-master-light/20 border-cordel-master-dark/30 text-cordel-wood shadow-xs'
-                              : 'bg-white dark:bg-stone-800 border-encre-noire/15 text-encre-noire/70 hover:bg-stone-50'
-                          }`}
-                          title={supplyInfo ? t('logisticsUi.stockAvailableTitle', { count: stockCount }) : ''}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={(e) => {
-                              const newChecked = e.target.checked
-                                ? [...checkedKitItems, supplyId]
-                                : checkedKitItems.filter((id) => id !== supplyId);
-                              if (setFormData) {
-                                setFormData((prev) => ({ ...prev, kitChecklist: newChecked }));
-                              }
-                            }}
-                            disabled={saving}
-                            className="w-3.5 h-3.5 text-cordel-wood rounded cursor-pointer"
-                          />
-                          <span>{supplyName}</span>
-                          {!isChecked && supplyInfo && (
-                            <span className={`text-[8px] opacity-70 ${stockCount <= 0 ? 'text-red-600 font-black' : ''}`}>
-                              ({stockCount})
-                            </span>
-                          )}
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
+            <InstrumentKitChecklistSection
+              formData={formData}
+              setFormData={setFormData}
+              logisticsKits={logisticsKits}
+              supplies={supplies}
+              saving={saving}
+              t={t}
+            />
 
             {/* Propriétaire */}
             <div className="flex flex-col gap-1">
@@ -411,7 +275,7 @@ export default function InstrumentEditModal({
               </button>
             ) : <div />}
 
-            <div className="flex gap-2 shrink-0">
+            <div className="flex flex-wrap justify-end gap-2 shrink-0">
               <CordelButton
                 type="button"
                 variant="default"
@@ -421,6 +285,17 @@ export default function InstrumentEditModal({
               >
                 {t('logistics.btnCancel')}
               </CordelButton>
+              {!editingId && onSaveAndDuplicate && (
+                <CordelButton
+                  type="button"
+                  variant="ocre"
+                  disabled={saving || !formData.nom?.trim()}
+                  onClick={() => onSaveAndDuplicate()}
+                  className="text-xs px-3 py-1.5 font-bold shrink-0"
+                >
+                  {t('inventory.saveAndDuplicateBtn')}
+                </CordelButton>
+              )}
               <CordelButton
                 type="submit"
                 variant="vert"

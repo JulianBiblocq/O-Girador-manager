@@ -1,4 +1,8 @@
 import { getUniverseDefaultInstruments, normalizeUniverseId } from '../../constants/universeDefaults.js';
+import {
+  getPhysicalFamiliesForUniverse,
+  normalizePhysicalInstrumentFamily
+} from '../../constants/physicalInstrumentFamilies.js';
 export {
   REGIME_ATTRIBUTION_OPTIONS,
   CAUTION_STATUS_OPTIONS,
@@ -53,13 +57,13 @@ export const getInstrumentIcon = (type) => {
   if (!type) return 'favicon.svg';
   if (INSTRUMENT_ICONS[type]) return INSTRUMENT_ICONS[type];
   const lower = String(type).trim().toLowerCase();
-  if (/surdo|alfaia|zabumba|f[uû]t|marcante|mei[aã]o|fundo|dobra|resposta/.test(lower)) {
+  if (/surdo|alfaia|zabumba|bombinho|f[uû]t|marcante|mei[aã]o|fundo|dobra|resposta/.test(lower)) {
     return 'icones/alfaia.svg';
   }
   if (/caixa|tarol|repique|repinique|tamborim|tambourin|pandeiro|cu[ií]ca/.test(lower)) {
     return 'icones/caixa.svg';
   }
-  if (/agog[oô]|gongu[eê]|cloche|berimbau/.test(lower)) {
+  if (/agog[oô]|gongu[eê]|cloche|berimbau|tri[aâ]ngulo|frigideira/.test(lower)) {
     return 'icones/gongue.svg';
   }
   if (/agb[eê]|xequer|sheker/.test(lower)) {
@@ -160,6 +164,42 @@ export function getDefaultInstrumentType(availableTypes = []) {
 }
 
 /**
+ * Résout les familles physiques disponibles pour l'inventaire et les modèles de lutherie,
+ * tout en préservant dans la liste une valeur historique déjà enregistrée sur la fiche.
+ *
+ * @param {string} [universeId] Identifiant de l'univers actif
+ * @param {string} [existingType] Valeur existante portée par l'instrument ou le modèle
+ * @returns {string[]} Liste ordonnée des familles physiques
+ */
+export function getPhysicalInventoryFamilies(universeId, existingType = '') {
+  const families = getPhysicalFamiliesForUniverse(universeId);
+  const trimmed = String(existingType || '').trim();
+  if (trimmed && !families.some((item) => item.toLowerCase() === trimmed.toLowerCase())) {
+    const autreIdx = families.indexOf('Autre');
+    if (autreIdx !== -1) families.splice(autreIdx, 0, trimmed);
+    else families.push(trimmed);
+  }
+  return families;
+}
+
+/**
+ * Recherche le kit logistique correspondant au type exact ou à la famille physique normalisée.
+ *
+ * @param {string} instType Type ou famille de l'instrument
+ * @param {Array} [logisticsKits=[]] Kits configurés dans l'association
+ * @returns {Object|null}
+ */
+export function findMatchingLogisticsKit(instType, logisticsKits = []) {
+  const kits = Array.isArray(logisticsKits) ? logisticsKits : [];
+  const exactNorm = String(instType || '').trim().toLowerCase();
+  if (!exactNorm || kits.length === 0) return null;
+  const exactMatch = kits.find((k) => (k.pupitre || '').trim().toLowerCase() === exactNorm);
+  if (exactMatch) return exactMatch;
+  const instFamily = normalizePhysicalInstrumentFamily(instType).toLowerCase();
+  return kits.find((k) => normalizePhysicalInstrumentFamily(k.pupitre).toLowerCase() === instFamily) || null;
+}
+
+/**
  * Retourne le libellé traduit pour le type d'instrument (préserve le nom métier tel qu'enregistré).
  *
  * @param {string} type Type technique enregistré
@@ -169,6 +209,9 @@ export function getDefaultInstrumentType(availableTypes = []) {
 export const getInstrumentTypeLabel = (type, t) => {
   if (type === 'Autre') {
     return (t && t('inventory.other')) || 'Autre';
+  }
+  if (type === 'Accessoire') {
+    return (t && t('inventory.familyAccessoire')) || 'Accessoire';
   }
   return type || '';
 };
@@ -204,8 +247,7 @@ export const getEtatLabel = (etat, t) => {
  */
 export const getKitCompletionText = (inst, logisticsKits = [], t = null) => {
   if (!inst) return '-';
-  const instTypeNorm = (inst.type || '').trim().toLowerCase();
-  const kit = (logisticsKits || []).find((k) => (k.pupitre || '').trim().toLowerCase() === instTypeNorm);
+  const kit = findMatchingLogisticsKit(inst.type, logisticsKits);
   if (!kit || !Array.isArray(kit.accessories) || kit.accessories.length === 0) return '-';
 
   const checked = Array.isArray(inst.kitChecklist) ? inst.kitChecklist : [];
@@ -231,8 +273,7 @@ export const getKitCompletionText = (inst, logisticsKits = [], t = null) => {
  */
 export const getKitCompletionRatio = (inst, logisticsKits = []) => {
   if (!inst) return -1;
-  const instTypeNorm = (inst.type || '').trim().toLowerCase();
-  const kit = (logisticsKits || []).find((k) => (k.pupitre || '').trim().toLowerCase() === instTypeNorm);
+  const kit = findMatchingLogisticsKit(inst.type, logisticsKits);
   if (!kit || !Array.isArray(kit.accessories) || kit.accessories.length === 0) return -1;
 
   const checked = Array.isArray(inst.kitChecklist) ? inst.kitChecklist : [];

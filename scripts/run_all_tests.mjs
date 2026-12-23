@@ -184,7 +184,8 @@ const testScripts = [
   'scripts/test_pwa_chunk_recovery_and_404_guard.mjs',
   'scripts/test_etape4_can_write_afinador.mjs',
   'scripts/test_etape5_lutherie_community_publish.mjs',
-  'scripts/test_zap_day_separators.mjs'
+  'scripts/test_zap_day_separators.mjs',
+  'scripts/test_lot1a_physical_inventory_contract.mjs'
 ];
 
 console.log("===============================================================");

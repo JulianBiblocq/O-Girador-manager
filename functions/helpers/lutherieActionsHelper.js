@@ -18,6 +18,7 @@ const {
   loadGroupScopedDoc,
   sanitizeMutableObject
 } = require("./logisticsLutherieSharedHelper");
+const { sanitizeLutherieSpecPayload } = require("./logisticsActionsHelper");
 
 const LUTHERIE_PROJECT_ACTIONS = new Set([
   "create_project",
@@ -124,8 +125,12 @@ async function executeLutherieProjectAction({ db, action, payload, callerData, i
   const batch = db.batch();
   const newInstRef = db.collection("inventory").doc();
   const nowIso = new Date().toISOString();
+  const cleanInst = sanitizeMutableObject(payload.instrumentData);
+  if (Object.prototype.hasOwnProperty.call(cleanInst, "lutherieSpec")) {
+    cleanInst.lutherieSpec = sanitizeLutherieSpecPayload(cleanInst.lutherieSpec, null, { instrumentType: cleanInst.type });
+  }
   batch.set(newInstRef, {
-    ...sanitizeMutableObject(payload.instrumentData),
+    ...cleanInst,
     groupId: proj.groupId,
     nomenclature: partIds,
     createdAt: nowIso

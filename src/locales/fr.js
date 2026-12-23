@@ -1596,8 +1596,9 @@ export const fr = {
     lutherieSectionTitle: "Cotes & Accordage (Afinador)",
     lutherieOptionalHint: "Optionnel · partagé avec Afinador",
     lutherieSubTypeLabel: "Coupe / Sous-type",
-    lutherieSubTypePlaceholder: "Ex : Marcante, Tarol, Surdo 2...",
+    lutherieSubTypePlaceholder: "Ex : Fût profond, Fût piccolo, Cerclage bois...",
     lutherieDiameterLabel: "Diamètre (pouces)",
+    lutherieDiameterQuickHint: "Diamètre standard (pouces)",
     lutherieDepthLabel: "Profondeur / Hauteur du fût",
     lutherieUnitCm: "cm",
     lutherieUnitIn: "\"",
@@ -1617,7 +1618,16 @@ export const fr = {
     lutherieRopesUnit: "cordes",
     lutherieRingsUnit: "ronds de cuir",
     lutherieClearBtn: "Effacer les cotes",
-    lutherieSectionIdLinked: "Pupitre Afinador relié"
+    lutherieSectionIdLinked: "Pupitre Afinador relié",
+    familyAccessoire: "Accessoire",
+    lutherieMembraneLabel: "Type de peau",
+    lutherieMembraneUnspecified: "Non précisé",
+    lutherieMembraneNatural: "Peau animale (naturelle)",
+    lutherieMembraneSynthetic: "Peau synthétique",
+    lutherieCopySpecsBtn: "Copier les specs lutherie",
+    lutherieSpecsCopied: "Specs copiées",
+    lutheriePasteSpecsBtn: "Coller les specs",
+    saveAndDuplicateBtn: "Enregistrer et dupliquer"
   },
   tagManager: {
     title: "Gestion des Badges",
