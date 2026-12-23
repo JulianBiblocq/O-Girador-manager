@@ -9,7 +9,7 @@ import GroupMembersModal from './forum/GroupMembersModal';
 import PrivateChatHeader from './forum/PrivateChatHeader';
 import PrivateChatModals from './forum/PrivateChatModals';
 import PrivateChatComposer from './forum/PrivateChatComposer';
-import PrivateChatMessageBubble from './chat/PrivateChatMessageBubble';
+import PrivateChatMessageList from './forum/chat/PrivateChatMessageList';
 import { useSpeechToText } from '../hooks/useSpeechToText';
 import { appendSpokenSegment } from '../utils/speechSilenceWatchdog';
 import { isBlockedByOnboardingSas } from '../utils/lot6PoleAccessUtils';
@@ -32,7 +32,6 @@ export default function PrivateChatView({
 }) {
   const { tRole } = useTerminologie();
   const { t, locale } = useTranslation();
-  const bcp47 = locale === 'pt' ? 'pt-BR' : 'fr-FR';
   const { confirm } = useConfirm();
   const { toast, showToast, clearToast } = useAgendaToast();
   const conversationId = conversation?.id;
@@ -443,12 +442,6 @@ export default function PrivateChatView({
     }
   };
 
-  const formatMessageTime = (isoString) => {
-    const d = new Date(isoString);
-    if (isNaN(d.getTime())) return '';
-    return d.toLocaleTimeString(bcp47, { hour: '2-digit', minute: '2-digit' });
-  };
-
   const handleBackClick = () => {
     if (onBack) onBack();
     else if (onClose) onClose();
@@ -466,48 +459,25 @@ export default function PrivateChatView({
       />
 
       {/* 2. Zone des messages : unique zone autorisée à défiler verticalement */}
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-2 pb-6 flex flex-col gap-3.5 bg-cordel-bg-light/40 scrollbar-thin">
-        {activeMessages.length === 0 ? (
-          <div className="flex-1 flex flex-col justify-center items-center opacity-50 select-none">
-            <span className="text-xl mb-2">{isGroup ? '👥' : '✉️'}</span>
-            <span className="text-[10px] font-bold uppercase tracking-wider">
-              {isGroup ? t('forumExtra.emptyGroupLoop') : t('forumExtra.emptyDirectLoop')}
-            </span>
-          </div>
-        ) : (
-          activeMessages.map((msg) => {
-            const isMe = isMsgAuthor(msg);
-            const defaultMember = t('common.member');
-            const senderProfile = usersMap[msg.senderId] || { prenom: msg.senderName || defaultMember };
-            const senderDisplayName = msg.senderName || `${senderProfile.prenom || ''} ${senderProfile.nom || ''}`.trim() || defaultMember;
-            const isHighlighted = highlightedId === msg.id;
-
-            return (
-              <PrivateChatMessageBubble
-                key={msg.id}
-                msg={msg}
-                isMe={isMe}
-                isGroup={isGroup}
-                isHighlighted={isHighlighted}
-                senderProfile={senderProfile}
-                senderDisplayName={senderDisplayName}
-                currentUserId={user?.uid}
-                readStatus={effectiveReadStatus}
-                participantIds={effectiveParticipantIds}
-                otherUserId={effectiveOtherUser?.id}
-                formattedTime={formatMessageTime(msg.timestamp)}
-                onOpenLightbox={setLightboxUrl}
-                onReply={setReplyingTo}
-                onStartEdit={handleStartEdit}
-                onDelete={handleDeleteMessage}
-                onToggleReaction={toggleConvReaction}
-                t={t}
-              />
-            );
-          })
-        )}
-        <div ref={messagesEndRef} className="h-8 shrink-0 pb-6 pointer-events-none" aria-hidden="true" />
-      </div>
+      <PrivateChatMessageList
+        activeMessages={activeMessages}
+        isGroup={isGroup}
+        isMsgAuthor={isMsgAuthor}
+        usersMap={usersMap}
+        highlightedId={highlightedId}
+        currentUserId={user?.uid}
+        effectiveReadStatus={effectiveReadStatus}
+        effectiveParticipantIds={effectiveParticipantIds}
+        effectiveOtherUser={effectiveOtherUser}
+        locale={locale}
+        messagesEndRef={messagesEndRef}
+        onOpenLightbox={setLightboxUrl}
+        onReply={setReplyingTo}
+        onStartEdit={handleStartEdit}
+        onDelete={handleDeleteMessage}
+        onToggleReaction={toggleConvReaction}
+        t={t}
+      />
 
       {/* 3. Zone de saisie et d'envoi dockée en bas d'écran */}
       <PrivateChatComposer

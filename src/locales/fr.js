@@ -13802,5 +13802,9 @@ export const fr = {
     "requestSentTitle": "Demande de signature envoyée",
     "requestSentSuccess": "Notification envoyée à {signer} pour examen et validation.",
     "requestError": "Impossible de créer la demande de signature."
+  },
+  chat: {
+    dayToday: "Aujourd'hui",
+    dayYesterday: "Hier"
   }
 };

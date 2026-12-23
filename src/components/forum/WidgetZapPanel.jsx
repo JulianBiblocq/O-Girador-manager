@@ -9,6 +9,12 @@ import { useConversationMessages } from '../../hooks/useConversationMessages';
 import { useZapPhotoUpload } from '../../hooks/useZapPhotoUpload';
 import CordelPlusIcon from '../common/CordelPlusIcon';
 import { extractFirstYouTubeIdFromText } from './ChatYouTubePreview';
+import ChatDaySeparator from './chat/ChatDaySeparator';
+import {
+  getChatLocalDayKey,
+  formatChatBubbleTime,
+  formatChatDaySeparator
+} from '../../utils/chatDateUtils';
 import { useTranslation } from '../LanguageContext';
 import { isBlockedByOnboardingSas } from '../../utils/lot6PoleAccessUtils';
 import '../../styles/zap-bubbles.css';
@@ -19,7 +25,7 @@ export default function WidgetZapPanel({
 }) {
   const i18n = useTranslation();
   const t = propT || i18n.t;
-  const bcp47 = (propLocale || i18n.locale) === 'pt' ? 'pt-BR' : 'fr-FR';
+  const activeLocale = propLocale || i18n.locale;
 
   const effectiveUser = useMemo(
     () => user || auth?.currentUser || (profileData?.uid ? { uid: profileData.uid } : null),
@@ -83,10 +89,8 @@ export default function WidgetZapPanel({
     try { setInputText(''); await sendMessage({ content: trimmed }); } finally { setSending(false); }
   };
 
-  const formatTimeDiscrete = (isoStr) => {
-    const d = isoStr ? new Date(isoStr) : null;
-    return d && !isNaN(d.getTime()) ? d.toLocaleTimeString(bcp47, { hour: '2-digit', minute: '2-digit' }) : '';
-  };
+  const todayKey = getChatLocalDayKey(new Date());
+  let prevDayKey = null;
 
   return (
     <div className="flex flex-col justify-between gap-2.5 w-full h-full text-left select-none">
@@ -120,25 +124,41 @@ export default function WidgetZapPanel({
             {t?.('widgetForum.liveGeneralEmpty') || 'Aucun message pour le moment. Écrivez le premier mot sur le Zap !'}
           </p>
         ) : (
-          displayedMessages.map((msg) => {
+          displayedMessages.map((msg, idx) => {
             const isMe = Boolean(currentUserId && msg.senderId === currentUserId);
             const shortName = (msg.senderName || t('common.member', 'Membre')).trim().split(/\s+/)[0];
             const ytId = extractFirstYouTubeIdFromText(msg.content);
             const hasUrl = !ytId && /(https?:\/\/[^\s]+)/i.test(msg.content || '');
+            const dayKey = getChatLocalDayKey(msg.timestamp);
+            const showDaySeparator = Boolean(
+              dayKey && (
+                (idx === 0 && dayKey !== todayKey) ||
+                (idx > 0 && prevDayKey && dayKey !== prevDayKey)
+              )
+            );
+            if (dayKey) prevDayKey = dayKey;
             return (
-              <div key={msg.id} className={`flex items-end gap-1.5 w-full ${isMe ? 'justify-end' : 'justify-start'}`}>
-                {!isMe && <XiloAvatar src={msg.senderAvatar} name={msg.senderName || shortName} size={22} />}
-                <div className={`max-w-[85%] px-2.5 py-1.5 border text-[11px] shadow-2xs flex flex-col gap-0.5 ${isMe ? 'bg-[var(--zap-own-bg)] border-[var(--zap-own-border-soft)] rounded-[10px_2px_10px_8px] text-[var(--zap-own-text)]' : 'bg-cordel-bg border-encre-noire/25 rounded-[2px_10px_8px_10px] text-encre-noire'}`}>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className={`text-[9.5px] font-black ${isMe ? 'text-[var(--zap-own-accent)]' : 'text-cordel-wood'}`}>{shortName}</span>
-                    <span className={`text-[8px] font-bold shrink-0 ${isMe ? 'text-[var(--zap-own-muted)]' : 'opacity-60'}`}>{formatTimeDiscrete(msg.timestamp)}</span>
+              <React.Fragment key={msg.id}>
+                {showDaySeparator && (
+                  <ChatDaySeparator
+                    compact
+                    label={formatChatDaySeparator(msg.timestamp, activeLocale, t)}
+                  />
+                )}
+                <div className={`flex items-end gap-1.5 w-full ${isMe ? 'justify-end' : 'justify-start'}`}>
+                  {!isMe && <XiloAvatar src={msg.senderAvatar} name={msg.senderName || shortName} size={22} />}
+                  <div className={`max-w-[85%] px-2.5 py-1.5 border text-[11px] shadow-2xs flex flex-col gap-0.5 ${isMe ? 'bg-[var(--zap-own-bg)] border-[var(--zap-own-border-soft)] rounded-[10px_2px_10px_8px] text-[var(--zap-own-text)]' : 'bg-cordel-bg border-encre-noire/25 rounded-[2px_10px_8px_10px] text-encre-noire'}`}>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className={`text-[9.5px] font-black ${isMe ? 'text-[var(--zap-own-accent)]' : 'text-cordel-wood'}`}>{shortName}</span>
+                      <span className={`text-[8px] font-bold shrink-0 ${isMe ? 'text-[var(--zap-own-muted)]' : 'opacity-60'}`}>{formatChatBubbleTime(msg.timestamp, activeLocale)}</span>
+                    </div>
+                    {(msg.thumbnailUrl || msg.imageUrl) && <img src={msg.thumbnailUrl || msg.imageUrl} alt={msg.mediaName || t('forum.sharedPhotoAlt', 'Photo')} loading="lazy" className="mt-0.5 max-h-16 w-auto rounded border border-encre-noire/25 object-cover self-start" />}
+                    {ytId && <span className={`text-[9.5px] font-extrabold ${isMe ? 'text-[var(--zap-own-accent)]' : 'text-cordel-wood'}`}>🎥 {t('commsUi.youtubeLabel')}</span>}
+                    {hasUrl && <span className={`text-[9.5px] font-extrabold ${isMe ? 'text-[var(--zap-own-accent)]' : 'text-cordel-wood'}`}>🔗 {t('common.url', 'Lien')}</span>}
+                    {msg.content && <p className="font-semibold leading-snug line-clamp-2 break-words">{msg.content}</p>}
                   </div>
-                  {(msg.thumbnailUrl || msg.imageUrl) && <img src={msg.thumbnailUrl || msg.imageUrl} alt={msg.mediaName || t('forum.sharedPhotoAlt', 'Photo')} loading="lazy" className="mt-0.5 max-h-16 w-auto rounded border border-encre-noire/25 object-cover self-start" />}
-                  {ytId && <span className={`text-[9.5px] font-extrabold ${isMe ? 'text-[var(--zap-own-accent)]' : 'text-cordel-wood'}`}>🎥 {t('commsUi.youtubeLabel')}</span>}
-                  {hasUrl && <span className={`text-[9.5px] font-extrabold ${isMe ? 'text-[var(--zap-own-accent)]' : 'text-cordel-wood'}`}>🔗 {t('common.url', 'Lien')}</span>}
-                  {msg.content && <p className="font-semibold leading-snug line-clamp-2 break-words">{msg.content}</p>}
                 </div>
-              </div>
+              </React.Fragment>
             );
           })
         )}

@@ -103,19 +103,31 @@ export function buildDemoCommsSeed() {
     {
       id: generalConvId,
       groupId: DEMO_GROUP_ID,
+      type: 'group',
       name: '💬 Le Zap',
       isGeneralGroup: true,
       participantIds: allActiveIds,
-      lastMessage: 'On se retrouve à 19h15 pour tendre les Alfaias !',
-      lastMessageAt: getRelativeIsoDateTime(0, '11:30:00')
+      updatedAt: getRelativeIsoDateTime(0, '11:30:00'),
+      lastMessage: {
+        content: 'On se retrouve à 19h15 pour tendre les Alfaias !',
+        senderId: 'demo_user_rozenn',
+        senderName: 'Rozenn Le Guen',
+        timestamp: getRelativeIsoDateTime(0, '11:30:00')
+      }
     },
     {
       id: 'demo_conv_mestre_yann',
       groupId: DEMO_GROUP_ID,
+      type: 'direct',
       isDirect: true,
       participantIds: ['demo_mestre_nachuva', 'demo_membre_yann'],
-      lastMessage: 'Super pour ton renfort Caixa au sondage atelier !',
-      lastMessageAt: getRelativeIsoDateTime(0, '09:45:00')
+      updatedAt: getRelativeIsoDateTime(0, '09:45:00'),
+      lastMessage: {
+        content: 'Super pour ton renfort Caixa au sondage atelier ! On cale le break jeudi.',
+        senderId: 'demo_mestre_nachuva',
+        senderName: 'Mestre da Ria',
+        timestamp: getRelativeIsoDateTime(0, '09:45:00')
+      }
     }
   ];
 

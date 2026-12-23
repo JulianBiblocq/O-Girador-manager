@@ -2,6 +2,8 @@ import React from 'react';
 import CordelCard from '../CordelCard';
 import XiloAvatar from '../XiloAvatar';
 import { resolveZapDisplayName } from '../../utils/generalGroupChatUtils';
+import { formatConversationPreviewDate } from '../../utils/chatDateUtils';
+import { useTranslation } from '../LanguageContext';
 
 /**
  * Composant ConversationCard
@@ -14,6 +16,7 @@ export default function ConversationCard({
   usersMap = {},
   onClick
 }) {
+  const { t, locale } = useTranslation();
   const isGeneralGroup = Boolean(conversation.isGeneralGroup);
   const isGroup = conversation.type === 'group' || isGeneralGroup;
 
@@ -29,13 +32,12 @@ export default function ConversationCard({
     title = `${partner.prenom || ''} ${partner.nom || ''}`.trim() || partner.email || 'Membre';
   }
 
-  // Formatage de l'heure du dernier message ou de la création
-  const dateObj = new Date(conversation.lastMessage?.timestamp || conversation.updatedAt || conversation.createdAt);
-  const formattedTime = isNaN(dateObj.getTime())
-    ? ''
-    : dateObj.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) +
-      ' ' +
-      dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  // Formatage localisé de la date du dernier message ou de la création
+  const formattedTime = formatConversationPreviewDate(
+    conversation.lastMessage?.timestamp || conversation.updatedAt || conversation.createdAt,
+    locale,
+    t
+  );
 
   // Dernier message
   const lastMsg = conversation.lastMessage;

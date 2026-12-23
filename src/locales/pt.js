@@ -13802,5 +13802,9 @@ export const pt = {
     "requestSentTitle": "Solicitação de assinatura enviada",
     "requestSentSuccess": "Notificação enviada para {signer} para revisão e validação.",
     "requestError": "Não foi possível criar a solicitação de assinatura."
+  },
+  chat: {
+    dayToday: "Hoje",
+    dayYesterday: "Ontem"
   }
 };
