@@ -6,7 +6,7 @@
  */
 import { doc, getDoc, collection, query, where, limit, getDocs } from 'firebase/firestore';
 import { db } from '../firebase.js';
-import { sanitizePitchHz } from './pitchHzContract.js';
+import { DEFAULT_REFERENCE_PITCH_HZ, sanitizePitchHz } from './pitchHzContract.js';
 import { resolveOfficialToadaMeta } from './resolveOfficialToadaMeta.js';
 import { cleanReferenceLyricsText } from './vocal-score/choralSyllabicHelper.js';
 import { enrichPackWithToadaDocLyrics } from './vocal-score/toadaLyricsRefResolver.js';
@@ -75,7 +75,47 @@ function parseRawTxtFallbackPatterns(rawTxtCode = '', bpm = 88) {
   return { patterns, slots };
 }
 
-export function buildFallbackProjectFromRawTxtCode(toadaDoc = {}, piece = {}) {
+/**
+ * Résout le diapason effectif (`[415, 466]` Hz) selon la cascade non destructive :
+ * `options > vocalPack > toadaDoc > piece > troupeBatuqueTuningHz > 440`.
+ */
+export function resolveEffectiveReferencePitchHz({
+  options = null,
+  vocalPack = null,
+  toadaDoc = null,
+  piece = null,
+  troupeBatuqueTuningHz = null,
+} = {}) {
+  return sanitizePitchHz(
+    options?.referencePitchHz ??
+      vocalPack?.referencePitchHz ??
+      vocalPack?.toadaMeta?.referencePitchHz ??
+      toadaDoc?.referencePitchHz ??
+      piece?.referencePitchHz ??
+      troupeBatuqueTuningHz ??
+      DEFAULT_REFERENCE_PITCH_HZ
+  );
+}
+
+/**
+ * Lit le diapason Cloud `batuqueTuning` de la troupe si disponible (tolérant aux absences et mode démo).
+ */
+export async function fetchTroupeBatuqueTuningHz(groupId) {
+  const cleanGroupId = String(groupId || '').trim().toLowerCase();
+  if (!cleanGroupId) return null;
+  try {
+    const snap = await getDoc(doc(db, 'groups', cleanGroupId, 'config', 'batuqueTuning'));
+    if (!snap.exists()) return null;
+    const raw = snap.data()?.referencePitchHz;
+    return raw !== undefined && raw !== null && Number.isFinite(Number(raw))
+      ? sanitizePitchHz(raw)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function buildFallbackProjectFromRawTxtCode(toadaDoc = {}, piece = {}, troupeBatuqueTuningHz = null) {
   const rawTxt = toadaDoc?.rawTxtCode || piece?.activeToada?.rawTxtCode || piece?.rawTxtCode || '';
   const { officialBpm, officialTonality } = resolveOfficialToadaMeta({ toadaDoc, piece });
   const bpm = officialBpm || 88;
@@ -85,12 +125,12 @@ export function buildFallbackProjectFromRawTxtCode(toadaDoc = {}, piece = {}) {
     id: toadaDoc?.id || piece?.id || 'fallback_toada', title: toadaDoc?.titre || piece?.titre || 'Toada', bpm,
     timeSignature: toadaDoc?.signature || toadaDoc?.timeSignature || '4/4', troupeKey,
     sungKey: toadaDoc?.tonaliteChanteeOrigine || troupeKey, transpositionSemitones: 0,
-    referencePitchHz: sanitizePitchHz(toadaDoc?.referencePitchHz ?? piece?.referencePitchHz),
+    referencePitchHz: resolveEffectiveReferencePitchHz({ toadaDoc, piece, troupeBatuqueTuningHz }),
     harmonyGrid: toadaDoc?.harmonyGrid || toadaDoc?.globalHarmonyGrid || null, isRhythmFallbackOnly: true, patterns, slots,
   };
 }
 
-function alignPackWithOfficialMeta(rawPack, toadaDoc, piece) {
+function alignPackWithOfficialMeta(rawPack, toadaDoc, piece, options = null, troupeBatuqueTuningHz = null) {
   if (!rawPack) return rawPack;
   const { officialBpm, officialTonality } = resolveOfficialToadaMeta({
     toadaDoc,
@@ -101,14 +141,35 @@ function alignPackWithOfficialMeta(rawPack, toadaDoc, piece) {
   return enrichPackWithToadaDocLyrics({
     ...rawPack,
     bpm: officialBpm || rawPack.bpm || 88,
-    troupeKey: officialTonality || rawPack.troupeKey || 'Do Majeur'
+    troupeKey: officialTonality || rawPack.troupeKey || 'Do Majeur',
+    referencePitchHz: resolveEffectiveReferencePitchHz({
+      options,
+      vocalPack: rawPack,
+      toadaDoc,
+      piece,
+      troupeBatuqueTuningHz,
+    }),
   }, docSource);
 }
 
-export async function fetchToadaScorePackOnDemand({ piece = null, toadaDoc = null, groupId = null } = {}) {
+export async function fetchToadaScorePackOnDemand({ piece = null, toadaDoc = null, groupId = null, options = null, troupeBatuqueTuningHz = null } = {}) {
   const docObj = toadaDoc || piece?.activeToada || null, memPack = piece?.activeCantadorPack;
+  const cleanGroupId = String(groupId || docObj?.groupId || piece?.groupId || '').trim().toLowerCase();
+  const hasExplicitPitch =
+    options?.referencePitchHz !== undefined && options?.referencePitchHz !== null ||
+    docObj?.referencePitchHz !== undefined && docObj?.referencePitchHz !== null ||
+    piece?.referencePitchHz !== undefined && piece?.referencePitchHz !== null;
+  const resolveFallbackTroupeHz = async (packCandidate = null) => {
+    if (troupeBatuqueTuningHz !== null && troupeBatuqueTuningHz !== undefined) return troupeBatuqueTuningHz;
+    if (hasExplicitPitch || packCandidate?.referencePitchHz !== undefined && packCandidate?.referencePitchHz !== null) {
+      return null;
+    }
+    return fetchTroupeBatuqueTuningHz(cleanGroupId);
+  };
+
   if (memPack && Array.isArray(memPack.patterns) && memPack.patterns.length > 0) {
-    return { pack: alignPackWithOfficialMeta(memPack, docObj, piece), hasMelodicPack: true, source: 'memory' };
+    const troupeHz = await resolveFallbackTroupeHz(memPack);
+    return { pack: alignPackWithOfficialMeta(memPack, docObj, piece, options, troupeHz), hasMelodicPack: true, source: 'memory' };
   }
 
   const targetToadaId = piece?.cantadorToadaId || docObj?.cantadorToadaId || '';
@@ -116,22 +177,26 @@ export async function fetchToadaScorePackOnDemand({ piece = null, toadaDoc = nul
     try {
       const snap = await getDoc(doc(db, 'toada_packs', targetToadaId));
       if (snap.exists()) {
-        return { pack: alignPackWithOfficialMeta({ id: snap.id, ...snap.data() }, docObj, piece), hasMelodicPack: true, source: 'firestore_id' };
+        const rawPack = { id: snap.id, ...snap.data() };
+        const troupeHz = await resolveFallbackTroupeHz(rawPack);
+        return { pack: alignPackWithOfficialMeta(rawPack, docObj, piece, options, troupeHz), hasMelodicPack: true, source: 'firestore_id' };
       }
     } catch {}
   }
 
-  const cleanGroupId = String(groupId || docObj?.groupId || piece?.groupId || '').trim().toLowerCase();
   const docId = docObj?.id || piece?.toadaDocId || '';
   if (docId && cleanGroupId) {
     try {
       const snap = await getDocs(query(collection(db, 'toada_packs'), where('groupId', '==', cleanGroupId), where('documentId', '==', docId), limit(1)));
       if (!snap.empty) {
-        return { pack: alignPackWithOfficialMeta({ id: snap.docs[0].id, ...snap.docs[0].data() }, docObj, piece), hasMelodicPack: true, source: 'firestore_query' };
+        const rawPack = { id: snap.docs[0].id, ...snap.docs[0].data() };
+        const troupeHz = await resolveFallbackTroupeHz(rawPack);
+        return { pack: alignPackWithOfficialMeta(rawPack, docObj, piece, options, troupeHz), hasMelodicPack: true, source: 'firestore_query' };
       }
     } catch {}
   }
 
-  const fallback = buildFallbackProjectFromRawTxtCode(docObj, piece);
+  const troupeHz = await resolveFallbackTroupeHz(null);
+  const fallback = buildFallbackProjectFromRawTxtCode(docObj, piece, troupeHz);
   return { pack: fallback, hasMelodicPack: false, hasRhythmFallback: fallback.patterns.length > 0, source: 'raw_txt_fallback' };
 }

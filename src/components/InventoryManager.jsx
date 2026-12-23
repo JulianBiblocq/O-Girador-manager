@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import CordelCard from './CordelCard';
 import CordelButton from './CordelButton';
-import { XiloCaixa, XiloChisel } from './XiloIcons';
 import { useTranslation } from './LanguageContext';
 import { useInventoryData } from '../hooks/useInventoryData';
 import { useSuppliesData } from '../hooks/useSuppliesData';
 import { useAssociationSettings } from '../hooks/useAssociationSettings';
 
 // Sous-composants d'inventaire
+import InventoryHeaderBar from './inventory/InventoryHeaderBar';
 import InventoryFilterBar from './inventory/InventoryFilterBar';
 import InventoryItemCard from './inventory/InventoryItemCard';
 import InventoryPartsView from './inventory/InventoryPartsView';
@@ -192,36 +192,13 @@ export default function InventoryManager({
   return (
     <div className="flex flex-col gap-4 text-left">
       {/* Barre d'en-tête de vue */}
-      <div className="flex justify-between items-center pb-2 border-b-2 border-dashed border-cordel-master-dark/30 select-none">
-        <button 
-          type="button" 
-          onClick={onBack} 
-          disabled={saving}
-          className="text-[10px] font-black uppercase tracking-widest bg-cordel-bg border border-encre-noire px-3 py-1 rounded-[4px_6px_3px_5px] shadow-[2px_2px_0px_0px_#181716] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none hover:brightness-95 cursor-pointer disabled:opacity-50 flex items-center justify-center"
-        >
-          ← {t('common.back')}
-        </button>
-        
-        <h2 className="text-sm font-extrabold tracking-widest text-cordel-wood uppercase flex items-center gap-1">
-          {activeTab === 'pupitres' ? (
-            <><XiloCaixa size={14} /> {t('poles.tabLogisticsPupitres')}</>
-          ) : activeTab === 'kits' ? (
-            <>🎒 {t('poles.tabLogisticsKits')}</>
-          ) : activeTab === 'carpool' ? (
-            <>🚗 {t('poles.tabLogisticsCarpool')}</>
-          ) : activeTab === 'projects' ? (
-            <><XiloChisel size={14} /> {t('poles.tabInventoryProjects')}</>
-          ) : activeTab === 'parts' ? (
-            <><XiloChisel size={14} /> {t('poles.tabInventoryParts')}</>
-          ) : activeTab === 'supplies' ? (
-            <><XiloChisel size={14} /> {t('poles.tabInventorySupplies')}</>
-          ) : activeTab === 'tools' ? (
-            <><XiloChisel size={14} /> {t('poles.tabWorkshopTools')}</>
-          ) : (
-            <><XiloCaixa size={14} /> {t('poles.tabInventory') || t('inventory.title')}</>
-          )}
-        </h2>
-      </div>
+      <InventoryHeaderBar
+        groupId={groupId}
+        activeTab={activeTab}
+        saving={saving}
+        onBack={onBack}
+        t={t}
+      />
 
       {/* Barre de sous-onglets logistiques sous forme de ruban défilant */}
       {shouldShowSubTabs && (

@@ -737,7 +737,7 @@ console.log('🧪 Démarrage des tests Lot 2 : Moteur Solfégique Pur, 6/8-12/8,
   assertXmlDurationInvariant(combinedXml, { 0: 144 });
   assertScoreAudioRouting(combinedXml, { expectedVocalVolume: 85 });
   assert.ok(combinedXml.includes('<group-symbol>bracket</group-symbol>'));
-  assert.ok(combinedXml.includes('La = 432 Hz'));
+  assert.ok(combinedXml.includes('La = 432,0 Hz'));
   assert.ok(combinedXml.includes('Chamada'));
   assert.ok(combinedXml.includes('Baque (2 M)'));
 

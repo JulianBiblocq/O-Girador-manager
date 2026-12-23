@@ -1627,7 +1627,9 @@ export const fr = {
     lutherieCopySpecsBtn: "Copier les specs lutherie",
     lutherieSpecsCopied: "Specs copiées",
     lutheriePasteSpecsBtn: "Coller les specs",
-    saveAndDuplicateBtn: "Enregistrer et dupliquer"
+    saveAndDuplicateBtn: "Enregistrer et dupliquer",
+    troupeDiapasonBadgeTitle: "Diapason de la troupe (synchronisé avec Afinador)",
+    openInAfinadorTitle: "Ouvrir dans Afinador"
   },
   tagManager: {
     title: "Gestion des Badges",

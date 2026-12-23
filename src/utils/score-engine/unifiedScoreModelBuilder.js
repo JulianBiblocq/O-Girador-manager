@@ -4,6 +4,7 @@
  */
 import { decodeSequencerPresetForScore } from '../sequencer-decoder/index.js';
 import { DIVISIONS_PER_QUARTER } from '../sequencer-decoder/sequencerBarGeometry.js';
+import { formatDiapasonLabel, sanitizePitchHz } from '../pitchHzContract.js';
 import { buildTwoStaffMeasures } from '../vocal-score/stepsToTwoStaffMeasures.js';
 import { compressScoreRepeats } from '../percussion-score/scoreRepeatCompressor.js';
 import { buildScoreBulaModel } from '../percussion-score/percussionBulaBuilder.js';
@@ -55,6 +56,8 @@ export function buildUnifiedScoreIR({
         clefMode: options.clefMode || 'auto',
         officialBpm: options.officialBpm,
         officialTonality: options.officialTonality,
+        referencePitchHz: options.referencePitchHz,
+        lang,
       })
     : null;
 
@@ -83,9 +86,12 @@ export function buildUnifiedScoreIR({
     preRollEnabled,
   });
 
-  const referencePitchHz = Math.max(
-    415,
-    Math.min(466, Math.round(Number(options.referencePitchHz ?? vocalModel?.referencePitchHz ?? piece?.referencePitchHz ?? 440)))
+  const referencePitchHz = sanitizePitchHz(
+    options.referencePitchHz ??
+      vocalPack?.referencePitchHz ??
+      vocalModel?.referencePitchHz ??
+      piece?.referencePitchHz ??
+      440
   );
   const rawIR = {
     divisions: SCORE_DIVISIONS,
@@ -93,7 +99,7 @@ export function buildUnifiedScoreIR({
     bpm: baseBpm,
     baseTimeSig,
     referencePitchHz,
-    diapasonLabel: referencePitchHz !== 440 ? `La = ${referencePitchHz} Hz` : '',
+    diapasonLabel: formatDiapasonLabel(referencePitchHz, lang),
     keySig: vocalModel?.keySig || { fifths: 0, mode: 'major', label: '' },
     troupeKeyLabel: vocalModel?.troupeKeyLabel || '',
     alfaiaEquipment: decoded?.alfaiaEquipment || null,

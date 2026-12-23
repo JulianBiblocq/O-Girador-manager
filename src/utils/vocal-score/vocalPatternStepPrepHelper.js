@@ -2,6 +2,7 @@
  * Préparation pure des pas vocaux Cantador, métadonnées d'en-tête, superposition d'anacrouse/queue
  * et extraction des accords `harmonyGrid` par mesure.
  */
+import { formatDiapasonLabel, sanitizePitchHz } from '../pitchHzContract.js';
 import { parseScoreKeySignature } from './scoreTheoryHelper.js';
 import { applySyllabicTypesToPatternSteps, resolvePatternReferenceLyrics } from './toadaLyricsRefResolver.js';
 import {
@@ -68,9 +69,9 @@ export function resolveVocalProjectMeta(src = {}, options = {}) {
       src.sungScaleRoot ||
       'Do Majeur'
   );
-  const referencePitchHz = Math.max(
-    415,
-    Math.min(466, Math.round(Number(src.referencePitchHz ?? src.toadaMeta?.referencePitchHz ?? 440)))
+  const lang = options.lang === 'pt' || options.lang === 'br' ? 'pt' : 'fr';
+  const referencePitchHz = sanitizePitchHz(
+    options.referencePitchHz ?? src.referencePitchHz ?? src.toadaMeta?.referencePitchHz ?? 440
   );
   return {
     title,
@@ -86,7 +87,7 @@ export function resolveVocalProjectMeta(src = {}, options = {}) {
     shiftSt,
     keySig,
     referencePitchHz,
-    diapasonLabel: referencePitchHz !== 440 ? `La = ${referencePitchHz} Hz` : '',
+    diapasonLabel: formatDiapasonLabel(referencePitchHz, lang),
   };
 }
 

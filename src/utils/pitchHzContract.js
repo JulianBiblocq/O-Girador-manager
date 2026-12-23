@@ -20,3 +20,40 @@ export function sanitizePitchHz(val) {
   }
   return Math.round(num * 100) / 100;
 }
+
+/**
+ * Formate une fréquence de diapason en décimal FR/PT-BR (virgule, 1 à 2 décimales : `444,0`, `442,5`, `442,25`).
+ * @param {unknown} hz
+ * @returns {string}
+ */
+export function formatPitchHzDecimal(hz) {
+  const sanitized = sanitizePitchHz(hz);
+  const twoDec = sanitized.toFixed(2);
+  const trimmed = twoDec.endsWith('0') ? twoDec.slice(0, -1) : twoDec;
+  return trimmed.replace('.', ',');
+}
+
+/**
+ * Construit le libellé de diapason de partition (`La = 442,5 Hz` / `Lá = 442,5 Hz`).
+ * Retourne une chaîne vide lorsque la référence est équivalente à `440 Hz` (±0,05 Hz).
+ * @param {unknown} hz
+ * @param {string} [locale='fr']
+ * @returns {string}
+ */
+export function formatDiapasonLabel(hz, locale = 'fr') {
+  const sanitized = sanitizePitchHz(hz);
+  if (Math.abs(sanitized - DEFAULT_REFERENCE_PITCH_HZ) < 0.05) return '';
+  const prefix = locale === 'pt' || locale === 'br' ? 'Lá' : 'La';
+  return `${prefix} = ${formatPitchHzDecimal(sanitized)} Hz`;
+}
+
+/**
+ * Construit le libellé complet pour badge temps réel (toujours affiché, y compris à `440,0 Hz`).
+ * @param {unknown} hz
+ * @param {string} [locale='fr']
+ * @returns {string}
+ */
+export function formatDiapasonBadgeLabel(hz, locale = 'fr') {
+  const prefix = locale === 'pt' || locale === 'br' ? 'Lá' : 'La';
+  return `${prefix} = ${formatPitchHzDecimal(hz)} Hz`;
+}

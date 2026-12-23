@@ -1627,7 +1627,9 @@ export const pt = {
     lutherieCopySpecsBtn: "Copiar specs de lutheria",
     lutherieSpecsCopied: "Specs copiadas",
     lutheriePasteSpecsBtn: "Colar specs",
-    saveAndDuplicateBtn: "Salvar e duplicar"
+    saveAndDuplicateBtn: "Salvar e duplicar",
+    troupeDiapasonBadgeTitle: "Diapasão do batuque (sincronizado com o Afinador)",
+    openInAfinadorTitle: "Abrir no Afinador"
   },
   tagManager: {
     title: "Gerenciador de Insígnias",
