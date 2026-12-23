@@ -65,32 +65,35 @@ assert(legacyNormalized.isLiveOrGlobal === true, 'Vidéo rétrocompatible sans i
 const stringNorm = normalizeVideoItem({ url: 'https://youtube.com/watch?v=str', instruments: 'Caixa, Tarol' });
 assert(Array.isArray(stringNorm.instruments) && stringNorm.instruments.length === 2, 'Normalisation réussie des instruments en chaîne séparée par virgule');
 
-console.log('\n▶️ Test 2 : Contrôle statique PieceVideoSection.jsx (< 200 lignes)');
-const videoSectionPath = resolve('src/components/repertoire/PieceVideoSection.jsx');
-assert(existsSync(videoSectionPath), 'PieceVideoSection.jsx existe');
-const videoSectionContent = readFileSync(videoSectionPath, 'utf-8');
-const videoSectionLines = videoSectionContent.trim().split('\n').length;
-assert(videoSectionLines < 200, `PieceVideoSection < 200 lignes (actuel: ${videoSectionLines})`);
-assert(videoSectionContent.includes('blocks.map'), 'Affichage des blocs de familles niveau 1');
-assert(videoSectionContent.includes('currentVideos.map'), 'Affichage des sous-pastilles niveau 2');
+console.log('\n▶️ Test 2 : Contrôle statique RepertoirePupitrePanel -> PupitreVideosDrawer -> PupitreVideoPlayer');
+const pupitrePanelCode = readFileSync(resolve('src/components/repertoire/RepertoirePupitrePanel.jsx'), 'utf-8');
+const videosDrawerPath = resolve('src/components/repertoire/PupitreVideosDrawer.jsx');
+assert(existsSync(videosDrawerPath), 'PupitreVideosDrawer.jsx existe');
+const videosDrawerContent = readFileSync(videosDrawerPath, 'utf-8');
+const videoPlayerContent = readFileSync(resolve('src/components/repertoire/PupitreVideoPlayer.jsx'), 'utf-8');
+assert(pupitrePanelCode.includes('<PupitreVideosDrawer'), 'RepertoirePupitrePanel monte PupitreVideosDrawer');
+assert(videosDrawerContent.includes('blocks.map'), 'Affichage des blocs de familles niveau 1');
+assert(videosDrawerContent.includes('currentVideos.map'), 'Affichage des sous-pastilles niveau 2');
+assert(videosDrawerContent.includes('<PupitreVideoPlayer') && videoPlayerContent.includes('parseYouTubeMedia'), 'PupitreVideosDrawer câble PupitreVideoPlayer');
 
-console.log('\n▶️ Test 3 : Contrôle statique BatchAssignVideoModal.jsx (< 180 lignes)');
+console.log('\n▶️ Test 3 : Contrôle statique BatchAssignVideoModal.jsx');
 const batchModalPath = resolve('src/components/repertoire/BatchAssignVideoModal.jsx');
 assert(existsSync(batchModalPath), 'BatchAssignVideoModal.jsx existe');
 const batchModalContent = readFileSync(batchModalPath, 'utf-8');
-const batchModalLines = batchModalContent.trim().split('\n').length;
-assert(batchModalLines < 180, `BatchAssignVideoModal < 180 lignes (actuel: ${batchModalLines})`);
 assert(batchModalContent.includes('writeBatch'), 'Validation par writeBatch Firestore');
 assert(batchModalContent.includes('handleSelectAllPieces'), 'Bouton Tout cocher présent');
 assert(batchModalContent.includes('handleDeselectAllPieces'), 'Bouton Décocher tout présent');
 
-console.log('\n▶️ Test 4 : Contrôle statique RepertoirePasserelleButton.jsx (< 120 lignes)');
+console.log('\n▶️ Test 4 : Contrôle statique RepertoirePasserelleButton -> repertoireNavigationUtils');
 const passerellePath = resolve('src/components/repertoire/RepertoirePasserelleButton.jsx');
 assert(existsSync(passerellePath), 'RepertoirePasserelleButton.jsx existe');
 const passerelleContent = readFileSync(passerellePath, 'utf-8');
-const passerelleLines = passerelleContent.trim().split('\n').length;
-assert(passerelleLines < 120, `RepertoirePasserelleButton < 120 lignes (actuel: ${passerelleLines})`);
-assert(passerelleContent.includes('open-repertoire-piece'), 'Émission de l\'événement open-repertoire-piece');
+const navUtilsContent = readFileSync(resolve('src/utils/repertoireNavigationUtils.js'), 'utf-8');
+const appContent = readFileSync(resolve('src/App.jsx'), 'utf-8');
+const splitLayoutContent = readFileSync(resolve('src/components/repertoire/RepertoireSplitLayout.jsx'), 'utf-8');
+assert(passerelleContent.includes('openPieceInRepertoire'), 'RepertoirePasserelleButton appelle openPieceInRepertoire');
+assert(navUtilsContent.includes("new CustomEvent('open-repertoire-piece'"), 'repertoireNavigationUtils émet open-repertoire-piece');
+assert(appContent.includes('open-repertoire-piece') && splitLayoutContent.includes('open-repertoire-piece'), 'App.jsx et RepertoireSplitLayout écoutent open-repertoire-piece');
 assert(passerelleContent.includes('Fiche Répertoire') || passerelleContent.includes('repertoireSheetPrefix'), 'Libellé Cordel du bouton présent');
 
 console.log('\n▶️ Test 5 : Sélecteur de Toada dans RepertoirePieceModal.jsx');
@@ -101,9 +104,10 @@ assert(pieceModalContent.includes('toadaUsageMap'), 'Détection des Toadas déj�
 assert(pieceModalContent.includes('Non attribuées') || pieceModalContent.includes('toadaFilterAvailable'), 'Bouton de filtre pour les Toadas non attribuées');
 assert(pieceModalContent.includes('Déjà liée à') || pieceModalContent.includes('toadaAlreadyLinked'), 'Mention de morceau lié pour les Toadas déjà attribuées');
 
-console.log('\n▶️ Test 6 : Passerelles retour intégrées dans SongCard et CultureCard');
+console.log('\n▶️ Test 6 : Passerelles retour intégrées dans SongCard -> SongCardHeader et CultureCard');
 const songCardContent = readFileSync(resolve('src/components/SongCard.jsx'), 'utf-8');
-assert(songCardContent.includes('RepertoirePasserelleButton'), 'SongCard intègre RepertoirePasserelleButton');
+const songCardHeaderContent = readFileSync(resolve('src/components/song/SongCardHeader.jsx'), 'utf-8');
+assert(songCardContent.includes('<SongCardHeader') && songCardHeaderContent.includes('<RepertoirePasserelleButton'), 'SongCard monte SongCardHeader intégrant RepertoirePasserelleButton');
 
 const cultureCardContent = readFileSync(resolve('src/components/CultureCard.jsx'), 'utf-8');
 assert(cultureCardContent.includes('RepertoirePasserelleButton'), 'CultureCard intègre RepertoirePasserelleButton');

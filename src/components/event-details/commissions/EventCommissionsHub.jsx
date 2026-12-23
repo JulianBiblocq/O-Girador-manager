@@ -73,7 +73,7 @@ export default function EventCommissionsHub({
 
   const handleOpenCreate = useCallback(() => { setEditingCommissionId(null); setIsCreatingCommission(true); }, []);
   const handleOpenEdit = useCallback((comm) => { setEditingCommissionId(comm?.id || null); setIsCreatingCommission(false); }, []);
-  const handleCloseModal = useCallback(() => { console.trace('⚠️ FERMETURE MODALE : handleCloseModal'); setEditingCommissionId(null); setIsCreatingCommission(false); }, []);
+  const handleCloseModal = useCallback(() => { setEditingCommissionId(null); setIsCreatingCommission(false); }, []);
   const isModalOpen = isCreatingCommission || Boolean(editingCommissionId);
   const activeModalKey = editingCommissionId || 'new';
   const handleSaveCommission = useCallback(

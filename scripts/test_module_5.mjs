@@ -172,13 +172,18 @@ async function runTests() {
 
   const componentsToCheck = [
     {
-      file: 'src/components/mestre/WardrobeManager.jsx',
+      file: 'src/components/mestre/WardrobeCoutureProjectsSection.jsx',
       attrs: [
-        'costumerie-pieces-table',
-        'costumerie-pieces-assign',
         'costumerie-new-project-btn',
         'costumerie-projects-grid',
         'costumerie-project-steps'
+      ]
+    },
+    {
+      file: 'src/components/mestre/WardrobeManager.jsx',
+      attrs: [
+        'costumerie-pieces-table',
+        'costumerie-pieces-assign'
       ]
     },
     {
@@ -186,6 +191,14 @@ async function runTests() {
       attrs: ['costumerie-models-cards']
     }
   ];
+
+  // Vérifie que le parent intègre bien le sous-composant extrait
+  const wardrobeManagerContent = fs.readFileSync(path.resolve('src/components/mestre/WardrobeManager.jsx'), 'utf-8');
+  if (wardrobeManagerContent.includes('WardrobeCoutureProjectsSection')) {
+    results.dataTourAttributes.success.push('WardrobeManager.jsx intègre WardrobeCoutureProjectsSection');
+  } else {
+    results.dataTourAttributes.errors.push('WardrobeManager.jsx doit importer WardrobeCoutureProjectsSection !');
+  }
 
   componentsToCheck.forEach(({ file, attrs }) => {
     const fullPath = path.resolve(file);

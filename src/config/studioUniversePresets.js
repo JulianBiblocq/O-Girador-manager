@@ -1,6 +1,6 @@
 /**
  * Presets lexicaux multi-univers pour le Studio Social & le Lexique (<= 145 lignes utiles).
- * Préserve à 100 % les presets Maracatu pour `universeId === 'maracatu'` (ex. Samambaia)
+ * Préserve à 100 % les presets Maracatu pour `universeId === 'maracatu'` (ex. groupes Maracatu historiques)
  * et fournit des valeurs idiomatiques/neutres pour Batucada, Samba, Samba-Reggae et Capoeira.
  */
 

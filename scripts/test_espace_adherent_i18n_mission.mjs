@@ -39,18 +39,14 @@ assert(pt.pedagogy.categoryOrixas === "Orixás & Espiritualidade", "PT categoryO
 assert(fr.pedagogy.categoryTerritoire === "Territoire & Géographie", "FR categoryTerritoire conforme");
 assert(pt.pedagogy.categoryTerritoire === "Território & Geografia", "PT categoryTerritoire conforme");
 
-// Repertoire Membre
-const repKeys = ['memberSubtitle', 'btnExpandAll', 'btnCollapseAll'];
+// Repertoire Membre (socle 2 panneaux)
+const repKeys = ['memberSubtitle', 'searchPlaceholder', 'backToList', 'drawerSupportsTitle', 'drawerTrainTitle', 'drawerVideosTitle'];
 repKeys.forEach(k => {
   assert(fr.repertoire && typeof fr.repertoire[k] === 'string' && fr.repertoire[k].length > 0, `Clé fr.repertoire.${k} présente`);
   assert(pt.repertoire && typeof pt.repertoire[k] === 'string' && pt.repertoire[k].length > 0, `Clé pt.repertoire.${k} présente`);
 });
 assert(fr.repertoire.memberSubtitle === "Morceaux au programme, entraînements et demandes de révision", "FR memberSubtitle conforme");
 assert(pt.repertoire.memberSubtitle === "Músicas no repertório, treinos e pedidos de revisão", "PT memberSubtitle conforme");
-assert(fr.repertoire.btnExpandAll === "Tout déplier", "FR btnExpandAll conforme");
-assert(pt.repertoire.btnExpandAll === "Expandir tudo", "PT btnExpandAll conforme");
-assert(fr.repertoire.btnCollapseAll === "Tout replier", "FR btnCollapseAll conforme");
-assert(pt.repertoire.btnCollapseAll === "Recolher tudo", "PT btnCollapseAll conforme");
 
 // Logistics - Matériel & Instruments
 assert(fr.logistics && typeof fr.logistics.myInstrumentsNotice === 'string' && fr.logistics.myInstrumentsNotice.length > 0, "Clé fr.logistics.myInstrumentsNotice présente");
@@ -66,8 +62,8 @@ assert(fr.trombi.searchPlaceholder === "Prénom, nom, surnom...", "FR searchPlac
 assert(pt.trombi.searchPlaceholder === "Nome, sobrenome, apelido...", "PT searchPlaceholder conforme");
 assert(fr.trombi.allPupitres === "Tous les pupitres", "FR allPupitres conforme");
 assert(pt.trombi.allPupitres === "Todos os naipes", "PT allPupitres conforme");
-assert(fr.trombi.allTags === "Toutes les étiquettes", "FR allTags conforme");
-assert(pt.trombi.allTags === "Todas as etiquetas", "PT allTags conforme");
+assert(fr.trombi.allTags === "Tous les badges", "FR allTags conforme");
+assert(pt.trombi.allTags === "Todas as insígnias", "PT allTags conforme");
 
 // Forum - Porte-Voix
 const forumKeys = ['tabPrivateMessages', 'tabGroups', 'btnChannels', 'defaultChannelGeneral'];
@@ -112,16 +108,24 @@ if (fs.existsSync(carnetPath)) {
 }
 
 // -----------------------------------------------------------------------------
-// 3. Contrôle de MemberRepertoireHeader.jsx
+// 3. Contrôle de MemberRepertoireHeader.jsx et du socle Répertoire 2 panneaux
 // -----------------------------------------------------------------------------
-console.log('\n▶️ Test 3 : Contrôle de MemberRepertoireHeader.jsx');
+console.log('\n▶️ Test 3 : Contrôle de MemberRepertoireHeader.jsx et socle Répertoire 2 panneaux');
 const repHeaderPath = path.resolve('src/components/member/MemberRepertoireHeader.jsx');
 assert(fs.existsSync(repHeaderPath), 'MemberRepertoireHeader.jsx existe');
 if (fs.existsSync(repHeaderPath)) {
-  const src = fs.readFileSync(repHeaderPath, 'utf8');
+  const src = [
+    fs.readFileSync(repHeaderPath, 'utf8'),
+    fs.readFileSync(path.resolve('src/components/repertoire/RepertoireSplitLayout.jsx'), 'utf8'),
+    fs.readFileSync(path.resolve('src/components/repertoire/RepertoirePieceListPanel.jsx'), 'utf8'),
+    fs.readFileSync(path.resolve('src/components/repertoire/RepertoirePupitrePanel.jsx'), 'utf8')
+  ].join('\n');
   assert(src.includes("t('repertoire.memberSubtitle')"), "Sous-titre répertoire branché sur t(repertoire.memberSubtitle)");
-  assert(src.includes("t('repertoire.btnExpandAll')"), "Bouton tout déplier branché sur t(repertoire.btnExpandAll)");
-  assert(src.includes("t('repertoire.btnCollapseAll')"), "Bouton tout replier branché sur t(repertoire.btnCollapseAll)");
+  assert(src.includes("t('repertoire.searchPlaceholder')"), "Recherche branchée sur t(repertoire.searchPlaceholder)");
+  assert(src.includes("t('repertoire.backToList')"), "Retour liste mobile branché sur t(repertoire.backToList)");
+  assert(src.includes("t('repertoire.drawerSupportsTitle')"), "Tiroir Supports branché sur t(repertoire.drawerSupportsTitle)");
+  assert(src.includes("t('repertoire.drawerTrainTitle')"), "Tiroir Entraîner branché sur t(repertoire.drawerTrainTitle)");
+  assert(src.includes("t('repertoire.drawerVideosTitle')"), "Tiroir Vidéos branché sur t(repertoire.drawerVideosTitle)");
 }
 
 // -----------------------------------------------------------------------------
@@ -157,12 +161,16 @@ console.log('\n▶️ Test 6 : Contrôle de Forum.jsx et sous-composants');
 const forumPath = path.resolve('src/components/Forum.jsx');
 const forumTabsPath = path.resolve('src/components/forum/ForumMainTabsBar.jsx');
 const forumChatHeaderPath = path.resolve('src/components/forum/PrivateChatHeader.jsx');
+const forumTreeItemPath = path.resolve('src/components/forum/ChannelTreeItem.jsx');
+const forumBreadcrumbPath = path.resolve('src/utils/forumChannelBreadcrumb.js');
 assert(fs.existsSync(forumPath), 'Forum.jsx existe');
 if (fs.existsSync(forumPath)) {
   const src =
     fs.readFileSync(forumPath, 'utf8') + '\n' +
     (fs.existsSync(forumTabsPath) ? fs.readFileSync(forumTabsPath, 'utf8') : '') + '\n' +
-    (fs.existsSync(forumChatHeaderPath) ? fs.readFileSync(forumChatHeaderPath, 'utf8') : '');
+    (fs.existsSync(forumChatHeaderPath) ? fs.readFileSync(forumChatHeaderPath, 'utf8') : '') + '\n' +
+    (fs.existsSync(forumTreeItemPath) ? fs.readFileSync(forumTreeItemPath, 'utf8') : '') + '\n' +
+    (fs.existsSync(forumBreadcrumbPath) ? fs.readFileSync(forumBreadcrumbPath, 'utf8') : '');
   assert(src.includes("t('forum.tabPrivateMessages')"), "Onglet Messages privés branché sur t(forum.tabPrivateMessages)");
   assert(src.includes("t('forum.tabGroups')"), "Onglet Groupes branché sur t(forum.tabGroups)");
   assert(src.includes("forum.btnChannels"), "Bouton Salons branché sur forum.btnChannels");

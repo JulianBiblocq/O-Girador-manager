@@ -30,6 +30,8 @@ const targetKeys = [
   'btnLater',
 
   // Hub de l'Atelier d'Entraînement
+  'myJourneyTitle',
+  'myJourneySubtitle',
   'trainingHubTitle',
   'trainingHubSubtitle',
   'liveRodaStatsTitle',
@@ -48,6 +50,12 @@ const targetKeys = [
   'cardCultureQuizTitle',
   'cardCultureQuizDesc',
   'btnLaunchQuiz',
+  'cardBlindTestTitle',
+  'cardBlindTestDesc',
+  'btnLaunchBlindTest',
+  'cardDanceTitle',
+  'cardDanceDesc',
+  'btnLaunchDance',
 
   // Écran du Quiz en cours
   'backToWorkshop',
@@ -82,18 +90,29 @@ const atelierPath = path.resolve('src/components/pedagogy/AtelierEntrainement.js
 assert(fs.existsSync(atelierPath), 'AtelierEntrainement.jsx existe');
 
 if (fs.existsSync(atelierPath)) {
-  const src = fs.readFileSync(atelierPath, 'utf8');
-  assert(src.includes("t('pedagogy.trainingHubTitle')"), 'Titre hub branché sur t(pedagogy.trainingHubTitle)');
-  assert(src.includes("t('pedagogy.trainingHubSubtitle')"), 'Sous-titre hub branché sur t(pedagogy.trainingHubSubtitle)');
+  const atelierSrc = fs.readFileSync(atelierPath, 'utf8');
+  assert(atelierSrc.includes("import SoloChallengeCardsGrid from './SoloChallengeCardsGrid'"), 'AtelierEntrainement importe SoloChallengeCardsGrid');
+  const src = [
+    fs.readFileSync(path.resolve('src/components/pedagogy/MonParcours.jsx'), 'utf8'),
+    atelierSrc,
+    fs.readFileSync(path.resolve('src/components/pedagogy/SoloChallengeCardsGrid.jsx'), 'utf8'),
+    fs.readFileSync(path.resolve('src/components/pedagogy/PieceRevisionResultCard.jsx'), 'utf8'),
+    fs.readFileSync(path.resolve('src/components/student/AutoEvalQuizHomeScreen.jsx'), 'utf8')
+  ].join('\n');
+  assert(src.includes("t('pedagogy.myJourneyTitle')"), 'Titre parcours branché sur t(pedagogy.myJourneyTitle)');
+  assert(src.includes("t('pedagogy.myJourneySubtitle')"), 'Sous-titre parcours branché sur t(pedagogy.myJourneySubtitle)');
   assert(src.includes("t('pedagogy.cardSongsTitle')"), 'Carte chants branchée sur t(pedagogy.cardSongsTitle)');
   assert(src.includes("t('pedagogy.cardSongsDesc')"), 'Description chants branchée sur t(pedagogy.cardSongsDesc)');
   assert(src.includes("t('pedagogy.btnLaunchRevision')"), 'Bouton chants branché sur t(pedagogy.btnLaunchRevision)');
-  assert(src.includes("t('pedagogy.cardLiveQuizTitle')"), 'Carte live quiz branchée sur t(pedagogy.cardLiveQuizTitle)');
-  assert(src.includes("t('pedagogy.cardLiveQuizDesc')"), 'Description live quiz branchée sur t(pedagogy.cardLiveQuizDesc)');
-  assert(src.includes("t('pedagogy.btnLaunchChallenge')"), 'Bouton live quiz branché sur t(pedagogy.btnLaunchChallenge)');
   assert(src.includes("t('pedagogy.cardCultureQuizTitle')"), 'Carte culture branchée sur t(pedagogy.cardCultureQuizTitle)');
   assert(src.includes("t('pedagogy.cardCultureQuizDesc')"), 'Description culture branchée sur t(pedagogy.cardCultureQuizDesc)');
   assert(src.includes("t('pedagogy.btnLaunchQuiz')"), 'Bouton culture branché sur t(pedagogy.btnLaunchQuiz)');
+  assert(src.includes("t('pedagogy.cardBlindTestTitle')"), 'Carte blind-test branchée sur t(pedagogy.cardBlindTestTitle)');
+  assert(src.includes("t('pedagogy.cardBlindTestDesc')"), 'Description blind-test branchée sur t(pedagogy.cardBlindTestDesc)');
+  assert(src.includes("t('pedagogy.btnLaunchBlindTest')"), 'Bouton blind-test branché sur t(pedagogy.btnLaunchBlindTest)');
+  assert(src.includes("t('pedagogy.cardDanceTitle')"), 'Carte danse branchée sur t(pedagogy.cardDanceTitle)');
+  assert(src.includes("t('pedagogy.cardDanceDesc')"), 'Description danse branchée sur t(pedagogy.cardDanceDesc)');
+  assert(src.includes("t('pedagogy.btnLaunchDance')"), 'Bouton danse branché sur t(pedagogy.btnLaunchDance)');
   assert(src.includes("t('pedagogy.backToWorkshop')"), 'Lien retour branché sur t(pedagogy.backToWorkshop)');
 }
 

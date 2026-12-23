@@ -88,7 +88,6 @@ const targetFiles = [
   'src/components/studio/StudioEventsManager.jsx',
   'src/components/studio/EventsDataGrid.jsx',
   'src/components/studio/EventsDataGridRow.jsx',
-  'src/components/studio/ActivityReports.jsx',
   'src/components/studio/StudioCloudHeader.jsx'
 ];
 

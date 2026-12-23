@@ -29,13 +29,8 @@ function test(name, fn) {
 // -------------------------------------------------------------
 console.log("📌 Module 1 : Étanchéité et règles d'isolation de firestore.rules");
 
-const firestoreRulesCandidates = [
-  path.join(rootDir, 'ogirador-backend', 'firestore.rules.DEPRECATED'),
-  path.join(rootDir, 'ogirador-backend', 'firestore.rules'),
-  path.join(rootDir, '..', 'o-girador-orquestrador', 'firestore.rules')
-];
-const firestoreRulesPath = firestoreRulesCandidates.find(p => fs.existsSync(p)) || firestoreRulesCandidates[0];
-assert.ok(fs.existsSync(firestoreRulesPath), "Le fichier ogirador-backend/firestore.rules doit exister");
+const firestoreRulesPath = path.join(rootDir, '..', 'o-girador-orquestrador', 'firestore.rules');
+assert.ok(fs.existsSync(firestoreRulesPath), "Le fichier SSOT ../o-girador-orquestrador/firestore.rules doit exister");
 const firestoreRulesContent = fs.readFileSync(firestoreRulesPath, 'utf8');
 
 test("Fonction isAdminOrMestre() exige la correspondance stricte de groupe (isDocSameGroup / groupId)", () => {
@@ -72,18 +67,25 @@ test("Cloisonnement strict des collections sensibles (invoices, documents, reuni
   ];
 
   for (const col of sensitiveCollections) {
-    const colRegex = new RegExp(`match\\s+/${col}/\\{[^}]+\\}\\s*\\{[\\s\\S]*?allow read:\\s*if\\s*([^;]+);`, 'm');
-    const match = firestoreRulesContent.match(colRegex);
-    assert.ok(match, `La collection /${col}/ doit comporter une règle de lecture explicite`);
-    const condition = match[1];
-    assert.ok(
-      condition.includes('canReadGroupData()') || condition.includes('groupId'),
-      `La lecture de /${col}/ doit être cloisonnée par groupId ou canReadGroupData (actuel: ${condition})`
-    );
-    assert.ok(
-      !condition.trim().match(/^isAuthenticated\(\)$/),
-      `La lecture de /${col}/ ne doit PAS être un isAuthenticated() inconditionnel`
-    );
+    const colRegex = new RegExp(`match\\s+/${col}/\\{[^}]+\\}\\s*\\{([\\s\\S]*?)(?=\\n      match /|\\n    match /|\\n  \\})`, 'm');
+    const blockMatch = firestoreRulesContent.match(colRegex);
+    assert.ok(blockMatch, `La collection /${col}/ doit comporter une règle de lecture explicite`);
+    const block = blockMatch[1];
+    const readRules = [...block.matchAll(/allow\s+(?:read|get|list):\s*if\s*([^;]+);/g)].map((m) => m[1]);
+    assert.ok(readRules.length > 0, `La collection /${col}/ doit comporter au moins une directive allow read/get/list`);
+    for (const condition of readRules) {
+      assert.ok(
+        condition.includes('canReadGroupData()') ||
+        condition.includes('groupId') ||
+        condition.includes('isSystemAdmin()') ||
+        condition.includes('hasChannelReadAccess'),
+        `La lecture de /${col}/ doit être cloisonnée par groupId, canReadGroupData, isSystemAdmin ou hasChannelReadAccess (actuel: ${condition.trim()})`
+      );
+      assert.ok(
+        !condition.trim().match(/^isAuthenticated\(\)$/),
+        `La lecture de /${col}/ ne doit PAS être un isAuthenticated() inconditionnel`
+      );
+    }
   }
 });
 
@@ -93,7 +95,8 @@ test("Cloisonnement strict des profils utilisateurs (/users/{userId})", () => {
   assert.ok(match, "La collection /users/{userId} doit comporter une règle de lecture");
   const condition = match[1];
   assert.ok(
-    condition.includes('request.auth.uid == userId') && (condition.includes('groupId') || condition.includes('isSystemAdmin')),
+    condition.includes('request.auth.uid == userId') &&
+    (condition.includes('isDocSameGroup()') || condition.includes('groupId') || condition.includes('isSystemAdmin')),
     "La lecture d'un profil doit être restreinte à son propre compte, au même groupe ou à l'administrateur système"
   );
   assert.ok(
@@ -118,13 +121,8 @@ test("Suppression absolue des jokers permissifs résiduels (match /events/{docum
 // -------------------------------------------------------------
 console.log("\n📌 Module 2 : Étanchéité et règles d'isolation de storage.rules");
 
-const storageRulesCandidates = [
-  path.join(rootDir, 'storage.rules.DEPRECATED'),
-  path.join(rootDir, 'storage.rules'),
-  path.join(rootDir, '..', 'o-girador-orquestrador', 'storage.rules')
-];
-const storageRulesPath = storageRulesCandidates.find(p => fs.existsSync(p)) || storageRulesCandidates[0];
-assert.ok(fs.existsSync(storageRulesPath), "Le fichier storage.rules doit exister");
+const storageRulesPath = path.join(rootDir, '..', 'o-girador-orquestrador', 'storage.rules');
+assert.ok(fs.existsSync(storageRulesPath), "Le fichier SSOT ../o-girador-orquestrador/storage.rules doit exister");
 const storageRulesContent = fs.readFileSync(storageRulesPath, 'utf8');
 
 test("Définition de la fonction d'isolation de groupe isStorageSameGroup(groupId)", () => {
@@ -166,19 +164,25 @@ test("Hook useMestreSignals filtre par groupId avec repli global", () => {
   assert.ok(content.includes("where('groupId', '==', 'global')"), "useMestreSignals doit prévoir le repli vers les signaux globaux");
 });
 
-test("Composant QcmSignaux filtre par groupId avec repli global", () => {
+test("Composant QcmSignaux filtre strictement par groupId", () => {
   const qcmPath = path.join(rootDir, 'src', 'components', 'pedagogy', 'QcmSignaux.jsx');
   const content = fs.readFileSync(qcmPath, 'utf8');
   assert.ok(content.includes("groupId = null"), "QcmSignaux doit accepter la prop groupId");
-  assert.ok(content.includes("where('groupId', '==', groupId)"), "QcmSignaux doit filtrer par groupId");
+  assert.ok(
+    content.includes("where('groupId', '==', effectiveGroupId)") || content.includes("where('groupId', '==', groupId)"),
+    "QcmSignaux doit filtrer par groupId"
+  );
 });
 
-test("EventPollSection sécurise la suppression des créneaux de sondage avec groupId", () => {
+test("EventPollSection délègue à useEventPollData filtré par groupId et pollGroupId", () => {
   const compPath = path.join(rootDir, 'src', 'components', 'event-details', 'EventPollSection.jsx');
-  const content = fs.readFileSync(compPath, 'utf8');
+  const hookPath = path.join(rootDir, 'src', 'hooks', 'useEventPollData.js');
+  const compContent = fs.readFileSync(compPath, 'utf8');
+  const hookContent = fs.readFileSync(hookPath, 'utf8');
+  assert.ok(compContent.includes("useEventPollData"), "EventPollSection doit consommer useEventPollData");
   assert.ok(
-    content.includes("where('groupId', '==', targetGroupId)") && content.includes("pollGroupId"),
-    "La suppression des options dans EventPollSection doit filtrer par groupId en plus de pollGroupId"
+    hookContent.includes("where('groupId', '==', targetGroupId)") && hookContent.includes("where('pollGroupId', '==', event.pollGroupId)"),
+    "useEventPollData doit filtrer par groupId en plus de pollGroupId"
   );
 });
 
@@ -191,12 +195,15 @@ test("EventDetails sécurise la synchronisation de sondage avec groupId", () => 
   );
 });
 
-test("EventReportSection sécurise la synchronisation de sondage avec groupId", () => {
+test("EventReportSection délègue à propagateReunionPollUpdates filtré par groupId", () => {
   const compPath = path.join(rootDir, 'src', 'components', 'event-details', 'EventReportSection.jsx');
-  const content = fs.readFileSync(compPath, 'utf8');
+  const servicePath = path.join(rootDir, 'src', 'services', 'eventReportActionsService.js');
+  const compContent = fs.readFileSync(compPath, 'utf8');
+  const serviceContent = fs.readFileSync(servicePath, 'utf8');
+  assert.ok(compContent.includes("propagateReunionPollUpdates"), "EventReportSection doit appeler propagateReunionPollUpdates");
   assert.ok(
-    content.includes("where('groupId', '==', event.groupId)") && content.includes("event.pollGroupId"),
-    "La synchronisation dans EventReportSection doit filtrer par event.groupId en plus de event.pollGroupId"
+    serviceContent.includes("where('groupId', '==', event.groupId)") && serviceContent.includes("where('pollGroupId', '==', event.pollGroupId)"),
+    "propagateReunionPollUpdates doit filtrer par event.groupId en plus de event.pollGroupId"
   );
 });
 

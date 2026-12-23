@@ -79,13 +79,21 @@ console.log('--- Test Moteur Commissions & Chantiers (Bloc 1) ---');
   console.log('✓ Cycle NEXT_JALON_STATUS validé');
 }
 
-// 4. Test prepareCommissionData
+// 4. Test prepareCommissionData (cloisonnement multi-tenant strict groupId)
 {
+  assert.throws(
+    () => prepareCommissionData({ titre: 'Sans groupe' }),
+    /COMMISSION_GROUP_ID_REQUIRED/,
+    'prepareCommissionData doit rejeter une commission sans groupId'
+  );
+
   const prep = prepareCommissionData({
+    groupId: 'test_group',
     titre: 'Commission Test',
     icone: '🎸'
   });
 
+  assert.strictEqual(prep.groupId, 'test_group');
   assert.strictEqual(prep.titre, 'Commission Test');
   assert.strictEqual(prep.icone, '🎸');
   assert.ok(Array.isArray(prep.referentsIds));

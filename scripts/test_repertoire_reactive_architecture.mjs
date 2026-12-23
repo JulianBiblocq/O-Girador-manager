@@ -89,16 +89,35 @@ assert(modalCode.includes('sequenceurId: matchedSeqId || null'), "sequenceurId d
 assert(modalCode.includes('cleanFirestorePayload'), "Le payload doit être assaini avec cleanFirestorePayload");
 console.log("  ✅ [PASS] RepertoirePieceModal respecte l'architecture réactive.");
 
-// --- Test 5 : Contrôle statique de MestreRepertoireView.jsx ---
-console.log("\n▶️ Test 5 : Contrôle statique de MestreRepertoireView.jsx");
-const viewPath = path.join(baseDir, 'src/components/mestre/MestreRepertoireView.jsx');
-const viewCode = fs.readFileSync(viewPath, 'utf8');
+// --- Test 5 : Contrôle statique de l'architecture réactive (MestreRepertoireView -> hooks & tiroirs) ---
+console.log("\n▶️ Test 5 : Contrôle statique de MestreRepertoireView et de ses hooks/tiroirs");
+const viewCode = fs.readFileSync(path.join(baseDir, 'src/components/mestre/MestreRepertoireView.jsx'), 'utf8');
+const catalogCode = fs.readFileSync(path.join(baseDir, 'src/hooks/useRepertoireCatalog.js'), 'utf8');
+const modalsHookCode = fs.readFileSync(path.join(baseDir, 'src/hooks/useMestreRepertoireModals.js'), 'utf8');
+const pupitrePanelCode = fs.readFileSync(path.join(baseDir, 'src/components/repertoire/RepertoirePupitrePanel.jsx'), 'utf8');
+const trainDrawerCode = fs.readFileSync(path.join(baseDir, 'src/components/repertoire/PupitreTrainDrawer.jsx'), 'utf8');
+const ecosystemUrlsCode = fs.readFileSync(path.join(baseDir, 'src/constants/ecosystemUrls.js'), 'utf8');
 
-assert(viewCode.includes('buildResolutionDictionaries'), "MestreRepertoireView doit construire les dictionnaires mémoïsés");
-assert(viewCode.includes('resolvePieceLiveTechnicalData'), "MestreRepertoireView doit résoudre dynamiquement les morceaux");
-assert(viewCode.includes('getPieceTablature'), "MestreRepertoireView doit utiliser getPieceTablature pour le calcul paresseux");
-assert(viewCode.includes('dancador.ogirador.fr'), "MestreRepertoireView doit proposer le lien Dançad'Or");
-console.log("  ✅ [PASS] MestreRepertoireView respecte l'architecture réactive vivante.");
+assert(
+  viewCode.includes('useRepertoireCatalog') &&
+  catalogCode.includes('buildResolutionDictionaries') &&
+  catalogCode.includes('resolvePieceLiveTechnicalData'),
+  "MestreRepertoireView doit utiliser useRepertoireCatalog construisant les dictionnaires mémoïsés et résolvant les morceaux"
+);
+assert(
+  viewCode.includes('useMestreRepertoireModals') &&
+  viewCode.includes('onOpenTablature={modalCtrl.handleOpenTablature}') &&
+  modalsHookCode.includes('getPieceTablature'),
+  "MestreRepertoireView doit câbler handleOpenTablature -> getPieceTablature via useMestreRepertoireModals"
+);
+assert(
+  viewCode.includes('<RepertoirePupitrePanel') &&
+  pupitrePanelCode.includes('<PupitreTrainDrawer') &&
+  trainDrawerCode.includes('launchDancador') &&
+  ecosystemUrlsCode.includes('https://dancador.o-girador.com'),
+  "Le tiroir PupitreTrainDrawer doit proposer le lien Dançador via launchDancador -> ecosystemUrls (https://dancador.o-girador.com)"
+);
+console.log("  ✅ [PASS] Architecture réactive vivante et passerelle Dançador validées.");
 
 console.log("\n===============================================================");
 console.log("🏆 SUCCÈS TOTAL : TOUTES LES ASSERTIONS DU RÉPERTOIRE RÉACTIF SONT VALIDÉES !");

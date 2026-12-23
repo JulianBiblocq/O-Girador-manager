@@ -66,20 +66,36 @@ assert.ok(annoncesContent.includes('min-h-[140px]'), 'Le squelette doit réserve
 assert.ok(annoncesContent.includes('Notification.permission'), 'La bannière push doit initialiser son état de manière synchrone');
 console.log('  ✅ [PASS] WidgetAnnonces.jsx pré-hydrate les annonces au 1er rendu (LCP < 0.1s) et stabilise son squelette.\n');
 
-// 3. Audit statique de Dashboard.jsx et DashboardProfileHeader.jsx (Grille, Ordre & Suspense Fallbacks)
-console.log('▶️ Test 3 : Audit statique de Dashboard.jsx et DashboardProfileHeader.jsx...');
+// 3. Audit statique de Dashboard.jsx -> useDashboardWidgetsData / DashboardWidgetsGrid -> DashboardWidgetCard
+console.log('▶️ Test 3 : Audit statique de Dashboard.jsx, useDashboardWidgetsData.js et DashboardWidgetCard.jsx...');
 const dashboardPath = path.join(rootDir, 'src/components/Dashboard.jsx');
 const dashboardHeaderPath = path.join(rootDir, 'src/components/dashboard/DashboardProfileHeader.jsx');
-const dashboardContent = fs.readFileSync(dashboardPath, 'utf8') + '\n' + fs.readFileSync(dashboardHeaderPath, 'utf8');
+const widgetsDataHookPath = path.join(rootDir, 'src/hooks/useDashboardWidgetsData.js');
+const widgetsGridPath = path.join(rootDir, 'src/components/dashboard/DashboardWidgetsGrid.jsx');
+const widgetCardPath = path.join(rootDir, 'src/components/dashboard/DashboardWidgetCard.jsx');
+const dashboardMainContent = fs.readFileSync(dashboardPath, 'utf8');
+const dashboardHeaderContent = fs.readFileSync(dashboardHeaderPath, 'utf8');
+const widgetsDataHookContent = fs.readFileSync(widgetsDataHookPath, 'utf8');
+const widgetsGridContent = fs.readFileSync(widgetsGridPath, 'utf8');
+const widgetCardContent = fs.readFileSync(widgetCardPath, 'utf8');
 
-assert.ok(dashboardContent.includes('getCachedDashboardLayout'), 'Dashboard doit importer getCachedDashboardLayout');
-assert.ok(dashboardContent.includes('setCachedDashboardLayout'), 'Dashboard doit importer setCachedDashboardLayout');
-assert.ok(dashboardContent.includes('getCachedDashboardItem'), 'Dashboard doit importer getCachedDashboardItem');
-assert.ok(dashboardContent.includes('setCachedDashboardItem'), 'Dashboard doit importer setCachedDashboardItem');
-assert.ok(dashboardContent.includes('min-h-[380px]'), 'Le Suspense fallback de l\'Agenda doit réserver l\'espace (min-h-[380px])');
-assert.ok(dashboardContent.includes('min-h-[160px]'), 'Le Suspense fallback du Varal doit réserver l\'espace (min-h-[160px])');
-assert.ok(dashboardContent.includes('min-h-[120px]'), 'Le Suspense fallback de la Trésorerie doit réserver l\'espace (min-h-[120px])');
-assert.ok(dashboardContent.includes('loading="eager"'), 'L\'avatar du membre en haut de page doit être chargé en mode eager');
+assert.ok(
+  dashboardMainContent.includes('useDashboardWidgetsData') &&
+  widgetsDataHookContent.includes('getCachedDashboardLayout') &&
+  widgetsDataHookContent.includes('setCachedDashboardLayout') &&
+  widgetsDataHookContent.includes('getCachedDashboardItem') &&
+  widgetsDataHookContent.includes('setCachedDashboardItem'),
+  'Dashboard doit câbler useDashboardWidgetsData utilisant get/setCachedDashboardLayout et get/setCachedDashboardItem'
+);
+assert.ok(
+  dashboardMainContent.includes('DashboardWidgetsGrid') &&
+  widgetsGridContent.includes('DashboardWidgetCard') &&
+  widgetCardContent.includes('min-h-[380px]') &&
+  widgetCardContent.includes('min-h-[160px]') &&
+  widgetCardContent.includes('min-h-[120px]'),
+  'Dashboard -> DashboardWidgetsGrid -> DashboardWidgetCard doit réserver min-h-[380px], min-h-[160px] et min-h-[120px]'
+);
+assert.ok(dashboardHeaderContent.includes('loading="eager"'), 'L\'avatar du membre en haut de page doit être chargé en mode eager');
 console.log('  ✅ [PASS] Dashboard.jsx est immunisé contre les 6 décalages de disposition successifs.\n');
 
 // 4. Audit statique de WidgetMotMestre.jsx

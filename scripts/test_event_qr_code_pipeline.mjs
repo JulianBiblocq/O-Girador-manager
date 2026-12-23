@@ -7,6 +7,20 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
+import { fr } from '../src/locales/fr.js';
+import { pt } from '../src/locales/pt.js';
+
+// Double vérification : appel t('<cle>') / tr('<cle>') dans le source + valeur non vide en FR et PT
+const getLocaleValue = (dict, keyPath) => keyPath.split('.').reduce((acc, part) => acc?.[part], dict);
+function assertI18nKeyUsed(source, keyPath, label = keyPath) {
+  const escaped = keyPath.replace(/\./g, '\\.');
+  const callRegex = new RegExp(`\\b(?:t|tr)\\(\\s*['"]${escaped}['"]`);
+  assert(callRegex.test(source), `${label} doit appeler t('${keyPath}')`);
+  const frVal = getLocaleValue(fr, keyPath);
+  const ptVal = getLocaleValue(pt, keyPath);
+  assert(typeof frVal === 'string' && frVal.trim().length > 0, `Clé FR manquante ou vide : ${keyPath}`);
+  assert(typeof ptVal === 'string' && ptVal.trim().length > 0, `Clé PT manquante ou vide : ${keyPath}`);
+}
 
 console.log("===============================================================");
 console.log("🧪 DÉBUT DU TEST : PIPELINE QR CODE ÉVÉNEMENTS & RÉCOLTE MÉDIAS");
@@ -281,10 +295,10 @@ const eventTypeConfigCardCode = fs.readFileSync(eventTypeConfigCardPath, 'utf-8'
 
 assert(tabAgendaCode.includes('EventTypeConfigCard'), "TabAgenda.jsx doit utiliser le sous-composant EventTypeConfigCard");
 assert(eventTypeConfigCardCode.includes('activerRecolteMedias'), "EventTypeConfigCard.jsx doit contenir l'option activerRecolteMedias");
-assert(eventTypeConfigCardCode.includes('Boîte Photos (QR Code)'), "EventTypeConfigCard.jsx doit afficher la case 'Boîte Photos (QR Code)'");
+assertI18nKeyUsed(eventTypeConfigCardCode, 'settings.agenda.eventTypeConfigCard.boitePhotosQrCode', 'EventTypeConfigCard.jsx');
 assert(eventFormFieldsCode.includes('typePresets?.activerRecolteMedias'), "EventFormFields.jsx doit lire typePresets.activerRecolteMedias");
 assert(widgetAgendaCode.includes('activerRecolteMedias: typeCfg.activerRecolteMedias'), "WidgetAgenda.jsx doit initialiser activerRecolteMedias");
-assert(tabAdminCode.includes('📸 Boîte Photos'), "TabAdmin.jsx doit proposer l'interrupteur '📸 Boîte Photos'");
+assertI18nKeyUsed(tabAdminCode, 'agenda.modulePhotos', 'TabAdmin.jsx');
 console.log("  ✅ [PASS] Intégrité de la chaîne TabAgenda -> Formulaire -> WidgetAgenda -> Vue Détails confirmée\n");
 
 
@@ -299,13 +313,14 @@ const eventDetailsCompCode = fs.readFileSync(eventDetailsComponentPath, 'utf-8')
 
 // 1. Détection du repli général et affichage de l'avertissement explicite
 assert(eventPublicQrCodeModalCode.includes('isGeneralFallback'), "EventPublicQrCodeModal doit accepter la prop isGeneralFallback");
-assert(eventPublicQrCodeModalCode.includes("Dossier général de l'association") || eventPublicQrCodeModalCode.includes("Dossier général"), "EventPublicQrCodeModal doit afficher un avertissement clair en cas de dossier général");
+assertI18nKeyUsed(eventPublicQrCodeModalCode, 'eventDetailsUi.publicQrGeneralFolderTitle', 'EventPublicQrCodeModal.jsx');
+assertI18nKeyUsed(eventPublicQrCodeModalCode, 'eventDetailsUi.publicQrCreateFolderBtn', 'EventPublicQrCodeModal.jsx');
 assert(eventPublicQrCodeModalCode.includes('onProvisionSpecific'), "EventPublicQrCodeModal doit accepter le callback onProvisionSpecific pour créer le dossier Framaspace dédié");
 console.log("  ✅ [PASS] Alerte explicite de dossier général et bouton de provisionnement spécifique validés dans EventPublicQrCodeModal");
 
 // 2. Présence du bouton d'action directe 1-clic dans EventDetails
 assert(eventDetailsCompCode.includes('handleQuickProvisionFramaspace'), "EventDetails doit implémenter handleQuickProvisionFramaspace");
-assert(eventDetailsCompCode.includes('Créer dossier Framaspace') || eventDetailsCompCode.includes('Créer le dossier Framaspace'), "EventDetails doit proposer le bouton 1-clic pour créer le dossier spécifique");
+assertI18nKeyUsed(eventDetailsCompCode, 'eventDetailsUi.framaspaceCreateBtn', 'EventDetails.jsx');
 console.log("  ✅ [PASS] Déclenchement 1-clic de création Framaspace présent sur la fiche événement\n");
 
 
@@ -322,12 +337,13 @@ const studioRowCode = fs.readFileSync(studioRowPath, 'utf-8');
 
 // 1. Alignement immédiat vers l'album Varal depuis l'URL de dépôt
 assert(studioTableCode.includes('handleAlignDepotToAlbum'), "StudioEventsMediaTable doit inclure handleAlignDepotToAlbum");
-assert(studioRowCode.includes('Aligner avec le dépôt'), "StudioEventMediaAccordionRow doit proposer le bouton 'Aligner avec le dépôt'");
+assertI18nKeyUsed(studioRowCode, 'studio.photos.alignerAvecLeDepot', 'StudioEventMediaAccordionRow.jsx');
 console.log("  ✅ [PASS] Alignement immédiat vers l'album Varal opérationnel");
 
 // 2. Raccourci vers le Varal et synchronisation documents
-assert(studioRowCode.includes('Voir le livret sur le Varal') || studioRowCode.includes('Voir sur le Varal'), "StudioEventMediaAccordionRow doit proposer le raccourci 'Voir sur le Varal'");
-assert(studioTableCode.includes("categoryId: 'PhotosPrestations'"), "StudioEventsMediaTable doit synchroniser avec la catégorie PhotosPrestations");
+assertI18nKeyUsed(studioRowCode, 'studio.photos.voirSurLeVaral', 'StudioEventMediaAccordionRow.jsx');
+assert(studioTableCode.includes('syncStudioEventAlbumDocument'), "StudioEventsMediaTable doit synchroniser via syncStudioEventAlbumDocument");
+assert(studioTableCode.includes("where('categoryId', '==', 'PhotosPrestations')"), "StudioEventsMediaTable doit gérer la catégorie PhotosPrestations");
 assert(studioPhotosViewCode.includes('onSwitchToVaral'), "StudioPhotosView doit transmettre onSwitchToVaral à StudioEventsMediaTable");
 console.log("  ✅ [PASS] Synchronisation automatique du livret et raccourci d'accès au Varal validés\n");
 
@@ -349,10 +365,11 @@ console.log("  ✅ [PASS] Partages OCS Nextcloud distincts configurés avec perm
 assert(functionsIndexCode.includes("permissions === 1 ? shares.find(s => Number(s.share_type) === 3 && (Number(s.permissions) & 1) !== 0)"), "Cloud Functions ne doit jamais renvoyer un lien File drop (perm 4) pour l'album en lecture");
 console.log("  ✅ [PASS] Règle stricte anti-file drop vérifiée pour les liens d'album");
 
-// 3. Synchronisation atomique du livret documents côté backend
-assert(functionsIndexCode.includes('db.collection("documents")'), "Cloud Functions doit mettre à jour la collection 'documents'");
-assert(functionsIndexCode.includes('PhotosPrestations'), "Cloud Functions doit classer le document sous PhotosPrestations");
-assert(functionsIndexCode.includes('dossier_externe'), "Le livret synchronisé doit avoir le type 'dossier_externe'");
+// 3. Synchronisation atomique du livret documents côté backend (délégué à functions/helpers/framaspaceVaralAlbumHelper.js)
+const albumHelperCode = fs.readFileSync(path.resolve('functions/helpers/framaspaceVaralAlbumHelper.js'), 'utf-8');
+assert(functionsIndexCode.includes('db.collection("documents")') || albumHelperCode.includes('db.collection("documents")'), "Cloud Functions doit mettre à jour la collection 'documents'");
+assert(albumHelperCode.includes('PhotosPrestations'), "framaspaceVaralAlbumHelper doit classer le document sous PhotosPrestations");
+assert(albumHelperCode.includes('dossier_externe'), "Le livret synchronisé doit avoir le type 'dossier_externe'");
 console.log("  ✅ [PASS] Synchronisation atomique Firestore 'documents' confirmée côté Cloud Functions\n");
 
 

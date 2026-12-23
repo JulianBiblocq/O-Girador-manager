@@ -14,6 +14,7 @@ export const fr = {
     yesDelete: "Oui, supprimer",
     no: "Non",
     edit: "Modifier",
+    manage: "Gérer",
     update: "Mettre à jour",
     delete: "Supprimer",
     add: "Ajouter",
@@ -3619,7 +3620,14 @@ export const fr = {
     printHeaderTitle: "Bilan d'Activité & Rapport Moral",
     printSeasonLabel: "Période de référence",
     emptyData: "Aucune donnée enregistrée sur cette période.",
-    usageBannerTitle: "Adoption numérique & Outils connectés"
+    usageBannerTitle: "Adoption numérique & Outils connectés",
+    block1Summary: "{{active}} actifs • {{upToDate}} à jour • {{pct}}% commune siège",
+    block6Title: "6. Rayonnement Web & Usage Numérique",
+    block6Summary: "🔔 {{pushPct}}% Push • 📱 {{active7d}} actifs 7j • 🌐 {{views}} visites vitrine",
+    syncedOrquestradorBadge: "Synchronisé Orquestrador",
+    conversionLabel: "Concrétisation",
+    volunteerSummaryCerfa: "{{hours}} h valorisables (Cerfa)",
+    cerfaGlobalVolumeTitle: "Volume Global Valorisable Cerfa"
   },
   export: {
     catIdentity: "Identité & Contact",
@@ -4858,6 +4866,7 @@ export const fr = {
     chooseFileBtn: "Choisir un fichier",
     noFileChosen: "Aucun fichier choisi",
     tagCotisations: "Cotisations",
+    tagEvents: "Événements",
 
     // Notes de frais & Remboursements (Image 6)
     tabExpensesReceipts: "Notes de frais & Achats",
@@ -6252,6 +6261,7 @@ export const fr = {
       paid: "Payé",
     },
     common: {
+      saving: "Enregistrement...",
       cancel: "Annuler",
       close: "Fermer",
       closeEsc: "Fermer (Échap)",
@@ -7119,6 +7129,9 @@ export const fr = {
     thInstruments: "Instruments",
     badgeMemberMasc: "Adhérent",
     badgeMemberFem: "Adhérente",
+    eventFieldUpdated: "Événement « {{title}} » — {{field}} mis à jour.",
+    eventFallback: "Événement",
+    eventUpdateDbError: "Erreur lors de la mise à jour dans la base de données.",
     rolePresident: "Président",
     roleSecretary: "Secrétaire",
     reachableActiveMembers: "{{reachable}} / {{total}} membres actifs joignables",
@@ -7580,6 +7593,7 @@ export const fr = {
       aucunAbonneALaNewsletter: "⚠️ Aucun abonné à la newsletter enregistré pour le moment.",
       erreurLorsDeLaGeneration: "❌ Erreur lors de la génération du fichier CSV.",
       serviceDEnvoiEMails: "Service d'envoi e-mails & Expéditeur",
+      nonConfigure: "Non configuré",
       serviceDEnvoiConfigure: "✓ Service d'envoi configuré",
       envoiDesactiveApiNonRenseignee: "⚠️ Envoi désactivé / API non renseignée",
       expediteurOfficiel: "Expéditeur officiel :",

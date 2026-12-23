@@ -21,14 +21,63 @@ function assert(desc, condition) {
 // -----------------------------------------------------------------------------
 console.log('▶️ Test 1 : Nettoyage terminologique dans src/');
 
-function searchPatternInDir(dir, pattern, matches = []) {
+/**
+ * Retire uniquement les commentaires de code (// et /* ... *\/) tout en préservant
+ * intégralement les littéraux chaînes (', ", `) afin de ne jamais masquer un texte visible.
+ */
+function stripCodeComments(source) {
+  let out = '';
+  let i = 0;
+  const len = source.length;
+  while (i < len) {
+    const ch = source[i];
+    const next = source[i + 1];
+    // Littéraux chaînes simple, double ou gabarit : conservés intégralement
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const quote = ch;
+      out += ch;
+      i += 1;
+      while (i < len) {
+        const c = source[i];
+        out += c;
+        if (c === '\\' && i + 1 < len) {
+          out += source[i + 1];
+          i += 2;
+          continue;
+        }
+        i += 1;
+        if (c === quote) break;
+      }
+      continue;
+    }
+    // Commentaire ligne //
+    if (ch === '/' && next === '/') {
+      while (i < len && source[i] !== '\n') i += 1;
+      continue;
+    }
+    // Commentaire bloc /* ... */
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < len && !(source[i] === '*' && source[i + 1] === '/')) i += 1;
+      i += 2;
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+function searchPatternInDir(dir, pattern, matches = [], options = {}) {
+  const { ignoreComments = false } = options;
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      searchPatternInDir(fullPath, pattern, matches);
+      searchPatternInDir(fullPath, pattern, matches, options);
     } else if (/\.(jsx?|tsx?)$/.test(entry.name)) {
-      const content = fs.readFileSync(fullPath, 'utf8');
+      const rawContent = fs.readFileSync(fullPath, 'utf8');
+      const content = ignoreComments ? stripCodeComments(rawContent) : rawContent;
       if (pattern.test(content)) {
         matches.push(fullPath);
       }
@@ -37,7 +86,7 @@ function searchPatternInDir(dir, pattern, matches = []) {
   return matches;
 }
 
-const speedTrainerMatches = searchPatternInDir(path.resolve('src'), /speed\s*trainer/i)
+const speedTrainerMatches = searchPatternInDir(path.resolve('src'), /speed\s*trainer/i, [], { ignoreComments: true })
   .filter((p) => !p.includes('search-index'));
 assert('Aucune mention de "Speed Trainer" résiduelle dans src/', speedTrainerMatches.length === 0);
 if (speedTrainerMatches.length > 0) {
@@ -103,7 +152,7 @@ assert('RepertoireTrainingsManager.jsx existe', fs.existsSync(trainingsManagerPa
 const trainingsManagerCode = fs.readFileSync(trainingsManagerPath, 'utf8');
 assert('RepertoireTrainingsManager gère excludedTrainingIds et onChangeExcludedIds', trainingsManagerCode.includes('excludedTrainingIds') && trainingsManagerCode.includes('onChangeExcludedIds'));
 assert('RepertoireTrainingsManager propose le bouton [✕] de détachement', trainingsManagerCode.includes('handleDetachTraining') && (trainingsManagerCode.includes('Détacher') || trainingsManagerCode.includes('detachTrainingTitle')));
-assert('RepertoireTrainingsManager propose le menu sélecteur d\'ajout', trainingsManagerCode.includes('Associer un autre entraînement existant'));
+assert('RepertoireTrainingsManager propose le menu sélecteur d\'ajout', trainingsManagerCode.includes('pedagogy.admin.associerUnAutreEntrainement') || trainingsManagerCode.includes('Associer un autre entraînement existant'));
 
 const modalCode = fs.readFileSync(path.resolve('src/components/mestre/RepertoirePieceModal.jsx'), 'utf8');
 assert('RepertoirePieceModal intègre RepertoireTrainingsManager', modalCode.includes('<RepertoireTrainingsManager'));
@@ -119,7 +168,7 @@ const culturePickerPath = path.resolve('src/components/mestre/RepertoireCultureP
 assert('RepertoireCulturePicker.jsx existe', fs.existsSync(culturePickerPath));
 
 const culturePickerCode = fs.readFileSync(culturePickerPath, 'utf8');
-assert('RepertoireCulturePicker dispose d\'une barre de recherche textuelle', culturePickerCode.includes('searchTerm') && culturePickerCode.includes('Rechercher une fiche'));
+assert('RepertoireCulturePicker dispose d\'une barre de recherche textuelle', culturePickerCode.includes('searchTerm') && (culturePickerCode.includes('repertoire.addCultureDocPlaceholder') || culturePickerCode.includes('Rechercher une fiche')));
 assert('RepertoireCulturePicker extrait dynamiquement categoriesDisponibles sans catégories en dur',
   culturePickerCode.includes('categorieFiche') &&
   culturePickerCode.includes('categorie') &&

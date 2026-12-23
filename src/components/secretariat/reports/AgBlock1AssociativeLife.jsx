@@ -31,7 +31,7 @@ export default function AgBlock1AssociativeLife({ indicators, isOpen, onToggle }
     siegeVille = null
   } = territorialStats;
 
-  const summaryText = `${activeMembers} actifs • ${cotisationsUpToDate} à jour • ${communeMembersPercent}% commune siège`;
+  const summaryText = t('secretariatReports.block1Summary', { active: activeMembers, upToDate: cotisationsUpToDate, pct: communeMembersPercent });
   const badgeText = siegeVille ? `${siegeVille}${siegeCP ? ` (${siegeCP})` : ''}` : null;
 
   return (
@@ -95,15 +95,15 @@ export default function AgBlock1AssociativeLife({ indicators, isOpen, onToggle }
             </span>
             <div className="grid grid-cols-3 gap-1.5 text-center">
               <div className="p-1.5 bg-cordel-bg border border-encre-noire/20 rounded">
-                <span className="text-[8px] font-black uppercase text-encre-noire/60 block">Siège</span>
+                <span className="text-[8px] font-black uppercase text-encre-noire/60 block">{t('governance.headquartersCommune')}</span>
                 <span className="text-xs font-black text-[var(--color-cordel-vert)]">{communeMembersCount} ({communeMembersPercent}%)</span>
               </div>
               <div className="p-1.5 bg-cordel-bg border border-encre-noire/20 rounded">
-                <span className="text-[8px] font-black uppercase text-encre-noire/60 block">Extérieurs</span>
+                <span className="text-[8px] font-black uppercase text-encre-noire/60 block">{t('governance.externalCommunes')}</span>
                 <span className="text-xs font-black text-[var(--theme-primary)]">{externalMembersCount} ({externalMembersPercent}%)</span>
               </div>
               <div className="p-1.5 bg-cordel-bg border border-encre-noire/20 rounded">
-                <span className="text-[8px] font-black uppercase text-encre-noire/60 block">Audités</span>
+                <span className="text-[8px] font-black uppercase text-encre-noire/60 block">{t('governance.auditedAddresses')}</span>
                 <span className="text-xs font-black text-cordel-wood">{totalAudited}/{totalActiveMembers}</span>
               </div>
             </div>
@@ -116,6 +116,7 @@ export default function AgBlock1AssociativeLife({ indicators, isOpen, onToggle }
 
           {topCommunes.length > 0 && (
             <div className="flex flex-wrap gap-1 pt-1 border-t border-dashed border-cordel-master-dark/15">
+              <span className="text-[8.5px] font-black uppercase text-encre-noire/65 w-full">{t('governance.topCommunes')}</span>
               {topCommunes.slice(0, 5).map((c, idx) => (
                 <span key={c.ville || idx} className="text-[9px] font-bold px-1.5 py-0.5 bg-cordel-bg border border-encre-noire/20 rounded">
                   <strong className="text-cordel-wood">{idx + 1}.</strong> {c.ville} ({c.count})

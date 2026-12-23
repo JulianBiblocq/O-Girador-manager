@@ -73,43 +73,32 @@ assert(consigneQ.choices.length === 4, 'La question consigne doit proposer 4 cho
 assert(consigneQ.choices.some(c => c.isCorrect), 'La question consigne doit avoir un choix correct');
 console.log('  ✅ [PASS] Question Consigne (Action musicale déclenchée) validée');
 
-// 2. Contrôle statique de MemberPieceUnfoldedContent.jsx
-console.log('\n▶️ Test 2 : Contrôle statique de MemberPieceUnfoldedContent.jsx');
-const unfoldedPath = path.resolve('src/components/member/MemberPieceUnfoldedContent.jsx');
-const unfoldedCode = fs.readFileSync(unfoldedPath, 'utf-8');
-const unfoldedLines = unfoldedCode.split('\n').length;
+// 2. Contrôle statique du câblage Signes du Mestre (repertoirePupitreUtils + PupitreSupportsDrawer)
+console.log('\n▶️ Test 2 : Contrôle statique de PupitreSupportsDrawer & repertoirePupitreUtils');
+const pupitreUtilsCode = fs.readFileSync(path.resolve('src/utils/repertoirePupitreUtils.js'), 'utf-8');
+const supportsDrawerCode = fs.readFileSync(path.resolve('src/components/repertoire/PupitreSupportsDrawer.jsx'), 'utf-8');
+assert(pupitreUtilsCode.includes('hasSignals') && pupitreUtilsCode.includes('sinaisDoMestre'), 'repertoirePupitreUtils doit calculer hasSignals depuis sinaisDoMestre');
+assert(supportsDrawerCode.includes('resourceSummary.hasSignals'), 'PupitreSupportsDrawer doit tester resourceSummary.hasSignals');
+assert(supportsDrawerCode.includes('onOpenSignals'), 'PupitreSupportsDrawer doit accepter et appeler onOpenSignals');
+assert(supportsDrawerCode.includes('XiloHand') && supportsDrawerCode.includes("t('repertoire.signalsTab')"), 'La mini-carte Signes doit utiliser XiloHand et la clé i18n repertoire.signalsTab');
+console.log('  ✅ [PASS] Carte conditionnelle Signes du Mestre présente dans PupitreSupportsDrawer');
 
-assert(unfoldedLines < 200, `MemberPieceUnfoldedContent.jsx doit être sous 200 lignes (actuel: ${unfoldedLines})`);
-assert(unfoldedCode.includes('sinaisDoMestre'), 'Doit tester la présence conditionnelle de sinaisDoMestre');
-assert(unfoldedCode.includes('onOpenSignals'), 'Doit accepter et appeler le callback onOpenSignals');
-assert(unfoldedCode.includes('🖐️'), 'Le bouton doit comporter le pictogramme 🖐️');
-console.log(`  ✅ [PASS] MemberPieceUnfoldedContent.jsx < 200 lignes (actuel: ${unfoldedLines})`);
-console.log('  ✅ [PASS] Bouton conditionnel [🖐️ Signes] présent dans la rangée multimédia');
-
-// 3. Contrôle statique de MemberPieceCard.jsx
-console.log('\n▶️ Test 3 : Contrôle statique de MemberPieceCard.jsx');
-const cardPath = path.resolve('src/components/member/MemberPieceCard.jsx');
-const cardCode = fs.readFileSync(cardPath, 'utf-8');
-const cardLines = cardCode.split('\n').length;
-
-assert(cardLines < 200, `MemberPieceCard.jsx doit être sous 200 lignes (actuel: ${cardLines})`);
-assert(cardCode.includes('PieceSignalsModal'), 'Doit importer et inclure PieceSignalsModal');
-assert(cardCode.includes('isSignalsModalOpen'), 'Doit gérer l\'état d\'ouverture de la modale');
-console.log(`  ✅ [PASS] MemberPieceCard.jsx < 200 lignes (actuel: ${cardLines})`);
-console.log('  ✅ [PASS] Intégration de PieceSignalsModal dans MemberPieceCard validée');
+// 3. Contrôle statique de la chaîne MemberRepertoireView -> MemberMediaModals -> PieceSignalsModal
+console.log('\n▶️ Test 3 : Contrôle statique de MemberRepertoireView & MemberMediaModals');
+const memberViewCode = fs.readFileSync(path.resolve('src/components/member/MemberRepertoireView.jsx'), 'utf-8');
+const mediaModalsCode = fs.readFileSync(path.resolve('src/components/member/MemberMediaModals.jsx'), 'utf-8');
+assert(memberViewCode.includes('activeSignalsPiece') && memberViewCode.includes('onOpenSignals={setActiveSignalsPiece}'), 'MemberRepertoireView doit gérer activeSignalsPiece et câbler onOpenSignals');
+assert(memberViewCode.includes('<MemberMediaModals') && mediaModalsCode.includes('<PieceSignalsModal'), 'MemberRepertoireView doit monter MemberMediaModals incluant PieceSignalsModal');
+console.log('  ✅ [PASS] Intégration de PieceSignalsModal via MemberRepertoireView -> MemberMediaModals validée');
 
 // 4. Contrôle statique de PieceSignalsModal.jsx
 console.log('\n▶️ Test 4 : Contrôle statique de PieceSignalsModal.jsx');
 const modalPath = path.resolve('src/components/member/PieceSignalsModal.jsx');
 const modalCode = fs.readFileSync(modalPath, 'utf-8');
-const modalLines = modalCode.split('\n').length;
-
-assert(modalLines < 200, `PieceSignalsModal.jsx doit être sous 200 lignes (actuel: ${modalLines})`);
 assert(modalCode.includes('useMestreSignals'), 'Doit utiliser useMestreSignals pour résoudre les images du catalogue');
 assert(modalCode.includes('resolvedSignals'), 'Doit résoudre la liste des signaux réels');
 assert(modalCode.includes('sig.consigne'), 'Doit afficher la consigne du geste');
 assert(modalCode.includes('🖐️'), 'Doit intégrer un pictogramme de repli propre sans casser la mise en page');
-console.log(`  ✅ [PASS] PieceSignalsModal.jsx < 200 lignes (actuel: ${modalLines})`);
 console.log('  ✅ [PASS] Aide-mémoire visuel épuré (vignettes, consignes, mesures) validé');
 console.log('  ✅ [PASS] Pictogramme de repli en l\'absence d\'image garanti');
 

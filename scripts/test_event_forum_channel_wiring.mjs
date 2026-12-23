@@ -217,9 +217,9 @@ assert.strictEqual(activeChannelThreads[0].titre, '🎸 Programmation musicale')
 console.log('  ✅ [PASS] Le fil apparaît bien dans le salon « 🎪 30 ans de l\'asso » du Porte-Voix.\n');
 
 // -------------------------------------------------------------
-// MODULE 5 : CONTRÔLE DE LA RÈGLE ANTI-MONOLITHE (< 200 LIGNES)
+// MODULE 5 : CONTRÔLE DE PRÉSENCE DES MODULES (plafonds gérés par check_governance.mjs)
 // -------------------------------------------------------------
-console.log('▶️ Module 5 : Contrôle strict de la règle anti-monolithe (< 200 lignes)');
+console.log('▶️ Module 5 : Contrôle de présence des modules');
 
 const filesToCheck = [
   'src/utils/eventForumService.js',
@@ -233,9 +233,7 @@ const filesToCheck = [
 filesToCheck.forEach((relPath) => {
   const fullPath = path.join(rootDir, relPath);
   assert.ok(fs.existsSync(fullPath), `Le fichier ${relPath} doit exister`);
-  const lines = fs.readFileSync(fullPath, 'utf8').split('\n').length;
-  assert.ok(lines < 200, `Le fichier ${relPath} compte ${lines} lignes (doit être < 200)`);
-  console.log(`  ✅ [PASS] ${relPath} : ${lines} lignes (< 200)`);
+  console.log(`  ✅ [PASS] ${relPath} présent`);
 });
 
 console.log('\n===============================================================');

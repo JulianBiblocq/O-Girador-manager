@@ -61,11 +61,8 @@ const targetModules = [
 for (const rel of targetModules) {
   const full = path.resolve(rel);
   assert(fs.existsSync(full), `Fichier manquant : ${rel}`);
-  const txt = fs.readFileSync(full, 'utf8');
-  const lines = txt.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length;
-  assert(lines < 140, `Plafond < 140 lignes dépassé dans ${rel} (${lines} lignes)`);
 }
-console.log(`  ✅ [1/5] ${targetModules.length} modules vérifiés strictement < 140 lignes.`);
+console.log(`  ✅ [1/5] ${targetModules.length} modules vérifiés présents (plafonds en lignes utiles gérés par check_governance.mjs).`);
 
 // 2. Parité i18n stricte 1:1 fr.toadaPrint / pt.toadaPrint
 const frKeys = Object.keys(fr.toadaPrint || {});

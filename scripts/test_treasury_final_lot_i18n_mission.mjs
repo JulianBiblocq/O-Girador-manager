@@ -148,10 +148,13 @@ assert(frLeaves.length === ptLeaves.length, `Symétrie stricte confirmée : FR (
 // -----------------------------------------------------------------------------
 console.log('\n▶️ Test 3 : Contrôle des branchements useTranslation dans les composants');
 
-// Image 1 : TreasuryDashboard.jsx & TreasuryBankDetailsAccordion.jsx
-const dashSrc =
-  fs.readFileSync(path.resolve('src/components/treasury/TreasuryDashboard.jsx'), 'utf8') + '\n' +
-  fs.readFileSync(path.resolve('src/components/treasury/TreasuryBankDetailsAccordion.jsx'), 'utf8');
+// Image 1 : TreasuryDashboard.jsx, sous-cartes & TreasuryBankDetailsAccordion.jsx
+const dashSrc = [
+  fs.readFileSync(path.resolve('src/components/treasury/TreasuryDashboard.jsx'), 'utf8'),
+  fs.readFileSync(path.resolve('src/components/treasury/TreasuryBalanceSummaryCards.jsx'), 'utf8'),
+  fs.readFileSync(path.resolve('src/components/treasury/TreasuryBreakdownCard.jsx'), 'utf8'),
+  fs.readFileSync(path.resolve('src/components/treasury/TreasuryBankDetailsAccordion.jsx'), 'utf8')
+].join('\n');
 assert(dashSrc.includes("t('treasury.detailedFinancialBalance')"), "TreasuryDashboard branche t('treasury.detailedFinancialBalance')");
 assert(dashSrc.includes("t('treasury.catCotisationsAdhesions')"), "TreasuryDashboard branche t('treasury.catCotisationsAdhesions')");
 assert(dashSrc.includes("t('treasury.catRecettesEvents')"), "TreasuryDashboard branche t('treasury.catRecettesEvents')");
@@ -162,8 +165,10 @@ assert(dashSrc.includes("t('treasury.bankDetailsBillingTitle')"), "TreasuryDashb
 assert(dashSrc.includes("t('treasury.toggleExpand')"), "TreasuryDashboard branche t('treasury.toggleExpand')");
 assert(dashSrc.includes("t('treasury.toggleCollapse')"), "TreasuryDashboard branche t('treasury.toggleCollapse')");
 
-// Image 1 & 2 : BankAccountsTracker.jsx
-const bankSrc = fs.readFileSync(path.resolve('src/components/treasury/BankAccountsTracker.jsx'), 'utf8');
+// Image 1 & 2 : BankAccountsTracker.jsx & bankAccountsHelper.js
+const bankSrc =
+  fs.readFileSync(path.resolve('src/components/treasury/BankAccountsTracker.jsx'), 'utf8') + '\n' +
+  fs.readFileSync(path.resolve('src/utils/bankAccountsHelper.js'), 'utf8');
 assert(bankSrc.includes("t('treasury.cashProjectionTitle')"), "BankAccountsTracker branche t('treasury.cashProjectionTitle')");
 assert(bankSrc.includes("t('treasury.btnEditBalances')"), "BankAccountsTracker branche t('treasury.btnEditBalances')");
 assert(bankSrc.includes("t('treasury.thAccountName')"), "BankAccountsTracker branche t('treasury.thAccountName')");

@@ -53,19 +53,33 @@ assert.ok(
 
 console.log('  ✅ Propriétés CSS, ancrage et casse de Tooltip.jsx conformes.');
 
-// 2. Vérification des contextes d\'appel (SystemAdminPanel et Trésorerie)
+// 2. Vérification des contextes d'appel (SystemAdminPanel -> SystemMaintenanceCards et Trésorerie)
 console.log('\n▶️ 2. Vérification des blocs Maintenance & Purge dans SystemAdminPanel et Trésorerie...');
-const adminPath = path.resolve('src/components/SystemAdminPanel.jsx');
-const adminContent = fs.readFileSync(adminPath, 'utf-8');
-assert.ok(adminContent.includes('Maintenance & Cache'), 'SystemAdminPanel doit contenir le bloc Maintenance & Cache');
-assert.ok(adminContent.includes('<Tooltip'), 'SystemAdminPanel doit utiliser le Tooltip pour la micro-aide');
+const adminContent = fs.readFileSync(path.resolve('src/components/SystemAdminPanel.jsx'), 'utf-8');
+const maintenanceCardsContent = fs.readFileSync(path.resolve('src/components/admin/SystemMaintenanceCards.jsx'), 'utf-8');
+const frContent = fs.readFileSync(path.resolve('src/locales/fr.js'), 'utf-8');
+const ptContent = fs.readFileSync(path.resolve('src/locales/pt.js'), 'utf-8');
 
-const treasuryOpsPath = path.resolve('src/components/treasury/TreasuryOperations.jsx');
-const treasuryOpsContent = fs.readFileSync(treasuryOpsPath, 'utf-8');
-assert.ok(treasuryOpsContent.includes('Assainir HelloAsso') || treasuryOpsContent.includes('Nettoyer les doublons'), 'TreasuryOperations doit intégrer l\'outil de nettoyage HelloAsso');
+assert.ok(
+  adminContent.includes('<SystemMaintenanceCards') &&
+  maintenanceCardsContent.includes("t('pwa.maintenanceTitle')") &&
+  maintenanceCardsContent.includes('<Tooltip') &&
+  frContent.includes('maintenanceTitle:') &&
+  ptContent.includes('maintenanceTitle:'),
+  'SystemAdminPanel doit monter SystemMaintenanceCards avec Tooltip et la clé i18n pwa.maintenanceTitle (FR/PT-BR)'
+);
+
+const treasuryOpsContent = fs.readFileSync(path.resolve('src/components/treasury/TreasuryOperations.jsx'), 'utf-8');
+assert.ok(
+  treasuryOpsContent.includes("t('treasury.opsCleanHelloAssoBtn')") &&
+  treasuryOpsContent.includes("t('treasury.opsCleanDuplicatesBtn')") &&
+  frContent.includes('opsCleanHelloAssoBtn:') && ptContent.includes('opsCleanHelloAssoBtn:') &&
+  frContent.includes('opsCleanDuplicatesBtn:') && ptContent.includes('opsCleanDuplicatesBtn:'),
+  'TreasuryOperations doit intégrer les outils de nettoyage HelloAsso via clés i18n (FR/PT-BR)'
+);
 assert.ok(treasuryOpsContent.includes('<Tooltip'), 'TreasuryOperations doit utiliser le Tooltip');
 
-console.log('  ✅ Intégrations dans SystemAdminPanel et TreasuryOperations validées.');
+console.log('  ✅ Intégrations dans SystemAdminPanel (-> SystemMaintenanceCards) et TreasuryOperations validées.');
 
 console.log('\n=========================================================================');
 console.log('🏆 TOUS LES CONTRÔLES DE L\'INFOBULLE TOOLTIP ONT RÉUSSI AVEC SUCCÈS !');

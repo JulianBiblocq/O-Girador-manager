@@ -84,12 +84,12 @@ export default function StudioEventsManager({ groupId, onBack }) {
 
       const targetEvent = events.find(e => e.id === eventId);
       clearTimeout(notifTimerRef.current);
-      setLastNotification({ message: `Événement "${targetEvent?.titre || 'Événement'}" - ${fieldName} mis à jour.`, type: 'success' });
+      setLastNotification({ message: t('secretariat.eventFieldUpdated', { title: targetEvent?.titre || t('secretariat.eventFallback'), field: fieldName }), type: 'success' });
       notifTimerRef.current = setTimeout(() => setLastNotification(null), 3000);
     } catch (err) {
       console.error(`StudioEventsManager - Erreur mise à jour ${fieldName}:`, err);
       clearTimeout(notifTimerRef.current);
-      setLastNotification({ message: "Erreur lors de la mise à jour dans la base de données.", type: 'error' });
+      setLastNotification({ message: t('secretariat.eventUpdateDbError'), type: 'error' });
       notifTimerRef.current = setTimeout(() => setLastNotification(null), 4000);
     } finally {
       setUpdatingEventId(null);

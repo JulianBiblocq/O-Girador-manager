@@ -9,33 +9,45 @@ import path from 'node:path';
 
 console.log("🚀 Lancement des tests de validation de l'onglet Répertoire en Vue Membre...\n");
 
-// --- 1. Vérification statique dans LayoutShell.jsx ---
+// --- 1. Vérification statique dans LayoutShell.jsx -> layoutShellMenuUtils.jsx ---
 const layoutShellPath = path.resolve('src/components/LayoutShell.jsx');
 const layoutShellSource = fs.readFileSync(layoutShellPath, 'utf-8');
+const menuUtilsPath = path.resolve('src/components/navigation/layoutShellMenuUtils.jsx');
+const menuUtilsSource = fs.readFileSync(menuUtilsPath, 'utf-8');
+const frSource = fs.readFileSync(path.resolve('src/locales/fr.js'), 'utf-8');
+const ptSource = fs.readFileSync(path.resolve('src/locales/pt.js'), 'utf-8');
 
-console.log("Test 1 : Présence de l'entrée 'repertoire' dans allMemberMenuItems...");
+console.log("Test 1 : Présence de l'entrée 'repertoire' dans buildAllMemberMenuItems...");
 assert.ok(
-  layoutShellSource.includes("id: 'repertoire'"),
-  "L'identifiant 'repertoire' doit être présent dans LayoutShell.jsx"
+  layoutShellSource.includes('buildAllMemberMenuItems') &&
+  layoutShellSource.includes('layoutShellMenuUtils') &&
+  layoutShellSource.includes("isModuleEnabled(item.id, 'mon-espace')"),
+  "LayoutShell.jsx doit appeler buildAllMemberMenuItems (layoutShellMenuUtils) et filtrer via isModuleEnabled"
 );
 assert.ok(
-  layoutShellSource.includes("labelKey: 'poles.tabRepertoire'"),
-  "La clé i18n 'poles.tabRepertoire' doit être associée à l'élément Répertoire"
+  menuUtilsSource.includes("id: 'repertoire'"),
+  "L'identifiant 'repertoire' doit être présent dans layoutShellMenuUtils.jsx"
 );
 assert.ok(
-  !layoutShellSource.includes("label: '📜 Répertoire'"),
+  menuUtilsSource.includes("labelKey: 'poles.tabRepertoire'") &&
+  frSource.includes('tabRepertoire:') &&
+  ptSource.includes('tabRepertoire:'),
+  "La clé i18n 'poles.tabRepertoire' doit être associée à l'élément Répertoire et exister en FR/PT-BR"
+);
+assert.ok(
+  !menuUtilsSource.includes("label: '📜 Répertoire'"),
   "L'émoji couleur '📜' ne doit plus être présent dans le label de l'élément Répertoire"
 );
 console.log("✅ Test 1 validé !");
 
 console.log("\nTest 2 : Positionnement après l'Agenda...");
-const agendaIdx = layoutShellSource.indexOf("id: 'agenda'");
-const repertoireIdx = layoutShellSource.indexOf("id: 'repertoire'");
-const atelierIdx = layoutShellSource.indexOf("id: 'atelier'");
+const agendaIdx = menuUtilsSource.indexOf("id: 'agenda'");
+const repertoireIdx = menuUtilsSource.indexOf("id: 'repertoire'");
+const atelierIdx = menuUtilsSource.indexOf("id: 'atelier'");
 
-assert.ok(agendaIdx !== -1, "L'onglet 'agenda' doit exister dans allMemberMenuItems");
-assert.ok(repertoireIdx !== -1, "L'onglet 'repertoire' doit exister dans allMemberMenuItems");
-assert.ok(atelierIdx !== -1, "L'onglet 'atelier' doit exister dans allMemberMenuItems");
+assert.ok(agendaIdx !== -1, "L'onglet 'agenda' doit exister dans buildAllMemberMenuItems");
+assert.ok(repertoireIdx !== -1, "L'onglet 'repertoire' doit exister dans buildAllMemberMenuItems");
+assert.ok(atelierIdx !== -1, "L'onglet 'atelier' doit exister dans buildAllMemberMenuItems");
 assert.ok(
   repertoireIdx > agendaIdx && repertoireIdx < atelierIdx,
   "L'onglet 'repertoire' doit être positionné exactement entre 'agenda' et 'atelier'"

@@ -14,6 +14,7 @@ export const pt = {
     yesDelete: "Sim, excluir",
     no: "Não",
     edit: "Editar",
+    manage: "Gerenciar",
     update: "Atualizar",
     delete: "Excluir",
     add: "Adicionar",
@@ -3619,7 +3620,14 @@ export const pt = {
     printHeaderTitle: "Relatório de Atividades & Balanço Moral",
     printSeasonLabel: "Período de referência",
     emptyData: "Nenhum dado registrado para este período.",
-    usageBannerTitle: "Adoção digital & Ferramentas conectadas"
+    usageBannerTitle: "Adoção digital & Ferramentas conectadas",
+    block1Summary: "{{active}} ativos • {{upToDate}} em dia • {{pct}}% município sede",
+    block6Title: "6. Alcance Web & Uso Digital",
+    block6Summary: "🔔 {{pushPct}}% Push • 📱 {{active7d}} ativos 7d • 🌐 {{views}} visitas vitrine",
+    syncedOrquestradorBadge: "Sincronizado Orquestrador",
+    conversionLabel: "Conversão",
+    volunteerSummaryCerfa: "{{hours}} h valorizáveis (Cerfa)",
+    cerfaGlobalVolumeTitle: "Volume Global Valorizável Cerfa"
   },
   export: {
     catIdentity: "Identidade & Contato",
@@ -4858,6 +4866,7 @@ export const pt = {
     chooseFileBtn: "Selecionar arquivo",
     noFileChosen: "Nenhum arquivo selecionado",
     tagCotisations: "Mensalidades",
+    tagEvents: "Eventos",
 
     // Notes de frais & Remboursements (Image 6)
     tabExpensesReceipts: "Reembolsos & Compras",
@@ -6252,6 +6261,7 @@ export const pt = {
       paid: "Pago",
     },
     common: {
+      saving: "Salvando...",
       cancel: "Cancelar",
       close: "Fechar",
       closeEsc: "Fechar (Esc)",
@@ -7119,6 +7129,9 @@ export const pt = {
     thInstruments: "Instrumentos",
     badgeMemberMasc: "Associado",
     badgeMemberFem: "Associada",
+    eventFieldUpdated: "Evento « {{title}} » — {{field}} atualizado.",
+    eventFallback: "Evento",
+    eventUpdateDbError: "Erro ao atualizar no banco de dados.",
     rolePresident: "Presidente",
     roleSecretary: "Secretário(a)",
     reachableActiveMembers: "{{reachable}} / {{total}} integrantes ativos alcançáveis",
@@ -7580,6 +7593,7 @@ export const pt = {
       aucunAbonneALaNewsletter: "⚠️ Nenhum inscrito na newsletter registrado até o momento.",
       erreurLorsDeLaGeneration: "❌ Erro ao gerar o arquivo CSV.",
       serviceDEnvoiEMails: "Serviço de envio de e-mails & Remetente",
+      nonConfigure: "Não configurado",
       serviceDEnvoiConfigure: "✓ Serviço de envio configurado",
       envoiDesactiveApiNonRenseignee: "⚠️ Envio desativado / API não informada",
       expediteurOfficiel: "Remetente oficial:",

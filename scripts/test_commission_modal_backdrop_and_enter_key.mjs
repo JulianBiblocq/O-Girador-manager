@@ -11,8 +11,8 @@ console.log('===============================================================');
 console.log('🧪 TEST UNITAIRE : STABILITÉ MODALE COMMISSIONS & ANTI-FERMETURE');
 console.log('===============================================================\n');
 
-// 1. Audit anti-monolithe (< 200 lignes sur tous les composants cibles)
-console.log('▶️ Module 1 : Vérification stricte de la règle anti-monolithe (< 200 lignes)');
+// 1. Audit de présence des modules (plafonds en lignes utiles gérés par check_governance.mjs)
+console.log('▶️ Module 1 : Vérification de la présence des composants cibles');
 
 const targetFiles = [
   'src/components/event-details/commissions/CommissionJalonItem.jsx',
@@ -25,7 +25,6 @@ const targetFiles = [
   'src/components/event-details/commissions/EventCommissionsHub.jsx',
   'src/hooks/useEventCommissions.js',
   'src/hooks/useModalEscape.js',
-  'src/components/event-details/EventQuickActionsBar.jsx',
   'src/components/Tooltip.jsx',
   'src/components/agenda/AgendaAddMenu.jsx',
   'src/components/forum/MentionAutocomplete.jsx',
@@ -35,15 +34,8 @@ const targetFiles = [
 for (const relPath of targetFiles) {
   const fullPath = path.join(rootDir, relPath);
   assert.ok(fs.existsSync(fullPath), `Le fichier ${relPath} doit exister.`);
-  const content = fs.readFileSync(fullPath, 'utf8');
-  const lineCount = content.split('\n').length;
-  console.log(`  - ${relPath}: ${lineCount} lignes`);
-  assert.ok(
-    lineCount < 200,
-    `Le fichier ${relPath} dépasse la limite stricte de 200 lignes (${lineCount} lignes)`
-  );
 }
-console.log('  ✅ [PASS] Règle anti-monolithe respectée sur tous les fichiers.\n');
+console.log('  ✅ [PASS] Tous les fichiers cibles sont présents.\n');
 
 // 2. Vérification de l'absence de formulaires imbriqués (<form>) dans les sous-sections
 console.log('▶️ Module 2 : Élimination des balises <form> imbriquées');
@@ -141,13 +133,13 @@ assert.ok(
 );
 
 assert.ok(
-  hubCode.includes('console.trace') && hubCode.includes('handleCloseModal'),
-  'EventCommissionsHub.jsx doit comporter console.trace sur handleCloseModal'
+  !hubCode.includes('console.trace') && hubCode.includes('handleCloseModal'),
+  'EventCommissionsHub.jsx doit implémenter handleCloseModal proprement (sans console.trace résiduel)'
 );
 
 assert.ok(
-  editModalCode.includes('console.trace') && editModalCode.includes('CommissionEditModal'),
-  'CommissionEditModal.jsx doit comporter console.trace'
+  editModalCode.includes('onClose') && editModalCode.includes('backdropMouseDownRef') && editModalCode.includes('isConnected'),
+  'CommissionEditModal.jsx doit sécuriser sa fermeture via onClose, backdropMouseDownRef et isConnected'
 );
 
 const modalEscapeCode = fs.readFileSync(path.join(rootDir, 'src/hooks/useModalEscape.js'), 'utf8');
@@ -162,7 +154,6 @@ console.log('  ✅ [PASS] Traceurs de fermeture console.trace opérationnels.\n'
 console.log('▶️ Module 6 : Sécurisation isConnected sur les listeners document Click-Away');
 
 const clickAwayFiles = [
-  'src/components/event-details/EventQuickActionsBar.jsx',
   'src/components/Tooltip.jsx',
   'src/components/notifications/NotificationCenter.jsx',
   'src/components/navigation/EcosystemAppLauncher.jsx',

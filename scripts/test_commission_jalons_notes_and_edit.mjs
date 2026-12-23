@@ -104,8 +104,8 @@ assert.ok(sectionCode.includes('textarea'), 'Champ textarea d\'ajout rapide pré
 
 console.log('  ✅ [PASS] Composants vérifiés et conformes.\n');
 
-// 5. Règle anti-monolithe (< 200 lignes)
-console.log('▶️ Module 5 : Contrôle strict de la règle anti-monolithe (< 200 lignes)');
+// 5. Présence des modules (plafonds en lignes utiles gérés par check_governance.mjs)
+console.log('▶️ Module 5 : Contrôle de présence des modules');
 
 const filesToCheck = [
   'src/components/event-details/commissions/CommissionJalonsSection.jsx',
@@ -117,9 +117,7 @@ const filesToCheck = [
 filesToCheck.forEach((relPath) => {
   const fullPath = path.join(rootDir, relPath);
   assert.ok(fs.existsSync(fullPath), `Le fichier ${relPath} doit exister`);
-  const lines = fs.readFileSync(fullPath, 'utf8').split('\n').length;
-  assert.ok(lines < 200, `Le fichier ${relPath} compte ${lines} lignes (doit être < 200)`);
-  console.log(`  ✅ [PASS] ${relPath} : ${lines} lignes (< 200)`);
+  console.log(`  ✅ [PASS] ${relPath} présent`);
 });
 
 console.log('\n===============================================================');

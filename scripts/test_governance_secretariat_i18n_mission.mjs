@@ -211,19 +211,24 @@ assert(secretariatReportsCode.includes("t('governance.totalPresencesRecorded')")
 assert(secretariatReportsCode.includes("t('governance.metricLutherieMaterial')"), "SecretariatReportsView utilise t('governance.metricLutherieMaterial')");
 assert(secretariatReportsCode.includes("t('governance.metricInstrumentsInService')"), "SecretariatReportsView utilise t('governance.metricInstrumentsInService')");
 
-const territoryCardCode = fs.readFileSync(path.resolve('src/components/secretariat/reports/ReportTerritoryCard.jsx'), 'utf-8');
-assert(territoryCardCode.includes("t('governance.ancrageTerritorialTitle')"), "ReportTerritoryCard utilise t('governance.ancrageTerritorialTitle')");
-assert(territoryCardCode.includes("t('governance.topCommunes')"), "ReportTerritoryCard utilise t('governance.topCommunes')");
+const agBlock1Code = fs.readFileSync(path.resolve('src/components/secretariat/reports/AgBlock1AssociativeLife.jsx'), 'utf-8');
+assert(agBlock1Code.includes("t('governance.ancrageTerritorialTitle')"), "AgBlock1AssociativeLife utilise t('governance.ancrageTerritorialTitle')");
+assert(agBlock1Code.includes("t('governance.headquartersCommune')"), "AgBlock1AssociativeLife utilise t('governance.headquartersCommune')");
+assert(agBlock1Code.includes("t('governance.externalCommunes')"), "AgBlock1AssociativeLife utilise t('governance.externalCommunes')");
+assert(agBlock1Code.includes("t('governance.auditedAddresses')"), "AgBlock1AssociativeLife utilise t('governance.auditedAddresses')");
+assert(agBlock1Code.includes("t('governance.topCommunes')"), "AgBlock1AssociativeLife utilise t('governance.topCommunes')");
 
 const volunteerCardCode = fs.readFileSync(path.resolve('src/components/secretariat/reports/ReportVolunteerCard.jsx'), 'utf-8');
 assert(volunteerCardCode.includes("t('governance.volunteeringCerfaTitle')"), "ReportVolunteerCard utilise t('governance.volunteeringCerfaTitle')");
 assert(volunteerCardCode.includes("t('governance.volunteeringHoursDesc')"), "ReportVolunteerCard utilise t('governance.volunteeringHoursDesc')");
+assert(volunteerCardCode.includes("t('governance.eventsAnalyzedCount'"), "ReportVolunteerCard utilise t('governance.eventsAnalyzedCount')");
 
-const audienceCardCode = fs.readFileSync(path.resolve('src/components/secretariat/reports/ReportAudienceCard.jsx'), 'utf-8');
-assert(audienceCardCode.includes("t('governance.showcaseTrafficTitle')"), "ReportAudienceCard utilise t('governance.showcaseTrafficTitle')");
-assert(audienceCardCode.includes("t('governance.metricShowcaseViews')"), "ReportAudienceCard utilise t('governance.metricShowcaseViews')");
-assert(audienceCardCode.includes("t('governance.metricFormsReceived')"), "ReportAudienceCard utilise t('governance.metricFormsReceived')");
-assert(audienceCardCode.includes("t('governance.metricTrafficConcentration')"), "ReportAudienceCard utilise t('governance.metricTrafficConcentration')");
+const agBlock6Code = fs.readFileSync(path.resolve('src/components/secretariat/reports/AgBlock6WebAndDigitalUsage.jsx'), 'utf-8');
+assert(agBlock6Code.includes("t('governance.showcaseTrafficTitle')"), "AgBlock6WebAndDigitalUsage utilise t('governance.showcaseTrafficTitle')");
+assert(agBlock6Code.includes("t('governance.metricShowcaseViews')"), "AgBlock6WebAndDigitalUsage utilise t('governance.metricShowcaseViews')");
+assert(agBlock6Code.includes("t('governance.metricFormsReceived')"), "AgBlock6WebAndDigitalUsage utilise t('governance.metricFormsReceived')");
+assert(agBlock6Code.includes("t('secretariatReports.block6Title')"), "AgBlock6WebAndDigitalUsage utilise t('secretariatReports.block6Title')");
+assert(agBlock6Code.includes("t('secretariatReports.conversionLabel')"), "AgBlock6WebAndDigitalUsage utilise t('secretariatReports.conversionLabel')");
 
 // -----------------------------------------------------------------------------
 // Résultat final

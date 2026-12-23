@@ -87,7 +87,7 @@ function normalizeSpecialtyEntry(rawEntry = {}, fallback = null) {
 
 /**
  * Résout la carte complète des spécialités par pupitre d'une association,
- * avec garantie rétrocompatible Samambaia (Alfaia & Caixas) et respect strict
+ * avec garantie rétrocompatible pour les groupes Maracatu (Alfaia & Caixas) et respect strict
  * de toute désactivation explicite (enabled: false) par un administrateur.
  * @param {Object} associationSettings
  * @returns {Record<string, Object>}

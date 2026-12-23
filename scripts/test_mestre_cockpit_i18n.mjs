@@ -153,7 +153,7 @@ const sampleChecks = [
   { ns: 'casting', key: 'orientationCastingTitle', frSample: 'Orientation, Casting & Pupitres' },
   { ns: 'casting', key: 'customCategoriesTitle', frSample: 'Catégories & Niveaux de Pratique' },
   { ns: 'casting', key: 'btnValidateSave', frSample: 'Valider' },
-  { ns: 'pedagogy', key: 'autoEvalHeading', frSample: 'Auto-Évaluation' },
+  { ns: 'pedagogy', key: 'autoEvalHeading', frSample: '🎯 Pilotage des Défis' },
   { ns: 'pedagogy', key: 'hotspotsAriaLabel', frSample: 'Points chauds' },
   { ns: 'pedagogy', key: 'allEvalsResetSuccess', frSample: 'remises à zéro' }
 ];

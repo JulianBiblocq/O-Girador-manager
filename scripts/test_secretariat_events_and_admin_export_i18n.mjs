@@ -64,7 +64,12 @@ for (const key of expectedKeys) {
   assert(pt.secretariat[key], `Clé manquante dans pt.secretariat : ${key}`);
 }
 
-console.log(`✅ Les 37 clés secretariat sont présentes et symétriques en FR et PT.`);
+assert(fr.lot2?.secretariatUi?.kpiSections && pt.lot2?.secretariatUi?.kpiSections, 'Clé lot2.secretariatUi.kpiSections manquante en FR/PT');
+assert(fr.lot2?.secretariatUi?.kpiMovement && pt.lot2?.secretariatUi?.kpiMovement, 'Clé lot2.secretariatUi.kpiMovement manquante en FR/PT');
+assert(fr.secretariat.eventFieldUpdated && pt.secretariat.eventFieldUpdated, 'Clé secretariat.eventFieldUpdated manquante en FR/PT');
+assert(fr.secretariat.eventUpdateDbError && pt.secretariat.eventUpdateDbError, 'Clé secretariat.eventUpdateDbError manquante en FR/PT');
+
+console.log(`✅ Les 37 clés secretariat + clés actives lot2/toasts sont présentes et symétriques en FR et PT.`);
 
 // 2. Vérifier les composants cibles
 const studioEventsPath = path.join(rootDir, 'src/components/studio/StudioEventsManager.jsx');
@@ -75,11 +80,15 @@ const adminExportPath = path.join(rootDir, 'src/components/AdminExport.jsx');
 const studioEventsContent = fs.readFileSync(studioEventsPath, 'utf8');
 const eventsDataGridContent = fs.readFileSync(eventsDataGridPath, 'utf8');
 const eventsDataGridRowContent = fs.readFileSync(eventsDataGridRowPath, 'utf8');
-const adminExportContent =
-  fs.readFileSync(adminExportPath, 'utf8') +
-  (fs.existsSync(path.join(rootDir, 'src/components/admin/AdminDirectoryFilterBar.jsx'))
+const adminExportContent = [
+  fs.readFileSync(adminExportPath, 'utf8'),
+  fs.existsSync(path.join(rootDir, 'src/components/admin/AdminDirectoryFilterBar.jsx'))
     ? fs.readFileSync(path.join(rootDir, 'src/components/admin/AdminDirectoryFilterBar.jsx'), 'utf8')
-    : '');
+    : '',
+  fs.existsSync(path.join(rootDir, 'src/components/admin/AdminDirectoryMemberRow.jsx'))
+    ? fs.readFileSync(path.join(rootDir, 'src/components/admin/AdminDirectoryMemberRow.jsx'), 'utf8')
+    : ''
+].join('\n');
 
 // Assertions sur StudioEventsManager.jsx
 assert(studioEventsContent.includes("t('secretariat.eventsManagementTitle')"), 'StudioEventsManager doit utiliser secretariat.eventsManagementTitle');
@@ -89,8 +98,10 @@ assert(studioEventsContent.includes("t('secretariat.searchEventsPlaceholder')"),
 assert(studioEventsContent.includes("t('secretariat.filterTypeLabel')"), 'StudioEventsManager doit utiliser secretariat.filterTypeLabel');
 assert(studioEventsContent.includes("t('secretariat.filterAllTypes'"), 'StudioEventsManager doit utiliser secretariat.filterAllTypes');
 assert(studioEventsContent.includes("t('secretariat.kpiTotal'"), 'StudioEventsManager doit utiliser secretariat.kpiTotal');
-assert(studioEventsContent.includes("t('secretariat.kpiPerc'"), 'StudioEventsManager doit utiliser secretariat.kpiPerc');
-assert(studioEventsContent.includes("t('secretariat.kpiDanse'"), 'StudioEventsManager doit utiliser secretariat.kpiDanse');
+assert(studioEventsContent.includes("t('lot2.secretariatUi.kpiSections'"), 'StudioEventsManager doit utiliser lot2.secretariatUi.kpiSections');
+assert(studioEventsContent.includes("t('lot2.secretariatUi.kpiMovement'"), 'StudioEventsManager doit utiliser lot2.secretariatUi.kpiMovement');
+assert(studioEventsContent.includes("t('secretariat.eventFieldUpdated'"), 'StudioEventsManager doit utiliser secretariat.eventFieldUpdated');
+assert(studioEventsContent.includes("t('secretariat.eventUpdateDbError')"), 'StudioEventsManager doit utiliser secretariat.eventUpdateDbError');
 assert(studioEventsContent.includes("t('secretariat.kpiValidation'"), 'StudioEventsManager doit utiliser secretariat.kpiValidation');
 console.log('✅ StudioEventsManager.jsx est parfaitement raccordé à i18n.');
 

@@ -53,13 +53,14 @@ if (!julianSubtitle.toLowerCase().includes('mestre')) {
 }
 console.log(`✅ 2. Julian reconnu Mestre de batucada : titre='${julianRoles.pedagogicalTitle}', sous-titre='${julianSubtitle}', icône='${julianRoles.icon}'`);
 
-// 3. Amandine (Mestra de danse référente)
+// 3. Mestra de danse référente (contrat marque blanche : étiquette pédagogique explicite)
 const amandine = {
   id: 'amandine_1',
   prenom: 'Amandine',
   nom: 'Fustec',
   genre: 'feminin',
   role: 'membre',
+  tags: ['Mestra'],
   pratiqueDanse: true,
   instrumentsJoues: ['Caixa', 'Alfaia']
 };
@@ -77,12 +78,13 @@ if (amandineSubtitle !== 'Mestra de danse') {
 }
 console.log(`✅ 3. Amandine reconnue Mestra de danse : titre='${amandineRoles.pedagogicalTitle}', sous-titre='${amandineSubtitle}', icône='${amandineRoles.icon}'`);
 
-// 4. Irène (Mestra de danse référente)
+// 4. Professeure de danse référente (contrat marque blanche : étiquette 'Prof Danse')
 const irene = {
   id: 'irene_1',
   prenom: 'Irène',
   nom: 'Danse',
-  tags: ['Danse'],
+  genre: 'F',
+  tags: ['Prof Danse'],
   instrumentPrincipal: 'Danse'
 };
 
@@ -94,6 +96,22 @@ if (ireneRoles.pedagogicalTitle !== 'Mestra de danse') {
   throw new Error(`❌ ÉCHEC : Titre attendu 'Mestra de danse', reçu '${ireneRoles.pedagogicalTitle}'`);
 }
 console.log(`✅ 4. Irène reconnue Mestra de danse : titre='${ireneRoles.pedagogicalTitle}', icône='${ireneRoles.icon}'`);
+
+// 4b. Garantie marque blanche : un membre danse sans étiquette pédagogique n'obtient PAS isMestreDanse
+const plainDancer = {
+  id: 'dancer_plain_1',
+  prenom: 'Amandine',
+  nom: 'Test',
+  genre: 'feminin',
+  role: 'membre',
+  pratiqueDanse: true,
+  tags: ['Danse']
+};
+const plainDancerRoles = resolvePedagogicalRoles(plainDancer);
+if (plainDancerRoles.isMestreDanse || plainDancerRoles.isMestreBatucada) {
+  throw new Error('❌ ÉCHEC : Un membre danse sans étiquette pédagogique ne doit PAS obtenir isMestreDanse.');
+}
+console.log('✅ 4b. Garantie marque blanche validée : zéro promotion par prénom.');
 
 // 5. Autre membre avec tag 'Mestra de danse' explicite
 const danceTeacher = {

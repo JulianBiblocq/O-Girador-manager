@@ -147,14 +147,20 @@ assert.strictEqual(
 );
 console.log("  ✅ [PASS] Rétrocompatibilité fallbackEventStart validée.");
 
-// --- Module 2 : Analyse statique de src/hooks/useEventRSVP.js ---
-console.log("\n▶️ Module 2 : Vérification du code source de useEventRSVP.js");
+// --- Module 2 : Analyse statique de src/hooks/useEventRSVP.js -> src/utils/rsvpDeadlineUtils.js ---
+console.log("\n▶️ Module 2 : Vérification du code source de useEventRSVP.js & rsvpDeadlineUtils.js");
 const rsvpHookPath = path.resolve(__dirname, '../src/hooks/useEventRSVP.js');
 const rsvpHookContent = fs.readFileSync(rsvpHookPath, 'utf8');
+const rsvpDeadlineUtilsContent = fs.readFileSync(path.resolve(__dirname, '../src/utils/rsvpDeadlineUtils.js'), 'utf8');
 
 assert(
-  rsvpHookContent.includes('export const checkRegistrationDeadlinePassed = (eventOrDeadline, fallbackEventStart = null)'),
-  "useEventRSVP.js doit exporter checkRegistrationDeadlinePassed prenant en charge l'objet event"
+  rsvpDeadlineUtilsContent.includes('export const checkRegistrationDeadlinePassed = (eventOrDeadline, fallbackEventStart = null)'),
+  "rsvpDeadlineUtils.js doit exporter checkRegistrationDeadlinePassed prenant en charge l'objet event"
+);
+assert(
+  rsvpHookContent.includes("import { checkRegistrationDeadlinePassed } from '../utils/rsvpDeadlineUtils'") &&
+  rsvpHookContent.includes('export { checkRegistrationDeadlinePassed }'),
+  "useEventRSVP.js doit importer et ré-exporter checkRegistrationDeadlinePassed depuis rsvpDeadlineUtils"
 );
 assert(
   rsvpHookContent.includes('const isRegistrationDeadlinePassed = checkRegistrationDeadlinePassed(event);'),

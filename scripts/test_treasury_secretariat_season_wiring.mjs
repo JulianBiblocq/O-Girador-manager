@@ -110,18 +110,34 @@ assert(treasuryDashContent.includes('setUserHasCustomizedDates(true)'), "Treasur
 
 const reportsExportsPath = path.join(rootDir, 'src', 'components', 'ReportsExports.jsx');
 const reportsExportsContent = fs.readFileSync(reportsExportsPath, 'utf-8');
+const ledgerCsvContent = fs.readFileSync(path.join(rootDir, 'src', 'utils', 'treasuryLedgerCsv.js'), 'utf-8');
+const csvBuildersContent = fs.readFileSync(path.join(rootDir, 'src', 'utils', 'treasuryCsvBuilders.js'), 'utf-8');
 assert(reportsExportsContent.includes('getFiscalYearDateRange'), "ReportsExports importe getFiscalYearDateRange");
 assert(!reportsExportsContent.includes("getMonth() >= 8"), "ReportsExports n'utilise plus getMonth() >= 8");
-assert(reportsExportsContent.includes('\\uFEFF'), "ReportsExports inclut le BOM UTF-8 (\\uFEFF) pour Excel");
-assert(reportsExportsContent.includes('.join(";")'), "ReportsExports utilise le point-virgule comme séparateur CSV");
+assert(
+  reportsExportsContent.includes('buildLedgerCsvContent') &&
+  ledgerCsvContent.includes('serializeCsvMatrix') &&
+  csvBuildersContent.includes('\\uFEFF'),
+  "ReportsExports délègue à buildLedgerCsvContent -> serializeCsvMatrix incluant le BOM UTF-8 (\\uFEFF)"
+);
+assert(csvBuildersContent.includes(".join(';')") || csvBuildersContent.includes('.join(";")'), "treasuryCsvBuilders utilise le point-virgule comme séparateur CSV");
 
-const activityReportsPath = path.join(rootDir, 'src', 'components', 'studio', 'ActivityReports.jsx');
-const activityReportsContent = fs.readFileSync(activityReportsPath, 'utf-8');
-assert(activityReportsContent.includes('getSeasonDateRange'), "ActivityReports importe getSeasonDateRange");
-assert(activityReportsContent.includes('getCurrentSeason'), "ActivityReports importe getCurrentSeason");
-assert(!activityReportsContent.includes("getMonth() >= 8"), "ActivityReports n'utilise plus getMonth() >= 8");
-assert(activityReportsContent.includes('\\uFEFF'), "ActivityReports inclut le BOM UTF-8 (\\uFEFF) pour Excel");
-assert(activityReportsContent.includes('.join(";")'), "ActivityReports utilise le point-virgule comme séparateur CSV");
+// Bilans & exports CSV AG (remplacement consolidé d'ActivityReports.jsx dans SecretariatReportsView)
+const agExportUtilsContent = fs.readFileSync(path.join(rootDir, 'src', 'utils', 'agReportsExportUtils.js'), 'utf-8');
+assert(
+  secrReportsContent.includes('useAgReportsData') &&
+  secrReportsContent.includes('getSeasonDateRange') &&
+  secrReportsContent.includes('getCurrentSeason') &&
+  !secrReportsContent.includes("getMonth() >= 8"),
+  "SecretariatReportsView -> useAgReportsData calcule les périodes via getSeasonDateRange / getCurrentSeason sans getMonth() >= 8"
+);
+assert(
+  secrReportsContent.includes('exportAgSummaryCSV') &&
+  secrReportsContent.includes('exportAgAttendanceCSV') &&
+  agExportUtilsContent.includes('\\uFEFF') &&
+  (agExportUtilsContent.includes(".join(';')") || agExportUtilsContent.includes('.join(";")')),
+  "SecretariatReportsView délègue les exports CSV AG à agReportsExportUtils (BOM UTF-8 et séparateur ';')"
+);
 
 // -------------------------------------------------------------
 // MODULE 4 : Gouvernance de Sécurité Firebase

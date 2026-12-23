@@ -15,6 +15,12 @@ console.log('🧪 DÉBUT DU TEST : ZÉRO NOM D\'ASSOCIATION EN DUR & 4 GARDE-FOU
 // 1. Scan récursif strict de src/ : 0 occurrence de l'ancien groupe pilote codé en dur
 const FORBIDDEN_TOKEN = ['samam', 'baia'].join('');
 const FORBIDDEN_RE = new RegExp(FORBIDDEN_TOKEN, 'i');
+// Seul faux positif botanique autorisé : traduction portugaise de « Fougère » (palette de couleurs)
+const ALLOWED_BOTANICAL_PT_LINE_RE = new RegExp(
+  `^\\s*wizPaletteTerracottaFern:\\s*"Terracota & ${FORBIDDEN_TOKEN} \\(Clássico\\)",?\\s*$`,
+  'i'
+);
+const ptLocalePath = path.resolve('src/locales/pt.js');
 const violations = [];
 
 function walkSrc(dir) {
@@ -24,9 +30,14 @@ function walkSrc(dir) {
       walkSrc(full);
     } else {
       const txt = fs.readFileSync(full, 'utf8');
-      if (FORBIDDEN_RE.test(txt)) {
-        violations.push(full);
-      }
+      if (!FORBIDDEN_RE.test(txt)) continue;
+      const relPath = path.relative(process.cwd(), full);
+      const isPtLocale = path.resolve(full) === ptLocalePath;
+      txt.split(/\r?\n/).forEach((line, idx) => {
+        if (!FORBIDDEN_RE.test(line)) return;
+        if (isPtLocale && ALLOWED_BOTANICAL_PT_LINE_RE.test(line)) return;
+        violations.push(`${relPath}:${idx + 1}`);
+      });
     }
   }
 }
@@ -54,7 +65,12 @@ console.log('  ✅ [PASS] Garde-fou 1 : Promise.allSettled, casse canonique et d
 // 3. Garde-fou 2 : Persistance PWA og_last_tenant_id et changement d'association sur Login
 assert.strictEqual(LAST_TENANT_STORAGE_KEY, 'og_last_tenant_id');
 const badgeSrc = fs.readFileSync(path.resolve('src/components/auth/LoginActiveTenantBadge.jsx'), 'utf8');
-assert.ok(badgeSrc.includes("Changer d'association"), 'LoginActiveTenantBadge doit proposer le changement d\'association');
+assert.ok(badgeSrc.includes('onChangeGroup'), 'LoginActiveTenantBadge doit exposer l\'action onChangeGroup');
+assert.ok(badgeSrc.includes('lot9Ui.authChangeAssocBtn'), 'LoginActiveTenantBadge doit utiliser la clé i18n lot9Ui.authChangeAssocBtn');
+const frLocaleSrc = fs.readFileSync(path.resolve('src/locales/fr.js'), 'utf8');
+const ptLocaleSrc = fs.readFileSync(path.resolve('src/locales/pt.js'), 'utf8');
+assert.ok(frLocaleSrc.includes('authChangeAssocBtn: "Changer d\'association"'), 'fr.js doit définir authChangeAssocBtn en français');
+assert.ok(ptLocaleSrc.includes('authChangeAssocBtn: "Trocar de associação"'), 'pt.js doit définir authChangeAssocBtn en portugais');
 console.log('  ✅ [PASS] Garde-fou 2 : Persistance PWA og_last_tenant_id et sélecteur de changement présents');
 
 // 4. Garde-fou 3 : Interdiction des comptes orphelins dans Onboarding.jsx & memberService.js

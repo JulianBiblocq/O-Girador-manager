@@ -4,6 +4,7 @@
  */
 
 import { formatCurrencyAmount } from '../../../utils/treasuryMathUtils.js';
+import { translateStandalone } from '../../../utils/standaloneI18n.js';
 
 /** Identifiants techniques invariants des modules de commission et leurs clés i18n associées. */
 export const MODULES_COMMISSION_DISPONIBLES = [
@@ -148,7 +149,9 @@ export function generateCommissionMarkdown(
   commission = {},
   { usersMap = {}, event = {}, t = null, locale = 'fr', currency = 'EUR' } = {}
 ) {
-  const tr = (key, params) => (typeof t === 'function' ? t(key, params) : key);
+  const tr = (key, params) => (
+    typeof t === 'function' ? t(key, params) : translateStandalone(key, params, locale)
+  );
   const intlLocale = String(locale || '').toLowerCase().startsWith('pt') ? 'pt-BR' : 'fr-FR';
 
   const titre = commission.titre || tr('eventCommissionsUi.commissionFallback');

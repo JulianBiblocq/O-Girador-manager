@@ -124,7 +124,11 @@ assert(pt.vitrine?.admin?.savingSettings, 'pt.vitrine.admin.savingSettings doit 
 
 const assocSettingsPath = path.join(rootDir, 'src/components/AssociationSettings.jsx');
 const assocSettingsSource = fs.readFileSync(assocSettingsPath, 'utf8');
-assert(assocSettingsSource.includes("t('vitrine.admin.saveSettings')"), 'AssociationSettings doit appeler t(\'vitrine.admin.saveSettings\')');
+const assocChromePath = path.join(rootDir, 'src/components/association-settings/AssociationSettingsConfigChrome.jsx');
+const assocChromeSource = fs.readFileSync(assocChromePath, 'utf8');
+assert(assocSettingsSource.includes('AssociationSettingsSaveChrome'), 'AssociationSettings doit importer et rendre AssociationSettingsSaveChrome');
+assert(assocChromeSource.includes("t('vitrine.admin.saveSettings')"), 'AssociationSettingsConfigChrome doit appeler t(\'vitrine.admin.saveSettings\')');
+assert(assocChromeSource.includes("t('vitrine.admin.savingSettings')"), 'AssociationSettingsConfigChrome doit appeler t(\'vitrine.admin.savingSettings\')');
 
 console.log('  ✅ [PASS] Bouton d\'enregistrement branché sur vitrine.admin.saveSettings en FR et PT.');
 

@@ -82,8 +82,16 @@ assert(invCode.includes('HorizontalRibbonContainer'), "InventoryManager doit uti
 assert(invCode.includes('min-h-[40px]'), "InventoryManager doit appliquer min-h-[40px]");
 
 const wardCode = fs.readFileSync('src/components/mestre/WardrobeManager.jsx', 'utf8');
-assert(wardCode.includes('HorizontalRibbonContainer'), "WardrobeManager doit utiliser HorizontalRibbonContainer");
-assert(wardCode.includes('min-h-[40px]'), "WardrobeManager doit appliquer min-h-[40px]");
+const wardSubTabsCode = fs.readFileSync('src/components/mestre/WardrobeSubTabsBar.jsx', 'utf8');
+assert(
+  wardCode.includes('WardrobeSubTabsBar') &&
+  wardSubTabsCode.includes('HorizontalRibbonContainer'),
+  "WardrobeManager doit monter WardrobeSubTabsBar utilisant HorizontalRibbonContainer"
+);
+assert(
+  wardSubTabsCode.includes('min-h-[40px]') && wardSubTabsCode.includes('data-tab-active'),
+  "WardrobeSubTabsBar doit appliquer min-h-[40px] et data-tab-active"
+);
 console.log("✅ Test 6 validé : Ruban défilant intégré dans tous les gestionnaires ciblés.\n");
 
 // 7. Passage en multiligne sur PC (Desktop flex-wrap)

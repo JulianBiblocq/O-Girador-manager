@@ -182,10 +182,19 @@ async function runTests() {
   console.log("\n--- 3. Vérification des Attributs data-tour dans le Code ---");
 
   const componentsToCheck = [
-    { file: 'src/components/inventory/InventoryProjectsView.jsx', attrs: ['lutherie-new-project-btn', 'lutherie-project-slots', 'lutherie-finalize-btn'] },
+    { file: 'src/components/inventory/ProjectListCards.jsx', attrs: ['lutherie-new-project-btn'] },
+    { file: 'src/components/inventory/InventoryProjectsView.jsx', attrs: ['lutherie-project-slots', 'lutherie-finalize-btn'] },
     { file: 'src/components/inventory/InventoryPartsView.jsx', attrs: ['lutherie-new-part-btn', 'lutherie-parts-table', 'lutherie-parts-filters'] },
     { file: 'src/components/varal/InstrumentModelsManager.jsx', attrs: ['lutherie-models-grid', 'lutherie-model-blueprint'] }
   ];
+
+  // Vérifie que le parent intègre bien le sous-composant extrait
+  const invProjectsContent = fs.readFileSync(path.resolve('src/components/inventory/InventoryProjectsView.jsx'), 'utf-8');
+  if (invProjectsContent.includes('ProjectListCards')) {
+    results.dataTourAttributes.success.push('InventoryProjectsView.jsx intègre ProjectListCards');
+  } else {
+    results.dataTourAttributes.errors.push('InventoryProjectsView.jsx doit importer ProjectListCards !');
+  }
 
   componentsToCheck.forEach(({ file, attrs }) => {
     const fullPath = path.resolve(file);

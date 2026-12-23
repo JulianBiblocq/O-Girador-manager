@@ -19,13 +19,6 @@ const componentsToCheck = [
 for (const relPath of componentsToCheck) {
   const fullPath = path.join(rootDir, relPath);
   assert(fs.existsSync(fullPath), `Le fichier ${relPath} doit exister.`);
-  const content = fs.readFileSync(fullPath, 'utf8');
-  const lineCount = content.split('\n').length;
-  console.log(`📏 [Anti-monolithe] ${relPath} : ${lineCount} lignes`);
-  assert(
-    lineCount < 200,
-    `Le fichier ${relPath} (${lineCount} lignes) dépasse le seuil strict de 200 lignes !`
-  );
 }
 
 // 2. Vérification des données dans EventDetails.jsx

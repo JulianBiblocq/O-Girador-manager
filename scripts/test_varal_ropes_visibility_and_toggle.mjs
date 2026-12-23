@@ -138,10 +138,23 @@ console.log("✅ Test 2 validé : Toutes les règles 1, 2 et 3 sont rigoureuseme
 // 3. Vérification de l'intégration dans le code source
 console.log("▶️ Test 3 : Vérification du code source des composants...");
 
+const frSource = fs.readFileSync('src/locales/fr.js', 'utf8');
+const ptSource = fs.readFileSync('src/locales/pt.js', 'utf8');
+
 const tabDocsSource = fs.readFileSync('src/components/association-settings/TabDocuments.jsx', 'utf8');
+const varalCatAddFormSource = fs.readFileSync('src/components/association-settings/VaralCategoryAddForm.jsx', 'utf8');
 assert(tabDocsSource.includes('handleToggleCategoryActive'), "TabDocuments.jsx doit comporter handleToggleCategoryActive");
-assert(tabDocsSource.includes('Afficher cette corde'), "TabDocuments.jsx doit afficher le label 'Afficher cette corde'");
-assert(tabDocsSource.includes('actif: true'), "TabDocuments.jsx doit initialiser les nouvelles catégories avec actif: true");
+assert(
+  tabDocsSource.includes("t('settings.communication.tabDocuments.afficherCetteCorde')") &&
+  frSource.includes('afficherCetteCorde:') &&
+  ptSource.includes('afficherCetteCorde:'),
+  "TabDocuments.jsx doit appeler la clé i18n afficherCetteCorde (présente en FR et PT-BR)"
+);
+assert(
+  tabDocsSource.includes('<VaralCategoryAddForm') &&
+  varalCatAddFormSource.includes('actif: true'),
+  "TabDocuments.jsx doit monter VaralCategoryAddForm qui initialise les nouvelles catégories avec actif: true"
+);
 
 if (fs.existsSync('src/components/VaralManager.jsx')) {
   const varalManagerSource = fs.readFileSync('src/components/VaralManager.jsx', 'utf8');
@@ -156,8 +169,18 @@ assert(widgetDocsSource.includes('displayedCategories'), "WidgetDocuments.jsx do
 assert(widgetDocsSource.includes('editingCategory.actif !== false'), "WidgetDocuments.jsx doit permettre de modifier le statut actif dans sa modale");
 
 const emptyRopeAdminSource = fs.readFileSync('src/components/documents/varal/VaralEmptyRopeAdmin.jsx', 'utf8');
-assert(emptyRopeAdminSource.includes('Corde vide (masquée aux adhérents)'), "VaralEmptyRopeAdmin doit afficher le badge discret de corde vide");
-assert(emptyRopeAdminSource.includes('Corde désactivée (masquée aux adhérents)'), "VaralEmptyRopeAdmin doit afficher le badge de corde désactivée");
+assert(
+  emptyRopeAdminSource.includes("t('studioVaralUi.emptyRopeEmptyBadge')") &&
+  frSource.includes('emptyRopeEmptyBadge:') &&
+  ptSource.includes('emptyRopeEmptyBadge:'),
+  "VaralEmptyRopeAdmin doit utiliser la clé i18n studioVaralUi.emptyRopeEmptyBadge (FR et PT-BR)"
+);
+assert(
+  emptyRopeAdminSource.includes("t('studioVaralUi.emptyRopeDisabledBadge')") &&
+  frSource.includes('emptyRopeDisabledBadge:') &&
+  ptSource.includes('emptyRopeDisabledBadge:'),
+  "VaralEmptyRopeAdmin doit utiliser la clé i18n studioVaralUi.emptyRopeDisabledBadge (FR et PT-BR)"
+);
 
 const categoryRopeSource = fs.readFileSync('src/components/documents/varal/VaralCategoryRope.jsx', 'utf8');
 assert(categoryRopeSource.includes('VaralEmptyRopeAdmin'), "VaralCategoryRope doit intégrer le composant compact VaralEmptyRopeAdmin");

@@ -119,24 +119,44 @@ async function runTests() {
     results.guides.errors.push(`Incohérence étapes/cibles dans le guide 'diffusion-contacts'.`);
   }
 
-  // Vérification de la présence des data-tour dans les fichiers composants
+  // Vérification de la présence des data-tour dans les composants et sous-composants rendus
   const gigsPipelineCode = fs.readFileSync(path.resolve('src/components/diffusion/GigsPipelineManager.jsx'), 'utf-8');
-  ['gigs-add-button', 'gigs-kanban-board'].forEach(attr => {
-    if (gigsPipelineCode.includes(`data-tour="${attr}"`)) {
-      results.guides.success.push(`GigsPipelineManager.jsx contient bien data-tour="${attr}"`);
-    } else {
-      results.guides.errors.push(`GigsPipelineManager.jsx : balise data-tour="${attr}" manquante !`);
-    }
-  });
+  const gigsTabsBarCode = fs.readFileSync(path.resolve('src/components/diffusion/GigsPipelineTabsBar.jsx'), 'utf-8');
+  if (gigsPipelineCode.includes('GigsPipelineTabsBar')) {
+    results.guides.success.push('GigsPipelineManager.jsx intègre GigsPipelineTabsBar');
+  } else {
+    results.guides.errors.push('GigsPipelineManager.jsx doit importer GigsPipelineTabsBar !');
+  }
+  if (gigsTabsBarCode.includes('data-tour="gigs-add-button"')) {
+    results.guides.success.push('GigsPipelineTabsBar.jsx contient bien data-tour="gigs-add-button"');
+  } else {
+    results.guides.errors.push('GigsPipelineTabsBar.jsx : balise data-tour="gigs-add-button" manquante !');
+  }
+  if (gigsPipelineCode.includes('data-tour="gigs-kanban-board"')) {
+    results.guides.success.push('GigsPipelineManager.jsx contient bien data-tour="gigs-kanban-board"');
+  } else {
+    results.guides.errors.push('GigsPipelineManager.jsx : balise data-tour="gigs-kanban-board" manquante !');
+  }
 
   const contactsManagerCode = fs.readFileSync(path.resolve('src/components/diffusion/DiffusionContactsManager.jsx'), 'utf-8');
-  ['contacts-add-button', 'contacts-filter-bar', 'contacts-table'].forEach(attr => {
-    if (contactsManagerCode.includes(`data-tour="${attr}"`)) {
-      results.guides.success.push(`DiffusionContactsManager.jsx contient bien data-tour="${attr}"`);
+  const contactsToolbarCode = fs.readFileSync(path.resolve('src/components/diffusion/DiffusionContactsToolbar.jsx'), 'utf-8');
+  if (contactsManagerCode.includes('DiffusionContactsToolbar')) {
+    results.guides.success.push('DiffusionContactsManager.jsx intègre DiffusionContactsToolbar');
+  } else {
+    results.guides.errors.push('DiffusionContactsManager.jsx doit importer DiffusionContactsToolbar !');
+  }
+  ['contacts-add-button', 'contacts-filter-bar'].forEach(attr => {
+    if (contactsToolbarCode.includes(`data-tour="${attr}"`)) {
+      results.guides.success.push(`DiffusionContactsToolbar.jsx contient bien data-tour="${attr}"`);
     } else {
-      results.guides.errors.push(`DiffusionContactsManager.jsx : balise data-tour="${attr}" manquante !`);
+      results.guides.errors.push(`DiffusionContactsToolbar.jsx : balise data-tour="${attr}" manquante !`);
     }
   });
+  if (contactsManagerCode.includes('data-tour="contacts-table"')) {
+    results.guides.success.push('DiffusionContactsManager.jsx contient bien data-tour="contacts-table"');
+  } else {
+    results.guides.errors.push('DiffusionContactsManager.jsx : balise data-tour="contacts-table" manquante !');
+  }
 
   // 3. Logique Métier & Réconciliation de Statuts
   console.log("\n--- 3. Logique Métier du Pôle Diffusion ---");

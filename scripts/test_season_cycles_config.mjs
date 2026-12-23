@@ -91,8 +91,16 @@ assert(hookContent.includes('saisonDebutMois: 9'), "useAssociationSettings conti
 assert(hookContent.includes('exerciceDebutMois: 1'), "useAssociationSettings contient exerciceDebutMois: 1 dans initialFormData");
 assert(hookContent.includes('saisonDebutMois: data.saisonDebutMois !== undefined'), "useAssociationSettings hydrate saisonDebutMois depuis Firestore");
 assert(hookContent.includes('exerciceDebutMois: data.exerciceDebutMois !== undefined'), "useAssociationSettings hydrate exerciceDebutMois depuis Firestore");
-assert(hookContent.includes('saisonDebutMois: Number(formData.saisonDebutMois) || 9'), "useAssociationSettings persiste saisonDebutMois dans handleSave");
-assert(hookContent.includes('exerciceDebutMois: Number(formData.exerciceDebutMois) || 1'), "useAssociationSettings persiste exerciceDebutMois dans handleSave");
+
+const savePayloadHelperContent = fs.readFileSync(path.join(rootDir, 'src', 'utils', 'associationConfigSavePayloadHelper.js'), 'utf-8');
+const corePayloadsContent = fs.readFileSync(path.join(rootDir, 'src', 'utils', 'associationConfigCorePayloads.js'), 'utf-8');
+assert(
+  hookContent.includes('buildConfigSectionSavePayload') &&
+  savePayloadHelperContent.includes('buildProfileConfigPayload'),
+  "useAssociationSettings délègue la sauvegarde à buildConfigSectionSavePayload -> buildProfileConfigPayload"
+);
+assert(corePayloadsContent.includes('saisonDebutMois: Number(formData.saisonDebutMois) || 9'), "associationConfigCorePayloads persiste saisonDebutMois dans buildProfileConfigPayload");
+assert(corePayloadsContent.includes('exerciceDebutMois: Number(formData.exerciceDebutMois) || 1'), "associationConfigCorePayloads persiste exerciceDebutMois dans buildProfileConfigPayload");
 
 // -------------------------------------------------------------
 // MODULE 3 : Interface TabOrganization.jsx & AnnualCyclesAccordion.jsx

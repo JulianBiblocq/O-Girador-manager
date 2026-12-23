@@ -4,6 +4,18 @@ import { resolveCompressibleMime } from '../src/utils/imageCompressionUtils.js';
 import { fr } from '../src/locales/fr.js';
 import { pt } from '../src/locales/pt.js';
 
+// Double vérification : appel t('<cle>') / tr('<cle>') dans le source + valeur non vide en FR et PT
+const getLocaleValue = (dict, keyPath) => keyPath.split('.').reduce((acc, part) => acc?.[part], dict);
+function assertI18nKeyUsed(source, keyPath, label = keyPath) {
+  const escaped = keyPath.replace(/\./g, '\\.');
+  const callRegex = new RegExp(`\\b(?:t|tr)\\(\\s*['"]${escaped}['"]`);
+  assert.ok(callRegex.test(source), `${label} doit appeler t('${keyPath}')`);
+  const frVal = getLocaleValue(fr, keyPath);
+  const ptVal = getLocaleValue(pt, keyPath);
+  assert.ok(typeof frVal === 'string' && frVal.trim().length > 0, `Clé FR manquante ou vide : ${keyPath}`);
+  assert.ok(typeof ptVal === 'string' && ptVal.trim().length > 0, `Clé PT manquante ou vide : ${keyPath}`);
+}
+
 console.log("===============================================================");
 console.log("🧪 DÉBUT DU TEST : PIÈCES JOINTES FORUM & CHAT (SUPPORT HEIC iOS)");
 console.log("===============================================================\n");
@@ -19,11 +31,9 @@ assert.strictEqual(sanitizeFileName("partition-samba_2026.musicxml"), "partition
 assert.strictEqual(sanitizeFileName(""), "fichier", "Fallback nom vide");
 console.log("  ✅ [PASS] sanitizeFileName opérationnel et sécurisé.");
 
-// 2. Contrôle unitaire de imageCompressionUtils.js (< 100 lignes + détection HEIC/HEIF & file.type vide iOS)
-console.log("\n▶️ Test 2 : Contrôle de imageCompressionUtils.js (HEIC/HEIF & < 100 lignes)");
+// 2. Contrôle unitaire de imageCompressionUtils.js (détection HEIC/HEIF & file.type vide iOS)
+console.log("\n▶️ Test 2 : Contrôle de imageCompressionUtils.js (HEIC/HEIF & types vides iOS)");
 const imgCompContent = readFileSync('src/utils/imageCompressionUtils.js', 'utf-8');
-const imgCompLines = imgCompContent.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length;
-assert.ok(imgCompLines < 100, `imageCompressionUtils.js doit rester < 100 lignes (actuel : ${imgCompLines})`);
 assert.ok(imgCompContent.includes('export const compressImageClientSide'), "compressImageClientSide exporté");
 assert.strictEqual(resolveCompressibleMime({ name: 'IMG_001.HEIC', type: 'image/heic' }), 'image/heic', "MIME image/heic reconnu");
 assert.strictEqual(resolveCompressibleMime({ name: 'IMG_002.heif', type: 'image/heif' }), 'image/heif', "MIME image/heif reconnu");
@@ -35,7 +45,7 @@ assert.strictEqual(resolveCompressibleMime({ name: 'logo.png', type: '' }), 'ima
 assert.strictEqual(resolveCompressibleMime({ name: 'affiche.webp', type: '' }), 'image/webp', "Extension .webp à file.type vide reconnue");
 assert.strictEqual(resolveCompressibleMime({ name: 'anim.gif', type: 'image/gif' }), null, "GIF animé laissé intact");
 assert.strictEqual(resolveCompressibleMime({ name: 'doc.pdf', type: '' }), null, "PDF sans type laissé intact");
-console.log(`  ✅ [PASS] imageCompressionUtils.js (${imgCompLines} L < 100) détecte HEIC/HEIF et types vides iOS.`);
+console.log("  ✅ [PASS] imageCompressionUtils.js détecte HEIC/HEIF et types vides iOS.");
 
 // 3. Contrôle statique de attachmentUploadUtils.js
 console.log("\n▶️ Test 3 : Contrôle de attachmentUploadUtils.js");
@@ -66,11 +76,14 @@ console.log("\n▶️ Test 5 : Contrôle groupId 100 % Forum (CreateThreadForm, 
 const editorContent = readFileSync('src/components/RichTextEditor.jsx', 'utf-8');
 const createFormContent = readFileSync('src/components/CreateThreadForm.jsx', 'utf-8');
 const replyBarContent = readFileSync('src/components/forum/thread/ThreadReplyBar.jsx', 'utf-8');
+const desktopToolsContent = readFileSync('src/components/forum/thread/ThreadReplyDesktopTools.jsx', 'utf-8');
 const modModalsContent = readFileSync('src/components/forum/thread/ThreadModerationModals.jsx', 'utf-8');
 const threadViewContent = readFileSync('src/components/ThreadView.jsx', 'utf-8');
 assert.ok(editorContent.includes('uploadForumAttachment') && editorContent.includes('handlePaste') && editorContent.includes('handleDrop'), "RichTextEditor connecté");
 assert.ok(createFormContent.includes('groupId={effectiveGroupId}') && createFormContent.includes('groupId || currentChannel?.groupId || profileData?.groupId || user?.groupId'), "CreateThreadForm transmet groupId consolidé avec replis complets");
-assert.ok(replyBarContent.includes("title=\"Ajouter une pièce jointe ou une photo (déplier l'éditeur)\""), "Bouton 📎 direct présent dans la barre compacte");
+assert.ok(replyBarContent.includes("import ThreadReplyDesktopTools from './ThreadReplyDesktopTools'"), "ThreadReplyBar importe ThreadReplyDesktopTools");
+assert.ok(desktopToolsContent.includes('📎'), "Bouton 📎 direct présent dans ThreadReplyDesktopTools");
+assertI18nKeyUsed(desktopToolsContent, 'commsUi.attachExpandTooltip', 'ThreadReplyDesktopTools.jsx');
 assert.ok(replyBarContent.includes("groupId={thread?.groupId || profileData?.groupId"), "groupId sécurisé dans ThreadReplyBar");
 assert.ok(modModalsContent.includes('thread?.groupId || groupId || profileData?.groupId'), "groupId sécurisé dans ThreadModerationModals (édition)");
 assert.ok(threadViewContent.includes('threadData.thread?.groupId || groupId || profileData?.groupId'), "ThreadView propage groupId aux sous-composants");
@@ -79,11 +92,13 @@ console.log("  ✅ [PASS] 100 % des usages du Forum transmettent groupId avec re
 // 6. Contrôle statique de PrivateChatView.jsx & useConversationMessages.js
 console.log("\n▶️ Test 6 : Contrôle de PrivateChatView.jsx et useConversationMessages.js");
 const chatViewContent = readFileSync('src/components/PrivateChatView.jsx', 'utf-8');
+const chatComposerContent = readFileSync('src/components/forum/PrivateChatComposer.jsx', 'utf-8');
 const hookContent = readFileSync('src/hooks/useConversationMessages.js', 'utf-8');
 assert.ok(hookContent.includes('fileUrl = null') && hookContent.includes('fileName = null'), "useConversationMessages accepte fileUrl et fileName");
 assert.ok(hookContent.includes('fileUrl: fileUrl || null'), "useConversationMessages persiste fileUrl");
-assert.ok(chatViewContent.includes('uploadChatAttachment') && chatViewContent.includes('.heic'), "uploadChatAttachment et accept .heic utilisés dans le chat");
-assert.ok(chatViewContent.includes('attachmentInputRef') && chatViewContent.includes('msg.fileUrl'), "Sélecteur et affichage des fichiers joints présents");
+assert.ok(chatViewContent.includes('uploadChatAttachment') && chatComposerContent.includes('.heic'), "uploadChatAttachment et accept .heic utilisés dans le chat");
+const chatBubbleMediaContent = readFileSync('src/components/chat/PrivateChatBubbleMedia.jsx', 'utf-8');
+assert.ok(chatViewContent.includes('attachmentInputRef') && chatComposerContent.includes('attachmentInputRef') && chatBubbleMediaContent.includes('msg.fileUrl'), "Sélecteur et affichage des fichiers joints présents");
 console.log("  ✅ [PASS] PrivateChatView & useConversationMessages gèrent les photos HEIC et fichiers joints.");
 
 console.log("\n===============================================================");

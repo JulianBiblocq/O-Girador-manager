@@ -8,7 +8,8 @@ import AgReportAccordionCard from './AgReportAccordionCard';
  * (sans double comptage) et les forfaits statutaires bureau & atelier.
  */
 export default function ReportVolunteerCard({ volunteeringStats = {}, isOpen = false, onToggle }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const numLocale = String(locale || 'fr').toLowerCase().startsWith('pt') ? 'pt-BR' : 'fr-FR';
   const {
     totalPublicPlayingHours = 0,
     totalCollectiveVolunteerHours = 0,
@@ -19,8 +20,8 @@ export default function ReportVolunteerCard({ volunteeringStats = {}, isOpen = f
     eventsAuditedCount = 0
   } = volunteeringStats;
 
-  const summaryText = `${totalCerfaVolunteerHours.toLocaleString('fr-FR')} h valorisables (Cerfa)`;
-  const badgeText = `${eventsAuditedCount} événements analysés`;
+  const summaryText = t('secretariatReports.volunteerSummaryCerfa', { hours: totalCerfaVolunteerHours.toLocaleString(numLocale) });
+  const badgeText = t('governance.eventsAnalyzedCount', { count: eventsAuditedCount });
 
   return (
     <AgReportAccordionCard
@@ -34,7 +35,7 @@ export default function ReportVolunteerCard({ volunteeringStats = {}, isOpen = f
       <div className="p-3 bg-[var(--cordel-bg)] border-2 border-[var(--color-cordel-vert)]/60 rounded-[4px_8px_5px_7px] flex items-center justify-between gap-2 shadow-inner">
         <div className="flex flex-col min-w-0">
           <span className="text-[9.5px] font-black uppercase tracking-widest text-[var(--color-cordel-vert)]">
-            Volume Global Valorisable Cerfa
+            {t('secretariatReports.cerfaGlobalVolumeTitle')}
           </span>
           <span className="text-[10px] font-semibold opacity-85 truncate">
             {t('governance.volunteeringHoursDesc')}
@@ -43,7 +44,7 @@ export default function ReportVolunteerCard({ volunteeringStats = {}, isOpen = f
 
         <div className="flex items-baseline gap-1 shrink-0">
           <span className="text-xl sm:text-2xl font-black text-[var(--color-cordel-vert)] tracking-tight">
-            {totalCerfaVolunteerHours.toLocaleString('fr-FR')}
+            {totalCerfaVolunteerHours.toLocaleString(numLocale)}
           </span>
           <span className="text-[10px] font-black uppercase text-[var(--color-cordel-vert)]">h</span>
         </div>
@@ -55,7 +56,7 @@ export default function ReportVolunteerCard({ volunteeringStats = {}, isOpen = f
             {t('governance.collectiveActivity') || 'Activité collective'}
           </span>
           <span className="text-sm sm:text-base font-black text-cordel-wood mt-1">
-            {totalCollectiveVolunteerHours.toLocaleString('fr-FR')} h
+            {totalCollectiveVolunteerHours.toLocaleString(numLocale)} h
           </span>
         </div>
 
@@ -73,7 +74,7 @@ export default function ReportVolunteerCard({ volunteeringStats = {}, isOpen = f
             {t('governance.volunteerShiftsReinforcements') || 'Créneaux bénévoles & renforts'}
           </span>
           <span className="text-sm sm:text-base font-black text-[var(--color-cordel-vert)] mt-1">
-            {totalShiftVolunteerHours.toLocaleString('fr-FR')} h
+            {totalShiftVolunteerHours.toLocaleString(numLocale)} h
           </span>
         </div>
 

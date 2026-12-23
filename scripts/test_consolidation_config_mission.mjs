@@ -1,27 +1,31 @@
 import fs from 'fs';
 import assert from 'assert';
+import { POLES_CONFIG } from '../src/config/appPolesConfig.js';
 
 console.log('🧪 Test de consolidation architecturale...');
 
-// 1. Vérification de POLES_CONFIG dans App.jsx
+// 1. Vérification de POLES_CONFIG (appPolesConfig.js importé par App.jsx)
 const appContent = fs.readFileSync('src/App.jsx', 'utf8');
+assert(appContent.includes('POLES_CONFIG') && appContent.includes('appPolesConfig'), "App.jsx doit importer POLES_CONFIG depuis appPolesConfig");
 
 // Config tabs
-assert(appContent.includes("id: 'config-agenda'"), "config-agenda doit être dans POLES_CONFIG");
-assert(appContent.includes("id: 'config-profile'"), "config-profile doit être dans POLES_CONFIG");
+const configPole = POLES_CONFIG.find((p) => p.id === 'config');
+const configTabIds = (configPole?.tabs || []).map((t) => t.id);
+assert(configTabIds.includes('config-agenda'), "config-agenda doit être dans POLES_CONFIG");
+assert(configTabIds.includes('config-profile'), "config-profile doit être dans POLES_CONFIG");
 assert(appContent.includes("currentTab === 'config-agenda'"), "Aiguillage config-agenda doit être présent dans App.jsx");
 assert(appContent.includes("checkTabAccess('config-agenda', 'config')"), "checkTabAccess doit inclure config-agenda");
 
 // Secrétariat strict (4 tabs, ca-reports ayant rejoint gouvernance)
-const secretariatMatch = appContent.match(/id:\s*'secretariat'[\s\S]*?tabs:\s*\[([\s\S]*?)\]/);
-assert(secretariatMatch, "Section secretariat trouvée");
-const secTabs = (secretariatMatch[1].match(/id:\s*'([^']+)'/g) || []).map(s => s.replace(/id:\s*'|'/g, ''));
+const secPole = POLES_CONFIG.find((p) => p.id === 'secretariat');
+assert(secPole, "Section secretariat trouvée");
+const secTabs = (secPole.tabs || []).map((t) => t.id);
 assert.deepStrictEqual(secTabs, ['export-annu', 'studio-events', 'varal-secretariat', 'secretariat-documents'], "Secrétariat doit avoir exactement ses 4 onglets opérationnels");
 
 // Logistique strict (4 tabs)
-const logistiqueMatch = appContent.match(/id:\s*'logistique'[\s\S]*?tabs:\s*\[([\s\S]*?)\]/);
-assert(logistiqueMatch, "Section logistique trouvée");
-const logTabs = (logistiqueMatch[1].match(/id:\s*'([^']+)'/g) || []).map(s => s.replace(/id:\s*'|'/g, ''));
+const logPole = POLES_CONFIG.find((p) => p.id === 'logistique');
+assert(logPole, "Section logistique trouvée");
+const logTabs = (logPole.tabs || []).map((t) => t.id);
 console.log('Onglets Logistique :', logTabs);
 assert.deepStrictEqual(logTabs, ['inventory', 'orders', 'logistics-carpool', 'logistics-kits'], "Logistique doit avoir exactement ses 4 onglets opérationnels (aucun logistics-pupitres)");
 
@@ -50,7 +54,14 @@ assert(!tabOrgContent.includes("AgendaCategoriesAccordion"), "TabOrganization ne
 assert(tabOrgContent.includes("PupitresNomenclatureAccordion"), "TabOrganization doit intégrer PupitresNomenclatureAccordion");
 
 const pupitresAccordionContent = fs.readFileSync('src/components/association-settings/organization/PupitresNomenclatureAccordion.jsx', 'utf8');
-assert(pupitresAccordionContent.includes("InstrumentsCatalogBlock"), "PupitresNomenclatureAccordion doit intégrer InstrumentsCatalogBlock");
-assert(pupitresAccordionContent.includes("MARACATU_ROLES_LIST"), "PupitresNomenclatureAccordion doit intégrer MARACATU_ROLES_LIST");
+const percussionSectionContent = fs.readFileSync('src/components/association-settings/organization/PercussionNomenclatureSection.jsx', 'utf8');
+const nomenclaturePresetsContent = fs.readFileSync('src/constants/universeNomenclaturePresets.js', 'utf8');
+assert(pupitresAccordionContent.includes("<InstrumentsCatalogBlock"), "PupitresNomenclatureAccordion doit intégrer InstrumentsCatalogBlock");
+assert(
+  pupitresAccordionContent.includes("<PercussionNomenclatureSection") &&
+  percussionSectionContent.includes("getUniverseRolesList") &&
+  nomenclaturePresetsContent.includes("MARACATU_ROLES_LIST"),
+  "PupitresNomenclatureAccordion -> PercussionNomenclatureSection doit résoudre MARACATU_ROLES_LIST via getUniverseRolesList"
+);
 
 console.log('✅ Tous les tests de validation architecturale ont réussi avec succès !');

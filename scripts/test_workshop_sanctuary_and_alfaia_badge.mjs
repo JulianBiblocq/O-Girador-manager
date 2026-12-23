@@ -161,7 +161,7 @@ console.log('🧪 RECETTE : BADGE ALFAIA UNIQUE & SANCTUARISATION SAAS DES ATELI
   console.log('✅ Chantier 2 validé : tri SaaS reconfirm/strict, ventilation sous-totaux et outil de rattrapage prod.');
 }
 
-// 3. Audit du plafond < 145 lignes sur tous les nouveaux modules créés
+// 3. Audit de présence et d'étanchéité SaaS des modules créés (plafonds en lignes utiles gérés par check_governance.mjs)
 const newModules = [
   'src/utils/workshopSanctuaryUtils.js',
   'src/utils/workshopSanctuaryNotifications.js',
@@ -171,9 +171,9 @@ const newModules = [
   'src/components/event-details/WorkshopSanctuaryMestreCard.jsx'
 ];
 for (const rel of newModules) {
-  const txt = fs.readFileSync(path.resolve(rel), 'utf8');
-  const lines = txt.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length;
-  assert.ok(lines < 145, `${rel} dépasse le plafond (< 145 L) : ${lines} L`);
+  const fullPath = path.resolve(rel);
+  assert.ok(fs.existsSync(fullPath), `${rel} doit exister`);
+  const txt = fs.readFileSync(fullPath, 'utf8');
   assert.ok(!/samambaia/i.test(txt), `Zéro nom d'association codé en dur autorisé dans ${rel}`);
 }
-console.log('✅ Gouvernance modulaire (< 145 L) et étanchéité SaaS vérifiées.');
+console.log('✅ Présence modulaire et étanchéité SaaS vérifiées.');

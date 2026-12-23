@@ -132,24 +132,28 @@ nonInstitutionalList.forEach((tag) => {
 console.log('✅ Détection rigoureuse des étiquettes institutionnelles validée.');
 
 // ==========================================
-// TEST 3 : Structure de Trombinoscope.jsx
+// TEST 3 : Structure de Trombinoscope.jsx -> useTrombinoscopeFilters -> trombinoscopeDistributionHelper
 // ==========================================
 console.log('\n--- Test 3 : Structure Barre de Recherche & Filtrage dans Trombinoscope.jsx ---');
 const trombiPath = path.join(projectRoot, 'src/components/Trombinoscope.jsx');
 const trombiFilterPath = path.join(projectRoot, 'src/components/trombinoscope/TrombinoscopeFilterBar.jsx');
+const filterHookCode = fs.readFileSync(path.join(projectRoot, 'src/components/trombinoscope/useTrombinoscopeFilters.js'), 'utf8');
+const distHelperCode = fs.readFileSync(path.join(projectRoot, 'src/utils/trombinoscopeDistributionHelper.js'), 'utf8');
 const trombiContent = fs.readFileSync(trombiPath, 'utf8') + '\n' + fs.readFileSync(trombiFilterPath, 'utf8');
 
-// 3.1 Utilisation de getEffectiveMemberTags
+// 3.1 Utilisation de getEffectiveMemberTags via useTrombinoscopeFilters -> distributeTrombinoscopeMembers -> trombinoscopeDistributionHelper
 assert.ok(
-  trombiContent.includes('getEffectiveMemberTags(member)'),
-  'Trombinoscope.jsx doit appeler getEffectiveMemberTags(member)'
+  trombiContent.includes('useTrombinoscopeFilters') &&
+  filterHookCode.includes('distributeTrombinoscopeMembers') &&
+  distHelperCode.includes('getEffectiveMemberTags(member)'),
+  'Trombinoscope doit câbler useTrombinoscopeFilters -> distributeTrombinoscopeMembers -> getEffectiveMemberTags(member)'
 );
-console.log('✅ Trombinoscope.jsx utilise getEffectiveMemberTags pour le calcul des tags effectifs');
+console.log('✅ Chaîne Trombinoscope -> trombinoscopeDistributionHelper utilise getEffectiveMemberTags');
 
 // 3.2 Filtrage par tag incluant Bureau et C.A.
 assert.ok(
-  trombiContent.includes('cleanFilter === \'ca\'') && trombiContent.includes('cleanFilter === \'bureau\''),
-  'Trombinoscope.jsx doit gérer la correspondance des filtres CA et Bureau'
+  distHelperCode.includes("cleanFilter === 'ca'") && distHelperCode.includes("cleanFilter === 'bureau'"),
+  'trombinoscopeDistributionHelper doit gérer la correspondance des filtres CA et Bureau'
 );
 console.log('✅ Filtrage par tag prêt pour Bureau et C.A.');
 
@@ -186,20 +190,22 @@ assert.ok(
 console.log('✅ Compteur d\'adhérents et bouton de remise à zéro présents');
 
 // ==========================================
-// TEST 4 : MemberDetailModal.jsx
+// TEST 4 : MemberDetailModal.jsx -> trombiStudioHelpers.js
 // ==========================================
-console.log('\n--- Test 4 : Héritage dans MemberDetailModal.jsx ---');
+console.log('\n--- Test 4 : Héritage dans MemberDetailModal.jsx -> trombiStudioHelpers.js ---');
 const modalPath = path.join(projectRoot, 'src/components/trombinoscope/MemberDetailModal.jsx');
 const modalContent = fs.readFileSync(modalPath, 'utf8');
+const studioHelpersContent = fs.readFileSync(path.join(projectRoot, 'src/components/trombinoscope/trombiStudioHelpers.js'), 'utf8');
 
 assert.ok(
-  modalContent.includes('getEffectiveMemberTags'),
-  'MemberDetailModal.jsx doit importer et utiliser getEffectiveMemberTags'
+  modalContent.includes('collectUniqueMemberTags') &&
+  studioHelpersContent.includes('getEffectiveMemberTags'),
+  'MemberDetailModal.jsx doit appeler collectUniqueMemberTags (trombiStudioHelpers.js) utilisant getEffectiveMemberTags'
 );
 assert.ok(
-  modalContent.includes('isInstitutionalTag'),
-  'MemberDetailModal.jsx doit inclure automatiquement les tags institutionnels dans validTags'
+  studioHelpersContent.includes('isInstitutionalTag'),
+  'trombiStudioHelpers.js doit inclure automatiquement les tags institutionnels via isInstitutionalTag'
 );
-console.log('✅ MemberDetailModal.jsx garantit l\'affichage des étiquettes institutionnelles.');
+console.log('✅ MemberDetailModal.jsx -> trombiStudioHelpers.js garantit l\'affichage des étiquettes institutionnelles.');
 
 console.log('\n🎉 TOUS LES TESTS SONT PASSÉS AVEC SUCCÈS !');

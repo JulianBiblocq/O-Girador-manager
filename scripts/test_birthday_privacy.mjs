@@ -25,6 +25,7 @@ console.log('\n--- 🧪 TEST 1 : Formatage exact « 20 Mai » sans année ---');
 const formatted = formatBirthdayShort('1985-05-20');
 assert(formatted === '20 Mai', `formatBirthdayShort('1985-05-20') renvoie "20 Mai" (obtenu: "${formatted}")`);
 assert(!formatted.includes('1985'), 'L\'année 1985 est strictement absente du résultat');
+assert(formatBirthdayShort('1985-05-20', 'pt') === '20 Maio', 'formatBirthdayShort(\'1985-05-20\', \'pt\') renvoie "20 Maio"');
 
 const dateUtilsRes = formatFromDateUtils('1985-05-20');
 assert(dateUtilsRes === '20 Mai', 'formatBirthdayShort exporté dans dateUtils fonctionne identiquement');
@@ -84,9 +85,14 @@ assert(stampCardCode.includes('formatBirthdayShort'), 'MemberStampCard importe e
 assert(stampCardCode.includes('isBirthdateConsent'), 'MemberStampCard vérifie le consentement strict');
 assert(stampCardCode.includes('🎂'), 'MemberStampCard utilise l\'émoji 🎂 pour le rendu');
 
+const detailModalCode = fs.readFileSync(path.resolve('src/components/trombinoscope/MemberDetailModal.jsx'), 'utf8');
 const detailCardContentCode = fs.readFileSync(path.resolve('src/components/trombinoscope/MemberDetailCardContent.jsx'), 'utf8');
 assert(detailCardContentCode.includes('formatBirthdayShort'), 'MemberDetailCardContent importe et utilise formatBirthdayShort');
-assert(detailCardContentCode.includes('🎂 {formatBirthdayShort(dateNaissance)}'), 'MemberDetailCardContent affiche l\'anniversaire formaté sans année');
+assert(
+  detailModalCode.includes('locale={locale}') &&
+  detailCardContentCode.includes('🎂 {formatBirthdayShort(dateNaissance, locale)}'),
+  'MemberDetailModal passe locale et MemberDetailCardContent affiche l\'anniversaire formaté sans année'
+);
 
 console.log(`\n========================================`);
 console.log(`Résultats des tests Anniversaire : ${passed} réussis, ${failed} échoués`);

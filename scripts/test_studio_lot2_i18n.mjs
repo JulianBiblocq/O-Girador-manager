@@ -69,8 +69,11 @@ const targetFiles = [
   'src/components/StudioSocial.jsx',
   'src/components/association-settings/email/EmailConfigSection.jsx',
   'src/components/association-settings/TabCommunication.jsx',
+  'src/components/association-settings/blocks/EmailServiceStatusBanner.jsx',
+  'src/components/association-settings/blocks/FeaturedVideoStudioBlock.jsx',
+  'src/components/association-settings/blocks/NewsletterSubscribersBlock.jsx',
   'src/components/association-settings/blocks/FramaspaceIntegrationBlock.jsx',
-  'src/components/studio/SendContractModal.jsx',
+  'src/components/diffusion/GigSendContractModal.jsx',
   'src/components/studio/preview/FacebookPreviewGrid.jsx',
   'src/components/association-settings/blocks/BrevoIntegrationBlock.jsx',
   'src/components/studio/StudioSocialPreview.jsx',
@@ -109,12 +112,25 @@ for (const relPath of targetFiles) {
       errors.push(`Gestion i18n manquante dans le fichier config : ${relPath}`);
     }
   } else {
-    // Composant JSX
-    if (!content.includes('useTranslation')) {
-      errors.push(`useTranslation manquant dans : ${relPath}`);
+    // Composant JSX : TabCommunication délègue les appels t(...) à ses sous-blocs enfants
+    if (relPath === 'src/components/association-settings/TabCommunication.jsx') {
+      if (!content.includes('useTranslation')) {
+        errors.push(`useTranslation manquant dans : ${relPath}`);
+      }
+      for (const child of ['EmailServiceStatusBanner', 'FeaturedVideoStudioBlock', 'NewsletterSubscribersBlock']) {
+        if (!content.includes(child) || !content.includes('t={t}')) {
+          errors.push(`Délégation t={t} manquante dans ${relPath} pour ${child}`);
+        }
+      }
+      continue;
     }
 
     const usesTranslationCall = content.includes('t(') || content.includes('t("') || content.includes("t('");
+    const receivesTProp = /\bt\b/.test(content);
+    if (!content.includes('useTranslation') && !receivesTProp) {
+      errors.push(`useTranslation (ou prop t) manquant dans : ${relPath}`);
+    }
+
     if (!usesTranslationCall) {
       errors.push(`Aucun appel t(...) trouvé dans : ${relPath}`);
     }

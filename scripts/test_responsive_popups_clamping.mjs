@@ -11,16 +11,21 @@ console.log("===============================================================");
 console.log("🧪 DÉBUT DU TEST : CLAMPING & RESPONSIVE DES POPUPS (PETITS ÉCRANS)");
 console.log("===============================================================\n");
 
-// 1. Audit de EcosystemAppLauncher.jsx
+// 1. Audit de EcosystemAppLauncher.jsx -> ecosystemAppLauncherHelper.jsx
 const launcherPath = path.resolve('src/components/navigation/EcosystemAppLauncher.jsx');
 const launcherCode = fs.readFileSync(launcherPath, 'utf-8');
+const launcherHelperCode = fs.readFileSync(path.resolve('src/components/navigation/ecosystemAppLauncherHelper.jsx'), 'utf-8');
 
-console.log("📌 Module 1 : Intégrité d'EcosystemAppLauncher");
+console.log("📌 Module 1 : Intégrité d'EcosystemAppLauncher & ecosystemAppLauncherHelper");
 if (!launcherCode.includes("createPortal")) {
   throw new Error("EcosystemAppLauncher doit utiliser createPortal pour s'affranchir de tout rognage parent.");
 }
-if (!launcherCode.includes("minLeft = 8") || !launcherCode.includes("screenWidth - targetWidth - 8")) {
-  throw new Error("EcosystemAppLauncher doit comporter le clamping strict [8px, screenWidth - targetWidth - 8px].");
+if (
+  !launcherCode.includes("computeEcosystemPopoverStyle") ||
+  !launcherHelperCode.includes("minLeft = 8") ||
+  !launcherHelperCode.includes("screenWidth - targetWidth - 8")
+) {
+  throw new Error("EcosystemAppLauncher doit déléguer à computeEcosystemPopoverStyle appliquant le clamping strict [8px, screenWidth - targetWidth - 8px].");
 }
 if (!launcherCode.includes("window.addEventListener('resize'") || !launcherCode.includes("window.addEventListener('scroll'")) {
   throw new Error("EcosystemAppLauncher doit écouter le redimensionnement et le défilement.");

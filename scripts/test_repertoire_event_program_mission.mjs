@@ -22,14 +22,17 @@ const cardLines = cardContent.split('\n').length;
 console.log(`📏 [Composants Répertoire] EventRepertoireProgramSelector.jsx : ${selectorLines} lignes`);
 console.log(`📏 [Composants Répertoire] EventRepertoireItemCard.jsx : ${cardLines} lignes`);
 
-// 2. Vérification de l'écoute du Répertoire et du filtrage des actifs
+// 2. Vérification de l'écoute du Répertoire (via useGroupRepertoirePieces) et du filtrage des actifs
+const groupRepHookContent = fs.readFileSync(path.join(rootDir, 'src/hooks/useGroupRepertoirePieces.js'), 'utf8');
 assert(
-  selectorContent.includes("'associations'") && selectorContent.includes("'repertoire'"),
-  "EventRepertoireProgramSelector doit écouter la collection associations/{groupId}/repertoire."
+  selectorContent.includes('useGroupRepertoirePieces') &&
+  groupRepHookContent.includes("'associations'") &&
+  groupRepHookContent.includes("'repertoire'"),
+  "EventRepertoireProgramSelector doit câbler useGroupRepertoirePieces écoutant associations/{groupId}/repertoire."
 );
 assert(
-  selectorContent.includes("statutSaison === 'saison'") || selectorContent.includes("statutSaison"),
-  "EventRepertoireProgramSelector doit filtrer les morceaux de la saison ou non archivés."
+  groupRepHookContent.includes("statutSaison") && selectorContent.includes("activePieces"),
+  "useGroupRepertoirePieces doit filtrer les morceaux de la saison ou non archivés."
 );
 
 // 3. Vérification de l'intitulé et des disciplines rattachées
@@ -42,24 +45,32 @@ assert(selectorContent.includes("Toada/Chant") || selectorContent.includes("chan
 assert(selectorContent.includes("Danse") || selectorContent.includes("danse"), "Le badge Danse doit être géré.");
 assert(selectorContent.includes("Culture") || selectorContent.includes("culture"), "Le badge Culture doit être géré.");
 
-// 4. Vérification de la note d'intention et du bouton de retrait
+// 4. Vérification de la note d'intention et du bouton de retrait (clés i18n FR/PT-BR)
+const frDictContent = fs.readFileSync(path.join(rootDir, 'src/locales/fr.js'), 'utf8');
+const ptDictContent = fs.readFileSync(path.join(rootDir, 'src/locales/pt.js'), 'utf8');
 assert(
-  cardContent.includes("Note d'intention") || cardContent.includes("Focus de travail"),
-  "EventRepertoireItemCard doit comporter le champ de note d'intention / focus de travail."
+  cardContent.includes("t('agendaUi.workFocusLabel')") &&
+  cardContent.includes("t('agendaUi.workFocusPlaceholder')") &&
+  frDictContent.includes('workFocusLabel:') && ptDictContent.includes('workFocusLabel:') &&
+  frDictContent.includes('workFocusPlaceholder:') && ptDictContent.includes('workFocusPlaceholder:'),
+  "EventRepertoireItemCard doit utiliser les clés i18n workFocusLabel / workFocusPlaceholder (FR et PT-BR)."
 );
 assert(
-  cardContent.includes("Retirer"),
-  "EventRepertoireItemCard doit comporter le bouton Retirer."
+  cardContent.includes("t('agendaUi.removePieceBtn')") &&
+  frDictContent.includes('removePieceBtn:') && ptDictContent.includes('removePieceBtn:'),
+  "EventRepertoireItemCard doit utiliser la clé i18n removePieceBtn (FR et PT-BR)."
 );
 
-// 5. Structure d'enregistrement Firestore
-assert(selectorContent.includes("pieceId:"), "L'objet setlist doit contenir pieceId.");
-assert(selectorContent.includes("titre:"), "L'objet setlist doit contenir titre.");
-assert(selectorContent.includes("notes:"), "L'objet setlist doit contenir notes.");
-assert(selectorContent.includes("sequenceurId:"), "L'objet setlist doit contenir sequenceurId.");
-assert(selectorContent.includes("toadaDocId:"), "L'objet setlist doit contenir toadaDocId.");
-assert(selectorContent.includes("cultureDocId:"), "L'objet setlist doit contenir cultureDocId.");
-assert(selectorContent.includes("dancadorChoreoId:"), "L'objet setlist doit contenir dancadorChoreoId.");
+// 5. Structure d'enregistrement Firestore via setlistItemNormalizer.js
+const normalizerContent = fs.readFileSync(path.join(rootDir, 'src/utils/setlistItemNormalizer.js'), 'utf8');
+assert(selectorContent.includes('buildNormalizedSetlistItem'), "EventRepertoireProgramSelector doit appeler buildNormalizedSetlistItem.");
+assert(normalizerContent.includes("pieceId:"), "buildNormalizedSetlistItem doit contenir pieceId.");
+assert(normalizerContent.includes("titre:"), "buildNormalizedSetlistItem doit contenir titre.");
+assert(normalizerContent.includes("notes:"), "buildNormalizedSetlistItem doit contenir notes.");
+assert(normalizerContent.includes("sequenceurId:"), "buildNormalizedSetlistItem doit contenir sequenceurId.");
+assert(normalizerContent.includes("toadaDocId:"), "buildNormalizedSetlistItem doit contenir toadaDocId.");
+assert(normalizerContent.includes("cultureDocId:"), "buildNormalizedSetlistItem doit contenir cultureDocId.");
+assert(normalizerContent.includes("dancadorChoreoId:"), "buildNormalizedSetlistItem doit contenir dancadorChoreoId.");
 
 // 6. Intégration dans EventFormFields.jsx
 const formFieldsPath = path.join(rootDir, 'src/components/agenda/EventFormFields.jsx');
@@ -84,13 +95,21 @@ assert(
   revisionContent.includes("setlist = []"),
   "EventRevisionProgram.jsx doit avoir setlist = [] par défaut pour immuniser contre undefined."
 );
+const revisionSetlistItemContent = fs.readFileSync(path.join(rootDir, 'src/components/event-details/revision/EventRevisionSetlistItem.jsx'), 'utf8');
+const revisionFooterContent = fs.readFileSync(path.join(rootDir, 'src/components/event-details/revision/EventRevisionFilConducteurFooter.jsx'), 'utf8');
 assert(
-  revisionContent.includes("openSequencerWithCrossApp"),
-  "EventRevisionProgram.jsx doit utiliser openSequencerWithCrossApp pour le SSO sécurisé."
+  revisionContent.includes('EventRevisionSetlistItem') &&
+  revisionSetlistItemContent.includes('openPieceInRepertoire'),
+  "EventRevisionProgram doit déléguer à EventRevisionSetlistItem ouvrant la fiche Répertoire via openPieceInRepertoire."
+);
+assert(
+  revisionFooterContent.includes('launchCrossApp') &&
+  revisionFooterContent.includes("'Sequenciador'"),
+  "EventRevisionFilConducteurFooter doit lancer Sequenciador via launchCrossApp SSO."
 );
 assert(
   revisionContent.includes("representedSeqIds"),
-  "EventRevisionProgram.jsx doit dédupliquer les rythmes du séquenceur déjà présents dans la setlist."
+  "EventRevisionProgram.jsx doit dédupliquer les rythmes Sequenciador déjà présents dans la setlist."
 );
 
 // 8. Test fonctionnel direct du polymorphisme de buildSequencerUrl
@@ -99,14 +118,14 @@ const seqUtilsContent = fs.readFileSync(seqUtilsPath, 'utf8');
 assert(seqUtilsContent.includes("typeof arg1 === 'object'"), "buildSequencerUrl doit supporter arg1 objet.");
 
 // Simulation du comportement polymorphe
-function testBuildSequencerUrl(arg1 = 'https://sequenceur.app', arg2) {
+function testBuildSequencerUrl(arg1 = 'https://sequenciador.o-girador.com', arg2) {
   let baseUrl = arg1;
   let item = arg2;
   if (typeof arg1 === 'object' && arg1 !== null) {
     item = arg1;
-    baseUrl = typeof arg2 === 'string' && arg2.trim() ? arg2 : 'https://sequenceur.app';
+    baseUrl = typeof arg2 === 'string' && arg2.trim() ? arg2 : 'https://sequenciador.o-girador.com';
   } else if (!baseUrl || typeof baseUrl !== 'string') {
-    baseUrl = 'https://sequenceur.app';
+    baseUrl = 'https://sequenciador.o-girador.com';
   }
   const base = baseUrl.trim();
   if (!item) return base;
@@ -115,8 +134,8 @@ function testBuildSequencerUrl(arg1 = 'https://sequenceur.app', arg2) {
   return `${base}${separator}patternId=${encodeURIComponent(patternId)}`;
 }
 
-const urlStandard = testBuildSequencerUrl('https://sequenceur.app', { sequenceurId: 'luanda_123' });
-const urlInverted = testBuildSequencerUrl({ sequenceurId: 'luanda_123' }, 'https://sequenceur.app');
+const urlStandard = testBuildSequencerUrl('https://sequenciador.o-girador.com', { sequenceurId: 'luanda_123' });
+const urlInverted = testBuildSequencerUrl({ sequenceurId: 'luanda_123' }, 'https://sequenciador.o-girador.com');
 assert(urlStandard.includes('patternId=luanda_123'), "Ordre standard doit fonctionner.");
 assert(urlInverted.includes('patternId=luanda_123'), "Ordre inversé (polymorphe) doit fonctionner sans crash.");
 

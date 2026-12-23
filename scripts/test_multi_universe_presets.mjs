@@ -30,7 +30,7 @@ const sambareggaeInsts = getUniverseDefaultInstruments('sambareggae');
 const sambaInsts = getUniverseDefaultInstruments('samba');
 const capoeiraInsts = getUniverseDefaultInstruments('capoeira');
 
-// Batucada stricte
+// Batucada stricte (10 instruments canoniques)
 const expectedBatucada = [
   "Surdo 1",
   "Surdo 2",
@@ -41,10 +41,9 @@ const expectedBatucada = [
   "Chocalho",
   "Tambourin",
   "Agogô",
-  "Chant",
-  "Danse"
+  "Chant"
 ];
-assert.deepStrictEqual(batucadaInsts, expectedBatucada, "Batucada correspond exactement aux 11 instruments stricts demandés");
+assert.deepStrictEqual(batucadaInsts, expectedBatucada, "Batucada correspond exactement aux 10 instruments stricts canoniques");
 assert(!batucadaInsts.includes('Alfaia'), "Batucada ne contient pas Alfaia");
 
 // Samba-Reggae

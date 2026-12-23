@@ -60,48 +60,90 @@ const membreAlfaias = {
 assert.equal(resolveMemberPrimaryPupitre(membreAlfaias), 'alfaias', "Le joueur d'Alfaia doit être dans 'alfaias'");
 console.log("  ✅ [PASS] Membre avec instrument officiel correctement classé.");
 
-// --- Test 2 : Contrôle Onboarding.jsx (Lot 1) ---
-console.log("\n▶️ Module 2 : Contrôle du sas d'inscription dans Onboarding.jsx");
+// --- Test 2 : Contrôle Onboarding.jsx -> onboardingPayloadUtils.js (Lot 1) ---
+console.log("\n▶️ Module 2 : Contrôle du sas d'inscription dans Onboarding.jsx -> onboardingPayloadUtils.js");
 const onboardingContent = fs.readFileSync(path.resolve('src/components/Onboarding.jsx'), 'utf-8');
-assert.ok(onboardingContent.includes('isNew: isAncien ? false : true'), "Onboarding doit positionner 'isNew: isAncien ? false : true'");
-assert.ok(onboardingContent.includes("isAncien ? (profileData?.statutActuel || \"active\") : \"pending\""), "Onboarding doit positionner statutActuel en 'pending' pour les nouveaux");
-console.log("  ✅ [PASS] Onboarding rétablit le sas d'attente (isNew: true, statut: pending pour les nouveaux).");
+const onboardingPayloadContent = fs.readFileSync(path.resolve('src/utils/onboardingPayloadUtils.js'), 'utf-8');
+assert.ok(
+  onboardingContent.includes('buildOnboardingUserPayload') &&
+  onboardingPayloadContent.includes('canAutoActivateOnOnboarding') &&
+  onboardingPayloadContent.includes('userDoc.isNew = !autoActivate') &&
+  onboardingPayloadContent.includes("userDoc.statutActuel = autoActivate ? 'active' : 'pending'"),
+  "Onboarding doit déléguer à buildOnboardingUserPayload maintenant le sas d'attente (isNew / pending)"
+);
+console.log("  ✅ [PASS] Onboarding rétablit le sas d'attente via onboardingPayloadUtils.");
 
-// --- Test 3 : Contrôle SystemAdminPanel.jsx (Lot 1) ---
-console.log("\n▶️ Module 3 : Contrôle de la libération dans SystemAdminPanel.jsx");
+// --- Test 3 : Contrôle SystemAdminPanel.jsx -> memberLifecycleService -> callable (Lot 1 / RBAC) ---
+console.log("\n▶️ Module 3 : Contrôle de la libération dans SystemAdminPanel.jsx (callable RBAC)");
 const systemAdminContent = fs.readFileSync(path.resolve('src/components/SystemAdminPanel.jsx'), 'utf-8');
-assert.ok(systemAdminContent.includes('usersList.find'), "SystemAdminPanel doit utiliser usersList.find sans planter");
-assert.ok(systemAdminContent.includes("isNew: false"), "SystemAdminPanel doit passer isNew à false lors de la validation");
-assert.ok(systemAdminContent.includes("statutActuel: 'active'"), "SystemAdminPanel doit passer statutActuel à active lors de la validation");
-console.log("  ✅ [PASS] Validation admin libère le sas et active le compte.");
+const lifecycleServiceContent = fs.readFileSync(path.resolve('src/services/memberLifecycleService.js'), 'utf-8');
+const lifecycleHelperContent = fs.readFileSync(path.resolve('functions/helpers/memberLifecycleActionsHelper.js'), 'utf-8');
+assert.ok(
+  systemAdminContent.includes('approvePendingMember') &&
+  lifecycleServiceContent.includes('manageMemberLifecycle') &&
+  lifecycleServiceContent.includes('approve_pending_member'),
+  "SystemAdminPanel doit appeler approvePendingMember (callable manageMemberLifecycle)"
+);
+assert.ok(
+  lifecycleHelperContent.includes('isNew: false') &&
+  lifecycleHelperContent.includes('statutActuel: "active"'),
+  "executeApprovePendingMember côté serveur doit passer isNew: false et statutActuel: 'active'"
+);
+console.log("  ✅ [PASS] Validation admin sécurisée par callable libère le sas et active le compte.");
 
-// --- Test 4 : Contrôle Trombinoscope.jsx et TrombinoscopeSectionsGrid.jsx (Lot 2) ---
+// --- Test 4 : Contrôle Trombinoscope -> useTrombinoscopeFilters -> trombinoscopeDistributionHelper (Lot 2) ---
 console.log("\n▶️ Module 4 : Contrôle de la section 'En cours d'orientation' dans Trombinoscope");
 const trombiContent =
   fs.readFileSync(path.resolve('src/components/Trombinoscope.jsx'), 'utf-8') + '\n' +
   fs.readFileSync(path.resolve('src/components/trombinoscope/TrombinoscopeSectionsGrid.jsx'), 'utf-8');
-assert.ok(trombiContent.includes("'en-orientation': []"), "Trombinoscope doit déclarer le pupitre en-orientation");
+const filterHookContent = fs.readFileSync(path.resolve('src/components/trombinoscope/useTrombinoscopeFilters.js'), 'utf-8');
+const distHelperContent = fs.readFileSync(path.resolve('src/utils/trombinoscopeDistributionHelper.js'), 'utf-8');
+const frContent = fs.readFileSync(path.resolve('src/locales/fr.js'), 'utf-8');
+const ptContent = fs.readFileSync(path.resolve('src/locales/pt.js'), 'utf-8');
+
 assert.ok(
-  trombiContent.includes("🌱 En cours d'orientation") || trombiContent.includes("🌱 En cours d&apos;orientation"),
-  "Trombinoscope doit comporter le titre de section 'En cours d'orientation'"
+  trombiContent.includes('useTrombinoscopeFilters') &&
+  filterHookContent.includes('distributeTrombinoscopeMembers') &&
+  distHelperContent.includes("'en-orientation': []"),
+  "trombinoscopeDistributionHelper doit déclarer le pupitre en-orientation"
+);
+assert.ok(
+  trombiContent.includes("t('trombiUi.inOrientation')") &&
+  trombiContent.includes('🌱') &&
+  frContent.includes('inOrientation:') &&
+  ptContent.includes('inOrientation:'),
+  "TrombinoscopeSectionsGrid doit afficher la section via la clé i18n trombiUi.inOrientation (FR et PT-BR)"
 );
 console.log("  ✅ [PASS] Trombinoscope isole la section 'En cours d'orientation' tout en bas du défilé.");
 
-// --- Test 5 : Contrôle Dashboard.jsx (Lot 3) ---
+// --- Test 5 : Contrôle Dashboard.jsx -> dashboardWidgetVisibilityUtils.js (Lot 3) ---
 console.log("\n▶️ Module 5 : Contrôle de la bannière d'invitation aux vœux dans Dashboard.jsx");
 const dashContent = fs.readFileSync(path.resolve('src/components/Dashboard.jsx'), 'utf-8');
-assert.ok(dashContent.includes("profileData?.isNew === false"), "La bannière ne doit s'afficher que pour un compte validé (isNew === false)");
-assert.ok(dashContent.includes("profileData.instrument === 'En attente'"), "La bannière s'affiche si l'instrument est 'En attente'");
-assert.ok(dashContent.includes("InstrumentReminderBanner"), "Composant InstrumentReminderBanner présent");
+const dashVisContent = fs.readFileSync(path.resolve('src/components/dashboard/dashboardWidgetVisibilityUtils.js'), 'utf-8');
+assert.ok(
+  dashContent.includes('shouldShowInstrumentReminderBanner') &&
+  dashContent.includes('InstrumentReminderBanner') &&
+  dashVisContent.includes('profileData?.isNew === false') &&
+  dashVisContent.includes("profileData.instrument === 'En attente'"),
+  "Dashboard doit déléguer à shouldShowInstrumentReminderBanner (isNew === false et instrument === 'En attente')"
+);
 console.log("  ✅ [PASS] Bannière d'invitation aux vœux conditionnée aux membres validés sans vœux.");
 
 // --- Test 6 : Contrôle MestreOrientationCasting.jsx (Lot 3) ---
 console.log("\n▶️ Module 6 : Contrôle du tableau de casting dans MestreOrientationCasting.jsx");
 const castingContent = fs.readFileSync(path.resolve('src/components/mestre/MestreOrientationCasting.jsx'), 'utf-8');
-assert.ok(castingContent.includes("En attente de vœux (cours d'essai)"), "Badge neutre 'En attente de vœux' présent");
-assert.ok(castingContent.includes("1. "), "Hiérarchie des vœux '1. ' présente");
-assert.ok(castingContent.includes("2. "), "Hiérarchie des vœux '2. ' présente");
-console.log("  ✅ [PASS] Badge d'attente et hiérarchie 1/2 présents dans le tableau de casting.");
+assert.ok(
+  castingContent.includes("t('mestriaUi.noWishesPendingTitle')") &&
+  castingContent.includes("t('mestriaUi.noWishesBadge')") &&
+  frContent.includes('noWishesPendingTitle:') && ptContent.includes('noWishesPendingTitle:') &&
+  frContent.includes('noWishesBadge:') && ptContent.includes('noWishesBadge:'),
+  "Badge neutre Sans vœux / En attente de vœux présent via clés i18n (FR et PT-BR)"
+);
+assert.ok(
+  castingContent.includes('wishesList.map') && castingContent.includes('{idx + 1}.'),
+  "Hiérarchie numérotée dynamique des vœux ({idx + 1}.) présente"
+);
+console.log("  ✅ [PASS] Badge d'attente et hiérarchie numérotée présents dans le tableau de casting.");
 
 // --- Test 7 : Contrôle useUserProfile.js (Lot 4) ---
 console.log("\n▶️ Module 7 : Sécurisation de l'attribution des pupitres dans useUserProfile.js");

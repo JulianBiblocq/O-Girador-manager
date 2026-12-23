@@ -89,7 +89,14 @@ const dashboardPath = path.resolve('src/components/treasury/TreasuryDashboard.js
 assert(fs.existsSync(dashboardPath), 'TreasuryDashboard.jsx existe');
 
 if (fs.existsSync(dashboardPath)) {
-  const src = fs.readFileSync(dashboardPath, 'utf8');
+  const dashSrc = fs.readFileSync(dashboardPath, 'utf8');
+  assert(dashSrc.includes("import TreasuryBalanceSummaryCards from './TreasuryBalanceSummaryCards'"), 'TreasuryDashboard importe TreasuryBalanceSummaryCards');
+  assert(dashSrc.includes("import TreasuryBreakdownCard from './TreasuryBreakdownCard'"), 'TreasuryDashboard importe TreasuryBreakdownCard');
+  const src = [
+    dashSrc,
+    fs.readFileSync(path.resolve('src/components/treasury/TreasuryBalanceSummaryCards.jsx'), 'utf8'),
+    fs.readFileSync(path.resolve('src/components/treasury/TreasuryBreakdownCard.jsx'), 'utf8')
+  ].join('\n');
   assert(src.includes("t('treasury.dashboardTitle')"), 'Titre branché sur t(treasury.dashboardTitle)');
   assert(src.includes("t('treasury.totalIncome')"), 'Total recettes branché sur t(treasury.totalIncome)');
   assert(src.includes("t('treasury.totalExpenses')"), 'Total dépenses branché sur t(treasury.totalExpenses)');

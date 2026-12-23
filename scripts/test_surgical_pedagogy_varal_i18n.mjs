@@ -116,7 +116,14 @@ const checkWiring = [
     ]
   },
   {
-    file: 'src/components/pedagogy/CultureFichesTable.jsx',
+    files: [
+      'src/components/pedagogy/CultureFichesTable.jsx',
+      'src/components/pedagogy/cultureFichesTableUtils.js'
+    ],
+    requiredImportCheck: {
+      file: 'src/components/pedagogy/CultureFichesTable.jsx',
+      pattern: 'cultureFichesTableUtils'
+    },
     requiredPatterns: [
       'documents.catOrixasSpiritualite',
       'documents.catMusiqueNacoes',
@@ -133,15 +140,25 @@ const checkWiring = [
 ];
 
 let wiringErrors = [];
-checkWiring.forEach(({ file, requiredPatterns }) => {
-  if (!fs.existsSync(file)) {
-    wiringErrors.push(`Fichier introuvable : ${file}`);
-    return;
+checkWiring.forEach(({ file, files, requiredImportCheck, requiredPatterns }) => {
+  const fileList = files || [file];
+  for (const f of fileList) {
+    if (!fs.existsSync(f)) {
+      wiringErrors.push(`Fichier introuvable : ${f}`);
+      return;
+    }
   }
-  const code = fs.readFileSync(file, 'utf8');
+  if (requiredImportCheck) {
+    const src = fs.readFileSync(requiredImportCheck.file, 'utf8');
+    if (!src.includes(requiredImportCheck.pattern)) {
+      wiringErrors.push(`Import attendu non trouvé dans ${requiredImportCheck.file} : "${requiredImportCheck.pattern}"`);
+    }
+  }
+  const code = fileList.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+  const label = fileList[0];
   requiredPatterns.forEach((pat) => {
     if (!code.includes(pat)) {
-      wiringErrors.push(`Pattern non trouvé dans ${file} : "${pat}"`);
+      wiringErrors.push(`Pattern non trouvé dans ${label} : "${pat}"`);
     }
   });
 });

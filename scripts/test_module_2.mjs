@@ -26,7 +26,7 @@ const MESTRIA_TABS = [
   'mestre-orientation',
   'mestre-events',
   'mestre-stage-layout',
-  'mestre-sequenceur',
+  'mestre-repertoire',
   'mestre-mot-mestre'
 ];
 
@@ -40,11 +40,6 @@ const EXPECTED_TOUR_TARGETS = {
     'mestre-stage-grid',
     'mestre-stage-roster',
     'mestre-stage-grid'
-  ],
-  'mestre-sequenceur': [
-    'mestre-sequenceur-list',
-    'mestre-sequenceur-metadata',
-    'mestre-sequenceur-list'
   ]
 };
 
@@ -122,6 +117,27 @@ async function runTests() {
     } else {
       results.guides.errors.push(`Incohérence nombre d'étapes (${guide.etapes?.length}) vs cibles (${guide.targets.length}) pour '${tabId}'`);
     }
+  }
+
+  // Vérification de la fusion historique 'mestre-sequenceur' -> 'mestre-repertoire'
+  if (!('mestre-sequenceur' in POLE_GUIDES)) {
+    results.guides.success.push("Ancien guide 'mestre-sequenceur' retiré de POLE_GUIDES (fusionné dans 'mestre-repertoire')");
+  } else {
+    results.guides.errors.push("Ancien guide orphelin 'mestre-sequenceur' encore présent dans POLE_GUIDES");
+  }
+
+  const repertoireGuide = POLE_GUIDES['mestre-repertoire'];
+  if (
+    repertoireGuide &&
+    repertoireGuide.etapes?.length === 3 &&
+    repertoireGuide.steps?.fr?.length === 3 &&
+    repertoireGuide.steps?.pt?.length === 3 &&
+    /Sequenciador/.test(repertoireGuide.description?.fr || '') &&
+    /Sequenciador/.test(repertoireGuide.description?.pt || '')
+  ) {
+    results.guides.success.push("Guide unifié 'mestre-repertoire' valide (3 étapes FR/PT mentionnant Sequenciador)");
+  } else {
+    results.guides.errors.push("Guide unifié 'mestre-repertoire' absent, incomplet ou sans mention de Sequenciador");
   }
 
   // 3. Synthèse

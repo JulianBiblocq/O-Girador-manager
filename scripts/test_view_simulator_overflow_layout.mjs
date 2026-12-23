@@ -9,6 +9,26 @@
 
 import fs from 'fs';
 import path from 'path';
+import { fr } from '../src/locales/fr.js';
+import { pt } from '../src/locales/pt.js';
+
+// Double vérification : appel t('<cle>') / tr('<cle>') dans le source + valeur non vide en FR et PT
+const getLocaleValue = (dict, keyPath) => keyPath.split('.').reduce((acc, part) => acc?.[part], dict);
+function assertI18nKeyUsed(source, keyPath, label = keyPath) {
+  const escaped = keyPath.replace(/\./g, '\\.');
+  const callRegex = new RegExp(`\\b(?:t|tr)\\(\\s*['"]${escaped}['"]`);
+  if (!callRegex.test(source)) {
+    throw new Error(`${label} doit appeler t('${keyPath}').`);
+  }
+  const frVal = getLocaleValue(fr, keyPath);
+  const ptVal = getLocaleValue(pt, keyPath);
+  if (typeof frVal !== 'string' || !frVal.trim()) {
+    throw new Error(`Clé FR manquante ou vide : ${keyPath}`);
+  }
+  if (typeof ptVal !== 'string' || !ptVal.trim()) {
+    throw new Error(`Clé PT manquante ou vide : ${keyPath}`);
+  }
+}
 
 console.log("===============================================================");
 console.log("🧪 DÉBUT DU TEST : SIMULATEUR DE VUE - DISPOSITION ANTI-DÉBORDEMENT");
@@ -43,9 +63,8 @@ for (let i = 0; i < selectMatches.length; i++) {
 console.log(`  ✅ [PASS] Les ${selectMatches.length} <select> possèdent bien 'w-full' et 'min-w-0'.`);
 
 console.log("\n📌 Étape 3 : Vérification des boutons d'action (Appliquer et Adopter)");
-if (!fileContent.includes('Appliquer') || !fileContent.includes('Adopter')) {
-  throw new Error("Les libellés 'Appliquer' et 'Adopter' doivent être présents.");
-}
+assertI18nKeyUsed(fileContent, 'lot9Ui.simApplyBtn', 'ViewSimulatorSelector (bouton Appliquer)');
+assertI18nKeyUsed(fileContent, 'lot9Ui.simAdoptBtn', 'ViewSimulatorSelector (bouton Adopter)');
 
 // Vérifier que les boutons possèdent shrink-0
 const buttonShrinkMatches = fileContent.match(/type="submit"[\s\S]*?shrink-0/g);

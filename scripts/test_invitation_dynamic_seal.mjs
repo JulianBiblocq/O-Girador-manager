@@ -5,7 +5,8 @@ import { createCanvas, loadImage } from 'canvas';
 import { 
   getAssociationInitials, 
   getGroupInvitationDetails, 
-  generateCombinedSealCanvas 
+  generateCombinedSealCanvas,
+  getCombinedSealStoragePaths
 } from '../src/utils/shareUtils.js';
 
 console.log('🧪 DÉBUT DU CONTRÔLE D\'INTÉGRITÉ DU SCEAU COMBINÉ & INVITATION DYNAMIQUE...\n');
@@ -104,14 +105,20 @@ console.log('  ✅ Composants InvitationModal et SubscriptionInvitationHeader co
 console.log('\n▶️ 4. Vérification de la persistance Branding et injection Open Graph...');
 const settingsHookPath = path.resolve('src/hooks/useAssociationSettings.js');
 const settingsHookContent = fs.readFileSync(settingsHookPath, 'utf-8');
+assert.ok(settingsHookContent.includes('uploadDualCombinedSealsToStorage'), 'useAssociationSettings doit importer uploadDualCombinedSealsToStorage');
 assert.ok(settingsHookContent.includes('generateCombinedSealBlob'), 'useAssociationSettings doit importer generateCombinedSealBlob');
-assert.ok(settingsHookContent.includes('brandings/${groupId}/combined-logo.png'), 'useAssociationSettings doit stocker sur brandings/${groupId}/combined-logo.png');
+assert.ok(settingsHookContent.includes('associations/${groupId}/brandings/combined-logo.png'), 'useAssociationSettings doit stocker sur associations/${groupId}/brandings/combined-logo.png');
 assert.ok(settingsHookContent.includes('combinedLogoUrl'), 'useAssociationSettings doit persister combinedLogoUrl dans branding');
 
 const shareUtilsPath = path.resolve('src/utils/shareUtils.js');
 const shareUtilsContent = fs.readFileSync(shareUtilsPath, 'utf-8');
 assert.ok(shareUtilsContent.includes('uploadCombinedSealToStorage'), 'shareUtils.js doit exporter uploadCombinedSealToStorage');
-assert.ok(shareUtilsContent.includes('brandings/${groupId}/combined-logo.png'), 'shareUtils.js doit cibler brandings/${groupId}/combined-logo.png');
+assert.ok(shareUtilsContent.includes('associations/${groupId}/brandings/combined-logo.png'), 'shareUtils.js doit cibler associations/${groupId}/brandings/combined-logo.png');
+assert.equal(
+  getCombinedSealStoragePaths('sambabulles').anyPrimary,
+  'associations/sambabulles/brandings/combined-logo.png',
+  'getCombinedSealStoragePaths doit retourner le chemin canonique multi-tenant Storage'
+);
 
 const functionsPath = path.resolve('functions/index.js');
 const functionsContent = fs.readFileSync(functionsPath, 'utf-8');
@@ -119,10 +126,19 @@ assert.ok(functionsContent.includes('isSocialBotOrCrawler'), 'functions/index.js
 assert.ok(functionsContent.includes('whatsapp'), 'functions/index.js doit détecter WhatsApp');
 assert.ok(functionsContent.includes('facebookexternalhit'), 'functions/index.js doit détecter facebookexternalhit');
 assert.ok(functionsContent.includes('twitterbot'), 'functions/index.js doit détecter twitterbot');
-assert.ok(functionsContent.includes('Rejoindre ${assoName} sur O Girador'), 'functions/index.js doit formater le titre d\'invitation dynamique');
-assert.ok(functionsContent.includes('Espace adhérents : agenda, répétitions, vestiaire et vie du groupe.'), 'functions/index.js doit inclure l\'accroche d\'invitation');
+assert.ok(functionsContent.includes('buildDynamicSeoMetadata'), 'functions/index.js doit déléguer à buildDynamicSeoMetadata');
+assert.ok(functionsContent.includes('buildInviteBotHtml'), 'functions/index.js doit déléguer à buildInviteBotHtml');
 assert.ok(functionsContent.includes('branding?.combinedLogoUrl'), 'functions/index.js doit prioriser combinedLogoUrl pour le SEO');
-assert.ok(functionsContent.includes('window.location.replace'), 'functions/index.js doit inclure la redirection JavaScript');
+
+const seoHelperPath = path.resolve('functions/helpers/serveDynamicAppSeoHelper.js');
+const seoHelperContent = fs.readFileSync(seoHelperPath, 'utf-8');
+assert.ok(seoHelperContent.includes('inviteTitle: (name) => `Rejoindre ${name} sur O Girador`'), 'serveDynamicAppSeoHelper.js doit formater le titre d\'invitation dynamique');
+assert.ok(seoHelperContent.includes('Espace adhérents : agenda, répétitions, vestiaire et vie du groupe.'), 'serveDynamicAppSeoHelper.js doit inclure l\'accroche d\'invitation');
+assert.ok(seoHelperContent.includes('branding?.combinedLogoUrl'), 'serveDynamicAppSeoHelper.js doit prioriser combinedLogoUrl pour le SEO');
+
+const htmlHelperPath = path.resolve('functions/helpers/serveDynamicAppHtmlHelper.js');
+const htmlHelperContent = fs.readFileSync(htmlHelperPath, 'utf-8');
+assert.ok(htmlHelperContent.includes('window.location.replace'), 'serveDynamicAppHtmlHelper.js doit inclure la redirection JavaScript');
 
 const seoHeadPath = path.resolve('src/components/public/PublicSeoHead.jsx');
 const seoHeadContent = fs.readFileSync(seoHeadPath, 'utf-8');

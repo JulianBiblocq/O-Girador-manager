@@ -183,28 +183,39 @@ assert(cultureQ, "Axe Culture présent dans le Focus Répertoire");
 
 console.log(`  ✅ [PASS] generateQuizFromRepertoirePiece synthétise les 5 axes avec succès (${generatedQuiz.length} questions générées).`);
 
-// --- Module 6 : Contrôle statique et modularité (< 200 lignes) ---
-console.log("\n▶️ Module 6 : Contrôle statique et modularité des composants UI");
-const unfoldedPath = path.resolve('src/components/member/MemberPieceUnfoldedContent.jsx');
-const modalPath = path.resolve('src/components/member/PieceQuizModal.jsx');
+// --- Module 6 : Contrôle statique du câblage QCM Focus Répertoire ---
+console.log("\n▶️ Module 6 : Contrôle statique des composants UI Focus Répertoire");
+const atelierCode = fs.readFileSync(path.resolve('src/components/pedagogy/AtelierEntrainement.jsx'), 'utf8');
+const bannerCode = fs.readFileSync(path.resolve('src/components/pedagogy/PieceRevisionSelectorBanner.jsx'), 'utf8');
+const runnerCode = fs.readFileSync(path.resolve('src/components/pedagogy/PieceRevisionRunner.jsx'), 'utf8');
+const carnetCode = fs.readFileSync(path.resolve('src/components/pedagogy/MonCarnetAisance.jsx'), 'utf8');
+const rowCode = fs.readFileSync(path.resolve('src/components/pedagogy/AisancePieceAccordionRow.jsx'), 'utf8');
 
-assert(fs.existsSync(unfoldedPath), "MemberPieceUnfoldedContent.jsx doit exister");
-assert(fs.existsSync(modalPath), "PieceQuizModal.jsx doit exister");
-
-const unfoldedLines = fs.readFileSync(unfoldedPath, 'utf8').split('\n').length;
-const modalLines = fs.readFileSync(modalPath, 'utf8').split('\n').length;
-
-console.log(`  ℹ️ MemberPieceUnfoldedContent.jsx : ${unfoldedLines} lignes (< 200)`);
-console.log(`  ℹ️ PieceQuizModal.jsx : ${modalLines} lignes (< 200)`);
-
-assert(unfoldedLines < 200, `MemberPieceUnfoldedContent.jsx doit faire moins de 200 lignes (actuel: ${unfoldedLines})`);
-assert(modalLines < 200, `PieceQuizModal.jsx doit faire moins de 200 lignes (actuel: ${modalLines})`);
-
-const unfoldedContent = fs.readFileSync(unfoldedPath, 'utf8');
-assert(unfoldedContent.includes('Réviser ce morceau') || unfoldedContent.includes('reviserCeMorceau'), "Le bouton Réviser ce morceau doit être présent");
-assert(unfoldedContent.includes('PieceQuizModal'), "PieceQuizModal doit être importé et rendu dans MemberPieceUnfoldedContent");
-
-console.log("  ✅ [PASS] Tous les composants respectent scrupuleusement la règle anti-monolithe (< 200 lignes).");
+assert(
+  atelierCode.includes('<PieceRevisionSelectorBanner') &&
+  atelierCode.includes('<SoloQuizModal') &&
+  atelierCode.includes('<PieceRevisionRunner'),
+  "AtelierEntrainement doit monter PieceRevisionSelectorBanner, SoloQuizModal et PieceRevisionRunner"
+);
+assert(
+  bannerCode.includes('countPlayablePieceQuizQuestions') &&
+  bannerCode.includes("t('pedagogy.btnReviseSelectedPiece')") &&
+  Boolean(fr.pedagogy?.btnReviseSelectedPiece) &&
+  Boolean(pt.pedagogy?.btnReviseSelectedPiece),
+  "PieceRevisionSelectorBanner doit compter les questions et afficher la clé i18n btnReviseSelectedPiece (FR/PT)"
+);
+assert(
+  runnerCode.includes('generateQuizFromRepertoirePiece'),
+  "PieceRevisionRunner doit appeler generateQuizFromRepertoirePiece"
+);
+assert(
+  carnetCode.includes('<PieceRevisionRunner') &&
+  rowCode.includes("t('pedagogy.carnet.btnReviseThisPiece')") &&
+  Boolean(fr.pedagogy?.carnet?.btnReviseThisPiece) &&
+  Boolean(pt.pedagogy?.carnet?.btnReviseThisPiece),
+  "MonCarnetAisance et AisancePieceAccordionRow doivent câbler la révision de morceau (FR/PT)"
+);
+console.log("  ✅ [PASS] Câblage complet du QCM Focus Répertoire validé (AtelierEntrainement & MonCarnetAisance).");
 
 // --- Module 7 : Non-régression QCM Signes du Mestre (interpolation {{name}} FR/PT + préservation URLs https://) ---
 console.log("\n▶️ Module 7 : Non-régression QCM Signes du Mestre (interpolation {{name}} + URLs https://)");

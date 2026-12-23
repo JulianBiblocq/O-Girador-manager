@@ -2,6 +2,20 @@ import fs from 'fs';
 import path from 'path';
 import assert from 'assert';
 import { fileURLToPath } from 'url';
+import { fr } from '../src/locales/fr.js';
+import { pt } from '../src/locales/pt.js';
+
+// Double vérification : appel t('<cle>') / tr('<cle>') dans le source + valeur non vide en FR et PT
+const getLocaleValue = (dict, keyPath) => keyPath.split('.').reduce((acc, part) => acc?.[part], dict);
+function assertI18nKeyUsed(source, keyPath, label = keyPath) {
+  const escaped = keyPath.replace(/\./g, '\\.');
+  const callRegex = new RegExp(`\\b(?:t|tr)\\(\\s*['"]${escaped}['"]`);
+  assert.ok(callRegex.test(source), `${label} doit appeler t('${keyPath}')`);
+  const frVal = getLocaleValue(fr, keyPath);
+  const ptVal = getLocaleValue(pt, keyPath);
+  assert.ok(typeof frVal === 'string' && frVal.trim().length > 0, `Clé FR manquante ou vide : ${keyPath}`);
+  assert.ok(typeof ptVal === 'string' && ptVal.trim().length > 0, `Clé PT manquante ou vide : ${keyPath}`);
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -129,7 +143,7 @@ const bannerContent = fs.readFileSync(bannerPath, 'utf8');
 test("SubscriptionBanner intègre le bouton d'appel Stripe pour les administrateurs", () => {
   assert.ok(bannerContent.includes('createStripePortalSession'), "Doit invoquer createStripePortalSession");
   assert.ok(bannerContent.includes("['admin', 'super-admin', 'mestre'].includes(profileData.role)"), "Doit vérifier les rôles administratifs");
-  assert.ok(bannerContent.includes('Régulariser mon abonnement'), "Doit afficher le libellé de régularisation");
+  assertI18nKeyUsed(bannerContent, 'lot9Ui.subscriptionRegularizeBtn', 'SubscriptionBanner (bouton régularisation)');
 });
 
 test("SubscriptionBanner respecte les codes couleurs sémantiques (Rouge pour past_due, Ambre pour trial)", () => {

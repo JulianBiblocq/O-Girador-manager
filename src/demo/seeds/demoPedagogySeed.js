@@ -1,6 +1,6 @@
 /**
  * Seed Démo : Pôle Pédagogie & Mestria.
- * Inclut 4 morceaux de répertoire structurés, 4 entraînements Speed Trainer,
+ * Inclut 4 morceaux de répertoire structurés, 4 entraînements progressifs,
  * 2 signalements élèves « À réviser », les parcours et l'aisance multi-utilisateurs.
  */
 
@@ -109,10 +109,10 @@ export function buildDemoPedagogySeed() {
   ];
 
   const trainings = [
-    { id: 'demo_tr_luanda', groupId: DEMO_GROUP_ID, presetId: 'demo_preset_luanda', title: 'Speed Trainer — Baque de Luanda', startBpm: 85, targetBpm: 108, stepBpm: 8, stages: [85, 93, 101, 108] },
-    { id: 'demo_tr_nagou', groupId: DEMO_GROUP_ID, presetId: 'demo_preset_nagou', title: 'Speed Trainer — Nagô da Ria', startBpm: 90, targetBpm: 114, stepBpm: 8, stages: [90, 98, 106, 114] },
-    { id: 'demo_tr_arrasto', groupId: DEMO_GROUP_ID, presetId: 'demo_preset_arrasto', title: 'Speed Trainer — Arrasto do Crachin', startBpm: 80, targetBpm: 102, stepBpm: 7, stages: [80, 87, 94, 102] },
-    { id: 'demo_tr_malungos', groupId: DEMO_GROUP_ID, presetId: 'demo_preset_malungos', title: 'Speed Trainer — Baque dos Malungos', startBpm: 94, targetBpm: 118, stepBpm: 8, stages: [94, 102, 110, 118] }
+    { id: 'demo_tr_luanda', groupId: DEMO_GROUP_ID, presetId: 'demo_preset_luanda', title: 'Entraînement progressif — Baque de Luanda', startBpm: 85, targetBpm: 108, stepBpm: 8, stages: [85, 93, 101, 108] },
+    { id: 'demo_tr_nagou', groupId: DEMO_GROUP_ID, presetId: 'demo_preset_nagou', title: 'Entraînement progressif — Nagô da Ria', startBpm: 90, targetBpm: 114, stepBpm: 8, stages: [90, 98, 106, 114] },
+    { id: 'demo_tr_arrasto', groupId: DEMO_GROUP_ID, presetId: 'demo_preset_arrasto', title: 'Entraînement progressif — Arrasto do Crachin', startBpm: 80, targetBpm: 102, stepBpm: 7, stages: [80, 87, 94, 102] },
+    { id: 'demo_tr_malungos', groupId: DEMO_GROUP_ID, presetId: 'demo_preset_malungos', title: 'Entraînement progressif — Baque dos Malungos', startBpm: 94, targetBpm: 118, stepBpm: 8, stages: [94, 102, 110, 118] }
   ];
 
   const mestreSignals = [

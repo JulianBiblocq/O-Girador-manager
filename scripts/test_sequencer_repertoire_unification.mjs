@@ -1,6 +1,6 @@
 /**
  * Suite de tests unitaires et d'intégration :
- * Unification du Répertoire Séquenceur & Architecture Multi-Tenant
+ * Unification du Répertoire Sequenciador & Architecture Multi-Tenant
  *
  * Vérifie :
  * 1. L'utilitaire buildSequencerUrl et la construction des liens profonds (file, patternId, sectionId, loadPreset).
@@ -8,7 +8,7 @@
  * 3. Le hook useSequencerFirestoreData (groupVariants, décompression LZString, dossiers samba, stockage).
  * 4. La délégation contractuelle de useSequencerRhythms.
  * 5. La sécurité anti-undefined et l'affichage displayTitle dans RepertoirePieceModal.
- * 6. Le lancement SSO dans MestreRepertoireView.
+ * 6. Le lancement SSO via MestreRepertoireView -> RepertoirePupitrePanel -> PupitreTrainDrawer.
  */
 
 import assert from 'assert';
@@ -21,17 +21,17 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
 console.log("===============================================================");
-console.log("🧪 DÉBUT DU TEST : UNIFICATION DU RÉPERTOIRE SÉQUENCEUR & SSO");
+console.log("🧪 DÉBUT DU TEST : UNIFICATION DU RÉPERTOIRE SEQUENCIADOR & SSO");
 console.log("===============================================================\n");
 
 // ---------------------------------------------------------------------------
 // Module 1 : Test de l'utilitaire buildSequencerUrl
 // ---------------------------------------------------------------------------
-console.log("▶️ Module 1 : Utilitaire de construction d'URLs Séquenceur (buildSequencerUrl)");
+console.log("▶️ Module 1 : Utilitaire de construction d'URLs Sequenciador (buildSequencerUrl)");
 
 // Simulation directe de la logique de buildSequencerUrl
-function buildSequencerUrl(baseUrl = 'https://sequenceur.app', item) {
-  const base = (baseUrl || 'https://sequenceur.app').trim();
+function buildSequencerUrl(baseUrl = 'https://sequenciador.o-girador.com', item) {
+  const base = (baseUrl || 'https://sequenciador.o-girador.com').trim();
   if (!item) return base;
 
   const separator = base.includes('?') ? '&' : '?';
@@ -93,8 +93,8 @@ const patternItem = {
   folder: "samba",
   name: "Convenção Samba 1"
 };
-const urlPattern = buildSequencerUrl('https://sequenceur.app', patternItem);
-assert.strictEqual(urlPattern, 'https://sequenceur.app?patternId=pattern_samba_01');
+const urlPattern = buildSequencerUrl('https://sequenciador.o-girador.com', patternItem);
+assert.strictEqual(urlPattern, 'https://sequenciador.o-girador.com?patternId=pattern_samba_01');
 console.log("  ✅ [PASS] Résolution de patternId Firestore validée :", urlPattern);
 
 // 1.3 Section / Arrangement
@@ -102,17 +102,17 @@ const sectionItem = {
   id: "sec_intro_01",
   _collection: "sections"
 };
-const urlSection = buildSequencerUrl('https://sequenceur.app?env=prod', sectionItem);
-assert.strictEqual(urlSection, 'https://sequenceur.app?env=prod&sectionId=sec_intro_01');
+const urlSection = buildSequencerUrl('https://sequenciador.o-girador.com?env=prod', sectionItem);
+assert.strictEqual(urlSection, 'https://sequenciador.o-girador.com?env=prod&sectionId=sec_intro_01');
 console.log("  ✅ [PASS] Résolution de sectionId avec query param existant validée :", urlSection);
 
-// 1.4 Preset de batterie
+// 1.4 Preset de batuque
 const presetItem = {
   id: "preset_baque_01",
   _collection: "presets"
 };
 const urlPreset = buildSequencerUrl(undefined, presetItem);
-assert.strictEqual(urlPreset, 'https://sequenceur.app?loadPreset=preset_baque_01');
+assert.strictEqual(urlPreset, 'https://sequenciador.o-girador.com?loadPreset=preset_baque_01');
 console.log("  ✅ [PASS] Résolution de loadPreset validée :", urlPreset);
 
 
@@ -137,16 +137,22 @@ assert.ok(fsDataCode.includes('collection(db, \'users\')'), "Les utilisateurs de
 assert.ok(fsDataCode.includes('chunks.push('), "memberIds doit être découpé en lots pour respecter la limite Firestore");
 console.log("  ✅ [PASS] Résolution multi-membres et découpage par lots validés.");
 
-// 2.3 Inclusion des créations privées (dossiers samba)
-assert.ok(!fsDataCode.includes("doc.data().visibility === 'mestre_group' || doc.data().visibility === 'public'"), 
+// 2.3 Inclusion des créations privées (dossiers samba) via sequencerDocProcessor
+const docProcessorCode = fs.readFileSync(path.join(rootDir, 'src/utils/sequencerDocProcessor.js'), 'utf-8');
+assert.ok(fsDataCode.includes('processSequencerDoc') && fsDataCode.includes('sequencerDocProcessor'),
+  "useSequencerFirestoreData doit importer et appeler processSequencerDoc");
+assert.ok(!fsDataCode.includes("doc.data().visibility === 'mestre_group' || doc.data().visibility === 'public'"),
   "Les presets et motifs privés ne doivent plus être exclus");
-assert.ok(fsDataCode.includes("displayTitle = `[${folder}] ${rawTitle}`"), 
-  "Le formatage displayTitle doit inclure le dossier du motif");
+assert.ok(docProcessorCode.includes("displayTitle = `[${folder}] ${rawTitle}`"),
+  "Le formatage displayTitle doit inclure le dossier du motif dans sequencerDocProcessor.js");
 console.log("  ✅ [PASS] Prise en charge intégrale des motifs privés et dossiers thématiques validée.");
 
-// 2.4 Inclusion des fichiers Storage
-assert.ok(fsDataCode.includes('documents/${groupId}/sequencer'), "Les fichiers Storage doivent être listés et fusionnés");
-assert.ok(fsDataCode.includes("source: 'storage'"), "La source Storage doit être identifiée");
+// 2.4 Inclusion des fichiers Storage via sequencerStorageLoader
+const storageLoaderCode = fs.readFileSync(path.join(rootDir, 'src/utils/sequencerStorageLoader.js'), 'utf-8');
+assert.ok(fsDataCode.includes('loadSequencerStorageFiles') && fsDataCode.includes('sequencerStorageLoader'),
+  "useSequencerFirestoreData doit importer et appeler loadSequencerStorageFiles");
+assert.ok(storageLoaderCode.includes('documents/${groupId}/sequencer'), "Les fichiers Storage doivent être listés et fusionnés");
+assert.ok(storageLoaderCode.includes("source: 'storage'"), "La source Storage doit être identifiée");
 console.log("  ✅ [PASS] Fusion transparente des fichiers Storage confirmée.");
 
 
@@ -184,27 +190,32 @@ console.log("  ✅ [PASS] RepertoirePieceModal validé (sécurité Firestore & d
 
 
 // ---------------------------------------------------------------------------
-// Module 5 : Audit de MestreRepertoireView.jsx (SSO & affichage)
+// Module 5 : Audit chaîne MestreRepertoireView -> RepertoirePupitrePanel -> PupitreTrainDrawer
 // ---------------------------------------------------------------------------
-console.log("\n▶️ Module 5 : Lanceur SSO et badges dans MestreRepertoireView.jsx");
+console.log("\n▶️ Module 5 : Lanceur SSO et badges (MestreRepertoireView -> PupitreTrainDrawer)");
 
 const viewCode = fs.readFileSync(path.join(rootDir, 'src/components/mestre/MestreRepertoireView.jsx'), 'utf-8');
+const catalogCode = fs.readFileSync(path.join(rootDir, 'src/hooks/useRepertoireCatalog.js'), 'utf-8');
+const matcherCode = fs.readFileSync(path.join(rootDir, 'src/utils/repertoireMatcher.js'), 'utf-8');
+const pupitrePanelCode = fs.readFileSync(path.join(rootDir, 'src/components/repertoire/RepertoirePupitrePanel.jsx'), 'utf-8');
+const pupitreUtilsCode = fs.readFileSync(path.join(rootDir, 'src/utils/repertoirePupitreUtils.js'), 'utf-8');
+const trainDrawerCode = fs.readFileSync(path.join(rootDir, 'src/components/repertoire/PupitreTrainDrawer.jsx'), 'utf-8');
 
-assert.ok(
-  viewCode.includes("openSequencerWithCrossApp") || viewCode.includes("launchGlobalSequencer"),
-  "MestreRepertoireView doit importer openSequencerWithCrossApp ou launchGlobalSequencer"
-);
-assert.ok(
-  viewCode.includes("hasSequencer = Boolean(piece.sequenceurFileUrl || piece.sequenceurId)") || viewCode.includes("targetSeqId"), 
-  "La détection du Séquenceur doit vérifier sequenceurFileUrl OU sequenceurId"
-);
-assert.ok(
-  viewCode.includes("openSequencerWithCrossApp") || viewCode.includes("launchGlobalSequencer"), 
-  "Le bouton Écouter doit déclencher openSequencerWithCrossApp ou launchGlobalSequencer"
-);
-assert.ok(!viewCode.includes('href={targetSeqUrl}'), 
+assert.ok(viewCode.includes('useRepertoireCatalog') && catalogCode.includes('resolvePieceLiveTechnicalData'),
+  "MestreRepertoireView doit câbler useRepertoireCatalog -> resolvePieceLiveTechnicalData");
+assert.ok(matcherCode.includes('hasSequencer: Boolean(') && matcherCode.includes('sequenceurFileUrl'),
+  "repertoireMatcher doit détecter le Sequenciador via sequenceurFileUrl ou sequenceurId");
+assert.ok(viewCode.includes('<RepertoirePupitrePanel') && viewCode.includes('sequenceurUrl={sequenceurUrl}'),
+  "MestreRepertoireView doit transmettre sequenceurUrl à RepertoirePupitrePanel");
+assert.ok(pupitrePanelCode.includes('computePieceResourceSummary') && pupitrePanelCode.includes('<PupitreTrainDrawer') && pupitrePanelCode.includes('sequenceurUrl={sequenceurUrl}'),
+  "RepertoirePupitrePanel doit calculer le résumé et transmettre sequenceurUrl à PupitreTrainDrawer");
+assert.ok(pupitreUtilsCode.includes('hasSequencer'),
+  "repertoirePupitreUtils doit exposer hasSequencer");
+assert.ok(trainDrawerCode.includes('launchGlobalSequencer') && trainDrawerCode.includes('trainingLauncher'),
+  "PupitreTrainDrawer doit importer et appeler launchGlobalSequencer depuis trainingLauncher");
+assert.ok(!viewCode.includes('href={targetSeqUrl}') && !trainDrawerCode.includes('href={targetSeqUrl}'),
   "L'ancien lien <a> direct sans SSO ne doit plus être présent");
-console.log("  ✅ [PASS] Lancement SSO crossApp et détection exhaustive confirmés dans MestreRepertoireView.");
+console.log("  ✅ [PASS] Lancement SSO crossApp et détection exhaustive confirmés.");
 
 
 // ---------------------------------------------------------------------------
@@ -214,9 +225,10 @@ console.log("\n▶️ Module 6 : Règle de francisation et architecture");
 
 const utilCode = fs.readFileSync(path.join(rootDir, 'src/utils/sequencerUrlUtils.js'), 'utf-8');
 assert.ok(utilCode.includes("Construit l'URL complète"), "Les commentaires doivent être en français dans sequencerUrlUtils");
-assert.ok(fsDataCode.includes("Vérifie si un morceau ou une séquence"), "Les commentaires doivent être en français dans useSequencerFirestoreData");
+assert.ok(docProcessorCode.includes("Vérifie si un morceau ou une séquence") && fsDataCode.includes('isTestOrE2ESequence'),
+  "isTestOrE2ESequence doit être documenté en français dans sequencerDocProcessor et ré-exporté dans useSequencerFirestoreData");
 console.log("  ✅ [PASS] Commentaires 100% en français et modularité respectés.");
 
 console.log("\n===============================================================");
-console.log("🏆 SUCCÈS TOTAL : TOUTES LES ASSERTIONS SÉQUENCEUR SONT VALIDÉES !");
+console.log("🏆 SUCCÈS TOTAL : TOUTES LES ASSERTIONS SEQUENCIADOR SONT VALIDÉES !");
 console.log("===============================================================\n");

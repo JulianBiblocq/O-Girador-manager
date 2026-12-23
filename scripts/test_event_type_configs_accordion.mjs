@@ -32,7 +32,20 @@ assert(cardCode.includes('includesDance'), "EventTypeConfigCard doit gérer incl
 assert(cardCode.includes('requiresValidation'), "EventTypeConfigCard doit gérer requiresValidation");
 assert(cardCode.includes('defaultDeadlineHours'), "EventTypeConfigCard doit gérer defaultDeadlineHours");
 assert(cardCode.includes('defaultDropUrl'), "EventTypeConfigCard doit gérer defaultDropUrl");
-assert(cardCode.includes('Configurer ▾') || cardCode.includes('Configurer'), "EventTypeConfigCard doit afficher le bouton 'Configurer'");
+const frCode = fs.readFileSync(path.resolve('src/locales/fr.js'), 'utf-8');
+const ptCode = fs.readFileSync(path.resolve('src/locales/pt.js'), 'utf-8');
+assert(
+  cardCode.includes("t('settings.agenda.eventTypeConfigCard.configurer')") &&
+  frCode.includes('configurer:') &&
+  ptCode.includes('configurer:'),
+  "EventTypeConfigCard doit utiliser la clé i18n configurer (FR et PT-BR)"
+);
+assert(
+  cardCode.includes("t('settings.agenda.eventTypeConfigCard.programmeSequenceur')") &&
+  frCode.includes('programmeSequenceur:') &&
+  ptCode.includes('programmeSequenceur:'),
+  "EventTypeConfigCard doit utiliser la clé i18n programmeSequenceur (FR et PT-BR)"
+);
 console.log("  ✅ [PASS] Composant modulaire EventTypeConfigCard validé avec tous ses interrupteurs et presets\n");
 
 // --- 2. Vérification des fonctions utilitaires de configuration ---
@@ -64,17 +77,27 @@ assert(summaryPresta.includes('Feuille de route'), "Le résumé doit mentionner 
 assert(summaryPresta.includes('Photos'), "Le résumé doit mentionner Photos");
 console.log("  ✅ [PASS] Fonctions pures validées (Emojis, Résolution par type, Résumé textuel)\n");
 
-// --- 3. Vérification de l'intégration dans TabAgenda.jsx ---
+// --- 3. Vérification de l'intégration dans TabAgenda.jsx -> eventTypeConfigUtils.js ---
 console.log("▶️ Étape 3 : Intégration dans TabAgenda.jsx");
 const tabAgendaPath = path.resolve('src/components/association-settings/TabAgenda.jsx');
 const tabAgendaCode = fs.readFileSync(tabAgendaPath, 'utf-8');
+const eventTypeUtilsCode = fs.readFileSync(path.resolve('src/utils/eventTypeConfigUtils.js'), 'utf-8');
 
 assert(tabAgendaCode.includes("import EventTypeConfigCard from './EventTypeConfigCard'"), "TabAgenda doit importer EventTypeConfigCard");
 assert(tabAgendaCode.includes('expandedType'), "TabAgenda doit gérer l'état d'accordéon expandedType");
-assert(tabAgendaCode.includes('activerRecolteMedias'), "TabAgenda doit préserver le mot-clé activerRecolteMedias");
+assert(
+  tabAgendaCode.includes('buildNewEventTypeConfig') &&
+  eventTypeUtilsCode.includes('activerRecolteMedias: isPresta'),
+  "TabAgenda doit déléguer à buildNewEventTypeConfig initialisant activerRecolteMedias"
+);
 const eventTypeCardPath = path.resolve('src/components/association-settings/EventTypeConfigCard.jsx');
 const eventTypeCardCode = fs.readFileSync(eventTypeCardPath, 'utf-8');
-assert(eventTypeCardCode.includes('Boîte Photos (QR Code)'), "EventTypeConfigCard doit préserver le libellé 'Boîte Photos (QR Code)'");
+assert(
+  eventTypeCardCode.includes("t('settings.agenda.eventTypeConfigCard.boitePhotosQrCode')") &&
+  frCode.includes('boitePhotosQrCode:') &&
+  ptCode.includes('boitePhotosQrCode:'),
+  "EventTypeConfigCard doit utiliser la clé i18n boitePhotosQrCode (FR et PT-BR)"
+);
 console.log("  ✅ [PASS] Accordéons Cordel et gestion d'état validés dans TabAgenda.jsx et EventTypeConfigCard.jsx\n");
 
 // --- 4. Vérification de la propagation des presets dans EventFormFields.jsx ---

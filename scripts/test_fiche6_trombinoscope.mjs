@@ -61,7 +61,7 @@ assert(resolveMemberPrimaryPupitre(mDanse) === 'danse', 'Daniela (pratiqueDanse)
 
 console.log('\n--- 🧪 TEST 4 : Badges légers des instruments secondaires et sous-voix ---');
 const badgesAlfaia = extractMemberBadges(mAlfaia, 'alfaias');
-assert(badgesAlfaia.includes('Marcante'), 'Sous-voix Marcante présente en badge');
+assert(!badgesAlfaia.includes('Marcante'), 'Aucune sous-voix Marcante isolée pour le pupitre Alfaias (unification Lot 5 Option 3)');
 assert(badgesAlfaia.includes('Caixas'), 'Instrument secondaire Caixas présent en badge unifié');
 
 const badgesTarol = extractMemberBadges(mTarol, 'caixas');
@@ -84,12 +84,21 @@ console.log('\n--- 🧪 TEST 6 : Vérification du code JSX de Trombinoscope.jsx 
 const trombiCode =
   fs.readFileSync(path.resolve('src/components/Trombinoscope.jsx'), 'utf8') + '\n' +
   fs.readFileSync(path.resolve('src/components/trombinoscope/TrombinoscopeSectionsGrid.jsx'), 'utf8');
+const frCode = fs.readFileSync(path.resolve('src/locales/fr.js'), 'utf8');
+const ptCode = fs.readFileSync(path.resolve('src/locales/pt.js'), 'utf8');
 assert(!trombiCode.includes("id: 'chant_danse'"), 'Aucune section orpheline chant_danse dans le code');
 assert(
-  trombiCode.includes('🎪 Renforts & Musiciens extérieurs') || trombiCode.includes('🎪 Renforts &amp; Musiciens extérieurs'),
-  'Section dédiée "🎪 Renforts & Musiciens extérieurs" présente'
+  trombiCode.includes("t('trombiUi.renfortsSectionTitle')") &&
+  trombiCode.includes('🎪') &&
+  frCode.includes('renfortsSectionTitle:') &&
+  ptCode.includes('renfortsSectionTitle:'),
+  'Section dédiée Renforts & Musiciens extérieurs via clé i18n trombiUi.renfortsSectionTitle (FR et PT-BR)'
 );
-assert(trombiCode.includes('FIVE_PUPITRES.map'), 'Itération sur les 5 pupitres SaaS');
+assert(
+  trombiCode.includes('(pupitreSections || FIVE_PUPITRES).map') &&
+  trombiCode.includes('pupitreSections = FIVE_PUPITRES'),
+  'Itération multi-univers sur pupitreSections avec repli sur les 5 pupitres SaaS'
+);
 
 console.log(`\n========================================`);
 console.log(`Résultats des tests Fiche 6 : ${passed} réussis, ${failed} échoués`);

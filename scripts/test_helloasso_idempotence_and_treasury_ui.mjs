@@ -1,6 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import { fr } from '../src/locales/fr.js';
+import { pt } from '../src/locales/pt.js';
+
+// Double vérification : appel t('<cle>') / tr('<cle>') dans le source + valeur non vide en FR et PT
+const getLocaleValue = (dict, keyPath) => keyPath.split('.').reduce((acc, part) => acc?.[part], dict);
+function assertI18nKeyUsed(source, keyPath, label = keyPath) {
+  const escaped = keyPath.replace(/\./g, '\\.');
+  const callRegex = new RegExp(`\\b(?:t|tr)\\(\\s*['"]${escaped}['"]`);
+  assert.ok(callRegex.test(source), `${label} doit appeler t('${keyPath}')`);
+  const frVal = getLocaleValue(fr, keyPath);
+  const ptVal = getLocaleValue(pt, keyPath);
+  assert.ok(typeof frVal === 'string' && frVal.trim().length > 0, `Clé FR manquante ou vide : ${keyPath}`);
+  assert.ok(typeof ptVal === 'string' && ptVal.trim().length > 0, `Clé PT manquante ou vide : ${keyPath}`);
+}
 
 import {
   findDuplicateHelloAssoTransactions,
@@ -118,10 +132,7 @@ assert.ok(
   treasuryOpContent.includes('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3'),
   "Le formulaire doit être disposé en grille horizontale sur grand écran"
 );
-assert.ok(
-  treasuryOpContent.includes('＋ Saisir une opération'),
-  "Bouton discret '＋ Saisir une opération' présent"
-);
+assertI18nKeyUsed(treasuryOpContent, 'treasury.opsOpenFormBtn', 'TreasuryOperations (bouton ouverture formulaire)');
 
 // 3. Suppression du truncate sur le libellé
 assert.ok(
@@ -151,14 +162,16 @@ console.log("  ✅ [PASS] TreasuryOperations.jsx respecte 100% du cahier des cha
 console.log("\n▶️ Module 4 : Contrôle de l'outil d'assainissement dans SystemAdminPanel.jsx");
 const adminPanelContent = fs.readFileSync(path.resolve('src/components/SystemAdminPanel.jsx'), 'utf-8');
 
+const maintenanceCardsContent = fs.readFileSync(path.resolve('src/components/admin/SystemMaintenanceCards.jsx'), 'utf-8');
+assert.ok(
+  adminPanelContent.includes("import SystemMaintenanceCards from './admin/SystemMaintenanceCards'"),
+  "SystemAdminPanel doit importer SystemMaintenanceCards"
+);
 assert.ok(
   adminPanelContent.includes('handleCleanHelloAssoDuplicates'),
   "SystemAdminPanel doit intégrer la fonction handleCleanHelloAssoDuplicates"
 );
-assert.ok(
-  adminPanelContent.includes('Dédoublonnage HelloAsso'),
-  "SystemAdminPanel doit afficher la carte de maintenance 'Dédoublonnage HelloAsso'"
-);
+assertI18nKeyUsed(maintenanceCardsContent, 'adminMembersUi.helloAssoDeduplicateTitle', 'SystemMaintenanceCards (carte dédoublonnage HelloAsso)');
 
 console.log("  ✅ [PASS] SystemAdminPanel.jsx intègre le bouton d'assainissement pour l'administrateur.");
 

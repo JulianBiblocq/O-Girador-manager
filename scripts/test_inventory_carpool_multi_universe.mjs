@@ -132,10 +132,15 @@ assert.equal(termBatucada.trunkVolumeLabel, 'Coffre (Surdos)');
 assert.ok(termBatucada.placeholder.includes('Surdos'));
 
 const termGeneric = getCarpoolBulkyTerminology('fanfare');
-assert.equal(termGeneric.instrumentName, 'Fûts / Gros instruments');
-assert.equal(termGeneric.trunkLabel, 'Coffre (Fûts / Gros instruments)');
-assert.equal(termGeneric.trunkVolumeLabel, 'Coffre (Fûts / Gros instruments)');
-console.log('  ✅ Carpool terminology dynamically maps Maracatu, Batucada, and fallback');
+assert.equal(termGeneric.instrumentName, 'Gros fûts');
+assert.equal(termGeneric.trunkLabel, 'Coffre (Gros fûts)');
+assert.equal(termGeneric.trunkVolumeLabel, 'Coffre (Gros fûts)');
+
+const termGenericPt = getCarpoolBulkyTerminology('fanfare', 'pt');
+assert.equal(termGenericPt.instrumentName, 'Tambores grandes');
+assert.equal(termGenericPt.trunkLabel, 'Porta-malas (Tambores grandes)');
+assert.equal(termGenericPt.trunkVolumeLabel, 'Porta-malas (Tambores grandes)');
+console.log('  ✅ Carpool terminology dynamically maps Maracatu, Batucada, and FR/PT fallback');
 
 // ============================================================================
 // 5. CARPOOL: Backwards Compatibility (Dual Read)

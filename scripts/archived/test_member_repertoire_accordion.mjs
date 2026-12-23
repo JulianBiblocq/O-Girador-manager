@@ -1,3 +1,5 @@
+// Script archivé (Panier C) : les anciens composants accordéon de répertoire
+// adhérent testés ici ont été remplacés par la vue actuelle.
 import fs from 'fs';
 import path from 'path';
 
@@ -62,7 +64,7 @@ assert('Lecteur audio Cordel', unfoldedContent.includes('<audio'));
 assert('Bouton Paroles Toada', unfoldedContent.includes('activeToada'));
 assert('Fiches Culture', unfoldedContent.includes('cultureDocs'));
 assert('Bloc Entraînements (PieceAisanceSection)', unfoldedContent.includes('PieceAisanceSection'));
-assert('Chorégraphie Dançad\'Or', unfoldedContent.includes('activeChoreography'));
+assert('Chorégraphie Dançador', unfoldedContent.includes('activeChoreography'));
 assert('Vidéo', unfoldedContent.includes('videoUrl'));
 
 // Vérification de l'absence totale d'outils d'édition

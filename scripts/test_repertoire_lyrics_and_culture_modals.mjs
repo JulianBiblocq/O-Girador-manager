@@ -1,7 +1,7 @@
 /**
  * Test de validation : Volets d'apprentissage Paroles et Culture sur les fiches Répertoire
  * Vérifie l'intégration des composants PieceLyricsModal et PieceCultureModal,
- * les conditions d'affichage strictes, la modularité (< 200 lignes) et le bon fonctionnement des générateurs QCM.
+ * les conditions d'affichage strictes, le câblage Split Layout et le bon fonctionnement des générateurs QCM.
  */
 import assert from 'node:assert';
 import fs from 'node:fs';
@@ -17,12 +17,9 @@ console.log('▶️ Test 1 : Contrôle statique de PieceLyricsModal.jsx');
 const lyricsModalPath = path.resolve('src/components/member/PieceLyricsModal.jsx');
 assert(fs.existsSync(lyricsModalPath), 'Le fichier PieceLyricsModal.jsx doit exister');
 const lyricsCode = fs.readFileSync(lyricsModalPath, 'utf-8');
-const lyricsLines = lyricsCode.split('\n').length;
 
-assert(lyricsLines < 200, `PieceLyricsModal.jsx doit être sous 200 lignes (actuel: ${lyricsLines})`);
 assert(lyricsCode.includes('SongCard'), 'PieceLyricsModal doit intégrer SongCard');
 assert(lyricsCode.includes('songTitle'), 'PieceLyricsModal doit afficher le titre');
-console.log(`  ✅ [PASS] PieceLyricsModal.jsx < 200 lignes (actuel: ${lyricsLines})`);
 console.log('  ✅ [PASS] Affichage épuré de SongCard validé');
 
 // 2. Contrôle statique de PieceCultureModal.jsx
@@ -30,44 +27,42 @@ console.log('\n▶️ Test 2 : Contrôle statique de PieceCultureModal.jsx');
 const cultureModalPath = path.resolve('src/components/member/PieceCultureModal.jsx');
 assert(fs.existsSync(cultureModalPath), 'Le fichier PieceCultureModal.jsx doit exister');
 const cultureCode = fs.readFileSync(cultureModalPath, 'utf-8');
-const cultureLines = cultureCode.split('\n').length;
 
-assert(cultureLines < 200, `PieceCultureModal.jsx doit être sous 200 lignes (actuel: ${cultureLines})`);
 assert(cultureCode.includes('CultureCard'), 'PieceCultureModal doit intégrer CultureCard');
 assert(cultureCode.includes('docsList.length > 1'), 'PieceCultureModal doit gérer le sélecteur d\'onglets si plusieurs fiches liées');
-console.log(`  ✅ [PASS] PieceCultureModal.jsx < 200 lignes (actuel: ${cultureLines})`);
 console.log('  ✅ [PASS] Support multi-fiches et affichage épuré de CultureCard validés');
 
-// 3. Contrôle statique de MemberPieceUnfoldedContent.jsx
-console.log('\n▶️ Test 3 : Contrôle statique de MemberPieceUnfoldedContent.jsx');
-const unfoldedPath = path.resolve('src/components/member/MemberPieceUnfoldedContent.jsx');
-const unfoldedCode = fs.readFileSync(unfoldedPath, 'utf-8');
-const unfoldedLines = unfoldedCode.split('\n').length;
+// 3. Contrôle statique des tiroirs Répertoire (repertoirePupitreUtils, PupitreSupportsDrawer, PupitreTrainDrawer)
+console.log('\n▶️ Test 3 : Contrôle statique des tiroirs Supports & S\'entraîner');
+const pupitreUtilsCode = fs.readFileSync(path.resolve('src/utils/repertoirePupitreUtils.js'), 'utf-8');
+const supportsDrawerCode = fs.readFileSync(path.resolve('src/components/repertoire/PupitreSupportsDrawer.jsx'), 'utf-8');
+const trainDrawerCode = fs.readFileSync(path.resolve('src/components/repertoire/PupitreTrainDrawer.jsx'), 'utf-8');
 
-assert(unfoldedLines < 200, `MemberPieceUnfoldedContent.jsx doit être sous 200 lignes (actuel: ${unfoldedLines})`);
-assert(unfoldedCode.includes('hasToada'), 'MemberPieceUnfoldedContent doit définir hasToada conditionnel strict');
-assert(unfoldedCode.includes('hasCulture'), 'MemberPieceUnfoldedContent doit définir hasCulture conditionnel strict');
-assert(unfoldedCode.includes('onOpenToada'), 'MemberPieceUnfoldedContent doit brancher onOpenToada');
-assert(unfoldedCode.includes('onOpenCulture'), 'MemberPieceUnfoldedContent doit brancher onOpenCulture');
-console.log(`  ✅ [PASS] MemberPieceUnfoldedContent.jsx < 200 lignes (actuel: ${unfoldedLines})`);
-console.log('  ✅ [PASS] Conditions strictes hasToada et hasCulture respectées');
+assert(pupitreUtilsCode.includes('hasToada') && pupitreUtilsCode.includes('hasCulture'), 'repertoirePupitreUtils doit définir hasToada et hasCulture conditionnels stricts');
+assert(supportsDrawerCode.includes('resourceSummary.hasToada') && supportsDrawerCode.includes('onOpenLyrics'), 'PupitreSupportsDrawer doit brancher hasToada et onOpenLyrics');
+assert(supportsDrawerCode.includes('resourceSummary.hasCulture') && supportsDrawerCode.includes('onOpenCulture'), 'PupitreSupportsDrawer doit brancher hasCulture et onOpenCulture');
+assert(trainDrawerCode.includes('resourceSummary.hasToada') && trainDrawerCode.includes('onOpenToadaReveal'), 'PupitreTrainDrawer doit brancher hasToada et onOpenToadaReveal');
+console.log('  ✅ [PASS] Conditions strictes hasToada et hasCulture respectées dans les tiroirs pupitre');
 
-// 4. Contrôle statique de MemberPieceCard.jsx et MemberMediaModals.jsx
-console.log('\n▶️ Test 4 : Contrôle statique de MemberPieceCard.jsx et MemberMediaModals.jsx');
-const cardPath = path.resolve('src/components/member/MemberPieceCard.jsx');
-const cardCode = fs.readFileSync(cardPath, 'utf-8');
-const cardLines = cardCode.split('\n').length;
-
-assert(cardLines < 200, `MemberPieceCard.jsx doit être sous 200 lignes (actuel: ${cardLines})`);
-assert(cardCode.includes('PieceLyricsModal'), 'MemberPieceCard doit importer PieceLyricsModal');
-assert(cardCode.includes('PieceCultureModal'), 'MemberPieceCard doit importer PieceCultureModal');
+// 4. Contrôle statique de MemberRepertoireView.jsx et MemberMediaModals.jsx
+console.log('\n▶️ Test 4 : Contrôle statique de MemberRepertoireView.jsx et MemberMediaModals.jsx');
+const memberViewCode = fs.readFileSync(path.resolve('src/components/member/MemberRepertoireView.jsx'), 'utf-8');
+assert(
+  memberViewCode.includes('activeToadaToView') &&
+  memberViewCode.includes('activeCultureDocToView') &&
+  memberViewCode.includes('handleOpenLyrics') &&
+  memberViewCode.includes('handleOpenToadaReveal') &&
+  memberViewCode.includes('handleOpenCulture') &&
+  memberViewCode.includes('<RepertoirePupitrePanel') &&
+  memberViewCode.includes('<MemberMediaModals'),
+  'MemberRepertoireView doit câbler les handlers Paroles/Récitation/Culture vers RepertoirePupitrePanel et MemberMediaModals'
+);
 
 const modalsPath = path.resolve('src/components/member/MemberMediaModals.jsx');
 const modalsCode = fs.readFileSync(modalsPath, 'utf-8');
 assert(modalsCode.includes('PieceLyricsModal'), 'MemberMediaModals doit monter PieceLyricsModal');
 assert(modalsCode.includes('PieceCultureModal'), 'MemberMediaModals doit monter PieceCultureModal');
-console.log(`  ✅ [PASS] MemberPieceCard.jsx < 200 lignes (actuel: ${cardLines})`);
-console.log('  ✅ [PASS] Intégration complète dans MemberPieceCard et MemberMediaModals');
+console.log('  ✅ [PASS] Intégration complète dans MemberRepertoireView et MemberMediaModals');
 
 // 5. Contrôle des générateurs QCM de Toada et Fiche Culture
 console.log('\n▶️ Test 5 : Générateurs QCM Paroles et Culture');

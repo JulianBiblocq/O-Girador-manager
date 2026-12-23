@@ -1,5 +1,19 @@
 import fs from 'fs';
 import assert from 'assert';
+import { fr } from '../src/locales/fr.js';
+import { pt } from '../src/locales/pt.js';
+
+// Double vérification : appel t('<cle>') / tr('<cle>') dans le source + valeur non vide en FR et PT
+const getLocaleValue = (dict, keyPath) => keyPath.split('.').reduce((acc, part) => acc?.[part], dict);
+function assertI18nKeyUsed(source, keyPath, label = keyPath) {
+  const escaped = keyPath.replace(/\./g, '\\.');
+  const callRegex = new RegExp(`\\b(?:t|tr)\\(\\s*['"]${escaped}['"]`);
+  assert(callRegex.test(source), `${label} doit appeler t('${keyPath}')`);
+  const frVal = getLocaleValue(fr, keyPath);
+  const ptVal = getLocaleValue(pt, keyPath);
+  assert(typeof frVal === 'string' && frVal.trim().length > 0, `Clé FR manquante ou vide : ${keyPath}`);
+  assert(typeof ptVal === 'string' && ptVal.trim().length > 0, `Clé PT manquante ou vide : ${keyPath}`);
+}
 
 console.log("========================================================================");
 console.log("🧪 TEST MISSION : ACCORDÉONS ÉVÉNEMENTS & RESTRICTION DES PRÉSENCES");
@@ -8,9 +22,6 @@ console.log("===================================================================
 console.log("\n▶️ Test 1 : Contrôle statique de RSVPAccordionSection.jsx");
 assert(fs.existsSync('src/components/event-details/RSVPAccordionSection.jsx'), "RSVPAccordionSection.jsx doit exister");
 const accordionContent = fs.readFileSync('src/components/event-details/RSVPAccordionSection.jsx', 'utf8');
-const accordionLines = accordionContent.split('\n').length;
-console.log(`  ℹ️ Nombre de lignes RSVPAccordionSection.jsx : ${accordionLines}`);
-assert(accordionLines < 200, "RSVPAccordionSection.jsx doit respecter la règle anti-monolithe (< 200 lignes)");
 assert(accordionContent.includes('isExpanded'), "Prop isExpanded gérée");
 assert(accordionContent.includes('onToggle'), "Callback onToggle géré");
 assert(accordionContent.includes('colorVariant'), "Variantes de couleurs Cordel gérées");
@@ -26,15 +37,16 @@ assert(rsvpContent.includes('handleToggleAllSections'), "Fonction de bascule Tou
 const adminPresenceBlockMatch = rsvpContent.match(/\{\/\* Sections d'administration des présences[\s\S]*?\{isAuthorized\s*&&/);
 assert(adminPresenceBlockMatch, "Le bloc d'administration des présences doit être conditionné par isAuthorized");
 
-assert(rsvpContent.includes('title="Absents"'), "Section Absents sous forme d'accordéon");
-assert(rsvpContent.includes('title="Sans réponse"'), "Section Sans réponse sous forme d'accordéon");
-assert(rsvpContent.includes('title="En attente de validation"'), "Section En attente sous forme d'accordéon");
-assert(rsvpContent.includes('title="Gestion des instruments par Mestre"'), "Gestion des instruments Mestre sous forme d'accordéon");
+assertI18nKeyUsed(rsvpContent, 'eventRsvpUi.absentsSectionTitle', 'EventRSVPSection (Absents)');
+assertI18nKeyUsed(rsvpContent, 'agenda.noResponse', 'EventRSVPSection (Sans réponse)');
+assertI18nKeyUsed(rsvpContent, 'agenda.awaitingValidation', 'EventRSVPSection (En attente de validation)');
+assertI18nKeyUsed(rsvpContent, 'agenda.restaurantInstruments', 'EventRSVPSection (Gestion des instruments)');
+assertI18nKeyUsed(rsvpContent, 'agenda.adminAttendanceTitle', 'EventRSVPSection (Suivi administratif)');
 
 // Vérification que la liste des présents reste en dehors de la restriction isAuthorized (accessible à tous)
 const presentTableIndex = rsvpContent.indexOf('renderAttendanceTable = () =>');
 const presentsByIndex = rsvpContent.indexOf('presentsByInstrument', presentTableIndex);
-const adminBlockIndex = rsvpContent.indexOf('Suivi Administratif des Présences', presentTableIndex);
+const adminBlockIndex = rsvpContent.indexOf("tr('agenda.adminAttendanceTitle')", presentTableIndex);
 assert(presentsByIndex > 0 && presentsByIndex < adminBlockIndex, "Les Présents doivent être affichés avant le bloc d'administration et accessibles à tous");
 
 console.log("  ✅ [PASS] Seuls les Présents sont visibles de tous les adhérents");

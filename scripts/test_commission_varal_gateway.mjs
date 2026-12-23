@@ -2,6 +2,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { convertCommissionToVaralDoc, isProjectRopeActive } from '../src/utils/commissionVaralAdapter.js';
+import { fr } from '../src/locales/fr.js';
+import { pt } from '../src/locales/pt.js';
+
+// Double vérification : appel t('<cle>') / tr('<cle>') dans le source + valeur non vide en FR et PT
+const getLocaleValue = (dict, keyPath) => keyPath.split('.').reduce((acc, part) => acc?.[part], dict);
+function assertI18nKeyUsed(source, keyPath, label = keyPath) {
+  const escaped = keyPath.replace(/\./g, '\\.');
+  const callRegex = new RegExp(`\\b(?:t|tr)\\(\\s*['"]${escaped}['"]`);
+  assert.ok(callRegex.test(source), `${label} doit appeler t('${keyPath}')`);
+  const frVal = getLocaleValue(fr, keyPath);
+  const ptVal = getLocaleValue(pt, keyPath);
+  assert.ok(typeof frVal === 'string' && frVal.trim().length > 0, `Clé FR manquante ou vide : ${keyPath}`);
+  assert.ok(typeof ptVal === 'string' && ptVal.trim().length > 0, `Clé PT manquante ou vide : ${keyPath}`);
+}
 
 console.log('🧪 Test 1: Validation de convertCommissionToVaralDoc...');
 
@@ -115,12 +129,15 @@ const trombiContent =
   fs.readFileSync(path.resolve('src/components/trombinoscope/TrombinoscopeSectionsGrid.jsx'), 'utf8');
 
 // 3a. Vérification de la suppression de l'émoji djembé (🪘) dans le filtre déroulant
-assert.ok(trombiContent.includes('<option value="all">Tous les pupitres</option>') || trombiContent.includes('<option value="all">{t(\'trombi.allPupitres\')}</option>'), 'Option globale doit être "Tous les pupitres" sans émoji djembé');
+const trombiFilterBar = fs.readFileSync(path.resolve('src/components/trombinoscope/TrombinoscopeFilterBar.jsx'), 'utf8');
+assert.ok(trombiFilterBar.includes('<option value="all">'), 'Option globale présente dans TrombinoscopeFilterBar');
+assertI18nKeyUsed(trombiFilterBar, 'trombi.allPupitres', 'TrombinoscopeFilterBar.jsx');
 assert.ok(!trombiContent.includes('🪘 Tous les pupitres') && !trombiContent.includes('🪘'), 'L’émoji djembé ne doit plus figurer dans l’option globale');
 
 // 3b. Masquage conditionnel strict de l'option Renforts dans le select
-assert.ok(trombiContent.includes('{hasRenforts && ('), 'Option Renforts doit être conditionnée à hasRenforts');
-assert.ok(trombiContent.includes('<option value="renforts">🎪 Renforts &amp; Extérieurs</option>'), 'Option renforts correctement libellée');
+assert.ok(trombiFilterBar.includes('{hasRenforts && ('), 'Option Renforts doit être conditionnée à hasRenforts');
+assert.ok(trombiFilterBar.includes('<option value="renforts">'), 'Option renforts présente');
+assertI18nKeyUsed(trombiFilterBar, 'trombiUi.renfortsOptionLabel', 'TrombinoscopeFilterBar.jsx');
 
 // 3c. Masquage conditionnel strict de la section Renforts en bas
 assert.ok(trombiContent.includes('{hasRenforts && renfortsList.length > 0 && ('), 'Section renforts doit être masquée si hasRenforts est faux');

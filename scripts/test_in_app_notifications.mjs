@@ -13,28 +13,34 @@ const rootDir = path.resolve(__dirname, '..');
 
 console.log("=== Lancement des tests du Centre de Notifications Internes ===");
 
-// 1. Vérification des règles de sécurité Firestore
-console.log("\n[Test 1] Vérification de firestore.rules...");
-const firestoreRulesCandidates = [
-  path.join(rootDir, 'ogirador-backend', 'firestore.rules.DEPRECATED'),
-  path.join(rootDir, 'ogirador-backend', 'firestore.rules'),
-  path.join(rootDir, '..', 'o-girador-orquestrador', 'firestore.rules')
-];
-const firestoreRulesPath = firestoreRulesCandidates.find(p => fs.existsSync(p)) || firestoreRulesCandidates[0];
-assert(fs.existsSync(firestoreRulesPath), "Le fichier firestore.rules doit exister");
+// 1. Vérification des règles de sécurité Firestore SSOT
+console.log("\n[Test 1] Vérification de firestore.rules (SSOT Orquestrador)...");
+const firestoreRulesPath = path.join(rootDir, '..', 'o-girador-orquestrador', 'firestore.rules');
+assert(fs.existsSync(firestoreRulesPath), "Le fichier SSOT ../o-girador-orquestrador/firestore.rules doit exister");
 const rulesContent = fs.readFileSync(firestoreRulesPath, 'utf8');
 
+const notifBlockMatch = rulesContent.match(/match\s+\/in_app_notifications\/\{notifId\}\s*\{([\s\S]*?)\n      \}/);
 assert(
-  rulesContent.includes('match /in_app_notifications/{notifId}'),
+  notifBlockMatch,
   "firestore.rules doit contenir la sous-collection in_app_notifications"
 );
+const notifBlock = notifBlockMatch[1];
+const readUpdateMatch = notifBlock.match(/allow read,\s*update,\s*delete:\s*if\s*([^;]+);/);
 assert(
-  /allow read,\s*update(?:,\s*delete)?:\s*if request\.auth != null && request\.auth\.uid == userId;/.test(rulesContent),
-  "La règle de lecture et mise à jour pour le propriétaire doit être présente"
+  readUpdateMatch &&
+  readUpdateMatch[1].includes('isAuthenticated()') &&
+  readUpdateMatch[1].includes('request.auth.uid == userId') &&
+  readUpdateMatch[1].includes('isSystemAdmin()'),
+  "La règle allow read, update, delete doit être protégée par isAuthenticated(), request.auth.uid == userId et isSystemAdmin()"
 );
+const createMatch = notifBlock.match(/allow create:\s*if\s*([^;]+);/);
 assert(
-  rulesContent.includes('allow create: if request.auth != null;'),
-  "La règle de création authentifiée doit être présente"
+  createMatch &&
+  createMatch[1].includes('isAuthenticated()') &&
+  createMatch[1].includes('isSystemAdmin()') &&
+  createMatch[1].includes('request.auth.uid == userId') &&
+  createMatch[1].includes('isMemberOfTargetUserGroup(userId)'),
+  "La règle allow create doit être protégée par isAuthenticated(), isSystemAdmin(), request.auth.uid == userId et isMemberOfTargetUserGroup(userId)"
 );
 console.log("✓ Règles Firestore validées avec succès.");
 
@@ -105,7 +111,7 @@ assert(navUtilsContent.includes('member-expense-section'), "megaphoneNavigationU
 assert(combinedRoutingContent.includes('member-expense-section'), "Le routage doit faire défiler vers member-expense-section");
 assert(appContent.includes('threadId') && navUtilsContent.includes('threadId'), "App.jsx et megaphoneNavigationUtils.js doivent gérer threadId");
 assert(appContent.includes('eventId') && navUtilsContent.includes('eventId'), "App.jsx et megaphoneNavigationUtils.js doivent gérer eventId");
-assert(appContent.includes('frais-km') && navUtilsContent.includes('frais-km'), "App.jsx et megaphoneNavigationUtils.js doivent gérer l'onglet frais-km de trésorerie");
+assert(appContent.includes('canAccessTreasuryTab') && navUtilsContent.includes('frais-km'), "App.jsx doit déléguer via canAccessTreasuryTab et megaphoneNavigationUtils.js doit gérer frais-km");
 
 const shellPath = path.join(rootDir, 'src', 'components', 'LayoutShell.jsx');
 const shellContent = fs.readFileSync(shellPath, 'utf8');

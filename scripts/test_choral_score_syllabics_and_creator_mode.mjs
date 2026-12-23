@@ -236,16 +236,44 @@ assert(fr.repertoire.tooltipScoreSheetStudent && !fr.repertoire.tooltipScoreShee
 assert(pt.repertoire.tooltipScoreSheetStudent && !pt.repertoire.tooltipScoreSheetStudent.includes('Tablatura'));
 
 // Vérification statique de l'absence de fuite Tablature 4 Étages dans les vues Élève/Membre
-for (const rel of [
-  'src/components/member/MemberPieceCard.jsx',
-  'src/components/pedagogy/AisancePieceAccordionRow.jsx',
-]) {
-  const src = fs.readFileSync(path.resolve(rel), 'utf8');
-  assert(src.includes('creatorMode={false}'), `${rel} doit verrouiller creatorMode={false}`);
-}
+const memberViewSrc = fs.readFileSync(path.resolve('src/components/member/MemberRepertoireView.jsx'), 'utf8');
+const pupitrePanelSrc = fs.readFileSync(path.resolve('src/components/repertoire/RepertoirePupitrePanel.jsx'), 'utf8');
+const supportsDrawerSrc = fs.readFileSync(path.resolve('src/components/repertoire/PupitreSupportsDrawer.jsx'), 'utf8');
+const scoreMiniCardSrc = fs.readFileSync(path.resolve('src/components/repertoire/PupitreScoreMiniCard.jsx'), 'utf8');
+const mediaModalsSrc = fs.readFileSync(path.resolve('src/components/member/MemberMediaModals.jsx'), 'utf8');
+const lyricsModalSrc = fs.readFileSync(path.resolve('src/components/member/PieceLyricsModal.jsx'), 'utf8');
+
+assert(
+  memberViewSrc.includes('mode="member"') &&
+  pupitrePanelSrc.includes('mode={mode}') &&
+  supportsDrawerSrc.includes("const isMestre = mode === 'mestre'") &&
+  supportsDrawerSrc.includes('isMestre={isMestre}') &&
+  scoreMiniCardSrc.includes('resolveScoreCreatorMode') &&
+  scoreMiniCardSrc.includes('creatorMode={resolvedCreatorMode}'),
+  'La chaîne MemberRepertoireView -> PupitreSupportsDrawer -> PupitreScoreMiniCard doit verrouiller creatorMode côté membre'
+);
+assert(
+  memberViewSrc.includes('<MemberMediaModals') &&
+  mediaModalsSrc.includes('isCreatorContext={false}') &&
+  lyricsModalSrc.includes('resolveScoreCreatorMode') &&
+  lyricsModalSrc.includes('creatorMode={creatorMode}'),
+  'La chaîne MemberMediaModals -> PieceLyricsModal -> RepertoireVocalActionsBar doit verrouiller creatorMode côté membre'
+);
+
+const accordionRowSrc = fs.readFileSync(path.resolve('src/components/pedagogy/AisancePieceAccordionRow.jsx'), 'utf8');
+assert(accordionRowSrc.includes('creatorMode={false}'), 'AisancePieceAccordionRow.jsx doit verrouiller creatorMode={false}');
+
 const modalSrc = fs.readFileSync(path.resolve('src/components/repertoire/ToadaScoreSheetModal.jsx'), 'utf8');
+const configPanelSrc = fs.readFileSync(path.resolve('src/components/repertoire/score/ScoreModalConfigPanel.jsx'), 'utf8');
+const toolbarSrc = fs.readFileSync(path.resolve('src/components/repertoire/score/ScoreSheetToolbar.jsx'), 'utf8');
 assert(modalSrc.includes('displayState.showModeSwitcher'), 'ToadaScoreSheetModal doit conditionner le sélecteur sur displayState.showModeSwitcher');
 assert(modalSrc.includes('displayState.showNotationSelector'), 'ToadaScoreSheetModal doit conditionner C D E / Do Ré Mi / Degrés sur displayState.showNotationSelector');
+assert(
+  configPanelSrc.includes('displayState={displayState}') &&
+  toolbarSrc.includes('displayState.showModeSwitcher') &&
+  toolbarSrc.includes('displayState.showNotationSelector'),
+  'ScoreModalConfigPanel -> ScoreSheetToolbar doit relayer les garde-fous displayState'
+);
 
 const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 for (const rel of [

@@ -50,25 +50,51 @@ assert(
 );
 console.log("  ✅ [PASS] RepertoirePieceModal validé (aspiration automatique, sauvegarde Firestore assainie, éditeur).");
 
-// --- Module 3 : Affichage des signes sur la carte MestreRepertoireView.jsx ---
-console.log("\n▶️ Module 3 : Affichage sur la carte dans MestreRepertoireView.jsx");
-const viewPath = path.join(baseDir, 'src', 'components', 'mestre', 'MestreRepertoireView.jsx');
-const viewCode = fs.readFileSync(viewPath, 'utf8');
+// --- Module 3 : Affichage des signes via MestreRepertoireView -> RepertoirePupitrePanel -> PupitreSupportsDrawer / PieceSignalsModal ---
+console.log("\n▶️ Module 3 : Affichage des signes (MestreRepertoireView -> PupitreSupportsDrawer & PieceSignalsModal)");
+const viewCode = fs.readFileSync(path.join(baseDir, 'src', 'components', 'mestre', 'MestreRepertoireView.jsx'), 'utf8');
+const pupitrePanelCode = fs.readFileSync(path.join(baseDir, 'src', 'components', 'repertoire', 'RepertoirePupitrePanel.jsx'), 'utf8');
+const pupitreUtilsCode = fs.readFileSync(path.join(baseDir, 'src', 'utils', 'repertoirePupitreUtils.js'), 'utf8');
+const supportsDrawerCode = fs.readFileSync(path.join(baseDir, 'src', 'components', 'repertoire', 'PupitreSupportsDrawer.jsx'), 'utf8');
+const previewHelpersCode = fs.readFileSync(path.join(baseDir, 'src', 'utils', 'repertoirePreviewHelpers.js'), 'utf8');
+const previewsCode = fs.readFileSync(path.join(baseDir, 'src', 'components', 'repertoire', 'PupitreSupportPreviews.jsx'), 'utf8');
+const modalsCompCode = fs.readFileSync(path.join(baseDir, 'src', 'components', 'mestre', 'MestreRepertoireModals.jsx'), 'utf8');
+const signalsModalCode = fs.readFileSync(path.join(baseDir, 'src', 'components', 'member', 'PieceSignalsModal.jsx'), 'utf8');
+const frCode = fs.readFileSync(path.join(baseDir, 'src', 'locales', 'fr.js'), 'utf8');
+const ptCode = fs.readFileSync(path.join(baseDir, 'src', 'locales', 'pt.js'), 'utf8');
 
-// Vérification du bloc de vignettes réelles ordonnées par mesure
 assert(
-  viewCode.includes('piece.sinaisDoMestre') &&
-  viewCode.includes('sig.mesure') &&
-  (viewCode.includes('Signes :') || viewCode.includes('signalsLabel')),
-  "MestreRepertoireView doit afficher le bloc ordonné de vignettes réelles avec mesure pour sinaisDoMestre"
+  viewCode.includes('<RepertoirePupitrePanel') &&
+  viewCode.includes('signalsCatalog={') &&
+  viewCode.includes('onOpenSignals='),
+  "MestreRepertoireView doit câbler signalsCatalog et onOpenSignals sur RepertoirePupitrePanel"
 );
-
-// Vérification du badge de synthèse
 assert(
-  (viewCode.includes('Signe') || viewCode.includes('signalBadge')) && viewCode.includes('piece.sinaisDoMestre?.length'),
-  "MestreRepertoireView doit afficher le badge de synthèse discret du nombre de signes"
+  pupitrePanelCode.includes('computePieceResourceSummary') &&
+  pupitreUtilsCode.includes('sinaisDoMestre') &&
+  pupitrePanelCode.includes('<PupitreSupportsDrawer'),
+  "RepertoirePupitrePanel doit calculer le résumé incluant sinaisDoMestre et monter PupitreSupportsDrawer"
 );
-console.log("  ✅ [PASS] MestreRepertoireView validé (vignettes réelles par mesure, badge de synthèse).");
+assert(
+  supportsDrawerCode.includes('extractSignalsPreview') &&
+  previewHelpersCode.includes('extractSignalsPreview') &&
+  supportsDrawerCode.includes("t('repertoire.signalsTab')") &&
+  supportsDrawerCode.includes('<SignalsMiniPreview') &&
+  previewsCode.includes('SignalsMiniPreview'),
+  "PupitreSupportsDrawer doit rendre SignalsMiniPreview via extractSignalsPreview avec la clé i18n repertoire.signalsTab"
+);
+assert(
+  frCode.includes('signalsTab:') && ptCode.includes('signalsTab:'),
+  "La clé i18n repertoire.signalsTab doit exister en FR et PT-BR"
+);
+assert(
+  viewCode.includes('<MestreRepertoireModals') &&
+  modalsCompCode.includes('<PieceSignalsModal') &&
+  signalsModalCode.includes('piece.sinaisDoMestre') &&
+  signalsModalCode.includes('sig.mesure'),
+  "MestreRepertoireModals doit monter PieceSignalsModal affichant sinaisDoMestre ordonné par mesure"
+);
+console.log("  ✅ [PASS] Chaîne Signes du Mestre validée (vignettes aperçu, badge de synthèse, modale ordonnée).");
 
 // --- Module 4 : Résilience aux données nulles / malformées ---
 console.log("\n▶️ Module 4 : Simulation de tri et résilience");

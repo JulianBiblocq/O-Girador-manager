@@ -1,6 +1,20 @@
 import fs from 'fs';
 import path from 'path';
 import { execSync } from 'child_process';
+import { fr } from '../src/locales/fr.js';
+import { pt } from '../src/locales/pt.js';
+
+// Double vérification : appel t('<cle>') / tr('<cle>') dans le source + valeur non vide en FR et PT
+const getLocaleValue = (dict, keyPath) => keyPath.split('.').reduce((acc, part) => acc?.[part], dict);
+function assertI18nKeyUsed(source, keyPath, label = keyPath) {
+  const escaped = keyPath.replace(/\./g, '\\.');
+  const callRegex = new RegExp(`\\b(?:t|tr)\\(\\s*['"]${escaped}['"]`);
+  assert(callRegex.test(source), `${label} utilise t('${keyPath}')`);
+  const frVal = getLocaleValue(fr, keyPath);
+  const ptVal = getLocaleValue(pt, keyPath);
+  assert(typeof frVal === 'string' && frVal.trim().length > 0, `Clé FR valide : ${keyPath}`);
+  assert(typeof ptVal === 'string' && ptVal.trim().length > 0, `Clé PT valide : ${keyPath}`);
+}
 
 console.log('========================================================================');
 console.log('🧪 TEST MISSION FICHE 5 : REMPLACEMENT DES WINDOW.CONFIRM PAR MODALE CORDEL');
@@ -101,13 +115,14 @@ const commJalonsPath = path.resolve('src/components/event-details/commissions/Co
 if (fs.existsSync(commModalPath)) {
   const commModalSrc = fs.readFileSync(commModalPath, 'utf8');
   assert(commModalSrc.includes('useConfirm'), 'CommissionEditModal importe useConfirm');
-  assert(commModalSrc.includes('Supprimer la commission'), 'CommissionEditModal propose la confirmation de suppression');
+  assertI18nKeyUsed(commModalSrc, 'eventCommissionsUi.editModalDeleteTitle', 'CommissionEditModal (titre confirmation suppression)');
+  assertI18nKeyUsed(commModalSrc, 'eventCommissionsUi.editModalDeleteAction', 'CommissionEditModal (bouton suppression)');
 }
 
 if (fs.existsSync(commJalonsPath)) {
   const jalonsSrc = fs.readFileSync(commJalonsPath, 'utf8');
   assert(jalonsSrc.includes('useConfirm'), 'CommissionJalonsSection importe useConfirm');
-  assert(jalonsSrc.includes('Supprimer le jalon ?'), 'CommissionJalonsSection confirme la suppression des jalons avec Cordel');
+  assertI18nKeyUsed(jalonsSrc, 'eventCommissionsUi.jalonDeleteConfirmTitle', 'CommissionJalonsSection (titre confirmation jalon)');
 }
 
 // -----------------------------------------------------------------------------

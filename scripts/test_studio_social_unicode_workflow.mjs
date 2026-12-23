@@ -100,11 +100,16 @@ console.log('✅ Test 5 validé : Ciblage de salon robuste et non bloquant.');
 
 // Test 6 : Vérification de la configuration des règles Firestore
 console.log('\n--- Test 6 : Contrôle de syntaxe et règles Firestore ---');
-const rulesFile = ['ogirador-backend/firestore.rules.DEPRECATED', 'ogirador-backend/firestore.rules', '../o-girador-orquestrador/firestore.rules'].find(p => fs.existsSync(p));
-  const firestoreRules = fs.readFileSync(rulesFile, 'utf8');
+const rulesFile = '../o-girador-orquestrador/firestore.rules';
+assert(fs.existsSync(rulesFile), 'Le fichier SSOT ../o-girador-orquestrador/firestore.rules doit exister');
+const firestoreRules = fs.readFileSync(rulesFile, 'utf8');
 assert(firestoreRules.includes('statutPublication'), 'Les règles doivent référencer statutPublication');
 assert(firestoreRules.includes('publicationTexte'), 'Les règles doivent référencer publicationTexte');
-assert(firestoreRules.includes("request.resource.data.statutPublication == 'en_attente'"), 'La soumission doit être limitée au statut en_attente pour les membres standard');
+assert(
+  firestoreRules.includes("request.resource.data.get('statutPublication', '') == 'en_attente'") &&
+  firestoreRules.includes("diffKeys.hasOnly(["),
+  'La soumission doit être limitée au statut en_attente avec diffKeys.hasOnly pour les membres standard'
+);
 assert(firestoreRules.includes('validationData'), 'Les règles du forum doivent autoriser validationData');
 console.log('✅ Test 6 validé : Règles de sécurité Firestore conformes aux spécifications.');
 

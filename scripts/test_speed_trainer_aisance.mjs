@@ -112,19 +112,23 @@ console.log("  ✅ [PASS] Tolérance aux données absentes validée");
 // -------------------------------------------------------------
 console.log("\n▶️ Test 4 : Contrôle statique des composants modifiés");
 
-const repViewPath = path.resolve('src/components/mestre/MestreRepertoireView.jsx');
-const repViewContent = fs.readFileSync(repViewPath, 'utf8');
-assert.ok(repViewContent.includes('Speed Trainer') || repViewContent.includes('entraînement'), "MestreRepertoireView doit afficher le badge d'entraînement");
-assert.ok(repViewContent.includes('resolvePieceTrainings'), "MestreRepertoireView doit utiliser resolvePieceTrainings");
-assert.ok(repViewContent.includes('TrainingCompactCard'), "MestreRepertoireView doit intégrer TrainingCompactCard");
-console.log("  ✅ [PASS] MestreRepertoireView.jsx intègre l'entraînement et TrainingCompactCard");
+const repViewContent = fs.readFileSync(path.resolve('src/components/mestre/MestreRepertoireView.jsx'), 'utf8');
+const catalogContent = fs.readFileSync(path.resolve('src/hooks/useRepertoireCatalog.js'), 'utf8');
+const pupitrePanelContent = fs.readFileSync(path.resolve('src/components/repertoire/RepertoirePupitrePanel.jsx'), 'utf8');
+const pupitreUtilsContent = fs.readFileSync(path.resolve('src/utils/repertoirePupitreUtils.js'), 'utf8');
+const trainDrawerContent = fs.readFileSync(path.resolve('src/components/repertoire/PupitreTrainDrawer.jsx'), 'utf8');
+const trainingMiniCardsContent = fs.readFileSync(path.resolve('src/components/repertoire/PupitreTrainingMiniCards.jsx'), 'utf8');
 
-const eventProgPath = path.resolve('src/components/event-details/EventRevisionProgram.jsx');
-const eventProgContent = fs.readFileSync(eventProgPath, 'utf8');
-assert.ok(eventProgContent.includes('resolvePieceTrainings'), "EventRevisionProgram doit appeler resolvePieceTrainings");
-assert.ok(eventProgContent.includes('TrainingCompactCard'), "EventRevisionProgram doit intégrer TrainingCompactCard");
-assert.ok(eventProgContent.includes('rehearsal'), "EventRevisionProgram doit utiliser le mode rehearsal");
-console.log("  ✅ [PASS] EventRevisionProgram.jsx intègre l'encart d'entraînement de répétition");
+assert.ok(repViewContent.includes('useRepertoireCatalog') && catalogContent.includes('subscribeGroupTrainings'), "useRepertoireCatalog doit souscrire aux entraînements du groupe");
+assert.ok(repViewContent.includes('trainings={catalog.trainings}') && repViewContent.includes('<RepertoirePupitrePanel'), "MestreRepertoireView doit transmettre trainings à RepertoirePupitrePanel");
+assert.ok(pupitrePanelContent.includes('computePieceResourceSummary') && pupitreUtilsContent.includes('resolvePieceTrainings'), "RepertoirePupitrePanel doit résoudre les entraînements via computePieceResourceSummary -> resolvePieceTrainings");
+assert.ok(trainDrawerContent.includes('<PupitreTrainingMiniCards') && trainingMiniCardsContent.includes('usePracticeLauncher') && trainingMiniCardsContent.includes('trainingStagesCount'), "PupitreTrainDrawer doit monter PupitreTrainingMiniCards avec usePracticeLauncher");
+console.log("  ✅ [PASS] Chaîne MestreRepertoireView -> PupitreTrainDrawer -> PupitreTrainingMiniCards validée");
+
+const eventProgContent = fs.readFileSync(path.resolve('src/components/event-details/EventRevisionProgram.jsx'), 'utf8');
+const setlistItemContent = fs.readFileSync(path.resolve('src/components/event-details/revision/EventRevisionSetlistItem.jsx'), 'utf8');
+assert.ok(eventProgContent.includes('EventRevisionSetlistItem') && setlistItemContent.includes('openPieceInRepertoire'), "EventRevisionProgram doit chaîner vers le Pupitre Répertoire via EventRevisionSetlistItem -> openPieceInRepertoire");
+console.log("  ✅ [PASS] EventRevisionProgram.jsx redirige proprement vers le Pupitre Répertoire (Speed Trainer)");
 
 const trainingCardPath = path.resolve('src/components/pedagogy/TrainingCompactCard.jsx');
 const trainingCardContent = fs.readFileSync(trainingCardPath, 'utf8');
@@ -138,18 +142,19 @@ assert.ok(
 );
 console.log("  ✅ [PASS] TrainingCompactCard.jsx opérationnel et conforme à la charte");
 
-const carnetPath = path.resolve('src/components/pedagogy/MonCarnetAisance.jsx');
-const carnetContent = fs.readFileSync(carnetPath, 'utf8');
+const carnetContent = fs.readFileSync(path.resolve('src/components/pedagogy/MonCarnetAisance.jsx'), 'utf8');
+const rowContent = fs.readFileSync(path.resolve('src/components/pedagogy/AisancePieceAccordionRow.jsx'), 'utf8');
+const pieceAisanceContent = fs.readFileSync(path.resolve('src/components/member/PieceAisanceSection.jsx'), 'utf8');
+const practiceLauncherContent = fs.readFileSync(path.resolve('src/hooks/usePracticeLauncher.js'), 'utf8');
 assert.ok(
-  carnetContent.includes('defis') || carnetContent.includes('Défis Rythmiques') || carnetContent.includes('DÉFIS RYTHMIQUES'),
-  "MonCarnetAisance doit comporter l'onglet Défis Rythmiques"
+  carnetContent.includes('AisancePieceAccordionRow') &&
+  rowContent.includes('PieceAisanceSection') &&
+  pieceAisanceContent.includes('toggleStageCompletion') &&
+  pieceAisanceContent.includes('usePracticeLauncher') &&
+  practiceLauncherContent.includes('launchTrainingStage'),
+  "MonCarnetAisance doit câbler AisancePieceAccordionRow -> PieceAisanceSection -> usePracticeLauncher -> launchTrainingStage"
 );
-assert.ok(carnetContent.includes('toggleStageCompletion'), "MonCarnetAisance doit appeler toggleStageCompletion");
 assert.ok(carnetContent.includes('👑'), "MonCarnetAisance doit comporter le badge Maîtrisé");
-assert.ok(
-  carnetContent.includes('launchTrainingStage') || carnetContent.includes('usePracticeLauncher') || carnetContent.includes('startPractice'),
-  "MonCarnetAisance doit appeler launchTrainingStage"
-);
 console.log("  ✅ [PASS] MonCarnetAisance.jsx intègre le Carnet d'Aisance et les paliers");
 
 const dashboardPath = path.resolve('src/components/mestre/MestrePedagogyDashboard.jsx');
@@ -164,7 +169,7 @@ console.log("  ✅ [PASS] MestrePedagogyDashboard.jsx intègre le suivi Mestre e
 console.log("\n▶️ Test 5 : Respect strict de la gouvernance Firebase");
 assert.strictEqual(fs.existsSync('firestore.rules'), false, "firestore.rules ne doit pas exister localement");
 assert.strictEqual(fs.existsSync('storage.rules'), false, "storage.rules ne doit pas exister localement");
-console.log("  ✅ [PASS] Aucune règle locale altérée (Gouvernance Orchestrad'Or respectée)");
+console.log("  ✅ [PASS] Aucune règle locale altérée (Gouvernance Orquestrador respectée)");
 
 console.log('\n===============================================================');
 console.log('🏆 TOUS LES TESTS SPEED TRAINER & AISANCE SONT 100% VALIDÉS !');

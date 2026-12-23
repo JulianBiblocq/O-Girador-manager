@@ -49,7 +49,7 @@ export function buildDemoCommsSeed() {
       auteurNom: 'Soig-Tiago Kersauson',
       dateCreation: getRelativeIsoDateTime(-6, '20:15:00'),
       reponses: [
-        { auteurId: 'demo_user_soig', auteurNom: 'Soig-Tiago Kersauson', texte: 'Pensez à écouter le palier 101 BPM dans le Speed Trainer avant jeudi.', date: getRelativeIsoDateTime(-6, '20:15:00') }
+        { auteurId: 'demo_user_soig', auteurNom: 'Soig-Tiago Kersauson', texte: 'Pensez à écouter le palier 101 BPM dans les entraînements progressifs avant jeudi.', date: getRelativeIsoDateTime(-6, '20:15:00') }
       ]
     },
     {

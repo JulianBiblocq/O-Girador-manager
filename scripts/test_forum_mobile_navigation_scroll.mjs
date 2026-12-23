@@ -28,18 +28,26 @@ console.log('--- Test Ergonomie Mobile du Porte-Voix (ThreadView & Forum) ---');
 const threadViewPath = resolve('src/components/ThreadView.jsx');
 const threadViewContent = readFileSync(threadViewPath, 'utf-8');
 
+const indexCssContent = readFileSync(resolve('src/index.css'), 'utf-8');
+const publicRichTextCss = readFileSync(resolve('src/styles/public-rich-text.css'), 'utf-8');
+const lockScrollHookContent = readFileSync(resolve('src/hooks/useLockBodyScroll.js'), 'utf-8');
+
 assert(
-  threadViewContent.includes('h-[100dvh]') &&
-  threadViewContent.includes('max-h-[100dvh]') &&
+  threadViewContent.includes('h-screen-safe') &&
   threadViewContent.includes('overflow-hidden') &&
-  threadViewContent.includes('overscroll-contain'),
-  'ThreadView : Le conteneur parent applique une structure stricte 100dvh sans débordement (overflow-hidden overscroll-contain)'
+  threadViewContent.includes('overscroll-contain') &&
+  indexCssContent.includes('public-rich-text.css') &&
+  publicRichTextCss.includes('.h-screen-safe') &&
+  publicRichTextCss.includes('100dvh') &&
+  publicRichTextCss.includes('max-height: 100dvh'),
+  'ThreadView : Le conteneur parent applique h-screen-safe (100dvh défini dans public-rich-text.css) sans débordement (overflow-hidden overscroll-contain)'
 );
 
 assert(
-  threadViewContent.includes("document.body.style.overflow = 'hidden'") &&
-  threadViewContent.includes("document.documentElement.style.overflow = 'hidden'"),
-  'ThreadView : Le défilement global de document.body et document.documentElement est verrouillé pour bloquer tout double scroll'
+  threadViewContent.includes('useLockBodyScroll') &&
+  lockScrollHookContent.includes("document.body.style.overflow = 'hidden'") &&
+  lockScrollHookContent.includes("document.documentElement.style.overflow = 'hidden'"),
+  'ThreadView : Le défilement global de document.body et document.documentElement est verrouillé via useLockBodyScroll pour bloquer tout double scroll'
 );
 
 assert(

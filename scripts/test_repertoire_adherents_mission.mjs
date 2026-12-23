@@ -44,21 +44,51 @@ assert('TabModules intègre MemberTabsVisibilityCard', tabModulesContent.include
 assert('Contient le bloc Accès Adhérent au Répertoire', memberTabsContent.includes('repertoire'));
 assert('Modifie features.repertoireEleves', memberTabsContent.includes('repertoireEleves'));
 
-// 3. Contrôle statique : MestreRepertoireView.jsx
-console.log('\n▶️ Test 3 : Contrôle statique de MestreRepertoireView.jsx (Bandeau interactif)');
+// 3. Contrôle statique : MestreRepertoireView -> MestreRepertoireHeader & useMestreRepertoireActions
+console.log('\n▶️ Test 3 : Contrôle statique de MestreRepertoireView (Bandeau interactif & callable)');
 const mestreRepContent = fs.readFileSync(path.resolve('src/components/mestre/MestreRepertoireView.jsx'), 'utf-8');
-assert('Accepte le prop features', mestreRepContent.includes('features'));
-assert('Contient le badge d\'état interactif Répertoire adhérents ouvert/masqué', mestreRepContent.includes('Répertoire adhérents ouvert') && mestreRepContent.includes('Répertoire adhérents masqué'));
-assert('Met à jour features.repertoireEleves via updateDoc', mestreRepContent.includes("'features.repertoireEleves'"));
+const mestreHeaderContent = fs.readFileSync(path.resolve('src/components/mestre/MestreRepertoireHeader.jsx'), 'utf-8');
+const mestreActionsContent = fs.readFileSync(path.resolve('src/hooks/useMestreRepertoireActions.js'), 'utf-8');
+const pedagogyServiceContent = fs.readFileSync(path.resolve('src/services/mestriaPedagogyService.js'), 'utf-8');
+const frContent = fs.readFileSync(path.resolve('src/locales/fr.js'), 'utf-8');
+const ptContent = fs.readFileSync(path.resolve('src/locales/pt.js'), 'utf-8');
 
-// 4. Contrôle statique : App.jsx
+assert('Accepte le prop features', mestreRepContent.includes('features'));
+assert(
+  'Monte MestreRepertoireHeader avec les clés statusOpenToGroup/statusHidden',
+  mestreRepContent.includes('<MestreRepertoireHeader') &&
+  mestreHeaderContent.includes("t('mestre.repertoire.statusOpenToGroup')") &&
+  mestreHeaderContent.includes("t('mestre.repertoire.statusHidden')") &&
+  frContent.includes('statusOpenToGroup:') && ptContent.includes('statusOpenToGroup:') &&
+  frContent.includes('statusHidden:') && ptContent.includes('statusHidden:')
+);
+assert(
+  'Met à jour repertoireEleves via callable toggleRepertoireEleves',
+  mestreRepContent.includes('actions.handleToggleRepertoireEleves') &&
+  mestreActionsContent.includes('toggleRepertoireEleves') &&
+  pedagogyServiceContent.includes('toggle_repertoire_eleves')
+);
+
+// 4. Contrôle statique : App.jsx, appPolesConfig.js & appViewNavigationMap.js
 console.log('\n▶️ Test 4 : Contrôle statique de App.jsx (Routage et sécurité)');
 const appContent = fs.readFileSync(path.resolve('src/App.jsx'), 'utf-8');
+const polesConfigContent = fs.readFileSync(path.resolve('src/config/appPolesConfig.js'), 'utf-8');
+const viewMapContent = fs.readFileSync(path.resolve('src/utils/appViewNavigationMap.js'), 'utf-8');
 assert('Import paresseux de MemberRepertoireView', appContent.includes('MemberRepertoireView = lazyWithRetry'));
-assert('Onglet repertoire déclaré dans POLES_CONFIG', appContent.includes("id: 'repertoire'") && appContent.includes("labelKey: 'tabRepertoire'"));
+assert(
+  'Onglet repertoire déclaré dans POLES_CONFIG (appPolesConfig.js)',
+  appContent.includes('POLES_CONFIG') &&
+  appContent.includes('appPolesConfig') &&
+  polesConfigContent.includes("id: 'repertoire'") &&
+  polesConfigContent.includes("labelKey: 'tabRepertoire'")
+);
 const moduleAccessContent = fs.readFileSync(path.resolve('src/utils/moduleAccessUtils.js'), 'utf-8');
 assert('Règle de visibilité isModuleEnabled pour repertoire', moduleAccessContent.includes("tabId === 'repertoire'"));
-assert('Navigation handleNavigateToView pour repertoire', appContent.includes("case 'repertoire':"));
+assert(
+  'Navigation handleNavigateToView pour repertoire (STATIC_VIEW_ROUTE_MAP)',
+  appContent.includes('STATIC_VIEW_ROUTE_MAP') &&
+  viewMapContent.includes("repertoire: { poleId: 'mon-espace', tabId: 'repertoire' }")
+);
 assert('Rendu conditionnel currentTab === repertoire', appContent.includes("currentTab === 'repertoire'"));
 
 // 5. Contrôle statique : RepertoirePieceModal.jsx
@@ -67,31 +97,59 @@ const modalContent = fs.readFileSync(path.resolve('src/components/mestre/Reperto
 assert('Contient le sélecteur trainingIds', modalContent.includes('trainingIds') && modalContent.includes('selectedTrainingIds'));
 assert('Souscrit aux entraînements du groupe', modalContent.includes('subscribeGroupTrainings'));
 
-// 6. Contrôle des composants Adhérent (Lignes & Responsabilités)
-console.log('\n▶️ Test 6 : Contrôle des composants Adhérent (src/components/member/)');
+// 6. Contrôle des composants Adhérent (Architecture Split Layout)
+console.log('\n▶️ Test 6 : Contrôle des composants Adhérent (MemberRepertoireView & tiroirs)');
 const viewPath = path.resolve('src/components/member/MemberRepertoireView.jsx');
-const cardPath = path.resolve('src/components/member/MemberPieceCard.jsx');
+const headerActionsPath = path.resolve('src/components/member/MemberPupitreHeaderActions.jsx');
+const progressHookPath = path.resolve('src/hooks/useMemberRepertoireProgress.js');
 const aisancePath = path.resolve('src/components/member/PieceAisanceSection.jsx');
+const trainingMiniCardsPath = path.resolve('src/components/repertoire/PupitreTrainingMiniCards.jsx');
+const practiceLauncherPath = path.resolve('src/hooks/usePracticeLauncher.js');
 
 assert('MemberRepertoireView.jsx existe', fs.existsSync(viewPath));
-assert('MemberPieceCard.jsx existe', fs.existsSync(cardPath));
+assert('MemberPupitreHeaderActions.jsx existe', fs.existsSync(headerActionsPath));
+assert('useMemberRepertoireProgress.js existe', fs.existsSync(progressHookPath));
 assert('PieceAisanceSection.jsx existe', fs.existsSync(aisancePath));
+assert('PupitreTrainingMiniCards.jsx existe', fs.existsSync(trainingMiniCardsPath));
 
-const viewLines = fs.readFileSync(viewPath, 'utf-8').split('\n').length;
-const cardLines = fs.readFileSync(cardPath, 'utf-8').split('\n').length;
-const aisanceLines = fs.readFileSync(aisancePath, 'utf-8').split('\n').length;
-
-assert(`MemberRepertoireView < 220 lignes (actuel: ${viewLines})`, viewLines < 220);
-assert(`MemberPieceCard < 200 lignes (actuel: ${cardLines})`, cardLines < 200);
-assert(`PieceAisanceSection < 150 lignes (actuel: ${aisanceLines})`, aisanceLines < 150);
-
-const cardContent = fs.readFileSync(cardPath, 'utf-8');
-assert('MemberPieceCard gère les demandes de révision', cardContent.includes('onToggleRevision') && cardContent.includes('Révision demandée'));
-assert('MemberPieceCard gère le curseur de confort à 4 pastilles', cardContent.includes('COMFORT_LEVELS') && cardContent.includes('onSetComfortLevel'));
-
+const memberViewContent = fs.readFileSync(viewPath, 'utf-8');
+const headerActionsContent = fs.readFileSync(headerActionsPath, 'utf-8');
+const progressHookContent = fs.readFileSync(progressHookPath, 'utf-8');
 const aisanceContent = fs.readFileSync(aisancePath, 'utf-8');
+const trainingMiniCardsContent = fs.readFileSync(trainingMiniCardsPath, 'utf-8');
+const practiceLauncherContent = fs.readFileSync(practiceLauncherPath, 'utf-8');
+
+assert(
+  'MemberRepertoireView câble useMemberRepertoireProgress et MemberPupitreHeaderActions',
+  memberViewContent.includes('useMemberRepertoireProgress') &&
+  memberViewContent.includes('<MemberPupitreHeaderActions') &&
+  memberViewContent.includes('<RepertoirePupitrePanel')
+);
+assert(
+  'MemberPupitreHeaderActions gère les demandes de révision et clé i18n',
+  headerActionsContent.includes('onToggleRevision') &&
+  headerActionsContent.includes("t('pedagogy.revisionRequestedNotice')") &&
+  frContent.includes('revisionRequestedNotice:') &&
+  ptContent.includes('revisionRequestedNotice:')
+);
+assert(
+  'MemberPupitreHeaderActions gère le curseur de confort (COMFORT_OPTIONS)',
+  headerActionsContent.includes('COMFORT_OPTIONS') &&
+  headerActionsContent.includes('onSetComfortLevel')
+);
+assert(
+  'useMemberRepertoireProgress appelle memberRequestRevision et savePieceComfortAndVocal',
+  progressHookContent.includes('memberRequestRevision') &&
+  progressHookContent.includes('savePieceComfortAndVocal')
+);
 assert('PieceAisanceSection respecte Zéro Bloc Vide (return null)', aisanceContent.includes('return null;'));
-assert('PieceAisanceSection intègre toggleStageCompletion et launchTrainingStage', aisanceContent.includes('toggleStageCompletion') && aisanceContent.includes('launchTrainingStage'));
+assert(
+  'PieceAisanceSection intègre toggleStageCompletion et usePracticeLauncher -> launchTrainingStage',
+  aisanceContent.includes('toggleStageCompletion') &&
+  aisanceContent.includes('usePracticeLauncher') &&
+  practiceLauncherContent.includes('launchTrainingStage') &&
+  trainingMiniCardsContent.includes('usePracticeLauncher')
+);
 
 console.log('\n===============================================================');
 if (allPassed) {

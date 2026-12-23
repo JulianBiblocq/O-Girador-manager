@@ -53,7 +53,6 @@ const testScripts = [
   'scripts/test_conductor_game_engine.mjs',
   'scripts/test_repertoire_adherents_mission.mjs',
   'scripts/test_mission_vocabulaire_dedoublonnage_culture.mjs',
-  'scripts/test_member_repertoire_accordion.mjs',
   'scripts/test_toada_mixed_line_lyrics.mjs',
   'scripts/test_song_card_lyrics_normalization.mjs',
   'scripts/test_repertoire_piece_signals.mjs',
@@ -191,27 +190,35 @@ console.log("===============================================================");
 console.log("🚀 LANCEMENT DE LA BATTERIE DE RECETTE COMPLÈTE (MODULES 1 À 8)");
 console.log("===============================================================\n");
 
-let allPassed = true;
+let passCount = 0;
+let failCount = 0;
+const failedScripts = [];
 
 for (const script of testScripts) {
   try {
     console.log(`▶️ Exécution de ${script}...`);
     const output = execSync(`node ${script}`, { encoding: 'utf-8' });
     console.log(output);
+    passCount += 1;
   } catch (error) {
-    allPassed = false;
+    failCount += 1;
+    failedScripts.push(script);
     console.error(`❌ Échec sur ${script} :`);
-    console.error(error.stdout || error.message);
-    break;
+    console.error(error.stdout || error.stderr || error.message);
   }
 }
 
-if (allPassed) {
-  console.log("===============================================================");
-  console.log("🏆 FÉLICITATIONS : LES 8 MODULES SONT 100% VALIDÉS SANS ERREUR !");
+console.log("===============================================================");
+console.log(`📊 BILAN GLOBAL : ${passCount + failCount} exécutés | ${passCount} PASS | ${failCount} FAIL`);
+if (failCount === 0) {
+  console.log("🏆 FÉLICITATIONS : TOUS LES SCRIPTS SONT 100% VALIDÉS SANS ERREUR !");
   console.log("===============================================================");
   process.exit(0);
 } else {
-  console.error("❌ LA BATTERIE A ÉCHOUÉ SUR AU MOINS UN MODULE.");
+  console.error("❌ SCRIPTS EN ÉCHEC :");
+  for (const failed of failedScripts) {
+    console.error(`  - ${failed}`);
+  }
+  console.log("===============================================================");
   process.exit(1);
 }

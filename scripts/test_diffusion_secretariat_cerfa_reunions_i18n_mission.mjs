@@ -145,11 +145,12 @@ const checks = [
   {
     files: [
       'src/components/diffusion/GigsPipelineManager.jsx',
-      'src/components/diffusion/GigsPipelineBoardView.jsx'
+      'src/components/diffusion/GigsPipelineBoardView.jsx',
+      'src/components/diffusion/GigsPipelineTabsBar.jsx',
+      'src/components/diffusion/GigsPipelineKpiStrip.jsx',
+      'src/components/diffusion/GigsPipelineFilterBar.jsx'
     ],
     keys: [
-      'diffusion.tabPipeline',
-      'diffusion.tabCrm',
       'diffusion.btnNewDossier',
       'diffusion.bannerDesc',
       'diffusion.metricActiveDossiers',
@@ -167,6 +168,7 @@ const checks = [
   {
     files: [
       'src/components/treasury/TreasuryDashboard.jsx',
+      'src/components/treasury/TreasuryBreakdownCard.jsx',
       'src/components/treasury/TreasuryBankDetailsAccordion.jsx'
     ],
     keys: [
@@ -212,18 +214,13 @@ const checks = [
     ]
   },
   {
-    file: 'src/components/secretariat/reports/ReportTerritoryCard.jsx',
+    file: 'src/components/secretariat/reports/AgBlock1AssociativeLife.jsx',
     keys: [
-      'governance.territorialSubtitle',
-      'governance.badgeHeadquarters',
+      'governance.ancrageTerritorialTitle',
       'governance.headquartersCommune',
-      'governance.subventionCriterion',
       'governance.externalCommunes',
-      'governance.extraCommunalReach',
       'governance.auditedAddresses',
-      'governance.completeProfilesCount',
-      'governance.legendCommune',
-      'governance.legendExternals'
+      'governance.topCommunes'
     ]
   },
   {
@@ -231,18 +228,20 @@ const checks = [
     keys: [
       'governance.volunteeringCerfaTitle',
       'governance.volunteeringHoursDesc',
+      'governance.eventsAnalyzedCount',
       'governance.collectiveActivity',
       'governance.publicPerformance',
       'governance.boardWorkshopPackages'
     ]
   },
   {
-    file: 'src/components/secretariat/reports/ReportAudienceCard.jsx',
+    file: 'src/components/secretariat/reports/AgBlock6WebAndDigitalUsage.jsx',
     keys: [
-      'governance.cumulatedUniqueVisitors',
-      'governance.publicSitePeriod',
-      'governance.confirmedGigsCount',
-      'governance.publicShowcaseImpactNotice'
+      'governance.showcaseTrafficTitle',
+      'governance.metricShowcaseViews',
+      'governance.metricFormsReceived',
+      'secretariatReports.block6Title',
+      'secretariatReports.conversionLabel'
     ]
   },
   {

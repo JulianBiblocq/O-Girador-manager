@@ -28,14 +28,10 @@ assert.strictEqual(isSameGroupCaseInsensitive('baquesol', 'BaqueSol'), true, "ba
 assert.strictEqual(isSameGroupCaseInsensitive('BaqueSol', 'Autre'), false, "BaqueSol et Autre doivent être distincts");
 console.log("  ✅ [PASS] Normalisation canonique et comparaison insensible à la casse validées");
 
-// 2. Test ogirador-backend/firestore.rules
-console.log("\n📌 Module 2 : Audit des règles de sécurité Firestore");
-const rulesCandidates = [
-  path.join(rootDir, 'ogirador-backend', 'firestore.rules.DEPRECATED'),
-  path.join(rootDir, 'ogirador-backend', 'firestore.rules'),
-  path.join(rootDir, '..', 'o-girador-orquestrador', 'firestore.rules')
-];
-const rulesPath = rulesCandidates.find(p => fs.existsSync(p)) || rulesCandidates[0];
+// 2. Test des règles SSOT Firestore
+console.log("\n📌 Module 2 : Audit des règles de sécurité Firestore (SSOT Orquestrador)");
+const rulesPath = path.join(rootDir, '..', 'o-girador-orquestrador', 'firestore.rules');
+assert.ok(fs.existsSync(rulesPath), "Le fichier SSOT ../o-girador-orquestrador/firestore.rules doit exister");
 const rulesContent = fs.readFileSync(rulesPath, 'utf8');
 
 // Forum paternity bilingue
@@ -102,14 +98,28 @@ assert.ok(
 );
 console.log("  ✅ [PASS] useEventComments garantit l'injection de groupId");
 
-// 4. Test ThreadValidationCard.jsx (try/catch non-bloquant sur notifications)
+// 4. Test ThreadValidationCard.jsx & useThreadValidationActions.js & helper notifications serveur
 console.log("\n📌 Module 4 : Robustesse notifications dans ThreadValidationCard");
 const threadCardPath = path.join(rootDir, 'src', 'components', 'forum', 'thread', 'ThreadValidationCard.jsx');
 const threadCardContent = fs.readFileSync(threadCardPath, 'utf8');
+const actionsHookPath = path.join(rootDir, 'src', 'hooks', 'useThreadValidationActions.js');
+const actionsHookContent = fs.readFileSync(actionsHookPath, 'utf8');
+const notifHelperPath = path.join(rootDir, 'functions', 'helpers', 'studioValidationNotifHelper.js');
+const notifHelperContent = fs.readFileSync(notifHelperPath, 'utf8');
 
 assert.ok(
-  threadCardContent.includes("Notification interne non transmise"),
-  "ThreadValidationCard doit envelopper la notification interne dans un try/catch sécurisé"
+  threadCardContent.includes("useThreadValidationActions"),
+  "ThreadValidationCard doit déléguer la revue à useThreadValidationActions"
+);
+assert.ok(
+  actionsHookContent.includes("reviewStudioValidation") &&
+  actionsHookContent.includes("try {") &&
+  actionsHookContent.includes("catch (err)"),
+  "useThreadValidationActions doit envelopper reviewStudioValidation dans un try/catch non bloquant"
+);
+assert.ok(
+  notifHelperContent.includes("Promise.allSettled"),
+  "studioValidationNotifHelper doit expédier les notifications internes via Promise.allSettled"
 );
 console.log("  ✅ [PASS] Notifications in-app sécurisées sans blocage métier");
 

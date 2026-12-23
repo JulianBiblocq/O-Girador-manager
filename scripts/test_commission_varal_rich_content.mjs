@@ -102,8 +102,8 @@ assert.strictEqual(dataNormalisee.jalons.length, 3);
 assert.strictEqual(dataNormalisee.jalons[0].status, 'fait');
 console.log('  ✅ [PASS] Normalisation conforme.\n');
 
-// 4. Test de la règle anti-monolithe (< 200 lignes)
-console.log('▶️ Test 4 : Contrôle de la règle anti-monolithe (< 200 lignes)');
+// 4. Contrôle de présence des modules (plafonds en lignes utiles gérés par check_governance.mjs)
+console.log('▶️ Test 4 : Contrôle de présence des modules');
 const filesToCheck = [
   'src/utils/commissionVaralAdapter.js',
   'src/utils/commissionBookletParser.js',
@@ -113,9 +113,7 @@ const filesToCheck = [
 filesToCheck.forEach((relPath) => {
   const fullPath = path.join(rootDir, relPath);
   assert.ok(fs.existsSync(fullPath), `Fichier ${relPath} doit exister`);
-  const lines = fs.readFileSync(fullPath, 'utf8').split('\n').length;
-  assert.ok(lines < 200, `${relPath} a ${lines} lignes (doit être < 200)`);
-  console.log(`  ✅ [PASS] ${relPath} : ${lines} lignes (< 200)`);
+  console.log(`  ✅ [PASS] ${relPath} présent`);
 });
 
 console.log('\n===============================================================');

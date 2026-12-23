@@ -19,17 +19,12 @@ import {
   isRowStaggered,
   toggleStaggeredRow
 } from '../src/components/event-details/stage-layout/stageLayoutUtils.js';
+import { getUniverseDefaultPupitreSpecialties } from '../src/constants/universeDefaults.js';
 
 console.log('🧪 Démarrage des tests de l\'optimisation mobile du Plan de Scène...');
 
-// Mock de nomenclature groupe
-const groupNomenclature = {
-  alfaia_grave: 'Marcante',
-  alfaia_medio: 'Meião',
-  alfaia_agudo: 'Repique',
-  caixa_baixo: 'Caixa',
-  caixa_alto: 'Tarol',
-};
+// Spécialités dynamiques multi-univers (contrat Lot 7)
+const specialtiesMap = getUniverseDefaultPupitreSpecialties('maracatu');
 
 // Données de test
 const presentMembers = [
@@ -62,31 +57,39 @@ console.log('\n--- 1️⃣ Test de la résolution du rôle exact ---');
 const roleUser2 = resolveExactRole({
   member: presentMembers.find(m => m.id === 'user_2'),
   placement: activePlacements['user_2'],
-  groupNomenclature
+  specialtiesMap
 });
-assert.strictEqual(roleUser2, 'Alfaia Meião', 'Le rôle d\'Alfaia doit inclure sa nuance Meião');
-console.log('  ✅ Alfaia Meião résolu :', roleUser2);
+assert.strictEqual(roleUser2, 'Alfaia — Meião', 'Le rôle d\'Alfaia doit inclure sa nuance Meião');
+console.log('  ✅ Alfaia — Meião résolu :', roleUser2);
+
+const roleUser2Neutral = resolveExactRole({
+  member: presentMembers.find(m => m.id === 'user_2'),
+  placement: { row: 1, col: 2 },
+  specialtiesMap
+});
+assert.strictEqual(roleUser2Neutral, 'Alfaia', 'Sans sous-rôle renseigné, le pupitre neutre doit être affiché');
+console.log('  ✅ État neutre Alfaia résolu :', roleUser2Neutral);
 
 const roleUser4 = resolveExactRole({
   member: presentMembers.find(m => m.id === 'user_4'),
   placement: activePlacements['user_4'],
-  groupNomenclature
+  specialtiesMap
 });
-assert.strictEqual(roleUser4, 'Tarol', 'Le rôle Caixa avec voice tarol doit afficher Tarol');
-console.log('  ✅ Tarol résolu :', roleUser4);
+assert.strictEqual(roleUser4, 'Caixa — Tarol', 'Le rôle Caixa avec voice tarol doit afficher Caixa — Tarol');
+console.log('  ✅ Caixa — Tarol résolu :', roleUser4);
 
 const roleMestre = resolveExactRole({
   member: presentMembers.find(m => m.id === 'user_mestre'),
   placement: activePlacements['user_mestre'],
-  groupNomenclature
+  specialtiesMap
 });
-assert.match(roleMestre, /Chef d'orchestre/, 'Le mestre en 0,0 doit être identifié chef d\'orchestre');
+assert.strictEqual(roleMestre, 'Mestre — Apito', 'Le mestre en 0,0 doit afficher Mestre — Apito');
 console.log('  ✅ Mestre résolu :', roleMestre);
 
 const roleDanse = resolveExactRole({
   member: presentMembers.find(m => m.id === 'user_5'),
   placement: activePlacements['user_5'],
-  groupNomenclature
+  specialtiesMap
 });
 assert.strictEqual(roleDanse, 'Danse', 'Le membre placé sur row < 0 doit afficher Danse');
 console.log('  ✅ Danseur résolu :', roleDanse);
@@ -99,22 +102,22 @@ const neighborsUser2 = getProximityNeighbors({
   currentUserId: 'user_2',
   activePlacements,
   presentMembers,
-  groupNomenclature
+  specialtiesMap
 });
 // Sur row 1, user_2 est en col 2, user_3 est en col 4
 assert.strictEqual(neighborsUser2.leftNeighbor, null, 'user_2 n\'a aucun voisin à gauche (bord de scène)');
 assert.ok(neighborsUser2.rightNeighbor, 'user_2 doit avoir user_3 à droite');
 assert.strictEqual(neighborsUser2.rightNeighbor.name, 'Benoit Dubois', 'Le voisin direct de droite est Benoit Dubois');
-assert.strictEqual(neighborsUser2.rightNeighbor.role, 'Alfaia Marcante', 'Le rôle du voisin doit être renseigné');
+assert.strictEqual(neighborsUser2.rightNeighbor.role, 'Alfaia — Marcante', 'Le rôle du voisin doit être renseigné');
 assert.strictEqual(neighborsUser2.row, undefined, 'Aucune propriété row ne doit être exposée');
 assert.strictEqual(neighborsUser2.line, undefined, 'Aucune propriété line ne doit être exposée');
-console.log('  ✅ Voisins immédiats user_2 : Gauche = null (Bord), Droite = Benoit Dubois (Alfaia Marcante)');
+console.log('  ✅ Voisins immédiats user_2 : Gauche = null (Bord), Droite = Benoit Dubois (Alfaia — Marcante)');
 
 const neighborsUser4 = getProximityNeighbors({
   currentUserId: 'user_4',
   activePlacements,
   presentMembers,
-  groupNomenclature
+  specialtiesMap
 });
 // Sur row 2, user_4 est en col 4, user_1 est en col 2
 assert.ok(neighborsUser4.leftNeighbor, 'user_4 doit avoir user_1 à sa gauche');
@@ -158,20 +161,24 @@ assert.strictEqual(hasDancersOnStage(placementsWithoutDancers), false, 'Doit dé
 console.log('  ✅ Détection présence / absence de danseurs validée avec succès');
 
 // --------------------------------------------------------------------------
-// TEST 5 : En-tête des pupitres compact avec flex-wrap
+// TEST 5 : En-tête des pupitres dynamique multi-univers (Lot 7)
 // --------------------------------------------------------------------------
 console.log('\n--- 5️⃣ Test des cartouches compacts de pupitres ---');
 const stats = getCompactInstrumentStats({
   activePlacements,
   presentMembers,
-  groupNomenclature
+  specialtiesMap,
+  associationPupitres: ['Alfaia', 'Caixa', 'Danse']
 });
-assert.ok(stats.alfaiasBadge.includes('Marc.') && stats.alfaiasBadge.includes('Meio.'), 'Le badge Alfaias doit abréger Marc. et Meio.');
-assert.ok(stats.caixasBadge.includes('Cx.') && stats.caixasBadge.includes('Tar.'), 'Le badge Caixas doit abréger Cx. et Tar.');
-assert.strictEqual(stats.danceBadge, '1 Danse');
-console.log('  ✅ Badge Alfaias compact :', stats.alfaiasBadge);
-console.log('  ✅ Badge Caixas compact :', stats.caixasBadge);
-console.log('  ✅ Badge Danse compact :', stats.danceBadge);
+const alfaiaStat = stats.pupitres.find((p) => p.pupitreKey === 'alfaias');
+const caixaStat = stats.pupitres.find((p) => p.pupitreKey === 'caixas');
+assert.ok(alfaiaStat && alfaiaStat.compactLabel.includes('Marc.') && alfaiaStat.compactLabel.includes('Meio.'), 'Le cartouche Alfaias doit abréger Marc. et Meio.');
+assert.ok(caixaStat && caixaStat.compactLabel.includes('Cx.') && caixaStat.compactLabel.includes('Tar.'), 'Le cartouche Caixas doit abréger Cx. et Tar.');
+assert.strictEqual(stats.danceCount, 1);
+assert.strictEqual(stats.totalPlaced, 6);
+console.log('  ✅ Badge Alfaias compact :', alfaiaStat.compactLabel);
+console.log('  ✅ Badge Caixas compact :', caixaStat.compactLabel);
+console.log('  ✅ Compteur Danse / Total :', stats.danceCount, '/', stats.totalPlaced);
 
 // --------------------------------------------------------------------------
 // TEST 6 : Gestion des rangées en quinconce (staggeredRows)

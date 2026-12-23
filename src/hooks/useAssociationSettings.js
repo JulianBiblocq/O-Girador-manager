@@ -657,7 +657,7 @@ export function useAssociationSettings(
         setLogoFile(null);
       }
 
-      // Génération et persistance du Double Sceau Combiné (`brandings/${groupId}/combined-logo.png` + `-maskable.png`)
+      // Génération et persistance du Double Sceau Combiné (`associations/${groupId}/brandings/combined-logo.png` + `-maskable.png`)
       if (finalLogoUrl && (isLogoUpdated || !finalCombinedLogoUrl || !finalCombinedLogoMaskableUrl)) {
         const dualSeals = await uploadDualCombinedSealsToStorage(groupId, {
           ...formData,

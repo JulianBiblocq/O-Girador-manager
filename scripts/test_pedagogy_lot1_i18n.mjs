@@ -74,8 +74,10 @@ const targetFiles = [
   'src/components/member/PieceCultureModal.jsx',
   'src/components/member/PieceSignalsModal.jsx',
   'src/components/member/PieceAisanceSection.jsx',
-  'src/components/member/MemberPieceCard.jsx',
-  'src/components/member/MemberPieceUnfoldedContent.jsx',
+  'src/components/member/MemberPupitreHeaderActions.jsx',
+  'src/components/repertoire/RepertoireSplitLayout.jsx',
+  'src/components/repertoire/RepertoirePieceListPanel.jsx',
+  'src/components/repertoire/RepertoirePupitrePanel.jsx',
   'src/components/member/MemberRepertoireHeader.jsx',
   'src/components/member/MemberRepertoireView.jsx',
   'src/components/mestre/MestrePedagogyDashboard.jsx',
@@ -103,6 +105,17 @@ for (const relPath of targetFiles) {
     continue;
   }
   const content = fs.readFileSync(fullPath, 'utf8');
+
+  // Orchestrateur pur du socle 2 panneaux : vérifier l'import des sous-composants actifs i18n
+  if (relPath === 'src/components/member/MemberRepertoireView.jsx') {
+    const requiredModules = ['MemberRepertoireHeader', 'MemberPupitreHeaderActions', 'RepertoireSplitLayout', 'RepertoirePieceListPanel', 'RepertoirePupitrePanel'];
+    for (const mod of requiredModules) {
+      if (!content.includes(mod)) {
+        errors.push(`Import manquant dans MemberRepertoireView.jsx : ${mod}`);
+      }
+    }
+    continue;
+  }
 
   // Si composant JSX React
   if (relPath.endsWith('.jsx')) {

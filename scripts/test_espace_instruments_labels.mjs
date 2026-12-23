@@ -39,20 +39,25 @@ assert(
 );
 console.log("✅ Test 2 validé : pt.js à jour.\n");
 
-// 3. App.jsx & LayoutShell.jsx
+// 3. App.jsx -> appPolesConfig.js & LayoutShell.jsx -> layoutShellMenuUtils.jsx
 console.log("▶️ Test 3 : Vérification des menus de navigation...");
 const appContent = fs.readFileSync('src/App.jsx', 'utf8');
+const polesConfigContent = fs.readFileSync('src/config/appPolesConfig.js', 'utf8');
 assert(
-  appContent.includes("{ id: 'materiel', label: 'Instruments', labelKey: 'tabMateriel' }"),
-  "App.jsx doit déclarer l'onglet materiel avec le label 'Instruments'"
+  appContent.includes('POLES_CONFIG') &&
+  appContent.includes('appPolesConfig') &&
+  polesConfigContent.includes("{ id: 'materiel', label: 'Instruments', labelKey: 'tabMateriel' }"),
+  "App.jsx doit importer POLES_CONFIG (appPolesConfig.js) déclarant materiel avec le label 'Instruments'"
 );
 
 const layoutContent = fs.readFileSync('src/components/LayoutShell.jsx', 'utf8');
+const layoutMenuUtilsContent = fs.readFileSync('src/components/navigation/layoutShellMenuUtils.jsx', 'utf8');
 assert(
-  layoutContent.includes("{ id: 'materiel', label: 'Instruments', labelKey: 'poles.tabMateriel'"),
-  "LayoutShell.jsx doit déclarer l'item materiel avec le label 'Instruments'"
+  layoutContent.includes('buildAllMemberMenuItems') &&
+  layoutMenuUtilsContent.includes("{ id: 'materiel', label: 'Instruments', labelKey: 'poles.tabMateriel'"),
+  "LayoutShell.jsx doit appeler buildAllMemberMenuItems (layoutShellMenuUtils.jsx) déclarant materiel avec le label 'Instruments'"
 );
-console.log("✅ Test 3 validé : App.jsx et LayoutShell.jsx à jour.\n");
+console.log("✅ Test 3 validé : appPolesConfig.js et layoutShellMenuUtils.jsx à jour.\n");
 
 // 4. UserMateriel.jsx
 console.log("▶️ Test 4 : Vérification du composant UserMateriel.jsx...");

@@ -19,7 +19,8 @@ export default function AgBlock6WebAndDigitalUsage({
   isOpen,
   onToggle
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const numLocale = String(locale || 'fr').toLowerCase().startsWith('pt') ? 'pt-BR' : 'fr-FR';
   const audienceStats = indicators?.audienceStats || {};
   const {
     vitrineViews = 0,
@@ -33,14 +34,14 @@ export default function AgBlock6WebAndDigitalUsage({
     [rawUsers, rawAnnouncements, rawDocuments]
   );
 
-  const summaryText = `🔔 ${usageStats.pushReachablePercent}% Push • 📱 ${usageStats.activeMembers7d} actifs 7j • 🌐 ${vitrineViews} visites vitrine`;
+  const summaryText = t('secretariatReports.block6Summary', { pushPct: usageStats.pushReachablePercent, active7d: usageStats.activeMembers7d, views: vitrineViews });
 
   return (
     <AgReportAccordionCard
       icon="📡"
-      title="6. Rayonnement Web & Usage Numérique"
+      title={t('secretariatReports.block6Title')}
       summaryText={summaryText}
-      badgeText="Synchronisé Orquestrador"
+      badgeText={t('secretariatReports.syncedOrquestradorBadge')}
       isOpen={isOpen}
       onToggle={onToggle}
     >
@@ -56,7 +57,7 @@ export default function AgBlock6WebAndDigitalUsage({
               {t('governance.metricShowcaseViews') || 'Consultations'}
             </span>
             <span className="text-sm sm:text-lg font-black text-cordel-wood mt-0.5">
-              {vitrineViews.toLocaleString('fr-FR')}
+              {vitrineViews.toLocaleString(numLocale)}
             </span>
           </div>
 
@@ -71,7 +72,7 @@ export default function AgBlock6WebAndDigitalUsage({
 
           <div className="p-2 bg-cordel-bg/80 border border-encre-noire/20 rounded-[4px_6px_3px_5px] flex flex-col items-center text-center justify-between">
             <span className="text-[8.5px] sm:text-[9px] font-black uppercase text-encre-noire/65 leading-tight">
-              Concrétisation
+              {t('secretariatReports.conversionLabel')}
             </span>
             <span className="text-sm sm:text-lg font-black text-[var(--color-cordel-vert)] mt-0.5">
               {vitrineRequestsConverted} <span className="text-[10px]">({conversionRate}%)</span>

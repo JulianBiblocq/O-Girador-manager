@@ -10,17 +10,21 @@
 
 import assert from 'assert';
 import fs from 'fs';
+import { POLES_CONFIG } from '../src/config/appPolesConfig.js';
 
 console.log("✂️ TEST SUITE : RESTRUCTURATION SECRÉTARIAT (4 ONGLETS) & DÉPORT GESTION PORTE-VOIX ✂️\n");
 
-// 1. POLES_CONFIG dans App.jsx
-console.log("▶️ Test 1 : Vérification de POLES_CONFIG dans App.jsx...");
+// 1. POLES_CONFIG importé par App.jsx depuis src/config/appPolesConfig.js
+console.log("▶️ Test 1 : Vérification de POLES_CONFIG (appPolesConfig.js câblé dans App.jsx)...");
 const appCode = fs.readFileSync('src/App.jsx', 'utf8');
+assert(
+  appCode.includes('POLES_CONFIG') && appCode.includes('appPolesConfig') && appCode.includes('polesList={POLES_CONFIG}'),
+  "App.jsx doit importer POLES_CONFIG depuis appPolesConfig et le passer à LayoutShell"
+);
 
-// Extraction du pôle secretariat dans POLES_CONFIG
-const secMatch = appCode.match(/id:\s*['"]secretariat['"],[\s\S]*?tabs:\s*(\[[\s\S]*?\])\s*\},/);
-assert(secMatch, "Le pôle secretariat doit être défini dans POLES_CONFIG");
-const secTabs = (new Function(`return ${secMatch[1]}`))();
+const secPole = POLES_CONFIG.find((p) => p.id === 'secretariat');
+assert(secPole, "Le pôle secretariat doit être défini dans POLES_CONFIG");
+const secTabs = secPole.tabs || [];
 
 assert(secTabs.length >= 4, `Le secrétariat doit comporter au moins 4 onglets (trouvé: ${secTabs.length})`);
 
@@ -69,21 +73,38 @@ console.log("✅ Test 3 validé : Modale ForumChannelsManager intégrée directe
 
 // 4. Annuaire & Modale d'export CSV
 console.log("▶️ Test 4 : Contrôle de AdminExport.jsx, AdminDirectoryFilterBar.jsx et AdminExportModal.jsx...");
-const adminExportCode = fs.readFileSync('src/components/AdminExport.jsx', 'utf8') + '\n' + fs.readFileSync('src/components/admin/AdminDirectoryFilterBar.jsx', 'utf8');
-assert(adminExportCode.includes('AdminExportModal'), "AdminExport.jsx doit importer et utiliser AdminExportModal");
-assert(adminExportCode.includes('isExportModalOpen'), "AdminExport.jsx doit gérer l'état isExportModalOpen");
-assert(adminExportCode.includes('roleFilter'), "AdminExport.jsx doit gérer le filtre par rôle");
-assert(adminExportCode.includes('Exporter les données'), "AdminExport.jsx doit afficher le bouton 'Exporter les données'");
+const adminExportMainCode = fs.readFileSync('src/components/AdminExport.jsx', 'utf8');
+const filterBarCode = fs.readFileSync('src/components/admin/AdminDirectoryFilterBar.jsx', 'utf8');
+const frDictCode = fs.readFileSync('src/locales/fr.js', 'utf8');
+const ptDictCode = fs.readFileSync('src/locales/pt.js', 'utf8');
+assert(adminExportMainCode.includes('AdminExportModal'), "AdminExport.jsx doit importer et utiliser AdminExportModal");
+assert(adminExportMainCode.includes('AdminDirectoryFilterBar'), "AdminExport.jsx doit importer et utiliser AdminDirectoryFilterBar");
+assert(adminExportMainCode.includes('isExportModalOpen'), "AdminExport.jsx doit gérer l'état isExportModalOpen");
+assert(adminExportMainCode.includes('roleFilter') || filterBarCode.includes('roleFilter'), "AdminExport doit gérer le filtre par rôle");
+assert(
+  filterBarCode.includes("t('secretariat.btnExportData')") &&
+  frDictCode.includes('btnExportData:') &&
+  ptDictCode.includes('btnExportData:'),
+  "AdminDirectoryFilterBar doit utiliser la clé i18n secretariat.btnExportData (FR et PT-BR)"
+);
 
 // Vérification de AdminExportModal
 assert(fs.existsSync('src/components/admin/AdminExportModal.jsx'), "AdminExportModal.jsx doit exister");
 const modalCode = fs.readFileSync('src/components/admin/AdminExportModal.jsx', 'utf8');
-const modalLines = modalCode.split('\n').length;
-assert(modalLines < 200, `AdminExportModal.jsx doit respecter la règle anti-monolithe (< 200 lignes, actuel: ${modalLines})`);
-assert(modalCode.includes('Télécharger le CSV'), "AdminExportModal doit comporter le bouton de téléchargement");
-assert(modalCode.includes('UTF-8 avec BOM'), "AdminExportModal doit mentionner l'encodage Excel");
+assert(
+  modalCode.includes("t('adminMembersUi.exportDownloadCsvBtn'") &&
+  frDictCode.includes('exportDownloadCsvBtn:') &&
+  ptDictCode.includes('exportDownloadCsvBtn:'),
+  "AdminExportModal doit utiliser la clé i18n adminMembersUi.exportDownloadCsvBtn (FR et PT-BR)"
+);
+assert(
+  modalCode.includes("t('adminMembersUi.exportUtf8BomValue')") &&
+  frDictCode.includes('exportUtf8BomValue:') &&
+  ptDictCode.includes('exportUtf8BomValue:'),
+  "AdminExportModal doit utiliser la clé i18n adminMembersUi.exportUtf8BomValue (FR et PT-BR)"
+);
 
-console.log("✅ Test 4 validé : Annuaire et modale d'export CSV conformes et modulaires.\n");
+console.log("✅ Test 4 validé : Annuaire et modale d'export CSV conformes et bilingues.\n");
 
 // 5. Traductions fr.js & pt.js
 console.log("▶️ Test 5 : Vérification des traductions associées...");

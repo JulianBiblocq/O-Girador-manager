@@ -56,11 +56,15 @@ if (missingInFr.length > 0) {
   console.log("   ✅ [PASS] 0 clé orpheline PT -> FR.");
 }
 
-// 2. Vérification des 19 fichiers cibles du Pôle Mestria Répertoire
-console.log(`\n▶️ Module 2 : Raccordement des 19 fichiers cibles du Pôle Mestria Répertoire`);
+// 2. Vérification des fichiers cibles du Pôle Mestria Répertoire (incluant les sous-composants extraits)
+console.log(`\n▶️ Module 2 : Raccordement des fichiers cibles du Pôle Mestria Répertoire`);
 
 const targetFiles = [
   'src/components/mestre/MestreRepertoireView.jsx',
+  'src/components/mestre/MestreRepertoireSlots.jsx',
+  'src/components/mestre/MestreSeasonFilterBar.jsx',
+  'src/components/mestre/MestrePupitreHeaderSlots.jsx',
+  'src/components/mestre/MestreRepertoireModals.jsx',
   'src/components/mestre/MestreRepertoireHeader.jsx',
   'src/components/mestre/RepertoirePieceModal.jsx',
   'src/components/mestre/RepertoirePieceStatusSelector.jsx',
@@ -96,6 +100,19 @@ targetFiles.forEach((relPath, idx) => {
   if (!hasUseTranslation) {
     console.error(`❌ ERREUR : Pas d'appel ou de prop de traduction dans ${relPath}`);
     hasErrors = true;
+    return;
+  }
+
+  // Vérification spécifique de l'orchestrateur MestreRepertoireView : importe bien ses sous-composants extraits
+  if (relPath === 'src/components/mestre/MestreRepertoireView.jsx') {
+    const requiredImports = ['MestreRepertoireSlots', 'MestreSeasonFilterBar', 'MestrePupitreHeaderSlots', 'MestreRepertoireModals'];
+    const missing = requiredImports.filter((imp) => !content.includes(imp));
+    if (missing.length > 0) {
+      console.error(`❌ ERREUR : Imports extraits manquants dans ${relPath} :`, missing);
+      hasErrors = true;
+      return;
+    }
+    console.log(`   ✅ [${idx + 1}/${targetFiles.length}] ${relPath} : orchestrateur 2 panneaux relié aux 4 sous-modules extraits.`);
     return;
   }
 

@@ -12,7 +12,7 @@ export default function EmailServiceStatusBanner({ formData, t }) {
     formData?.emailExpediteur ||
     formData?.emailContact ||
     formData?.email ||
-    'Non configuré';
+    t('studio.communication.nonConfigure');
 
   return (
     <CordelCard

@@ -14,18 +14,24 @@ const modalPath = path.join(baseDir, 'src', 'components', 'mestre', 'CreateCultu
 assert(fs.existsSync(modalPath), "Le fichier CreateCultureFicheModal.jsx doit exister");
 const modalCode = fs.readFileSync(modalPath, 'utf8');
 
-// Vérification de la structure des chapitres
-assert(
-  modalCode.includes('chapitres: [') &&
-  modalCode.includes('sousTitre:') &&
-  modalCode.includes('texte:'),
-  "La structure des chapitres doit être un tableau d'objets avec sousTitre et texte"
-);
+// Vérification de la délégation vers buildQuickCultureFicheDoc (chapitres & groupId racine)
+const cultureTableUtilsPath = path.join(baseDir, 'src', 'components', 'pedagogy', 'cultureFichesTableUtils.js');
+assert(fs.existsSync(cultureTableUtilsPath), "cultureFichesTableUtils.js doit exister");
+const cultureTableUtilsCode = fs.readFileSync(cultureTableUtilsPath, 'utf8');
 
-// Vérification de groupId à la racine
 assert(
-  modalCode.includes('groupId: groupId'),
-  "Le document doit contenir groupId à sa racine"
+  modalCode.includes('buildQuickCultureFicheDoc') && modalCode.includes('cultureFichesTableUtils'),
+  "CreateCultureFicheModal doit importer et appeler buildQuickCultureFicheDoc"
+);
+assert(
+  cultureTableUtilsCode.includes('chapitres: [') &&
+  cultureTableUtilsCode.includes('sousTitre:') &&
+  cultureTableUtilsCode.includes('texte:'),
+  "La structure des chapitres dans buildQuickCultureFicheDoc doit être un tableau d'objets avec sousTitre et texte"
+);
+assert(
+  cultureTableUtilsCode.includes('groupId,') || cultureTableUtilsCode.includes('groupId:'),
+  "Le document généré par buildQuickCultureFicheDoc doit contenir groupId à sa racine"
 );
 
 // Vérification du nettoyage anti-undefined
@@ -86,36 +92,55 @@ assert(
 );
 console.log("  ✅ [PASS] RepertoirePieceModal validé (aspiration vidéo/histoire, nettoyage Firestore, modale passerelle).");
 
-// --- Module 3 : Intégrité de MestreRepertoireView.jsx ---
-console.log("\n▶️ Module 3 : Validation de MestreRepertoireView.jsx");
+// --- Module 3 : Chaîne MestreRepertoireView -> RepertoirePupitrePanel -> PupitreVideosDrawer / Slots / Modals ---
+console.log("\n▶️ Module 3 : Validation de MestreRepertoireView et de l'architecture Split Layout");
 const viewPath = path.join(baseDir, 'src', 'components', 'mestre', 'MestreRepertoireView.jsx');
 const viewCode = fs.readFileSync(viewPath, 'utf8');
+const pupitrePanelCode = fs.readFileSync(path.join(baseDir, 'src', 'components', 'repertoire', 'RepertoirePupitrePanel.jsx'), 'utf8');
+const videosDrawerCode = fs.readFileSync(path.join(baseDir, 'src', 'components', 'repertoire', 'PupitreVideosDrawer.jsx'), 'utf8');
+const videoPlayerCode = fs.readFileSync(path.join(baseDir, 'src', 'components', 'repertoire', 'PupitreVideoPlayer.jsx'), 'utf8');
+const mediaResolverCode = fs.readFileSync(path.join(baseDir, 'src', 'utils', 'repertoireMediaResolver.js'), 'utf8');
+const slotsCode = fs.readFileSync(path.join(baseDir, 'src', 'components', 'mestre', 'MestreRepertoireSlots.jsx'), 'utf8');
+const modalsHookCode = fs.readFileSync(path.join(baseDir, 'src', 'hooks', 'useMestreRepertoireModals.js'), 'utf8');
+const modalsCompCode = fs.readFileSync(path.join(baseDir, 'src', 'components', 'mestre', 'MestreRepertoireModals.jsx'), 'utf8');
+const frCode = fs.readFileSync(path.join(baseDir, 'src', 'locales', 'fr.js'), 'utf8');
+const ptCode = fs.readFileSync(path.join(baseDir, 'src', 'locales', 'pt.js'), 'utf8');
 
-// Vérification du lecteur YouTube responsive (directement ou via le sous-composant modulaire PieceVideoSection)
-const videoSectionPath = path.join(baseDir, 'src', 'components', 'repertoire', 'PieceVideoSection.jsx');
-const videoSectionCode = fs.existsSync(videoSectionPath) ? fs.readFileSync(videoSectionPath, 'utf8') : '';
-const combinedRepertoireCode = viewCode + '\n' + videoSectionCode;
-
+// Vérification du lecteur YouTube responsive dans le tiroir actif PupitreVideosDrawer -> PupitreVideoPlayer
 assert(
-  combinedRepertoireCode.includes('parseYouTubeMedia') &&
-  combinedRepertoireCode.includes('aspect-video'),
-  "MestreRepertoireView ou PieceVideoSection doit intégrer un lecteur YouTube responsive via parseYouTubeMedia"
+  viewCode.includes('<RepertoirePupitrePanel') &&
+  pupitrePanelCode.includes('<PupitreVideosDrawer') &&
+  videosDrawerCode.includes('<PupitreVideoPlayer') &&
+  videoPlayerCode.includes('parseYouTubeMedia') &&
+  videoPlayerCode.includes('aspect-video'),
+  "La chaîne MestreRepertoireView -> RepertoirePupitrePanel -> PupitreVideosDrawer -> PupitreVideoPlayer doit intégrer le lecteur YouTube responsive"
 );
 
-// Vérification de l'encart Contexte & Histoire
+// Vérification de l'encart Contexte & Histoire via repertoireMediaResolver + MestreCreateCultureCard
 assert(
-  viewCode.includes('contexteHistorique') &&
-  (viewCode.includes('Contexte &') || viewCode.includes('createCultureFromContextTitle')),
-  "MestreRepertoireView doit afficher un encart lisible pour le contexte & l'histoire"
+  mediaResolverCode.includes('contexteHistorique') && mediaResolverCode.includes('activeHistoire'),
+  "repertoireMediaResolver doit résoudre contexteHistorique en activeHistoire"
+);
+assert(
+  viewCode.includes('<MestreCreateCultureCard') &&
+  slotsCode.includes('piece.activeHistoire') &&
+  slotsCode.includes("t('mestre.repertoire.createCultureFromContextTitle')"),
+  "MestreRepertoireView doit monter MestreCreateCultureCard affichant activeHistoire et la clé i18n createCultureFromContextTitle"
+);
+assert(
+  frCode.includes('createCultureFromContextTitle:') && ptCode.includes('createCultureFromContextTitle:'),
+  "La clé i18n createCultureFromContextTitle doit exister en FR et PT-BR"
 );
 
-// Vérification du bouton passerelle Varal Culture
+// Vérification du déclencheur et de la modale CreateCultureFicheModal via useMestreRepertoireModals + MestreRepertoireModals
 assert(
-  viewCode.includes('setPieceForCultureCreation') &&
-  viewCode.includes('<CreateCultureFicheModal'),
-  "MestreRepertoireView doit inclure le déclencheur et la modale CreateCultureFicheModal"
+  viewCode.includes("modalCtrl.openModal('cultureCreate'") &&
+  viewCode.includes('<MestreRepertoireModals') &&
+  modalsHookCode.includes('cultureCreate') &&
+  modalsCompCode.includes('<CreateCultureFicheModal'),
+  "MestreRepertoireView doit câbler cultureCreate via useMestreRepertoireModals et MestreRepertoireModals -> CreateCultureFicheModal"
 );
-console.log("  ✅ [PASS] MestreRepertoireView validé (lecteur YouTube responsive, encart histoire, modale passerelle).");
+console.log("  ✅ [PASS] Architecture Répertoire validée (lecteur YouTube responsive, encart histoire, modale passerelle).");
 
 // --- Module 4 : Gouvernance des règles Firebase ---
 console.log("\n▶️ Module 4 : Gouvernance stricte des règles Firebase");
