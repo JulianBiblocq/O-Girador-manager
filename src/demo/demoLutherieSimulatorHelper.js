@@ -88,7 +88,7 @@ export function simulateDemoMemberMaterialAction({ action, payload, profile, cal
 }
 
 /** Exécute les actions Lutherie (Projets, Pièces, Validation et Catalogue) en Mode Démo. */
-export function simulateDemoLutherieAction({ action, payload, profile, assoc, groupId, isSysAdmin }) {
+export function simulateDemoLutherieAction({ action, payload, profile, assoc, callerUid, groupId, isSysAdmin }) {
   const nowIso = new Date().toISOString();
   const baseAccess = {
     profileData: profile,
@@ -195,7 +195,7 @@ export function simulateDemoLutherieAction({ action, payload, profile, assoc, gr
   }
 
   return simulateDemoLutherieCatalog({
-    action, payload, assoc, groupId, isSysAdmin, assertLutherie,
+    action, payload, assoc, callerUid, groupId, isSysAdmin, assertLutherie,
     requireScoped: requireDemoScopedDoc, makeDemoError, makeDemoId
   });
 }

@@ -182,7 +182,9 @@ const testScripts = [
   'scripts/test_vocal_tab4e_triplets.mjs',
   'scripts/test_event_ticket_date_stub.mjs',
   'scripts/test_lutherie_spec_organizador_bridge.mjs',
-  'scripts/test_pwa_chunk_recovery_and_404_guard.mjs'
+  'scripts/test_pwa_chunk_recovery_and_404_guard.mjs',
+  'scripts/test_etape4_can_write_afinador.mjs',
+  'scripts/test_etape5_lutherie_community_publish.mjs'
 ];
 
 console.log("===============================================================");

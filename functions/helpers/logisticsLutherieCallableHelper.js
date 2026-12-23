@@ -13,6 +13,7 @@ const { LUTHERIE_PROJECT_ACTIONS, executeLutherieProjectAction } = require("./lu
 const { LUTHERIE_PARTS_ACTIONS, executeLutheriePartsAction } = require("./lutheriePartsActionsHelper");
 const { LUTHERIE_MODELS_ACTIONS, executeLutherieModelsAction } = require("./lutherieModelsActionsHelper");
 const { LUTHERIE_SUPPLIES_TOOLS_ACTIONS, executeLutherieSuppliesToolsAction } = require("./lutherieModelsSuppliesHelper");
+const { LUTHERIE_DOC_COMMUNITY_ACTIONS, executeLutherieDocCommunityAction } = require("./lutherieDocumentsCommunityHelper");
 const { MEMBER_MATERIAL_ACTIONS, executeMemberMaterialAction } = require("./memberMaterialActionsHelper");
 
 /**
@@ -53,6 +54,7 @@ async function handleManageLogisticsLutherie({ db, request }) {
   if (LUTHERIE_PARTS_ACTIONS.has(action)) return executeLutheriePartsAction(ctx);
   if (LUTHERIE_MODELS_ACTIONS.has(action)) return executeLutherieModelsAction(ctx);
   if (LUTHERIE_SUPPLIES_TOOLS_ACTIONS.has(action)) return executeLutherieSuppliesToolsAction(ctx);
+  if (LUTHERIE_DOC_COMMUNITY_ACTIONS.has(action)) return executeLutherieDocCommunityAction(ctx);
 
   throw new HttpsError("invalid-argument", `Action manageLogisticsLutherie non reconnue : ${action}`);
 }

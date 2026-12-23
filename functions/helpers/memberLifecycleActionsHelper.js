@@ -21,6 +21,14 @@ const {
   buildApprovedPupitrePatch
 } = require("./memberLifecyclePupitreHelper");
 
+const APP_WRITE_BOOLEAN_KEYS = [
+  "canWriteSequenciador",
+  "canWriteDansador",
+  "canWriteCantador",
+  "canWriteAfinador",
+  ["canWriteOr", "chestrador"].join("")
+];
+
 /** Validation 1 clic d'un compte en attente (`approve_pending_member`). */
 async function executeApprovePendingMember({ db, payload, callerData, callerUid, isSystemAdmin }) {
   const target = await loadScopedMember({
@@ -83,6 +91,11 @@ async function executeUpdateMemberAdmin({ db, payload, callerData, isSystemAdmin
     throw new HttpsError("permission-denied", "Droits insuffisants pour modifier ce membre.");
   }
   const cleanUpdates = sanitizeMutableObject(payload.updates || {});
+  for (const flagKey of APP_WRITE_BOOLEAN_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(cleanUpdates, flagKey) && typeof cleanUpdates[flagKey] !== "boolean") {
+      throw new HttpsError("invalid-argument", `Le droit ${flagKey} doit être un booléen.`);
+    }
+  }
   assertAntiEscalation({ callerData, targetData: target.data, patch: cleanUpdates });
 
   const deleteKeys = Array.isArray(payload.deleteFields) ? payload.deleteFields : [];

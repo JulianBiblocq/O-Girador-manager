@@ -3,6 +3,8 @@ import CordelCard from '../CordelCard';
 import CordelButton from '../CordelButton';
 import DocumentUploadForm from '../DocumentUploadForm';
 import { useTranslation } from '../LanguageContext';
+import LutherieCommunityShareButton from './LutherieCommunityShareButton';
+import { filterLutherieDocuments, resolveLutherieRowMeta } from './lutherieDocumentsFilterUtils';
 
 /**
  * Vue et tableau unique du Pôle Lutherie (varal-lutherie) : "Fiches & Tutoriels de Lutherie"
@@ -14,7 +16,6 @@ export default function LutherieDocumentsTable({
   categories = [],
   canWrite = false,
   onSelectDoc,
-  onEditDoc: _onEditDoc,
   onDeleteDoc,
   onToggleViewMode
 }) {
@@ -22,30 +23,7 @@ export default function LutherieDocumentsTable({
   const [isAdding, setIsAdding] = useState(false);
   const [docUnderEdit, setDocUnderEdit] = useState(null);
 
-  // Filtre strict Lutherie :
-  // Inclusion : categoryId === 'TutosFabrication' OU issu de instrument_models OU domaine === 'lutherie'
-  // Exclusion : UNIQUEMENT les fiches explicitement marquées pour la couture (domaine === 'costumerie' ou theme === 'couture' ou type === 'patron_costume')
-  const lutherieDocs = useMemo(() => {
-    const excludedCats = new Set(['Toadas', 'Culture', 'Administratif', 'ComptesRendus', 'PhotosPrestations', 'Costumerie', 'PatronsCostumes', 'TutosCostumes']);
-    const excludedTypes = new Set(['song', 'culture_fiche', 'reunion', 'reunion_pv', 'patron_costume']);
-    return documents.filter((d) => {
-      if (d.domaine === 'costumerie' || d.domain === 'costumerie' || d.theme === 'couture' || d.themeCulture === 'couture') return false;
-      if (excludedCats.has(d.categoryId) || excludedTypes.has(d.type) || excludedTypes.has(d.typeDoc)) return false;
-      return (
-        d.categoryId === 'TutosFabrication' ||
-        d.categorie === 'Tutos Fabrication' ||
-        d.categorie === 'TutosFabrication' ||
-        ['lutherie', 'artisanat'].includes(d.domaine) ||
-        ['lutherie', 'artisanat'].includes(d.domain) ||
-        d.thematiqueFabrication === 'artisanat' ||
-        d.isVirtualAtelier === true ||
-        d.isWorkshopVirtual === true ||
-        d.type === 'instrument_model' ||
-        d.typeDoc === 'instrument_model' ||
-        (typeof d.id === 'string' && d.id.startsWith('model_'))
-      );
-    });
-  }, [documents]);
+  const lutherieDocs = useMemo(() => filterLutherieDocuments(documents), [documents]);
 
   const handleStartAdd = () => {
     setDocUnderEdit(null);
@@ -138,28 +116,7 @@ export default function LutherieDocumentsTable({
                 </thead>
                 <tbody className="divide-y divide-cordel-master-dark/10 font-semibold">
                   {lutherieDocs.map((docItem) => {
-                    const instrumentName = docItem.instrumentName || docItem.instrumentModel || docItem.modele || docItem.titre || "Instrument";
-                    const partsCount = typeof docItem.partsCount === 'number'
-                      ? docItem.partsCount
-                      : (Array.isArray(docItem.modelData?.parts) ? docItem.modelData.parts.length : (Array.isArray(docItem.parts) ? docItem.parts.length : null));
-                    const modelType = docItem.familleInstrument || docItem.modelData?.type || docItem.type || docItem.instrument || '';
-
-                    let etape = docItem.etape || docItem.chapitre || docItem.partName || docItem.sousTitre || "Tutoriel complet";
-                    if (partsCount !== null) {
-                      const formatKey = partsCount <= 1 ? 'lutherie.piecesCountFormatSingular' : 'lutherie.piecesCountFormat';
-                      etape = t(formatKey, { count: partsCount, model: modelType });
-                    } else if (typeof etape === 'string' && etape.includes('pièce')) {
-                      const match = etape.match(/^(\d+)\s+pièces?\s*•?\s*(.*)$/i);
-                      if (match) {
-                        const c = parseInt(match[1], 10);
-                        const m = match[2]?.trim() || modelType;
-                        const formatKey = c <= 1 ? 'lutherie.piecesCountFormatSingular' : 'lutherie.piecesCountFormat';
-                        etape = t(formatKey, { count: c, model: m });
-                      }
-                    }
-
-                    const auteur = docItem.auteur || docItem.authorName || docItem.createur || t('lutherie.authorWorkshopDefault');
-                    const isVirtual = docItem.isVirtualWorkshopDoc === true;
+                    const { instrumentName, etape, auteur, isVirtual } = resolveLutherieRowMeta(docItem, t);
 
                     return (
                       <tr key={docItem.id} className="hover:bg-cordel-bg/40 transition-colors">
@@ -190,6 +147,7 @@ export default function LutherieDocumentsTable({
                           </button>
                           {canWrite && !isVirtual && (
                             <>
+                              <LutherieCommunityShareButton docItem={docItem} groupId={groupId} compact={true} />
                               <button
                                 type="button"
                                 onClick={() => handleStartEdit(docItem)}

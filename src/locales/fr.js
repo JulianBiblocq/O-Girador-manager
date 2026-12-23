@@ -5466,6 +5466,13 @@ export const fr = {
 
   // Pôle Lutherie & Artisanat Instrumental
   lutherie: {
+    communityShareBtn: "🌍 Partager O Girador",
+    communityPublishedBadge: "🌍 Publiée O Girador",
+    communityPendingBadge: "⏳ En modération",
+    communityShareTitle: "Partager cette fiche dans la bibliothèque communautaire O Girador (+25 pts d'Axé)",
+    communityUnpublishTitle: "Retirer cette fiche de la bibliothèque publique O Girador",
+    communityShareError: "Impossible de mettre à jour le partage communautaire.",
+    communityShareRewardHint: "Seules les informations pédagogiques sont publiées (aucune donnée de stock).",
     alertCloseError: "Une erreur est survenue lors de la clôture du chantier.",
     loadingWorkshop: "Chargement de l'atelier...",
     modelNotFoundDesc: "Modèle introuvable. Il a peut-être été supprimé.",
@@ -12159,6 +12166,8 @@ export const fr = {
     allPlayedPupitresMulti: "Tous les pupitres joués (sélection multiple)",
     allergiesHealthNotesLabel: "Allergies & Précisions de santé",
     allergiesHealthPlaceholder: "Ex : Allergie arachides, Asthme",
+    appRightAfinador: "Afinador (Référent)",
+    appRightCantador: "Cantador (Mestre)",
     appRightDancador: "Dançador (Mestre)",
     appRightOrquestrador: "Orquestrador (Mestre)",
     appRightSequenciador: "Sequenciador (Mestre)",

@@ -24,7 +24,11 @@ import { isMemberArchived } from '../utils/memberUtils';
 import { archiveMember, unarchiveMember } from '../services/memberArchiveService';
 import { DEFAULT_FIELDS_CONFIG } from '../hooks/useAssociationSettings';
 import { resolveEffectiveUserTags } from '../utils/tagUtils';
-import { computeDraftAppRightsUsage } from '../utils/systemAdminAppRightsHelper';
+import {
+  applyDraftAppRightsToPayload,
+  computeDraftAppRightsUsage,
+  resolveAssociationAppQuotas
+} from '../utils/systemAdminAppRightsHelper';
 import { resolvePupitreSpecialtiesMap } from '../utils/pupitreSpecialtiesUtils';
 import { buildMemberInstrumentValidationPatch } from '../utils/memberInstrumentAssignmentUtils';
 
@@ -111,19 +115,7 @@ export default function SystemAdminPanel({ user, profileData, groupId: propGroup
         } else {
           setFieldsConfig(DEFAULT_FIELDS_CONFIG);
         }
-        const rawQuotas = data.quotas || {};
-        const effectiveQuotas = {
-          sequenciador: (data.appAccess?.sequenciador === false || data.appAccess?.sequenceur === false || data.mestreSequenciadorQuota === 0 || rawQuotas.sequenciador === 0) 
-            ? 0 
-            : (rawQuotas.sequenciador ?? 20),
-          dansador: (data.appAccess?.dancador === false || data.appAccess?.dansador === false || data.mestreDansadorQuota === 0 || rawQuotas.dansador === 0) 
-            ? 0 
-            : (rawQuotas.dansador ?? 10),
-          orchestrador: (data.appAccess?.orchestrador === false || data.mestreOrchestradorQuota === 0 || rawQuotas.orchestrador === 0) 
-            ? 0 
-            : (rawQuotas.orchestrador ?? 10)
-        };
-        setQuotas(effectiveQuotas);
+        setQuotas(resolveAssociationAppQuotas(data));
       }
     }, (error) => {
       console.error("SystemAdminPanel - Erreur onSnapshot associations :", error);
@@ -220,27 +212,7 @@ export default function SystemAdminPanel({ user, profileData, groupId: propGroup
       niveauDanse: newDanceLevel
     };
 
-    if (appRights.sequenciador !== undefined) {
-      if (appRights.sequenciador && quotas.sequenciador === 0 && !currentUserItem.canWriteSequenciador) {
-        // Bloqué : quota à zéro
-      } else {
-        updatePayload.canWriteSequenciador = appRights.sequenciador;
-      }
-    }
-    if (appRights.dansador !== undefined) {
-      if (appRights.dansador && quotas.dansador === 0 && !currentUserItem.canWriteDansador) {
-        // Bloqué : quota à zéro
-      } else {
-        updatePayload.canWriteDansador = appRights.dansador;
-      }
-    }
-    if (appRights.orchestrador !== undefined) {
-      if (appRights.orchestrador && quotas.orchestrador === 0 && !currentUserItem.canWriteOrchestrador) {
-        // Bloqué : quota à zéro
-      } else {
-        updatePayload.canWriteOrchestrador = appRights.orchestrador;
-      }
-    }
+    applyDraftAppRightsToPayload(updatePayload, appRights, currentUserItem, quotas);
 
     if (userDraft.instrument !== undefined || userDraft.instrumentSecondaire !== undefined) {
       const specialtiesMap = resolvePupitreSpecialtiesMap(associationSettings);

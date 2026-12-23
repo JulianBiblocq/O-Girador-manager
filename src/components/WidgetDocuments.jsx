@@ -369,7 +369,6 @@ function VaralWidgetContent({
               categories={displayedCategories}
               canWrite={activeCanWrite || isAuthorized}
               onSelectDoc={handleSelectDoc}
-              onEditDoc={setDocumentToEdit}
               onDeleteDoc={handleDelete}
               onToggleHiddenDoc={handleToggleHidden}
               onToggleViewMode={() => setWorkshopViewMode('rope')}
@@ -731,7 +730,7 @@ function VaralWidgetContent({
 
       {/* Modale de fiche de fabrication */}
       {selectedFabrication && (
-        <FabricationCard fabrication={selectedFabrication} onClose={() => setSelectedFabrication(null)} />
+        <FabricationCard fabrication={selectedFabrication} canWrite={activeCanWrite || isAuthorized} groupId={groupId} onClose={() => setSelectedFabrication(null)} />
       )}
 
       {/* Modale de modèle d'instrument d'atelier */}

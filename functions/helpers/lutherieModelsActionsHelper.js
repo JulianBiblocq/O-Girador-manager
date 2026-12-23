@@ -33,7 +33,7 @@ function assertModelAccess({ callerData, assocData, targetGroupId }) {
 }
 
 /** Exécute les actions CRUD, publication et import batch des modèles d'instruments. */
-async function executeLutherieModelsAction({ db, action, payload, callerData, isSystemAdmin }) {
+async function executeLutherieModelsAction({ db, action, payload, callerData, callerUid, isSystemAdmin }) {
   if (action === "create_instrument_model") {
     const rawGroupId = assertTenantGroupMatch({
       callerData, targetGroupId: payload.groupId || payload.modelData?.groupId || callerData.groupId,
@@ -111,11 +111,17 @@ async function executeLutherieModelsAction({ db, action, payload, callerData, is
 
   // toggle_model_public : bascule + prime Points d'Axé (+25 contributionPoints)
   const nextPublic = modelDoc.data.isPublic !== true;
-  const updates = { isPublic: nextPublic, updatedAt: FieldValue.serverTimestamp() };
+  const updates = {
+    isPublic: nextPublic,
+    publicationStatus: nextPublic ? "published" : "draft",
+    tier: modelDoc.data.tier || "lutherie",
+    updatedAt: FieldValue.serverTimestamp()
+  };
   let rewardAwarded = false;
   if (nextPublic) {
     updates.authorGroupId = modelDoc.groupId;
     updates.authorName = assocData.name || assocData.nom || "Association";
+    updates.authorUid = callerUid || modelDoc.data.authorUid || null;
     if (!modelDoc.data.rewardClaimed) {
       updates.rewardClaimed = true;
       rewardAwarded = true;

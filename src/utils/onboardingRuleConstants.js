@@ -32,6 +32,7 @@ export const LOCKED_USER_PRIVILEGE_KEYS = [
   'canWriteSequenciador',
   'canWriteDansador',
   'canWriteCantador',
+  'canWriteAfinador',
   'canWriteOrchestrador'
 ];
 
@@ -46,6 +47,7 @@ export const FORBIDDEN_SELF_WRITE_KEYS = [
   'canWriteSequenciador',
   'canWriteDansador',
   'canWriteCantador',
+  'canWriteAfinador',
   'canWriteOrchestrador',
   'cotisationAjour',
   'isCotisationExoneree',

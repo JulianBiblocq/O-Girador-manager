@@ -5,10 +5,46 @@
 
 import { setDemoDoc, updateDemoDoc, deleteDemoDoc } from './demoManager.js';
 import { isAllowedLutherieDomaineClient } from '../utils/lot6PoleAccessUtils.js';
+import {
+  isPublishableLutherieDoc,
+  PRIVATE_STOCK_FORBIDDEN_KEYS,
+  sanitizeLutheriePublicPayload,
+} from '../services/lutherieCommunityService.js';
 
-/** Exécute les actions Modèles, Fournitures et Outillage Lutherie en Mode Démo. */
-export function simulateDemoLutherieCatalog({ action, payload, assoc, groupId, isSysAdmin, assertLutherie, requireScoped, makeDemoError, makeDemoId }) {
+/** Exécute les actions Modèles, Fiches Communautaires, Fournitures et Outillage Lutherie en Mode Démo. */
+export function simulateDemoLutherieCatalog({ action, payload, assoc, callerUid, groupId, isSysAdmin, assertLutherie, requireScoped, makeDemoError, makeDemoId }) {
   const nowIso = new Date().toISOString();
+
+  if (action === 'toggle_lutherie_doc_public') {
+    assertLutherie('varal-lutherie');
+    const docRec = requireScoped('documents', payload.docId, groupId, isSysAdmin);
+    if (!isPublishableLutherieDoc(docRec.data)) {
+      throw makeDemoError('failed-precondition', 'Seules les fiches Lutherie (TutosFabrication) peuvent être partagées.');
+    }
+    const nextPublic = docRec.data.isPublic !== true;
+    const publicationStatus = nextPublic ? 'published' : 'draft';
+    const rewardAwarded = Boolean(nextPublic && !docRec.data.rewardClaimed);
+    const cleaned = { ...docRec.data };
+    PRIVATE_STOCK_FORBIDDEN_KEYS.forEach((key) => { delete cleaned[key]; });
+    const sanitizedPublic = nextPublic ? sanitizeLutheriePublicPayload(docRec.data) : {};
+    const updates = {
+      ...cleaned,
+      ...sanitizedPublic,
+      isPublic: nextPublic,
+      publicationStatus,
+      tier: docRec.data.tier || 'lutherie',
+      authorGroupId: groupId,
+      authorName: assoc?.name || assoc?.nom || 'Association',
+      authorUid: callerUid || docRec.data.authorUid || null,
+      rewardClaimed: Boolean(docRec.data.rewardClaimed || rewardAwarded),
+      updatedAt: nowIso
+    };
+    setDemoDoc('documents', docRec.id, updates);
+    if (rewardAwarded) {
+      updateDemoDoc('associations', groupId, { contributionPoints: Number(assoc?.contributionPoints || 0) + 25 });
+    }
+    return { ok: true, demo: true, action, id: docRec.id, isPublic: nextPublic, publicationStatus, rewardAwarded };
+  }
 
   if (['create_instrument_model', 'update_instrument_model', 'delete_instrument_model', 'toggle_model_public', 'import_model_bundle'].includes(action)) {
     assertLutherie('instrument-models');
@@ -43,7 +79,16 @@ export function simulateDemoLutherieCatalog({ action, payload, assoc, groupId, i
     }
     const nextPublic = model.data.isPublic !== true;
     const rewardAwarded = Boolean(nextPublic && !model.data.rewardClaimed);
-    updateDemoDoc('instrument_models', model.id, { isPublic: nextPublic, rewardClaimed: model.data.rewardClaimed || rewardAwarded, updatedAt: nowIso });
+    updateDemoDoc('instrument_models', model.id, {
+      isPublic: nextPublic,
+      publicationStatus: nextPublic ? 'published' : 'draft',
+      tier: model.data.tier || 'lutherie',
+      authorGroupId: nextPublic ? groupId : model.data.authorGroupId,
+      authorName: nextPublic ? (assoc?.name || assoc?.nom || 'Association') : model.data.authorName,
+      authorUid: nextPublic ? (callerUid || model.data.authorUid || null) : model.data.authorUid,
+      rewardClaimed: model.data.rewardClaimed || rewardAwarded,
+      updatedAt: nowIso
+    });
     if (rewardAwarded) {
       updateDemoDoc('associations', groupId, { contributionPoints: Number(assoc?.contributionPoints || 0) + 25 });
     }

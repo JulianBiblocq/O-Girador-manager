@@ -5466,6 +5466,13 @@ export const pt = {
 
   // Pôle Lutherie & Artisanat Instrumental
   lutherie: {
+    communityShareBtn: "🌍 Compartilhar O Girador",
+    communityPublishedBadge: "🌍 Publicada O Girador",
+    communityPendingBadge: "⏳ Em moderação",
+    communityShareTitle: "Compartilhar esta ficha na biblioteca comunitária O Girador (+25 pts de Axé)",
+    communityUnpublishTitle: "Remover esta ficha da biblioteca pública O Girador",
+    communityShareError: "Não foi possível atualizar o compartilhamento comunitário.",
+    communityShareRewardHint: "Apenas as informações pedagógicas são publicadas (sem dados de estoque).",
     alertCloseError: "Ocorreu um erro ao encerrar a montagem.",
     loadingWorkshop: "Carregando a oficina...",
     modelNotFoundDesc: "Modelo não encontrado. Pode ter sido excluído.",
@@ -12159,6 +12166,8 @@ export const pt = {
     allPlayedPupitresMulti: "Todos os naipes tocados (seleção múltipla)",
     allergiesHealthNotesLabel: "Alergias e observações de saúde",
     allergiesHealthPlaceholder: "Ex.: Alergia a amendoim, Asma",
+    appRightAfinador: "Afinador (Referente)",
+    appRightCantador: "Cantador (Mestre)",
     appRightDancador: "Dançador (Mestre)",
     appRightOrquestrador: "Orquestrador (Mestre)",
     appRightSequenciador: "Sequenciador (Mestre)",

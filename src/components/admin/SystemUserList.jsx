@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 
 import { generateImageCharterPDF, generateMedicalAttestationPDF } from '../../utils/pdfGenerator';
-import { formatTagGender, getTagId, computePupitresList } from '../../utils/tagUtils';
+import { computePupitresList } from '../../utils/tagUtils';
 import { getMigratedRoleAndTags, VALID_SYSTEM_ROLES } from '../../utils/roleMigration';
 import { DEFAULT_CUSTOM_CATEGORIES } from '../../utils/categoryUtils';
 import MemberProfileEditModal from './MemberProfileEditModal';
@@ -122,11 +122,6 @@ export default function SystemUserList({
           const currentTags = userItem.tags || [];
           const currentLevel = userItem.niveau || userItem.niveauMusique || 'aucun';
           const currentDanceLevel = userItem.niveauDanse || 'aucun';
-          const currentAppRights = {
-            sequenciador: userItem.canWriteSequenciador === true,
-            dansador: userItem.canWriteDansador === true,
-            orchestrador: userItem.canWriteOrchestrador === true
-          };
           
           const draftRole = draftRoles[userItem.id];
           const draftTag = draftTags[userItem.id];
@@ -140,29 +135,9 @@ export default function SystemUserList({
           const activeTags = draftTag !== undefined ? draftTag : currentTags;
           const activeLevel = draftLevel !== undefined ? draftLevel : currentLevel;
           const activeDanceLevel = draftDanceLevel !== undefined ? draftDanceLevel : currentDanceLevel;
-          const activeAppRights = {
-            sequenciador: draftUserAppRights.sequenciador !== undefined ? draftUserAppRights.sequenciador : currentAppRights.sequenciador,
-            dansador: draftUserAppRights.dansador !== undefined ? draftUserAppRights.dansador : currentAppRights.dansador,
-            orchestrador: draftUserAppRights.orchestrador !== undefined ? draftUserAppRights.orchestrador : currentAppRights.orchestrador
-          };
 
           const isArchived = isMemberArchived(userItem);
           const isNewMember = userItem.isNew === true || userItem.status === 'pending' || userItem.statutActuel === 'pending';
-
-          const isQuotaReached = (app) => {
-            if (quotas[app] === undefined || quotas[app] === null) return false;
-            return appRightsUsage[app] >= quotas[app];
-          };
-
-          const isQuotaZero = (app) => quotas[app] === 0;
-
-          const seqReached = isQuotaReached('sequenciador');
-          const danReached = isQuotaReached('dansador');
-          const orchReached = isQuotaReached('orchestrador');
-
-          const seqZero = isQuotaZero('sequenciador');
-          const danZero = isQuotaZero('dansador');
-          const orchZero = isQuotaZero('orchestrador');
 
           const hasChanged = 
             draftRole !== undefined || 
@@ -487,16 +462,11 @@ export default function SystemUserList({
               {!isArchived && (
                 <UserAppRightsToggles
                   userId={userItem.id}
+                  userItem={userItem}
+                  draftUserAppRights={draftUserAppRights}
                   savingId={savingId}
-                  activeAppRights={activeAppRights}
                   quotas={quotas}
                   appRightsUsage={appRightsUsage}
-                  seqReached={seqReached}
-                  seqZero={seqZero}
-                  danReached={danReached}
-                  danZero={danZero}
-                  orchReached={orchReached}
-                  orchZero={orchZero}
                   onToggle={handleAppRightToggle}
                 />
               )}
