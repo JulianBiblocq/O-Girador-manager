@@ -19,6 +19,7 @@ import { dispatchInAppAndPushNotification, NOTIFICATION_TYPES } from '../utils/i
 import { shouldMarkConversationAsRead, getTimestampMs } from '../utils/readReceiptUtils';
 import { isGeneralGroupConversation, resolveZapDisplayName } from '../utils/generalGroupChatUtils';
 import { useAgendaToast } from '../hooks/useAgendaToast';
+import { usePrivateChatComposerState } from '../hooks/usePrivateChatComposerState';
 import AgendaToastBanner from './agenda/AgendaToastBanner';
 
 /**
@@ -38,10 +39,17 @@ export default function PrivateChatView({
   const groupId = profileData?.groupId || conversation?.groupId || '';
   const isSasBlocked = isBlockedByOnboardingSas(profileData);
 
-  const [inputText, setInputText] = useState(initialText || '');
+  const messagesEndRef = useRef(null);
+  const attachmentInputRef = useRef(null);
+  const privateChatInputRef = useRef(null);
+  const { inputText, setInputText } = usePrivateChatComposerState({
+    initialText,
+    privateChatInputRef,
+    messagesEndRef
+  });
   const handleAppendVoiceText = useCallback(
     (spokenText) => setInputText((prev) => appendSpokenSegment(prev, spokenText)),
-    []
+    [setInputText]
   );
   const voiceDictation = useSpeechToText({
     onTranscript: handleAppendVoiceText,
@@ -57,37 +65,11 @@ export default function PrivateChatView({
   const [editText, setEditText] = useState('');
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
   const [highlightedId, setHighlightedId] = useState(highlightMessageId || null);
-  const messagesEndRef = useRef(null);
-  const attachmentInputRef = useRef(null);
-  const privateChatInputRef = useRef(null);
 
   useHardwareBack(Boolean(conversationId || recipientId), () => {
     if (onBack) onBack();
     else if (onClose) onClose();
   });
-
-  useEffect(() => {
-    const origBody = document.body.style.overflow;
-    const origHtml = document.documentElement.style.overflow;
-    const origOver = document.body.style.overscrollBehavior;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-    document.body.style.overscrollBehavior = 'none';
-    return () => {
-      document.body.style.overflow = origBody;
-      document.documentElement.style.overflow = origHtml;
-      document.body.style.overscrollBehavior = origOver;
-    };
-  }, []);
-
-  // Auto-resize dynamique du champ de saisie jusqu'à max-h-32 (128px)
-  useEffect(() => {
-    const el = privateChatInputRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [inputText]);
 
   // Synchronisation et écoute temps réel du document de conversation pour actualisation immédiate de readStatus
   const [liveConversation, setLiveConversation] = useState(conversation || null);

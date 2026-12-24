@@ -31,6 +31,7 @@ import UnifiedCommSearchResults from './forum/UnifiedCommSearchResults';
 import NewDirectMessageModal from './forum/NewDirectMessageModal';
 import NewGroupModal from './forum/NewGroupModal';
 import { useConversations } from '../hooks/useConversations';
+import { useForumPrivateChatLauncher } from '../hooks/useForumPrivateChatLauncher';
 import { useCommunicationSearch } from '../hooks/useCommunicationSearch';
 import { getGeneralConversationId, isGeneralGroupConversation } from '../utils/generalGroupChatUtils';
 import useHardwareBack from '../hooks/useHardwareBack';
@@ -217,30 +218,17 @@ export default function Forum({
     };
   }, [user?.uid]);
 
-  // Ouverture automatique d'une discussion privée en cas de redirection depuis le Trombinoscope ou la modale des membres en ligne
-  useEffect(() => {
-    if (activePrivateChatUserId) {
-      const initDirect = async () => {
-        // Si l'ID de la conversation est déjà connu et transmis en amont
-        if (initialConversationId) {
-          setActiveConversationId(initialConversationId);
-          setActiveTab('direct');
-          if (onClearActivePrivateChat) onClearActivePrivateChat();
-          return;
-        }
-
-        const convId = await createDirectConversation(activePrivateChatUserId, initialPrivateMessage);
-        if (convId) {
-          setActiveConversationId(convId);
-        } else {
-          setActiveChatUserId(activePrivateChatUserId);
-        }
-        setActiveTab('direct');
-        if (onClearActivePrivateChat) onClearActivePrivateChat();
-      };
-      initDirect();
-    }
-  }, [activePrivateChatUserId, initialConversationId, createDirectConversation, initialPrivateMessage, onClearActivePrivateChat]);
+  // Ouverture automatique d'une discussion privée 1-à-1 avec pré-remplissage sans envoi auto
+  const { pendingPrivateDraft, clearPendingPrivateDraft } = useForumPrivateChatLauncher({
+    activePrivateChatUserId,
+    initialConversationId,
+    initialPrivateMessage,
+    createDirectConversation,
+    setActiveConversationId,
+    setActiveChatUserId,
+    setActiveTab,
+    onClearActivePrivateChat
+  });
 
   const [tagsDisponibles, setTagsDisponibles] = useState([]);
   const [assocInstruments, setAssocInstruments] = useState([]);
@@ -817,6 +805,7 @@ export default function Forum({
       setHighlightChatTarget(null);
       setActiveConversationId(null);
       setActiveChatUserId(null);
+      clearPendingPrivateDraft();
       if (onClearActivePrivateChat) onClearActivePrivateChat();
     };
     const openSearchFromChat = () => {
@@ -831,7 +820,7 @@ export default function Forum({
       <PrivateChatView
         user={user} conversation={activeConv} profileData={profileData}
         recipientId={resolvedOtherId} otherUser={resolvedOtherUser} usersMap={usersMap}
-        initialText={initialPrivateMessage} onMarkAsRead={markConversationAsRead}
+        initialText={pendingPrivateDraft || initialPrivateMessage} onMarkAsRead={markConversationAsRead}
         onAddParticipants={addParticipantsToGroup} onRemoveParticipant={removeParticipantFromGroup}
         onRenameGroup={renameGroup} onLeaveGroup={leaveGroup} isSystemAdmin={isModeratorOrAdmin}
         highlightMessageId={highlightChatTarget?.id || null} highlightMessageDoc={highlightChatTarget?.doc || null}

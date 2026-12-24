@@ -62,6 +62,7 @@ export default function WidgetAnniversaires({ groupId, currentUser, profileData,
                 nom: data.nom || '',
                 photoURL: data.photoURL || '',
                 genre: data.genre || '',
+                sexe: data.sexe || '',
                 day: birthDay
               });
             }
@@ -77,6 +78,7 @@ export default function WidgetAnniversaires({ groupId, currentUser, profileData,
                   nom: data.nom || '',
                   photoURL: data.photoURL || '',
                   genre: data.genre || '',
+                  sexe: data.sexe || '',
                   day: birthDay
                 });
               }
@@ -101,9 +103,10 @@ export default function WidgetAnniversaires({ groupId, currentUser, profileData,
   if (loading) return null;
   if (birthdayMembers.length === 0) return null;
 
-  // Déterminer si l'utilisateur connecté fête son anniversaire ce mois-ci
+  // Déterminer si l'utilisateur connecté célèbre son anniversaire ce mois-ci
   const currentUserBirthday = birthdayMembers.find(m => m.id === currentUserId);
-  const selfArtTitle = currentUserBirthday ? getLocalizedBirthdayRole(profileData?.genre || currentUserBirthday.genre, t) : null;
+  const selfGenderSource = (profileData?.genre || profileData?.sexe) ? profileData : currentUserBirthday;
+  const selfArtTitle = currentUserBirthday ? getLocalizedBirthdayRole(selfGenderSource, t) : null;
 
   return (
     <CordelCard variant="default" useExtremeBorder={true} className="relative overflow-hidden transition-all duration-300">
@@ -156,7 +159,7 @@ export default function WidgetAnniversaires({ groupId, currentUser, profileData,
             >
               {birthdayMembers.map((member) => {
                 const fullName = `${member.prenom} ${member.nom}`.trim() || t('common.member');
-                const artTitle = getLocalizedBirthdayRole(member.genre, t);
+                const artTitle = getLocalizedBirthdayRole(member, t);
                 const isSelf = member.id === currentUserId;
 
                 return (
@@ -184,10 +187,14 @@ export default function WidgetAnniversaires({ groupId, currentUser, profileData,
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (onContactUser) onContactUser(member.id, t('lot9Ui.birthdayCongratsMsg'));
+                            const congratsDraft = t('lot9Ui.birthdayCongratsMsg', {
+                              name: (member.prenom || '').trim() || t('common.member')
+                            });
+                            if (onContactUser) onContactUser(member.id, congratsDraft);
                           }}
                           className="p-1.5 px-2 bg-amber-400 text-encre-noire border border-encre-noire rounded-[4px] shadow-[1px_1px_0px_0px_#181716] hover:scale-105 active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none transition-all cursor-pointer flex items-center justify-center text-xs font-bold gap-1"
                           title={t('lot9Ui.birthdayCongratsTooltip', { name: member.prenom })}
+                          aria-label={t('lot9Ui.birthdayCongratsTooltip', { name: member.prenom })}
                         >
                           <span>🎁</span>
                           <span className="text-[9px] uppercase font-black">{t('lot9Ui.birthdayCongratsBtn')}</span>

@@ -5,6 +5,7 @@
  */
 
 import { sanitizeUserDocPayload } from './firestoreUtils.js';
+import { normalizeMemberGenderField } from './birthdayRoleUtils.js';
 import {
   ALLOWED_SELF_CREATED_ROLES,
   LOCKED_USER_PRIVILEGE_KEYS,
@@ -121,7 +122,7 @@ export function buildOnboardingUserPayload({
     instrumentPrincipal: currentInstVal,
     instrumentSecondaire: '',
     instrumentsJoues: cleanVoeux,
-    genre: formData.genre || 'femme',
+    genre: normalizeMemberGenderField(formData),
     afficherTelephone: Boolean(formData.afficherTelephone),
     afficherDateNaissance: Boolean(formData.afficherDateNaissance),
     visibiliteAdresse: formData.visibiliteAdresse || 'ville',

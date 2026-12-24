@@ -7,19 +7,7 @@ import { VALID_SYSTEM_ROLES } from './roleMigration.js';
 import { readMemberPupitreRoles } from './pupitreSpecialtiesUtils.js';
 import { buildMemberInstrumentValidationPatch } from './memberInstrumentAssignmentUtils.js';
 import { dedupePupitresByKey } from './memberRsvpOptionsUtils.js';
-import { normalizeGenderToken } from './birthdayRoleUtils.js';
-
-/** Normalise le champ `genre` d'une fiche membre vers les valeurs canoniques du sélecteur (`homme` | `femme` | `autre`). */
-function normalizeMemberGenderValue(rawGender) {
-  const g = normalizeGenderToken(rawGender);
-  if (g === 'homme' || g === 'masculin' || g === 'masculino' || g === 'male' || g === 'm') {
-    return 'homme';
-  }
-  if (g === 'femme' || g === 'feminin' || g === 'feminino' || g === 'female' || g === 'f') {
-    return 'femme';
-  }
-  return 'autre';
-}
+import { normalizeMemberGenderField } from './birthdayRoleUtils.js';
 
 /**
  * Construit l'état initial du formulaire d'édition complète depuis la fiche Firestore du membre.
@@ -38,7 +26,7 @@ export function buildInitialMemberFormData(userItem, specialtiesMap = {}) {
     prenom: userItem?.prenom || '',
     nom: userItem?.nom || '',
     surnom: userItem?.surnom || '',
-    genre: normalizeMemberGenderValue(userItem?.genre),
+    genre: normalizeMemberGenderField(userItem),
     telephone: userItem?.telephone || '',
     adresseRue: userItem?.adresseRue || userItem?.adresse || '',
     adresseCP: userItem?.adresseCP || '',

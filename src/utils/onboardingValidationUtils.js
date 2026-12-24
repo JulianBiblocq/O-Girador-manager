@@ -1,6 +1,7 @@
 /**
  * Configuration par défaut et validation pure des champs obligatoires d'inscription (`Onboarding.jsx`).
  */
+import { normalizeMemberGenderField } from './birthdayRoleUtils.js';
 
 export const DEFAULT_ONBOARDING_FIELDS_CONFIG = {
   telephone: { key: 'telephone', label: 'Téléphone', enabled: true, filledBy: 'member', isRequired: false },
@@ -72,7 +73,7 @@ export function buildInitialOnboardingFormData(user = null, profileData = null) 
     pratiquePercussion: profileData?.pratiquePercussion !== undefined ? Boolean(profileData.pratiquePercussion) : true,
     hasDeclaredPupitre: Boolean(profileData?.instrumentDeclare),
     instrumentDeclare: profileData?.instrumentDeclare || '',
-    genre: profileData?.genre || 'femme',
+    genre: normalizeMemberGenderField(profileData),
     afficherTelephone: profileData?.afficherTelephone !== undefined ? Boolean(profileData.afficherTelephone) : true,
     afficherDateNaissance: Boolean(profileData?.afficherDateNaissance),
     visibiliteAdresse: profileData?.visibiliteAdresse || 'ville',

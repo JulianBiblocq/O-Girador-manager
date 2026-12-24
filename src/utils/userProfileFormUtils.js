@@ -1,5 +1,6 @@
 import { buildProfileVehicleFields } from './carpoolBulkyUtils.js';
 import { resolveCategory } from './categoryUtils.js';
+import { normalizeMemberGenderField } from './birthdayRoleUtils.js';
 
 /**
  * Formate l'adresse postale complète d'un profil adhérent à partir des champs structurés ou hérités.
@@ -70,7 +71,7 @@ export function buildProfileFormData(profileData) {
     aptitudeMedicale: profileData?.aptitudeMedicale !== undefined ? profileData.aptitudeMedicale : false,
     lateralite: profileData?.lateralite || 'droitier',
     dateNaissance: profileData?.dateNaissance || '',
-    genre: profileData?.genre || 'autre',
+    genre: normalizeMemberGenderField(profileData),
     afficherTelephone: showPhone,
     afficherVille: showCity,
     afficherDateNaissance: showBirthday,
