@@ -319,7 +319,7 @@ async function runTests() {
 
   assert.ok(!chatPlusSrc.includes('<VoiceDictationButton'), 'ChatComposerPlusMenu ne doit plus monter son propre VoiceDictationButton');
   assert.ok(!replyMobileSrc.includes('<VoiceDictationButton'), 'ReplyMobileToolsMenu ne doit plus monter son propre VoiceDictationButton');
-  assert.ok(chatComposerSrc.includes('voiceDictation?.isListening') && chatComposerSrc.includes('<VoiceDictationButton'), 'PrivateChatComposer doit afficher le micro pulsant quand isListening === true');
+  assert.ok(chatComposerSrc.includes('voiceDictation && (') && chatComposerSrc.includes('<VoiceDictationButton'), 'PrivateChatComposer doit afficher le bouton VoiceDictationButton en permanence quand voiceDictation est fourni');
   assert.ok(privateChatSrc.includes('voiceDictation.stopListening()'), 'PrivateChatView doit couper le micro à l envoi');
   assert.ok(replyBarSrc.includes('voiceDictation.isListening') && replyBarSrc.includes('voiceDictation.stopListening()'), 'ThreadReplyBar doit héberger la dictée et couper à l envoi');
   assert.ok(reportSpeechSrc.includes('createContinuousSpeechController'), 'eventReportSpeechHelper doit utiliser le moteur continu 15s');
@@ -542,9 +542,13 @@ async function runTests() {
   // ---------------------------------------------------------------------------
   // 3. GARDES UID PRIVÉES, VERROUS SAS & PRÉSERVATION MOSTRADOR PUBLIC ANONYME
   // ---------------------------------------------------------------------------
+  const studioSocialSrc = readSrc('src/components/StudioSocial.jsx');
+  assert.ok(studioSocialSrc.includes('useStudioSocialData'), 'StudioSocial doit déléguer ses écoutes temps réel à useStudioSocialData');
+  assert.ok(!studioSocialSrc.includes('onSnapshot('), 'StudioSocial ne doit plus contenir d appel onSnapshot( direct');
+
   const privateGuardFiles = [
     'src/hooks/useVaralData.js',
-    'src/components/StudioSocial.jsx',
+    'src/hooks/useStudioSocialData.js',
     'src/components/studio/StudioEventsManager.jsx',
     'src/components/studio/StudioEventsMediaTable.jsx',
     'src/components/studio/StudioLexiqueManager.jsx',
@@ -557,7 +561,8 @@ async function runTests() {
   ];
   for (const rel of privateGuardFiles) {
     const src = readSrc(rel);
-    assert.ok(src.includes('isDemoMode()') && src.includes('auth?.currentUser?.uid'), `Garde uid || isDemoMode() manquante dans ${rel}`);
+    const hasUidGuard = src.includes('auth?.currentUser?.uid') || src.includes('user?.uid');
+    assert.ok(src.includes('isDemoMode()') && hasUidGuard, `Garde uid || isDemoMode() manquante dans ${rel}`);
   }
 
   const sasGuardFiles = [
