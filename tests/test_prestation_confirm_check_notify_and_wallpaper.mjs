@@ -87,15 +87,21 @@ await test('3. Ciblage par disciplines inclut les membres ayant répondu absent 
   assert.deepEqual(danceOnly, ['u_dance']);
 });
 
-await test('4. notifyTroupePrestationConfirmed notifie avec targetUrl exact, marque troupeConfirmNotified et bloque les doublons', async () => {
-  const calls = { dispatch: [], update: [] };
+await test('4. notifyTroupePrestationConfirmed envoie avant de marquer troupeConfirmNotified, protège contre les coupures réseau et bloque les doublons', async () => {
+  const calls = { dispatch: [], update: [], order: [] };
   const deps = {
     getMembers: async () => [
       { id: 'u_perc', instrumentPrincipal: 'Alfaia', niveauDanse: 'aucun' },
       { id: 'u_dance', pratiqueDanse: true, niveauDanse: 'debutant', pratiquePercussion: false }
     ],
-    dispatchBulk: async (payload) => { calls.dispatch.push(payload); },
-    updateEvent: async (payload) => { calls.update.push(payload); }
+    dispatchBulk: async (payload) => {
+      calls.order.push('dispatch');
+      calls.dispatch.push(payload);
+    },
+    updateEvent: async (payload) => {
+      calls.order.push('update');
+      calls.update.push(payload);
+    }
   };
 
   const frMsg = buildPrestationConfirmedNotificationContent({ titre: '[OPTION] - Parade', date: '2026-06-21' }, 'fr');
@@ -119,9 +125,28 @@ await test('4. notifyTroupePrestationConfirmed notifie avec targetUrl exact, mar
   });
   assert.equal(res.notified, true);
   assert.equal(res.count, 2);
+  assert.deepEqual(calls.order, ['dispatch', 'update']);
   assert.deepEqual(calls.dispatch[0].recipientIds, ['u_perc', 'u_dance']);
   assert.equal(calls.dispatch[0].targetUrl, '/app/agenda?eventId=evt_42');
   assert.deepEqual(calls.update[0], { eventId: 'evt_42', groupId: 'asso_test', updates: { troupeConfirmNotified: true } });
+
+  const failingUpdates = [];
+  await assert.rejects(
+    () => notifyTroupePrestationConfirmed({
+      groupId: 'asso_test',
+      eventId: 'evt_43',
+      event: { titre: 'Parade Réseau', date: '2026-06-22', includesPercussion: true, includesDance: true },
+      actorUid: 'u_admin',
+      locale: 'fr',
+      deps: {
+        getMembers: deps.getMembers,
+        dispatchBulk: async () => { throw new Error('NETWORK_DROP'); },
+        updateEvent: async (payload) => { failingUpdates.push(payload); }
+      }
+    }),
+    /NETWORK_DROP/
+  );
+  assert.equal(failingUpdates.length, 0, 'troupeConfirmNotified ne doit pas être posé si dispatchBulk échoue');
 
   const dup = await notifyTroupePrestationConfirmed({
     groupId: 'asso_test',
@@ -133,6 +158,41 @@ await test('4. notifyTroupePrestationConfirmed notifie avec targetUrl exact, mar
   assert.equal(dup.skippedReason, 'already_notified');
   assert.equal(calls.dispatch.length, 1);
   assert.equal(calls.update.length, 1);
+});
+
+await test('4b. Création directe confirmée : aucun troupeConfirmNotified optimiste avant envoi, marquage délégué à notifyTroupePrestationConfirmed', () => {
+  const eventCreationSrc = readSrc('src/utils/eventCreationUtils.js');
+  const agendaDispatchSrc = readSrc('src/utils/agendaCreationDispatchUtils.js');
+  const gigSubmitSrc = readSrc('src/utils/gigEventSubmitUtils.js');
+
+  assert.equal(
+    eventCreationSrc.includes('troupeConfirmNotified'),
+    false,
+    'eventCreationUtils ne doit plus pré-écrire troupeConfirmNotified avant l envoi'
+  );
+  assert.equal(
+    gigSubmitSrc.includes('troupeConfirmNotified'),
+    false,
+    'gigEventSubmitUtils ne doit plus pré-écrire troupeConfirmNotified avant l envoi'
+  );
+  assert.equal(
+    agendaDispatchSrc.includes('markNotified: false'),
+    false,
+    'agendaCreationDispatchUtils ne doit pas désactiver markNotified'
+  );
+  assert.ok(
+    agendaDispatchSrc.includes('markNotified: true'),
+    'agendaCreationDispatchUtils doit déléguer le marquage post-envoi à notifyTroupePrestationConfirmed'
+  );
+  assert.equal(
+    gigSubmitSrc.includes('markNotified: false'),
+    false,
+    'gigEventSubmitUtils ne doit pas désactiver markNotified'
+  );
+  assert.ok(
+    gigSubmitSrc.includes('markNotified: true'),
+    'gigEventSubmitUtils doit déléguer le marquage post-envoi à notifyTroupePrestationConfirmed'
+  );
 });
 
 await test('5. Textures SVG présentes et étanchéité stricte du papier peint hors Mostrador', () => {

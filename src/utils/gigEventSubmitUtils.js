@@ -53,7 +53,6 @@ export async function submitGigAgendaEvent({
     enableCarpool: formData.enableCarpool !== false,
     sendPushNotification: shouldNotify,
     clientNotified: true,
-    ...(isDirectConfirmed && shouldNotify ? { troupeConfirmNotified: true } : {}),
     activerRecolteMedias: isPastEventDate ? false : (formData.activerRecolteMedias !== false),
     montantRecette: parseFloat(formData.montantRecette) || 0,
     budgetRecettes: Array.isArray(formData.budgetRecettes) ? formData.budgetRecettes : [],
@@ -84,10 +83,10 @@ export async function submitGigAgendaEvent({
       await notifyTroupePrestationConfirmed({
         groupId: effectiveGroupId,
         eventId: createdEventId,
-        event: { ...eventData, troupeConfirmNotified: false },
+        event: eventData,
         actorUid,
         locale,
-        markNotified: false
+        markNotified: true
       });
     } else {
       await notifyNewAgendaEventOrPoll({

@@ -83,13 +83,10 @@ export async function dispatchAfterAgendaEventCreation({
       await notifyTroupePrestationConfirmed({
         groupId,
         eventId: createdEventId,
-        event: {
-          ...(createdPayload || formData),
-          troupeConfirmNotified: false
-        },
+        event: createdPayload || formData,
         actorUid: creatorId,
         locale,
-        markNotified: false
+        markNotified: true
       });
     }
     return;
