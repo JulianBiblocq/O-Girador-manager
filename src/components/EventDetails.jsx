@@ -33,6 +33,8 @@ import EventMediaQrCodeModal from './event-details/EventMediaQrCodeModal';
 import EventTabsNav from './event-details/EventTabsNav';
 import EventDisciplineBadges from './agenda/EventDisciplineBadges';
 import DeleteEventModal from './agenda/DeleteEventModal';
+import ConfirmedPrestationCheck from './agenda/ConfirmedPrestationCheck';
+import PrestationConfirmModal from './agenda/PrestationConfirmModal';
 import EventMediaCaptureSection from './event-details/EventMediaCaptureSection';
 import RoadbookModal from './event-details/RoadbookModal';
 import EventCommissionsHub from './event-details/commissions/EventCommissionsHub';
@@ -44,7 +46,7 @@ import TabAdmin from './event-details/tabs/TabAdmin';
 import { useEventVolunteerTabMeta } from '../hooks/useEventVolunteerTabMeta';
 import WorkshopPendingReconfirmBanner from './event-details/WorkshopPendingReconfirmBanner';
 import useHardwareBack from '../hooks/useHardwareBack';
-import { triggerEventStatusAutomation } from '../utils/automationEngine';
+import { executePrestationConfirmation, executeGenericEventStatusChange } from '../utils/agendaStatusTransitionUtils';
 import { canonicalizeGroupId } from '../utils/tenantUtils';
 import { parseDateLinear, formatGoogleCalendarDate, openGoogleCalendar } from '../utils/calendarUtils';
 import { isMemberArchived, getEffectiveMemberTags } from '../utils/memberUtils';
@@ -59,6 +61,8 @@ import { useEventDetailsUrlState } from '../hooks/useEventDetailsUrlState';
 export default function EventDetails({ event, user, profileData, groupId: propGroupId, onNavigateToView, onClose, onPrev, onNext, viewMode: _viewMode, setViewMode: _setViewMode, onGoToStageLayoutEditor }) {
   const { t, locale } = useTranslation();
   const [volunteersSubView, setVolunteersSubView] = useState(null);
+  const [isPrestationConfirmModalOpen, setIsPrestationConfirmModalOpen] = useState(false);
+  const [confirmingPrestation, setConfirmingPrestation] = useState(false);
   const {
     activeTab, setActiveTab, handleSelectTab,
     showCommissionsHub, setShowCommissionsHub, clearCommissionsHubUrlParams
@@ -583,61 +587,31 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
 
   const handleUpdateEventStatus = async (newStatus) => {
     if (!event.id || !canQueryPrivateData) return;
+    if (newStatus === 'confirme' && event.type === 'prestation' && (event.status === 'a_confirmer' || event.isOption === true)) {
+      setIsPrestationConfirmModalOpen(true);
+      return;
+    }
     try {
-      const updates = { status: newStatus };
-
-      let isConfirmingNow = false;
-      let isCancellingNow = false;
-
-      if (event.status === 'a_confirmer' && newStatus === 'confirme') {
-        const isOk = await confirm({
-          title: t('eventDetailsUi.confirmEventTitle'),
-          message: t('eventDetailsUi.confirmEventMessage'),
-          confirmText: t('eventDetailsUi.confirmEventBtn'),
-          cancelText: t('common.cancel'),
-          variant: "danger"
-        });
-
-        if (!isOk) return; // User cancelled
-
-        updates.wasConfirmedLater = true;
-        isConfirmingNow = true;
-      } else if (event.status !== 'annule' && newStatus === 'annule') {
-        const isOk = await confirm({
-          title: t('eventDetailsUi.cancelEventTitle'),
-          message: t('eventDetailsUi.cancelEventMessage'),
-          confirmText: t('eventDetailsUi.cancelEventBtn'),
-          cancelText: t('common.back'),
-          variant: "danger"
-        });
-
-        if (!isOk) return;
-        isCancellingNow = true;
-      }
-
-      await updateAgendaEvent({ eventId: event.id, groupId: event.groupId || resolvedGroupId, updates });
-
-      if (isConfirmingNow && event.groupId) {
-        // Run automation and await result to provide accurate feedback
-        const result = await triggerEventStatusAutomation(event.groupId, { ...event, ...updates }, 'eventConfirmed');
-        showToast(result.triggeredCount > 0
-          ? t('eventDetailsUi.eventValidatedNotified', { count: result.triggeredCount })
-          : t('eventDetailsUi.eventValidatedSilent'), 4500);
-        return;
-      }
-
-      if (isCancellingNow && event.groupId) {
-        const result = await triggerEventStatusAutomation(event.groupId, { ...event, ...updates }, 'eventCancelled');
-        showToast(result.triggeredCount > 0
-          ? t('eventDetailsUi.eventCancelledNotified', { count: result.triggeredCount })
-          : t('eventDetailsUi.eventCancelledSilent'), 4500);
-        return;
-      }
-
-      showToast(t('eventDetailsUi.statusUpdatedToast'));
+      const res = await executeGenericEventStatusChange({ event, groupId: resolvedGroupId, newStatus, confirm, t });
+      if (!res.cancelled && res.toastText) showToast(res.toastText, res.durationMs || 3000);
     } catch (err) {
       console.error("EventDetails - Erreur mise à jour statut événement :", err);
       showToast(t('eventDetailsUi.statusUpdateError'));
+    }
+  };
+
+  const handleConfirmPrestationOption = async ({ notifyTroupe }) => {
+    if (!event?.id || confirmingPrestation) return;
+    setConfirmingPrestation(true);
+    try {
+      const res = await executePrestationConfirmation({ event, groupId: resolvedGroupId, actorUid: user?.uid || null, locale, notifyTroupe });
+      showToast(res.notifiedCount > 0 ? t(res.toastKey, { count: res.notifiedCount }) : t(res.toastKey), 4500);
+      setIsPrestationConfirmModalOpen(false);
+    } catch (err) {
+      console.error("EventDetails - Erreur confirmation prestation :", err);
+      showToast(t('eventDetailsUi.statusUpdateError'));
+    } finally {
+      setConfirmingPrestation(false);
     }
   };
 
@@ -1681,7 +1655,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
               {event.status === 'annule' && (
                 <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--color-cordel-rouge,#8b2a1a)] text-white border border-encre-noire shadow-xs">🚫 {t('agenda.canceledStamp') || 'Annulé'}</span>
               )}
-              {event.status === 'confirme' && event.wasConfirmedLater && (
+              {event.status === 'confirme' && event.wasConfirmedLater && event.type !== 'prestation' && (
                 <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--color-cordel-vert,#2d6a4f)] text-white border border-encre-noire shadow-xs">✓ {t('agenda.confirmedStamp') || 'Validé'}</span>
               )}
               {event.niveauRequis === 'confirme' && (
@@ -1690,6 +1664,7 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
             </div>
 
             <h2 className="text-lg sm:text-xl md:text-2xl font-black text-encre-noire leading-snug break-words">
+              <ConfirmedPrestationCheck event={event} t={t} className="mr-1.5" />
               {event.titre || event.title || t('eventDetails.unnamedEvent')}
             </h2>
 
@@ -1909,6 +1884,12 @@ export default function EventDetails({ event, user, profileData, groupId: propGr
           setActiveTab('program');
           scrollToStageLayout();
         }}
+      />
+
+      <PrestationConfirmModal
+        isOpen={isPrestationConfirmModalOpen} event={activeEvent || event}
+        submitting={confirmingPrestation} onClose={() => setIsPrestationConfirmModalOpen(false)}
+        onConfirm={handleConfirmPrestationOption} t={t}
       />
 
       {/* MODALE : Suppression définitive Cordel (silencieuse vs notifiée) */}

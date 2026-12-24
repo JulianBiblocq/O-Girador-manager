@@ -3,6 +3,7 @@ import GigFormModal from './GigFormModal';
 import GigDetailsModal from './GigDetailsModal';
 import GigEventCreateModal from './GigEventCreateModal';
 import GigQuoteGeneratorModal from './GigQuoteGeneratorModal';
+import PrestationConfirmModal from '../agenda/PrestationConfirmModal';
 
 /**
  * Regroupe les modales opérationnelles du pipeline Diffusion afin de garder
@@ -31,7 +32,8 @@ export default function GigsPipelineModals({
   isQuoteModalOpen,
   setIsQuoteModalOpen,
   onOpenAgendaEvent,
-  showFeedback
+  showFeedback,
+  confirmPrompt = null
 }) {
   const reopenDetailsIfActive = () => {
     if (activeGig) setIsDetailsOpen(true);
@@ -111,6 +113,17 @@ export default function GigsPipelineModals({
               reopenDetailsIfActive();
             }}
           />
+
+          {confirmPrompt && (
+            <PrestationConfirmModal
+              isOpen={Boolean(confirmPrompt.pendingConfirm)}
+              event={confirmPrompt.pendingConfirm?.event || null}
+              submitting={confirmPrompt.submittingConfirm}
+              onClose={confirmPrompt.cancelPending}
+              onConfirm={confirmPrompt.confirmPending}
+              t={t}
+            />
+          )}
         </>
       )}
     </>

@@ -21,8 +21,8 @@ export const agendaGuide = makeDoubleViewGuide({
       {
         heading: { fr: '1. Répondre aux convocations & consulter la feuille de route', pt: '1. Confirmar presença (RSVP) & consultar o roteiro' },
         text: {
-          fr: 'Indique « Présent », « Absent » ou « À confirmer » sur chaque événement pour équilibrer les pupitres, et retrouve l’horaire précis, le lien GPS et la tenue demandée.',
-          pt: 'Indique « Presente », « Ausente » ou « A confirmar » em cada data para equilibrar os naipes, conferindo horário exato, localização GPS e figurino.'
+          fr: 'Indique « Présent », « Absent » ou « À confirmer » sur chaque événement pour équilibrer les pupitres, et retrouve l’horaire précis, le lien GPS et la tenue demandée. Les prestations officiellement confirmées arborent une petite coche ✓ devant leur titre.',
+          pt: 'Indique « Presente », « Ausente » ou « A confirmar » em cada data para equilibrar os naipes, conferindo horário exato, localização GPS e figurino. As apresentações oficialmente confirmadas exibem um pequeno visto ✓ antes do título.'
         }
       },
       {
@@ -60,8 +60,8 @@ export const agendaGuide = makeDoubleViewGuide({
         step: 1,
         title: { fr: 'Création, format et statut de la date', pt: 'Criação, formato e status da data' },
         desc: {
-          fr: 'Crée une Répétition, Prestation, Réunion ou un Atelier (date fixe ou sondage multi-créneaux) et garde le statut « Option » tant que l’engagement n’est pas validé.',
-          pt: 'Crie um Ensaio, Apresentação, Reunião ou Oficina (data fixa ou enquete com várias datas) e mantenha em « Opção » até a confirmação final.'
+          fr: 'Crée une Répétition, Prestation, Réunion ou un Atelier (date fixe ou sondage multi-créneaux) et garde le statut « Option » tant que l’engagement n’est pas validé. Les prestations confirmées arborent une coche ✓ devant leur titre et permettent d’alerter la troupe en un clic lors de leur validation.',
+          pt: 'Crie um Ensaio, Apresentação, Reunião ou Oficina (data fixa ou enquete com várias datas) e mantenha em « Opção » até a confirmação final. As apresentações confirmadas exibem um visto ✓ antes do título e permitem avisar a trupe em um clique ao validar.'
         }
       },
       {

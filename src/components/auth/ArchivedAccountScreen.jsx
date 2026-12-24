@@ -13,8 +13,9 @@ export default function ArchivedAccountScreen({ profileData, branding, onSignOut
   const logoSrc = branding?.logoUrl || '/og-girador-frame.svg';
 
   return (
-    <div className="min-h-screen w-full flex flex-col justify-center items-center p-4 bg-cordel-bg text-encre-noire force-light-theme select-none">
-      <div className="max-w-md w-full flex flex-col gap-5 text-center items-center">
+    <div className="relative isolate min-h-screen w-full flex flex-col justify-center items-center p-4 bg-cordel-bg text-encre-noire force-light-theme select-none">
+      <div aria-hidden="true" className="organizador-wallpaper-layer" />
+      <div className="relative z-10 max-w-md w-full flex flex-col gap-5 text-center items-center">
         {/* Logo de l'association ou de l'application */}
         {logoSrc && (
           <img

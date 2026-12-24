@@ -33,6 +33,8 @@ export function buildEventCreationPayload({
   const slotDeadline = activeConfig.agendaEnableInscriptions ? resolveSlotRegistrationDeadline(dateVal, formData) : '';
   const reunionPrivacy = formData.type === 'reunion' ? resolveReunionPrivacyConfig(formData) : null;
   const resolvedCoverUrl = activeConfig.agendaEnableImage ? (formData.imageUrl || formData.coverImage || '').trim() : '';
+  const isDirectConfirmedPrestation = !isPollMode && formData.type === 'prestation';
+  const willNotify = formData.sendPushNotification !== false;
 
   return {
     titre: formData.titre,
@@ -103,7 +105,8 @@ export function buildEventCreationPayload({
     enableInscriptions: formData.enableInscriptions !== false, hasCommissions: Boolean(formData.hasCommissions),
     activerRecolteMedias: isRecolteActiveForDoc,
     publierSurVaral: formData.publierSurVaral !== undefined ? Boolean(formData.publierSurVaral) : false,
-    sendPushNotification: formData.sendPushNotification !== false,
+    sendPushNotification: willNotify,
+    ...(isDirectConfirmedPrestation && willNotify ? { troupeConfirmNotified: true } : {}),
     clientNotified: true,
     description: formData.description || '',
     latitude: formData.latitude ? Number(formData.latitude) : null,

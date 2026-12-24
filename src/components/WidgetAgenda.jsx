@@ -14,6 +14,7 @@ import EventCreateForm from './agenda/EventCreateForm';
 import EmptyState from './EmptyState';
 import AgendaFilterBar, { getActiveAgendaFilterSummary, AgendaMobileFilterTrigger } from './agenda/AgendaFilterBar';
 import AgendaEventTicketCard from './agenda/AgendaEventTicketCard';
+import ConfirmedPrestationCheck from './agenda/ConfirmedPrestationCheck';
 import AgendaSetlistBadge from './agenda/AgendaSetlistBadge';
 import EventDisciplineBadges from './agenda/EventDisciplineBadges';
 import { useTranslation } from './LanguageContext';
@@ -36,7 +37,7 @@ import {
   buildDefaultScheduleForDay
 } from '../utils/eventScheduleUtils';
 import { buildEventCreationPayload } from '../utils/eventCreationUtils';
-import { notifyNewAgendaEventOrPoll, triggerFramaspaceEventProvisioning } from '../utils/agendaNotificationUtils';
+import { dispatchAfterAgendaEventCreation } from '../utils/agendaCreationDispatchUtils';
 import { canUserSeeReunionInAgenda, resolveReunionPrivacyConfig } from '../utils/reunionPrivacyUtils';
 import ReunionPrivacyBadge from './agenda/ReunionPrivacyBadge';
 
@@ -685,36 +686,17 @@ export default function WidgetAgenda({
         const slotPayloads = validDates.map((d, idx) => buildPayload(d, true, pollGroupId, idx + 1, validDates.length));
         const res = await batchCreateAgendaEvents({ groupId, events: slotPayloads });
         const createdIds = Array.isArray(res?.createdIds) ? res.createdIds : [];
-        if (isRecolteActiveForDoc) {
-          createdIds.forEach((eid, idx) => {
-            triggerFramaspaceEventProvisioning({ eventId: eid, groupId, titre: safeFormData.titre, type: activeType, dateVal: validDates[idx], publierSurVaral: safeFormData.publierSurVaral });
-          });
-        }
-        if (createdIds[0]) {
-          await notifyNewAgendaEventOrPoll({
-            groupId, creatorId: user?.uid, titre: safeFormData.titre, description: safeFormData.description,
-            isPoll: true, validDatesCount: validDates.length, firstCreatedEventId: createdIds[0],
-            audience: reunionPrivacy?.audience, targetGroup: reunionPrivacy?.targetGroup,
-            reunionPrivacyMode: reunionPrivacy?.reunionPrivacyMode, hideAgendaFromNonTarget: reunionPrivacy?.hideAgendaFromNonTarget,
-            pollRestrictionType: safeFormData.pollRestrictionType, pollTarget: safeFormData.pollTarget,
-            sendPush: safeFormData.sendPushNotification !== false
-          });
-        }
+        await dispatchAfterAgendaEventCreation({
+          groupId, creatorId: user?.uid, formData: safeFormData, activeType, reunionPrivacy,
+          isPoll: true, validDates, createdIds, isRecolteActiveForDoc, locale
+        });
       } else {
-        const res = await createAgendaEvent({ groupId, eventData: buildPayload(safeFormData.date, false) });
-        const createdEventId = res?.id || null;
-        if (isRecolteActiveForDoc && createdEventId) {
-          triggerFramaspaceEventProvisioning({ eventId: createdEventId, groupId, titre: safeFormData.titre, type: activeType, dateVal: safeFormData.date, publierSurVaral: safeFormData.publierSurVaral });
-        }
-        if (createdEventId) {
-          await notifyNewAgendaEventOrPoll({
-            groupId, creatorId: user?.uid, titre: safeFormData.titre, description: safeFormData.description,
-            isPoll: false, dateStr: safeFormData.date, firstCreatedEventId: createdEventId,
-            audience: reunionPrivacy?.audience, targetGroup: reunionPrivacy?.targetGroup,
-            reunionPrivacyMode: reunionPrivacy?.reunionPrivacyMode, hideAgendaFromNonTarget: reunionPrivacy?.hideAgendaFromNonTarget,
-            sendPush: safeFormData.sendPushNotification !== false
-          });
-        }
+        const singlePayload = buildPayload(safeFormData.date, false);
+        const res = await createAgendaEvent({ groupId, eventData: singlePayload });
+        await dispatchAfterAgendaEventCreation({
+          groupId, creatorId: user?.uid, formData: safeFormData, activeType, reunionPrivacy,
+          isPoll: false, createdEventId: res?.id || null, createdPayload: singlePayload, isRecolteActiveForDoc, locale
+        });
       }
       setIsAdding(false);
     } catch (error) {
@@ -1022,7 +1004,7 @@ export default function WidgetAgenda({
                       </td>
                       <td className="p-1.5 md:p-2.5 border-r border-encre-noire/15 font-extrabold text-encre-noire">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span>{event.titre}</span>
+                          <span className="inline-flex items-center gap-1"><ConfirmedPrestationCheck event={event} t={t} /><span>{event.titre}</span></span>
                           <EventDisciplineBadges event={event} compact={true} />
                           <AgendaSetlistBadge event={event} onOpenProgram={(ev) => handleSelectEvent(ev, { initialTab: 'program' })} t={t} />
                           <ReunionPrivacyBadge event={event} tagsDisponibles={tagsDisponibles} />

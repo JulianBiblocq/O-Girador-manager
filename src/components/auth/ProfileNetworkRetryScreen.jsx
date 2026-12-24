@@ -115,8 +115,9 @@ export default function ProfileNetworkRetryScreen({
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col justify-center items-center p-6 bg-[var(--cordel-bg)] text-[var(--cordel-text)]">
-      <div className="max-w-sm w-full p-6 bg-[var(--cordel-paper,#fffdf8)] border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] rounded-[var(--theme-border-radius,8px)] shadow-[4px_4px_0px_0px_var(--theme-shadow-color,#181716)] text-center space-y-4">
+    <div className="relative isolate min-h-screen w-full flex flex-col justify-center items-center p-6 bg-[var(--cordel-bg)] text-[var(--cordel-text)]">
+      <div aria-hidden="true" className="organizador-wallpaper-layer" />
+      <div className="relative z-10 max-w-sm w-full p-6 bg-[var(--cordel-paper,#fffdf8)] border-[var(--theme-border-width,2px)] border-[var(--theme-border-style,solid)] border-[var(--theme-border-color,#181716)] rounded-[var(--theme-border-radius,8px)] shadow-[4px_4px_0px_0px_var(--theme-shadow-color,#181716)] text-center space-y-4">
         <div className="text-3xl select-none animate-pulse">📡</div>
         <h2 className="text-sm font-black uppercase tracking-wider">
           {t('lot9Ui.authNetConnectingTitle')}

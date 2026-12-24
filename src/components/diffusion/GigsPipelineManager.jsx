@@ -12,6 +12,7 @@ import GigsPipelineModals from './GigsPipelineModals';
 import EmailStatusBanner from './EmailStatusBanner';
 import useConfirm from '../../hooks/useConfirm';
 import { useFeedbackBanner } from '../../hooks/useFeedbackBanner';
+import { useGigConfirmNotifyPrompt } from '../../hooks/useGigConfirmNotifyPrompt';
 import { matchesGigStatus } from '../../utils/diffusionUtils.js';
 import { buildGigPrefillFromContact } from '../../utils/diffusionContactUtils';
 import {
@@ -39,9 +40,10 @@ export default function GigsPipelineManager({
   hasAccessDiffusion,
   readOnly = false
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { confirm } = useConfirm();
   const { feedback, showFeedback } = useFeedbackBanner(5000);
+  const confirmPrompt = useGigConfirmNotifyPrompt({ groupId, locale });
   const isReadOnly = Boolean(readOnly || hasAccessDiffusion === false);
   const isContactsView = !isReadOnly && (currentTab === 'diffusion-contacts' || (!currentTab && initialTab === 'contacts'));
   const { gigs, loading, error, saving, createGig, updateGig, updateGigStatus, deleteGig } = useGigsPipeline(groupId);
@@ -99,14 +101,20 @@ export default function GigsPipelineManager({
     if (isReadOnly) return;
     try {
       if (editingGig?.id) {
-        await updateGig(editingGig.id, formData);
-        showFeedback(t('diffusion.pipeline.gigUpdated'), 'success');
+        const executeUpdate = async (notifyOpts = {}) => {
+          await updateGig(editingGig.id, formData, notifyOpts);
+          showFeedback(t('diffusion.pipeline.gigUpdated'), 'success');
+          setSeasonFilter((prev) => resolveSeasonFilterAfterSave(formData.date, prev, seasonStartMonth));
+          setIsFormOpen(false);
+        };
+        const prompted = await confirmPrompt.checkAndPromptConfirm({ gig: editingGig, nextStatus: formData.status, onProceed: executeUpdate });
+        if (!prompted) await executeUpdate();
       } else {
         await createGig(formData);
         showFeedback(t('diffusion.pipeline.gigCreated'), 'success');
+        setSeasonFilter((prev) => resolveSeasonFilterAfterSave(formData.date, prev, seasonStartMonth));
+        setIsFormOpen(false);
       }
-      setSeasonFilter((prev) => resolveSeasonFilterAfterSave(formData.date, prev, seasonStartMonth));
-      setIsFormOpen(false);
     } catch (err) {
       showFeedback(err.message || t('diffusion.pipeline.saveError'), 'error');
     }
@@ -124,9 +132,14 @@ export default function GigsPipelineManager({
   };
 
   const handleStatusChange = async (gigId, newStatus) => {
-    try {
-      await updateGigStatus(gigId, newStatus);
+    const executeStatus = async (notifyOpts = {}) => {
+      await updateGigStatus(gigId, newStatus, notifyOpts);
       setSelectedGig((prev) => (prev ? { ...prev, status: newStatus } : null));
+    };
+    try {
+      const targetGig = gigs.find((g) => g.id === gigId) || activeGig;
+      const prompted = await confirmPrompt.checkAndPromptConfirm({ gig: targetGig, nextStatus: newStatus, onProceed: executeStatus });
+      if (!prompted) await executeStatus();
     } catch (err) {
       showFeedback(err.message || t('diffusion.pipeline.statusError'), 'error');
     }
@@ -208,6 +221,7 @@ export default function GigsPipelineManager({
         setIsQuoteModalOpen={setIsQuoteModalOpen}
         onOpenAgendaEvent={onOpenAgendaEvent}
         showFeedback={showFeedback}
+        confirmPrompt={confirmPrompt}
       />
     </div>
   );

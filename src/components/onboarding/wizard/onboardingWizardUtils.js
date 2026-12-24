@@ -42,3 +42,14 @@ export function buildOnboardingWizardStepTitles(t = (k) => k) {
     { num: 4, label: t('onboardingUi.wizStep4Short') }
   ];
 }
+
+/**
+ * Construit les intitulés traduits des 3 étapes du wizard d'initialisation d'association.
+ */
+export function buildHubSetupStepTitles(t = (k) => k) {
+  return [
+    { num: 1, label: t('lot2.hubSetup.step1Label') },
+    { num: 2, label: t('lot2.hubSetup.step2Label') },
+    { num: 3, label: t('lot2.hubSetup.step3Label') }
+  ];
+}

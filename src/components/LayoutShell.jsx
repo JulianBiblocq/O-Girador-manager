@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getPoleIcon, buildAllMemberMenuItems } from './navigation/layoutShellMenuUtils';
+import { getPoleIcon, buildAllMemberMenuItems, isPrivilegedShellAccess } from './navigation/layoutShellMenuUtils';
 import GuidedToursHost from './guided-tour/GuidedToursHost';
 import { useCombinedLogoUrl } from '../hooks/useCombinedLogoUrl';
 import { useTranslation } from './LanguageContext';
@@ -260,12 +260,7 @@ function AuthenticatedLayoutShell({
   const isAccueil = currentPole === 'accueil' || !currentPole;
 
   // Garde-fou strict de sécurité : blocage des comptes membres archivés ou suspendus
-  const isPrivilegedAccess = Boolean(
-    effectiveMasterKey ||
-    effectiveIsSuperAdmin ||
-    currentProfile?.isSystemAdmin === true ||
-    ['mestre', 'super-admin', 'admin'].includes(String(currentProfile?.role || '').toLowerCase())
-  );
+  const isPrivilegedAccess = isPrivilegedShellAccess(currentProfile, effectiveMasterKey, effectiveIsSuperAdmin);
   if (!isPrivilegedAccess && currentProfile && isMemberArchived(currentProfile)) {
     return (
       <ArchivedAccountScreen
@@ -283,7 +278,8 @@ function AuthenticatedLayoutShell({
       <SimulationBanner />
 
       {/* Conteneur principal sans cadre ni marge externe sur mobile (< 768px) */}
-      <div className={`w-full max-w-full flex-1 min-h-0 m-0 rounded-none border-0 overflow-hidden flex flex-col lg:flex-row relative bg-cordel-bg-light text-encre-noire ${isBirthdayMonth ? 'theme-birthday-month' : ''}`}>
+      <div className={`w-full max-w-full flex-1 min-h-0 m-0 rounded-none border-0 overflow-hidden flex flex-col lg:flex-row relative isolate bg-cordel-bg-light text-encre-noire ${isBirthdayMonth ? 'theme-birthday-month' : ''}`}>
+        <div aria-hidden="true" className="organizador-wallpaper-layer" />
         
         {/* Bandeau supérieur Mobile : sticky z-40 pour laisser les modales z-50 au-dessus */}
         <div className="lg:hidden w-full h-16 landscape:h-12 border-b-2 sm:border-b-4 border-cordel-master-dark bg-cordel-bg-light flex items-center px-2 sm:px-4 justify-between select-none shrink-0 sticky top-0 z-40">
@@ -380,7 +376,7 @@ function AuthenticatedLayoutShell({
         </div>
 
         {/* Left Sidebar for Desktop (hidden on Mobile & Tablet) */}
-        <div className="hidden lg:flex w-56 border-r-4 border-cordel-master-dark bg-cordel-bg-light flex-col items-center justify-between py-3.5 px-3 shrink-0 select-none">
+        <div className="hidden lg:flex relative z-10 w-56 border-r-4 border-cordel-master-dark bg-cordel-bg-light flex-col items-center justify-between py-3.5 px-3 shrink-0 select-none">
           <div className="flex flex-col items-center gap-1.5 w-full flex-grow min-h-0">
             <HeaderSealLogo
               associationData={associationData}
@@ -553,7 +549,7 @@ function AuthenticatedLayoutShell({
         </div>
 
         {/* Zone de contenu principale (balise sémantique main avec espacement mobile strict pt-3 px-2.5) */}
-        <main id="main-content" className={`flex-1 overflow-y-auto overflow-x-hidden max-md:no-scrollbar w-full max-w-none min-w-0 overscroll-contain touch-pan-y cordel-bg px-2.5 sm:px-4 lg:px-8 ${isAccueil ? 'pt-4 sm:pt-6 md:pt-8' : 'pt-0'} pb-4 sm:pb-6 md:pb-8 flex flex-col justify-between`}>
+        <main id="main-content" className={`relative z-10 flex-1 overflow-y-auto overflow-x-hidden max-md:no-scrollbar w-full max-w-none min-w-0 overscroll-contain touch-pan-y bg-transparent px-2.5 sm:px-4 lg:px-8 ${isAccueil ? 'pt-4 sm:pt-6 md:pt-8' : 'pt-0'} pb-4 sm:pb-6 md:pb-8 flex flex-col justify-between`}>
           <div className="flex flex-col gap-5 w-full max-w-full flex-1 min-w-0">
             
             {/* Break-Glass Active Warning Banner */}

@@ -121,9 +121,9 @@ export default function TabAdmin({
             <button
               type="button"
               onClick={() => handleUpdateEventStatus('confirme')}
-              disabled={!event.status || event.status === 'confirme'}
+              disabled={!event.status || (event.status === 'confirme' && !event.isOption)}
               className={`text-[9px] font-black uppercase tracking-wider px-2.5 py-1.5 rounded transition-all cursor-pointer select-none ${
-                (!event.status || event.status === 'confirme')
+                (!event.status || (event.status === 'confirme' && !event.isOption))
                   ? 'bg-neutral-200 text-neutral-400 border border-neutral-300 cursor-not-allowed shadow-none'
                   : 'bg-green-100 text-green-800 border border-green-700 hover:bg-green-200 active:translate-x-[0.5px] active:translate-y-[0.5px] shadow-[1.5px_1.5px_0px_0px_#181716]'
               }`}

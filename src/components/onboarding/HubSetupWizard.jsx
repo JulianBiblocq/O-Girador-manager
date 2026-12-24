@@ -4,6 +4,7 @@ import { useTranslation } from '../LanguageContext';
 import WizardProgressBar from './wizard/WizardProgressBar';
 import { normalizeUniverseId } from '../../constants/universeDefaults';
 import { provisionHubAssociationSetup } from '../../services/hubSetupProvisionService';
+import { buildHubSetupStepTitles } from './wizard/onboardingWizardUtils';
 
 export default function HubSetupWizard({ brandingStyle, onComplete }) {
   const { t } = useTranslation();
@@ -40,11 +41,7 @@ export default function HubSetupWizard({ brandingStyle, onComplete }) {
     return () => URL.revokeObjectURL(objectUrl);
   }, [logoFile]);
 
-  const stepTitles = [
-    { num: 1, label: t('lot2.hubSetup.step1Label') },
-    { num: 2, label: t('lot2.hubSetup.step2Label') },
-    { num: 3, label: t('lot2.hubSetup.step3Label') }
-  ];
+  const stepTitles = buildHubSetupStepTitles(t);
 
   const updateData = (key, value) => setWizardData((prev) => ({ ...prev, [key]: value }));
 
@@ -108,8 +105,9 @@ export default function HubSetupWizard({ brandingStyle, onComplete }) {
   const inputClass = 'w-full border-2 border-stone-300 rounded-lg px-3 py-2 text-sm focus:border-[var(--color-cordel-ocre)] outline-none transition-colors';
 
   return (
-    <div style={brandingStyle} className="min-h-screen bg-[var(--cordel-bg)] flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl bg-white shadow-2xl rounded-xl border-3 border-cordel-master-dark overflow-hidden flex flex-col max-h-[92vh]">
+    <div style={brandingStyle} className="relative isolate min-h-screen bg-[var(--cordel-bg)] flex items-center justify-center p-4">
+      <div aria-hidden="true" className="organizador-wallpaper-layer" />
+      <div className="relative z-10 w-full max-w-2xl bg-white shadow-2xl rounded-xl border-3 border-cordel-master-dark overflow-hidden flex flex-col max-h-[92vh]">
         <div className="flex-shrink-0 p-5 border-b border-dashed border-stone-300 bg-[var(--cordel-bg)]">
           <div className="flex items-center gap-3">
             <span className="text-3xl">⚙️</span>

@@ -5,6 +5,7 @@ import ReunionPrivacyBadge from './ReunionPrivacyBadge';
 import EventThumbnail from './EventThumbnail';
 import AgendaSetlistBadge from './AgendaSetlistBadge';
 import AgendaEventDateStub from './AgendaEventDateStub';
+import ConfirmedPrestationCheck from './ConfirmedPrestationCheck';
 import { formatLocationShort } from '../../utils/locationUtils';
 import { getSeasonFromDate } from '../../utils/seasonUtils';
 
@@ -88,7 +89,7 @@ export default function AgendaEventTicketCard({
           </span>
         </div>
       )}
-      {event.status === 'confirme' && event.wasConfirmedLater && (
+      {event.status === 'confirme' && event.wasConfirmedLater && event.type !== 'prestation' && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 select-none">
           <span style={{ transform: 'rotate(-10deg)', color: 'var(--color-cordel-vert)', borderColor: 'var(--color-cordel-vert)' }} className="border-[3.5px] px-5 py-1.5 rounded-lg font-black text-[15px] tracking-widest uppercase opacity-80 bg-white/5">
             {t('agenda.confirmedStamp') || 'CONFIRMÉ'}
@@ -109,7 +110,7 @@ export default function AgendaEventTicketCard({
       {/* Détails à droite */}
       <div className="flex-1 p-3 sm:p-4 flex items-center gap-2.5 sm:gap-4 text-left pl-3.5 sm:pl-5 pr-7 sm:pr-8 min-w-0">
         <div className="flex-1 flex flex-col justify-center min-w-0">
-          <h4 className="font-bold text-sm leading-tight mb-0.5">{event.titre}</h4>
+          <h4 className="font-bold text-sm leading-tight mb-0.5"><ConfirmedPrestationCheck event={event} t={t} className="mr-1" />{event.titre}</h4>
           <span className={`text-[9px] font-extrabold ${secondaryTextClass} mb-1 leading-none select-none`}>
             {hasDistinctEndDate
               ? t('agendaUi.dateRange', {

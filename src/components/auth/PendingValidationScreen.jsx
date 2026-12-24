@@ -19,9 +19,10 @@ export default function PendingValidationScreen({ profileData, branding, onSignO
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col bg-cordel-bg text-encre-noire force-light-theme">
+    <div className="relative isolate min-h-screen w-full flex flex-col bg-cordel-bg text-encre-noire force-light-theme">
+      <div aria-hidden="true" className="organizador-wallpaper-layer" />
       {isDemoMode() && <DemoTopBanner />}
-      <div className="flex-1 w-full flex flex-col justify-center items-center p-4">
+      <div className="relative z-10 flex-1 w-full flex flex-col justify-center items-center p-4">
       <div className="max-w-xl w-full flex flex-col gap-5 text-center items-center">
         {/* Logo de l'association */}
         {logoSrc && (

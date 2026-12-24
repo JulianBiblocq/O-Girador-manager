@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import CordelCard from './CordelCard';
 import EventDisciplineBadges from './agenda/EventDisciplineBadges';
+import ConfirmedPrestationCheck from './agenda/ConfirmedPrestationCheck';
 import { useTranslation } from './LanguageContext';
 
 export default function CalendarGrid({ events = [], onSelectEvent, t }) {
@@ -178,6 +179,7 @@ export default function CalendarGrid({ events = [], onSelectEvent, t }) {
                     >
                       <div className="flex items-center gap-1 min-w-0 truncate">
                         <span className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full border border-encre-noire/15 shrink-0 bg-white/40`} />
+                        <ConfirmedPrestationCheck event={event} t={_tFunc} className="text-[9px] sm:text-[10px]" />
                         <span className="hidden sm:inline truncate">{event.titre}</span>
                       </div>
                       <EventDisciplineBadges event={event} compact={true} />

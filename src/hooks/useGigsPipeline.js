@@ -15,8 +15,11 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { notifyMembersByTag } from '../utils/inAppNotificationService';
 import {
   syncGigToLinkedEvent,
+  getLinkedEventForGig,
   cleanupLinkedEventOnGigDelete
 } from '../services/gigAgendaSyncService';
+import { isGigConfirmedStatus } from '../utils/diffusionUtils';
+import { notifyTroupePrestationConfirmed } from '../utils/prestationConfirmNotifyService';
 import { syncConfirmedGigToContactHistory } from '../services/gigContactHistorySyncService';
 import { promoteGigOrganizerToContacts } from '../services/gigContactPromotionService';
 import { markGigInvoicePaidTransaction } from '../utils/treasuryAtomicWrites';
@@ -138,10 +141,24 @@ export function useGigsPipeline(groupId) {
     }
   };
 
+  const maybeNotifyLinkedPrestation = async (mergedGig, effectiveGroupId, options = {}) => {
+    if (!options?.notifyTroupe || !isGigConfirmedStatus(mergedGig?.status)) return;
+    const linked = await getLinkedEventForGig(db, { gig: mergedGig, groupId: effectiveGroupId });
+    if (!linked?.eventId || linked.eventData?.troupeConfirmNotified === true) return;
+    await notifyTroupePrestationConfirmed({
+      groupId: effectiveGroupId,
+      eventId: linked.eventId,
+      event: linked.eventData,
+      actorUid: currentUser?.uid || null,
+      locale: options.locale || 'fr',
+      markNotified: true
+    });
+  };
+
   /**
    * Mettre à jour un dossier de prestation et répercuter les changements sur l'événement Agenda lié.
    */
-  const updateGig = async (gigId, updates) => {
+  const updateGig = async (gigId, updates, options = {}) => {
     setSaving(true);
     try {
       const existing = gigs.find((g) => g.id === gigId) || { id: gigId, groupId };
@@ -164,6 +181,7 @@ export function useGigsPipeline(groupId) {
       }
 
       await syncGigToLinkedEvent(db, { gig: mergedGig, groupId: effectiveGroupId });
+      await maybeNotifyLinkedPrestation(mergedGig, effectiveGroupId, options);
       await syncConfirmedGigToContactHistory(db, { gig: mergedGig, groupId: effectiveGroupId });
     } catch (err) {
       console.error('useGigsPipeline - Erreur mise à jour prestation :', err);
@@ -176,16 +194,18 @@ export function useGigsPipeline(groupId) {
   /**
    * Changer le statut d'un dossier (lève `[OPTION]` à la confirmation, passe l'événement en `annule` si `7_annule`).
    */
-  const updateGigStatus = async (gigId, newStatus) => {
+  const updateGigStatus = async (gigId, newStatus, options = {}) => {
     setSaving(true);
     try {
       const gigRef = doc(db, 'gigs_pipeline', gigId);
       await updateDoc(gigRef, { status: newStatus, updatedAt: serverTimestamp() });
 
       const existing = gigs.find((g) => g.id === gigId) || { id: gigId, groupId };
+      const effectiveGroupId = existing.groupId || groupId;
       const mergedGig = { ...existing, status: newStatus, id: gigId };
-      await syncGigToLinkedEvent(db, { gig: mergedGig, groupId: mergedGig.groupId || groupId });
-      await syncConfirmedGigToContactHistory(db, { gig: mergedGig, groupId: mergedGig.groupId || groupId });
+      await syncGigToLinkedEvent(db, { gig: mergedGig, groupId: effectiveGroupId });
+      await maybeNotifyLinkedPrestation(mergedGig, effectiveGroupId, options);
+      await syncConfirmedGigToContactHistory(db, { gig: mergedGig, groupId: effectiveGroupId });
     } catch (err) {
       console.error('useGigsPipeline - Erreur changement statut :', err);
       throw new Error("Erreur lors du changement d'étape.");

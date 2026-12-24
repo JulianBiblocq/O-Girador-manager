@@ -34,7 +34,7 @@ export const diffusionGuides = {
         'Basculez librement entre le Suivi des prestations et le Carnet de contacts.',
         'Filtrez par saison (« Saison en cours & à venir » par défaut, saison courante seule, saisons précédentes ou historique complet) pour garder les chiffres clés lisibles.',
         'Créez un dossier récent ou passé : la Mémoire tarifaire affiche le dernier tarif connu. Pour une prestation déjà jouée, renseignez les numéros externes, la date réelle de règlement (ou « Hors trésorerie / solde initial »), l’ajout au Carnet et le rattachement silencieux à l’Agenda.',
-        'Faites progresser vos dossiers sur le Kanban et gérez devis, contrats et factures : demandez la signature de la Présidence ou de la Trésorerie, puis téléchargez ou envoyez directement les PDF signés depuis la fiche du dossier (suivi isolé par pièce).'
+        'Faites progresser vos dossiers sur le Kanban et gérez devis, contrats et factures : demandez la signature de la Présidence ou de la Trésorerie, puis téléchargez ou envoyez directement les PDF signés depuis la fiche du dossier (suivi isolé par pièce). Le passage au contrat confirmé affiche la coche ✓ sur la prestation dans l’Agenda et propose d’alerter la troupe en un clic.'
       ]
     },
     pt: {
@@ -44,7 +44,7 @@ export const diffusionGuides = {
         'Alterne livremente entre o Acompanhamento de apresentações e o Caderno de contatos.',
         'Filtre por temporada (« Temporada atual e próximas » por padrão, temporada atual, temporadas anteriores ou histórico completo) para manter os indicadores claros.',
         'Crie uma proposta atual ou passada: a Memória de cachês exibe o último valor conhecido. Para apresentações já realizadas, informe referências externas, data real de pagamento (ou « Fora da tesouraria / saldo inicial »), adição ao Caderno e vínculo silencioso na Programação.',
-        'Avance cada proposta no quadro Kanban e gerencie orçamentos, contratos e faturas: solicite a assinatura da Presidência ou Tesouraria e baixe ou envie diretamente os PDFs assinados pela ficha da proposta (acompanhamento isolado por documento).'
+        'Avance cada proposta no quadro Kanban e gerencie orçamentos, contratos e faturas: solicite a assinatura da Presidência ou Tesouraria e baixe ou envie diretamente os PDFs assinados pela ficha da proposta (acompanhamento isolado por documento). Ao confirmar o contrato, a apresentação exibe o visto ✓ na Programação e oferece avisar a trupe em um clique.'
       ]
     },
     targets: ['gigs-crm-tabs', 'gigs-season-filter', 'gigs-add-button', 'gigs-kanban-board']

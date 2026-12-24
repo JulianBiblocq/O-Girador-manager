@@ -61,3 +61,15 @@ export function buildAllMemberMenuItems({ associationData, onNavigateToPole, onN
     { id: 'atelier', label: 'Atelier', labelKey: 'poles.tabAtelier', icon: <XiloChisel size={12} />, onClick: go('mon-espace', 'atelier') }
   ];
 }
+
+/**
+ * Détermine si le compte courant dispose d'un accès privilégié contournant l'écran d'archive.
+ */
+export function isPrivilegedShellAccess(currentProfile, effectiveMasterKey, effectiveIsSuperAdmin) {
+  return Boolean(
+    effectiveMasterKey ||
+    effectiveIsSuperAdmin ||
+    currentProfile?.isSystemAdmin === true ||
+    ['mestre', 'super-admin', 'admin'].includes(String(currentProfile?.role || '').toLowerCase())
+  );
+}

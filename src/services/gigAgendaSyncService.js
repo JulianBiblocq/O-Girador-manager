@@ -90,10 +90,11 @@ export async function findOrRepairLinkedEventId(db, { gig, groupId }) {
   if (!db || !gig?.id) return null;
   const cleanGroupId = String(groupId || gig.groupId || '').trim();
 
-  if (gig.eventId) {
-    const directSnap = await getDoc(doc(db, 'events', gig.eventId));
+  const directEventId = gig.eventId || gig.linkedEventId || null;
+  if (directEventId) {
+    const directSnap = await getDoc(doc(db, 'events', directEventId));
     if (directSnap.exists()) {
-      return gig.eventId;
+      return directEventId;
     }
     // Nettoyage automatique de la référence orpheline pour débloquer le bouclier anti-doublon
     await updateDoc(doc(db, 'gigs_pipeline', gig.id), {
@@ -121,6 +122,23 @@ export async function findOrRepairLinkedEventId(db, { gig, groupId }) {
   }
 
   return null;
+}
+
+/**
+ * Charge l'identifiant et les données actuelles de l'événement Agenda lié à un dossier Diffusion.
+ */
+export async function getLinkedEventForGig(db, { gig, groupId }) {
+  if (!db || !gig?.id) return null;
+  try {
+    const eventId = await findOrRepairLinkedEventId(db, { gig, groupId });
+    if (!eventId) return null;
+    const evtSnap = await getDoc(doc(db, 'events', eventId));
+    if (!evtSnap.exists()) return null;
+    return { eventId, eventData: evtSnap.data() || {} };
+  } catch (err) {
+    console.warn('gigAgendaSyncService - Lecture événement lié ignorée :', err);
+    return null;
+  }
 }
 
 /**

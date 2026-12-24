@@ -1,0 +1,26 @@
+/* Papier peint Cordel exclusif aux enveloppes d'Organizador (strictement absent de Mostrador et body) */
+.organizador-wallpaper-layer {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-color: #1a1a1a;
+  -webkit-mask-image: url('/textures/pattern-maracatu-damas.svg');
+  mask-image: url('/textures/pattern-maracatu-damas.svg');
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: 120px 120px;
+  mask-size: 120px 120px;
+  opacity: 0.12;
+}
+
+/* Couleur sémantique vert validation Cordel (coche ✓) */
+.text-cordel-vert {
+  color: var(--color-cordel-vert, #2d6a4f);
+}
+
+@media print {
+  .organizador-wallpaper-layer {
+    display: none;
+  }
+}
