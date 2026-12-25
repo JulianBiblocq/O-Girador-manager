@@ -62,10 +62,15 @@ export function isDemoMode() {
   }
 }
 
-/** Retourne la clé du persona Démo actif (`'mestre' | 'bureau' | 'adherent' | 'nouveau'`). */
+/** Retourne la clé du persona Démo actif (`'mestre' | 'bureau' | 'adherent' | 'nouveau'`), priorité à `?persona=`. */
 export function getActiveDemoPersonaKey() {
   if (typeof window !== 'undefined') {
     try {
+      const urlPersona = new URLSearchParams(window.location.search || '').get('persona');
+      const normalizedUrl = String(urlPersona || '').trim().toLowerCase();
+      if (normalizedUrl && DEMO_PERSONAS.some((p) => p.key === normalizedUrl)) {
+        return normalizedUrl;
+      }
       const saved = sessionStorage.getItem(DEMO_PERSONA_KEY);
       if (DEMO_PERSONAS.some((p) => p.key === saved)) return saved;
     } catch {}

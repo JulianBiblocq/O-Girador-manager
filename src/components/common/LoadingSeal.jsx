@@ -48,7 +48,7 @@ export default function LoadingSeal({
   let innerLogoSrc = null;
 
   if (isDemo) {
-    directSealSrc = branding?.logoUrl || '/brandings/logo-nachuva-girador.svg';
+    directSealSrc = resolvedCombined || '/brandings/logo-nachuva-girador.svg';
   } else if (resolvedCombined) {
     directSealSrc = resolvedCombined;
   } else if (canUseCachedLogo && (cachedLogo.includes('logoOG') || cachedLogo.includes('combined-logo') || cachedLogo.startsWith('data:image'))) {

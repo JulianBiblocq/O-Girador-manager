@@ -55,7 +55,7 @@ export function HubRootRedirector({ brandingStyle }) {
   const { t } = useTranslation();
 
   useEffect(() => {
-    window.location.href = 'https://www.o-girador.com';
+    window.location.href = 'https://o-girador.com';
   }, []);
 
   return (

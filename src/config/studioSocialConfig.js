@@ -1,4 +1,10 @@
 import { STUDIO_UNIVERSE_PRESETS } from './studioUniversePresets.js';
+export {
+  STUDIO_EMOJI_CATEGORY_LABELS_PT,
+  STUDIO_EQUIVALENCE_TRANSLATIONS_PT,
+  resolveLocalizedEmojiCategoryLabel,
+  resolveLocalizedStudioEquivalence
+} from './studioSocialI18n.js';
 
 /**
  * Configuration, catégories d'émoticônes, lexique par défaut et équivalences culturelles

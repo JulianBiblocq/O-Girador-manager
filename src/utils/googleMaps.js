@@ -1,3 +1,6 @@
+import { isDemoMode } from '../demo/demoPersonaHelper';
+import { isCaptureMode } from './captureModeUtils';
+
 let googleMapsPromise = null;
 
 /**
@@ -6,6 +9,9 @@ let googleMapsPromise = null;
  */
 export function loadGoogleMaps() {
   if (typeof window === 'undefined') return Promise.reject(new Error('Window est indéfini'));
+  if (isDemoMode() || isCaptureMode()) {
+    return Promise.reject(new Error('Google Maps désactivé en mode Démo / Capture'));
+  }
   
   if (window.google && window.google.maps) {
     return Promise.resolve(window.google.maps);
@@ -63,7 +69,7 @@ export function loadGoogleMaps() {
  * @returns {Promise<number>} Distance en kilomètres
  */
 export function calculateRoadDistance(origin, destination) {
-  if (!origin || !destination) {
+  if (!origin || !destination || isDemoMode() || isCaptureMode()) {
     return Promise.resolve(0);
   }
 

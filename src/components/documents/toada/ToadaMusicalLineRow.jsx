@@ -9,12 +9,12 @@ export default function ToadaMusicalLineRow({
   onMoveLine, onPasteMultiLines, onSplitLine, onMergeWithPrevious,
   mode = 'time', activeStamp = null, selectedCharIdx = null, onSelectCharIdx, parsedLine = null, disabled = false
 }) {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const [hoverIdx, setHoverIdx] = useState(null);
   const lastKeyTimeRef = useRef({ key: '', time: 0 });
   const p = parsedLine || parseLineToCharAnchors(lineText), phraseInfo = p.phraseInfo || computePhraseMeasures(lineText, p);
   const { isPuxador, isTutti, isPauseBaque, pauseMeasures, hasLeadingRest, leadingRestBeat, rawCleanChars, charAnchors, charSignatures, charPuxadorFlags, charUnderlineFlags, charRestFlags, lineSignature, simDirective, charMeasureNums, charEffectiveSigs, isSimultaneous, isAutoSimultaneous, displayCardLabel, simultaneousMeasureLabel } = p;
-  const pauseLabel = language === 'pt' ? '🔇 Pausa do Batuque' : (t('toada.pauseBaqueCardTitle') || '🔇 Pause Batuque');
+  const pauseLabel = `🔇 ${t('toada.pauseBaqueCardTitle')}`;
   const badgeText = isPauseBaque ? `${pauseLabel} • ${pauseMeasures} M` : phraseInfo.badgeLabel;
 
   const handleCommit = (anchors, withRest = hasLeadingRest, restBeat = leadingRestBeat, sigs = charSignatures, nextPux = isPuxador, nextTutti = isTutti, chars = rawCleanChars, uFlags = charUnderlineFlags) => {
@@ -102,7 +102,7 @@ export default function ToadaMusicalLineRow({
             className="w-full text-xs font-mono py-1 px-1.5 bg-transparent border-0 border-b border-stone-200 focus:border-cordel-wood focus:bg-white/80 outline-hidden transition-colors" />
         ) : isPauseBaque ? (
           <div className="flex flex-wrap items-center gap-2 py-1">
-            <span className="text-xs font-bold text-stone-700 dark:text-stone-200">🥁 {language === 'pt' ? 'O Batuque toca sozinho :' : (t('toada.pauseBaqueSolo') || 'Le Batuque joue seul :')}</span>
+            <span className="text-xs font-bold text-stone-700 dark:text-stone-200">🥁 {t('toada.pauseBaqueSolo')}</span>
             <div className="flex items-center gap-1">
               {[1, 2, 3, 4, 5, 6, 7, 8].map((m) => (
                 <button key={m} type="button" disabled={disabled} onClick={() => onChangeLine(`${lineSignature ? `[sig:${lineSignature}] ` : ''}[PAUSE ${m}M]`)}

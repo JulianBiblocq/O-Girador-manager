@@ -4,6 +4,7 @@ import PushTutorialModal, {
   detectPushTutorialDevice,
   openPushTutorialModal
 } from '../dashboard/PushTutorialModal';
+import { isCaptureMode } from '../../utils/captureModeUtils';
 
 /**
  * Bannière d'incitation à l'activation des notifications push (Accueil).
@@ -18,6 +19,8 @@ export default function AnnoncePushBanner({
   t
 }) {
   const envInfo = useMemo(() => detectPushTutorialDevice(), []);
+
+  if (isCaptureMode()) return null;
 
   return (
     <>

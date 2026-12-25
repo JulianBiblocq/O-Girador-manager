@@ -14,15 +14,21 @@ import {
 } from '../../demo/demoManager';
 import DemoBannerActions from './DemoBannerActions';
 import { useTranslation } from '../LanguageContext';
+import { isCaptureMode } from '../../utils/captureModeUtils';
 
 export default function DemoTopBanner({ isVitrine }) {
   const { t } = useTranslation();
   const [resetting, setResetting] = useState(false);
   const [activePersona, setActivePersona] = useState(() => getActiveDemoPersonaKey());
   const bannerRef = useRef(null);
+  const captureMode = isCaptureMode();
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
+    if (captureMode) {
+      document.documentElement.style.setProperty('--og-demo-banner-h', '0px');
+      return undefined;
+    }
     const syncHeight = () => {
       const h = bannerRef.current ? bannerRef.current.offsetHeight : 0;
       document.documentElement.style.setProperty('--og-demo-banner-h', `${h}px`);
@@ -33,7 +39,9 @@ export default function DemoTopBanner({ isVitrine }) {
       window.removeEventListener('resize', syncHeight);
       document.documentElement.style.setProperty('--og-demo-banner-h', '0px');
     };
-  }, []);
+  }, [captureMode]);
+
+  if (captureMode) return null;
 
   const currentIsVitrine = isVitrine !== undefined
     ? isVitrine

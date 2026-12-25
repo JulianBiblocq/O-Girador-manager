@@ -11,7 +11,7 @@ export default function ToadaMusicalStructureEditor({
   value = '', onChange, tab1Lyrics = '', onUpdateTab1Lyrics, signature = '4/4', onChangeSignature,
   bpmDefaut = '', tonaliteDefaut = '', rythme = '', titre = '', disabled = false
 }) {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const [mode, setMode] = useState('time'), [activeStamp, setActiveStamp] = useState(null);
   const [selectedCell, setSelectedCell] = useState(null);
   const [showPrintStylo, setShowPrintStylo] = useState(false), [showBulkPasteModal, setShowBulkPasteModal] = useState(false);
@@ -131,7 +131,7 @@ export default function ToadaMusicalStructureEditor({
       </div>
       <div className="flex items-center gap-2 w-full pt-1">
         <button type="button" onClick={() => handleAddLineAfter(lines.length - 1)} disabled={disabled} className="flex-1 py-1.5 text-[9.5px] font-black uppercase text-cordel-wood bg-white hover:bg-amber-50 border border-dashed border-cordel-master-dark/40 rounded cursor-pointer transition-colors shadow-2xs">+ {t('toada.addMeasureBtn') || "Ajouter une ligne de chant"}</button>
-        <button type="button" onClick={() => handleAddSilenceMeasure(lines.length - 1)} disabled={disabled} className="px-3 py-1.5 text-[9.5px] font-black uppercase text-stone-700 bg-stone-100 hover:bg-stone-200 border border-stone-300 rounded cursor-pointer transition-colors shadow-2xs">+ {language === 'pt' ? 'Pausa do Batuque' : (t('toada.pauseBaqueBtn') || 'Pause Batuque')}</button>
+        <button type="button" onClick={() => handleAddSilenceMeasure(lines.length - 1)} disabled={disabled} className="px-3 py-1.5 text-[9.5px] font-black uppercase text-stone-700 bg-stone-100 hover:bg-stone-200 border border-stone-300 rounded cursor-pointer transition-colors shadow-2xs">+ {t('toada.pauseBaqueBtn')}</button>
       </div>
       <ToadaBulkPasteModal isOpen={showBulkPasteModal} onClose={() => setShowBulkPasteModal(false)} lines={lines}
         onApplyLines={(next, applyMode) => commitLines(applyMode === 'append' ? [...lines.filter((l) => l.trim()), ...next] : next)} />

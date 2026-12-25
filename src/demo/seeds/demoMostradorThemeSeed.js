@@ -21,9 +21,9 @@ export function buildDemoMostradorPublicTheme() {
     buttonTextColor: '#FFFFFF',
     headingFont: 'Oswald',
     bodyFont: 'Roboto',
-    logoUrl: '/brandings/logo-nachuva-girador.svg',
-    publicHeroImage: DEMO_SVG_BANNER,
-    heroImageUrl: DEMO_SVG_BANNER,
+    logoUrl: '/brandings/logo-nachuva-pur.svg',
+    publicHeroImage: '',
+    heroImageUrl: '',
     galleryPhotos: [DEMO_SVG_BANNER, DEMO_SVG_STAGE, DEMO_SVG_COSTUME],
     gallery: [DEMO_SVG_BANNER, DEMO_SVG_STAGE, DEMO_SVG_COSTUME],
     galleryImages: [
@@ -59,6 +59,16 @@ export function buildDemoMostradorPublicTheme() {
     afficherAgenda: true,
     enableOrganizerSection: true,
     afficherNewsletter: true,
+    dossierPresentationUrl: '/demo-docs/dossier-presentation-nachuva.svg',
+    ficheTechniqueUrl: '/demo-docs/fiche-technique-nachuva.svg',
+    planSceneUrl: '/demo-docs/plan-scene-nachuva.svg',
+    kitPresseUrl: '/demo-docs/kit-presse-nachuva.svg',
+    socialLinks: {
+      instagram: 'https://instagram.com/maracatu.nachuva.demo',
+      facebook: 'https://facebook.com/maracatu.nachuva.demo',
+      youtube: 'https://youtube.com/@maracatunachuvademo',
+      spotify: 'https://open.spotify.com/artist/maracatunachuvademo'
+    },
     formulesRecrutement: [
       {
         id: 'demo_formule_percussion',

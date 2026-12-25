@@ -29,13 +29,13 @@ import HeaderSealLogo from './common/HeaderSealLogo';
 import NotificationCenter from './notifications/NotificationCenter';
 import EcosystemAppLauncher from './navigation/EcosystemAppLauncher';
 import PoleStickyHeaderBar from './navigation/PoleStickyHeaderBar';
+import AccueilDesktopHeaderBar from './navigation/AccueilDesktopHeaderBar';
+import InteractiveManualButton from './guide-manual/InteractiveManualButton';
 import SidebarFooterControls from './navigation/SidebarFooterControls';
-import LanguageToggle from './common/LanguageToggle';
 import { useActiveGameRoom } from '../hooks/useActiveGameRoom';
 import { useGameRepertoire } from '../hooks/useGameRepertoire';
 import { isDefisEnLigneEnabled } from '../utils/gameUtils';
 import GameLobbyModal from './games/GameLobbyModal';
-import HeaderBrandTitle from './common/HeaderBrandTitle';
 import { useAutoSyncPushToken } from '../hooks/useAutoSyncPushToken';
 import GuestLayoutShell from './navigation/GuestLayoutShell';
 
@@ -320,9 +320,10 @@ function AuthenticatedLayoutShell({
             </div>
           )}
 
-          {/* Actions rapides Mobile : Écosystème, Présence compacte, Notifications & Menu */}
+          {/* Actions rapides Mobile : Écosystème, Manuel, Présence compacte, Notifications & Menu */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <EcosystemAppLauncher urls={urls} associationData={associationData} currentGroupId={currentGroupId} />
+            <InteractiveManualButton currentPole={currentPole} currentTab={currentTab} compact={true} />
             {isDefisAuthorized && activeLobbyRoom && (
               <button
                 type="button"
@@ -570,69 +571,29 @@ function AuthenticatedLayoutShell({
 
             {/* Mode Tableau de bord / Accueil : Barre d'en-tête épurée sur PC */}
             {isAccueil ? (
-              <div className="hidden lg:grid lg:grid-cols-3 items-center w-full border-b-2 border-dashed border-cordel-master-dark/25 pb-3 mb-2 pt-1 select-none shrink-0">
-                {/* 1. Gauche : Lanceur d'applications + Recherche rapide Ctrl K */}
-                <div className="flex items-center justify-start gap-2">
-                  <EcosystemAppLauncher urls={urls} associationData={associationData} currentGroupId={currentGroupId} />
-                  <button
-                    type="button"
-                    onClick={() => setIsCommandPaletteOpen(true)}
-                    className="px-2.5 py-1 min-h-[34px] border-2 border-encre-noire bg-cordel-bg-light hover:bg-white text-encre-noire rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716] hover:scale-[1.03] active:translate-x-[0.5px] active:translate-y-[0.5px] active:shadow-none cursor-pointer flex items-center gap-1.5 transition-all text-xs font-black select-none"
-                    title={t('menu.quickSearchBtn')}
-                    aria-label={t('shellUi.commandPaletteAria')}
-                  >
-                    <span>🔍</span>
-                    <span className="text-[11px] font-bold opacity-80">{t('shellUi.searchTriggerLabel')}</span>
-                    <span className="text-[9.5px] font-mono opacity-60 bg-encre-noire/10 px-1 py-0.5 rounded hidden xl:inline">{t('lot9Ui.shortcutCtrlK')}</span>
-                  </button>
-                </div>
-
-                {/* 2. Centre : Titre "O GIRADOR" surmontant le tampon "ORGANIZADOR" */}
-                <div className="flex justify-center items-center">
-                  <HeaderBrandTitle titleSize="text-2xl xl:text-3xl" />
-                </div>
-
-                {/* 3. Droite : 3 éléments calmes (En ligne, Notifications, Langue) */}
-                <div className="flex items-center justify-end gap-2">
-                  {isDefisAuthorized && activeLobbyRoom && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveGameRoomId(activeLobbyRoom.id)}
-                      className="animate-bounce inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[34px] bg-[var(--color-cordel-vert)] text-white border-2 border-encre-noire rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716] text-[10px] font-black uppercase tracking-wider cursor-pointer select-none hover:scale-105 active:scale-95 transition-all"
-                      title={t('shellUi.openChallengeTooltip')}
-                    >
-                      <span className="text-xs">🏆</span>
-                      <span>{t('shellUi.openChallengeBadge')}</span>
-                      <span className="bg-white/20 text-white text-[9px] px-1.5 py-0.2 rounded-full font-mono">
-                        {Object.keys(activeLobbyRoom.players || {}).length}/4
-                      </span>
-                    </button>
-                  )}
-
-                  <OnlineStatusWidget 
-                    onlineMembers={onlineMembers} 
-                    onlineCount={onlineCount} 
-                    isPresenceEnabled={isPresenceEnabled} 
-                    currentUserId={currentUserId}
-                    currentUserProfile={currentProfile}
-                    onStartDirectChat={onStartDirectChat}
-                    activeLobbyRoom={activeLobbyRoom}
-                    onOpenLobby={(roomId) => setActiveGameRoomId(roomId)}
-                    onCreateRoom={handleCreateGameRoom}
-                    onJoinRoom={handleJoinGameRoom}
-                    isDefisAuthorized={isDefisAuthorized}
-                  />
-
-                  <NotificationCenter 
-                    currentUser={profileData || currentProfile}
-                    groupId={currentGroupId}
-                    onNavigateToUrl={onNotificationNavigate}
-                    unreadPrivateMessagesCount={unreadPrivateMessagesCount}
-                  />
-
-                  <LanguageToggle className="min-h-[34px] px-2.5 border-2 border-encre-noire bg-cordel-bg-light hover:bg-white rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716]" />
-                </div>
-              </div>
+              <AccueilDesktopHeaderBar
+                urls={urls}
+                associationData={associationData}
+                currentGroupId={currentGroupId}
+                currentPole={currentPole}
+                currentTab={currentTab}
+                setIsCommandPaletteOpen={setIsCommandPaletteOpen}
+                isDefisAuthorized={isDefisAuthorized}
+                activeLobbyRoom={activeLobbyRoom}
+                setActiveGameRoomId={setActiveGameRoomId}
+                onlineMembers={onlineMembers}
+                onlineCount={onlineCount}
+                isPresenceEnabled={isPresenceEnabled}
+                currentUserId={currentUserId}
+                currentProfile={currentProfile}
+                profileData={profileData}
+                onStartDirectChat={onStartDirectChat}
+                handleCreateGameRoom={handleCreateGameRoom}
+                handleJoinGameRoom={handleJoinGameRoom}
+                onNotificationNavigate={onNotificationNavigate}
+                unreadPrivateMessagesCount={unreadPrivateMessagesCount}
+                t={t}
+              />
             ) : (
               <PoleStickyHeaderBar
                 urls={urls}

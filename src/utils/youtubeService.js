@@ -5,6 +5,7 @@
 
 import { extractYouTubeVideoId } from './mediaUrlUtils.js';
 import { isDemoMode } from '../demo/demoManager.js';
+import { isCaptureMode, getDemoVideoPosterDataUri } from './captureModeUtils.js';
 import { resolveYoutubePlaylistSettings } from '../services/commsStudioVitrineService.js';
 import {
   invalidatePlaylistCache,
@@ -67,11 +68,13 @@ export async function fetchPlaylistVideos(playlistId, apiKey, signal) {
       const videoId = snippet?.resourceId?.videoId;
       const title = snippet?.title;
       if (!videoId || title === 'Private video' || title === 'Deleted video') return null;
-      const thumbnail =
-        snippet?.thumbnails?.high?.url ||
-        snippet?.thumbnails?.medium?.url ||
-        snippet?.thumbnails?.default?.url ||
-        `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+      const offlineDemo = isDemoMode() || isCaptureMode();
+      const thumbnail = offlineDemo
+        ? getDemoVideoPosterDataUri(title || videoId)
+        : (snippet?.thumbnails?.high?.url ||
+          snippet?.thumbnails?.medium?.url ||
+          snippet?.thumbnails?.default?.url ||
+          `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`);
       return {
         videoId,
         title,
@@ -117,13 +120,16 @@ export async function resolvePlaylistItemsHybrid({
   }
 
   const res = await resolveYoutubePlaylistSettings({ groupId, playlistId, maxItems });
+  const offlineDemo = isDemoMode() || isCaptureMode();
   const items = (res?.items || [])
     .filter((entry) => entry?.videoId)
     .map((entry) => ({
       videoId: entry.videoId,
       title: entry.title || '',
       publishedAt: '',
-      thumbnail: `https://i.ytimg.com/vi/${entry.videoId}/hqdefault.jpg`,
+      thumbnail: offlineDemo
+        ? getDemoVideoPosterDataUri(entry.title || entry.videoId)
+        : `https://i.ytimg.com/vi/${entry.videoId}/hqdefault.jpg`,
       url: `https://www.youtube.com/watch?v=${entry.videoId}`
     }));
 

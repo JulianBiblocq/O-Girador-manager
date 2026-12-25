@@ -18,7 +18,7 @@ export default function ToadaMusicalToolbar({
   mode = 'time', onChangeMode, hasSelectedCell = false, onAddPauseBaque, onOpenBulkPasteModal, onImportTxt, onExportTxt,
   onPullFromTab1, onOpenPrintStylo, onOpenScanModal, onOpenLegendModal, disabled = false
 }) {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const fileInputRef = useRef(null);
   const [openMenu, setOpenMenu] = useState(null);
 
@@ -56,13 +56,13 @@ export default function ToadaMusicalToolbar({
             <button type="button" disabled={disabled} onClick={onAddPauseBaque}
               className="px-2 py-1 rounded text-[10px] font-black uppercase bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 shadow-2xs cursor-pointer flex items-center gap-1 transition-all"
               title={t('studioVaralUi.toadaInsertPauseCardTitle')}>
-              <SvgIcon d="M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6" /><span>{language === 'pt' ? 'Pausa do Batuque' : (t('toada.pauseBaqueBtn') || 'Pause Batuque')}</span>
+              <SvgIcon d="M11 5L6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6" /><span>{t('toada.pauseBaqueBtn')}</span>
             </button>
           )}
           {onOpenBulkPasteModal && (
             <button type="button" disabled={disabled} onClick={onOpenBulkPasteModal}
               className="px-2 py-1 rounded text-[10px] font-black uppercase bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 shadow-2xs cursor-pointer flex items-center gap-1 transition-all">
-              <SvgIcon d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><span>{language === 'pt' ? 'Colar / Editar tudo' : (t('toada.bulkPasteBtn') || 'Coller / Éditer tout le texte')}</span>
+              <SvgIcon d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><span>{t('toada.bulkPasteBtn')}</span>
             </button>
           )}
         </div>
@@ -73,7 +73,7 @@ export default function ToadaMusicalToolbar({
           <div className="relative" onClick={(e) => e.stopPropagation()}>
             <button type="button" disabled={disabled} onClick={() => setOpenMenu(openMenu === 'manuscrit' ? null : 'manuscrit')}
               className={`px-2 py-1 rounded text-[10px] font-bold uppercase border shadow-2xs cursor-pointer flex items-center gap-1 transition-all ${openMenu === 'manuscrit' ? 'bg-stone-200 border-stone-400 text-stone-900' : 'bg-white dark:bg-stone-800 hover:bg-stone-100 text-stone-700 dark:text-stone-200 border-stone-300'}`}>
-              <SvgIcon d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z" /><span>{language === 'pt' ? 'Oficina Papel' : 'Atelier Papier'}</span><span className="text-[8px] opacity-60">▾</span>
+              <SvgIcon d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z" /><span>{t('toada.paperWorkshopBtn')}</span><span className="text-[8px] opacity-60">▾</span>
             </button>
             {openMenu === 'manuscrit' && (
               <div className="absolute right-0 mt-1 w-60 bg-white dark:bg-stone-800 rounded-md shadow-lg border border-stone-300 dark:border-stone-700 py-1 z-50 text-left">

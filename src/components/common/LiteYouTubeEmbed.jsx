@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from '../LanguageContext';
 
 import { extractYouTubeVideoId } from '../../utils/mediaUrlUtils';
+import { isDemoMode } from '../../demo/demoManager';
+import { isCaptureMode, getDemoVideoPosterDataUri } from '../../utils/captureModeUtils';
 export { extractYouTubeVideoId };
 
 /**
@@ -33,18 +35,20 @@ export default function LiteYouTubeEmbed({
   const videoId = propVideoId || extractYouTubeVideoId(url);
   const isControlled = typeof isPlaying === 'boolean';
   const showPlayer = isControlled ? isPlaying : isLoaded;
+  const offlineDemo = isDemoMode() || isCaptureMode();
 
   const [thumbUrl, setThumbUrl] = useState(
-    videoId ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg` : ''
+    videoId ? (offlineDemo ? getDemoVideoPosterDataUri(title) : `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`) : ''
   );
 
   useEffect(() => {
     if (videoId) {
-      setThumbUrl(`https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`);
+      setThumbUrl(offlineDemo ? getDemoVideoPosterDataUri(title) : `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`);
     }
-  }, [videoId]);
+  }, [videoId, offlineDemo, title]);
 
   const handleThumbError = () => {
+    if (offlineDemo) return;
     if (thumbUrl.includes('maxresdefault.jpg')) {
       setThumbUrl(`https://img.youtube.com/vi/${videoId}/sddefault.jpg`);
     } else if (thumbUrl.includes('sddefault.jpg')) {

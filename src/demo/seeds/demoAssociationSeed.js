@@ -36,8 +36,10 @@ export function buildDemoAssociationSeed() {
       branding: {
         appName: 'Maracatu Na Chuva',
         colors: { background: '#f4ecd8', primary: '#c05621', secondary: '#2d6a4f', text: '#181716' },
-        logoUrl: '/brandings/logo-nachuva-girador.svg'
+        logoUrl: '/brandings/logo-nachuva-pur.svg',
+        combinedLogoUrl: '/brandings/logo-nachuva-girador.svg'
       },
+      combinedLogoUrl: '/brandings/logo-nachuva-girador.svg',
       tagsDisponibles: [
         { id: 'mestre', nomM: 'Mestre', nomF: 'Mestra', isSystem: true },
         { id: 'bureau', nomM: 'Bureau', nomF: 'Bureau', isSystem: true },

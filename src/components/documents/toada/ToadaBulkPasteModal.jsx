@@ -3,8 +3,7 @@ import { useTranslation } from '../../LanguageContext';
 import { parseStructureTxt } from '../../../utils/toadaTwoLineConverter';
 
 export default function ToadaBulkPasteModal({ isOpen = false, onClose, lines = [], onApplyLines }) {
-  const { t, language } = useTranslation();
-  const isPt = language === 'pt';
+  const { t } = useTranslation();
   const [rawText, setRawText] = useState('');
 
   useEffect(() => {
@@ -36,12 +35,10 @@ export default function ToadaBulkPasteModal({ isOpen = false, onClose, lines = [
         <div className="flex items-center justify-between border-b border-stone-300 dark:border-stone-700 pb-2">
           <div>
             <h3 className="text-sm font-black uppercase text-stone-900 dark:text-stone-100">
-              📋 {isPt ? 'Colar / Editar todo o canto (Multi-linhas)' : 'Coller / Éditer tout le texte (Multi-lignes)'}
+              📋 {t('toada.bulkPasteTitle')}
             </h3>
             <p className="text-[11px] text-stone-600 dark:text-stone-400">
-              {isPt
-                ? '1 linha = 1 cartão • *Texto* para Puxador • [PAUSE 1M] para Pausa do Batuque'
-                : '1 ligne = 1 carte • *Texte* pour Puxador • [PAUSE 1M] pour Pause Batuque'}
+              {t('toada.bulkPasteSubtitle')}
             </p>
           </div>
           <button type="button" onClick={onClose} className="px-2 py-1 text-xs font-bold text-stone-500 hover:text-stone-900 cursor-pointer">✕</button>
@@ -49,7 +46,7 @@ export default function ToadaBulkPasteModal({ isOpen = false, onClose, lines = [
 
         <div className="flex items-center justify-between gap-2 text-[11px] bg-amber-50/80 dark:bg-stone-800/80 border border-amber-200 dark:border-stone-700 rounded px-2.5 py-1.5">
           <span className="font-mono text-stone-700 dark:text-stone-300">
-            {isPt ? `${parsedLines.length} cartão(ões) detectado(s)` : `${parsedLines.length} carte(s) détectée(s)`}
+            {t('toada.bulkPasteCardsDetected', { count: parsedLines.length })}
           </span>
           <button
             type="button" onClick={handleInsertPauseTag}
@@ -64,11 +61,7 @@ export default function ToadaBulkPasteModal({ isOpen = false, onClose, lines = [
           onChange={(e) => setRawText(e.target.value)}
           rows={12}
           autoFocus
-          placeholder={
-            isPt
-              ? '*[3]De norte a [1]sul [3]deste pa[1]ís*\n[3]De norte a [1]sul [3]deste pa[1]ís\n[PAUSE 1M]\n*[3]Trouxe [1]meu baque [3]de [1]roda*'
-              : '*[3]De norte a [1]sul [3]deste pa[1]ís*\n[3]De norte a [1]sul [3]deste pa[1]ís\n[PAUSE 1M]\n*[3]Trouxe [1]meu baque [3]de [1]roda*'
-          }
+          placeholder={'*[3]De norte a [1]sul [3]deste pa[1]ís*\n[3]De norte a [1]sul [3]deste pa[1]ís\n[PAUSE 1M]\n*[3]Trouxe [1]meu baque [3]de [1]roda*'}
           className="w-full font-mono text-xs p-2.5 rounded border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-stone-900 dark:text-stone-100 focus:border-cordel-wood outline-hidden resize-y"
         />
 
@@ -77,19 +70,19 @@ export default function ToadaBulkPasteModal({ isOpen = false, onClose, lines = [
             type="button" onClick={onClose}
             className="px-3 py-1.5 rounded text-xs font-bold text-stone-600 hover:bg-stone-200 cursor-pointer"
           >
-            {isPt ? 'Cancelar' : 'Annuler'}
+            {t('common.cancel')}
           </button>
           <button
             type="button" onClick={() => handleApply('append')}
             className="px-3 py-1.5 rounded text-xs font-black uppercase bg-stone-200 hover:bg-stone-300 text-stone-800 cursor-pointer"
           >
-            ➕ {isPt ? 'Adicionar ao final' : 'Ajouter à la suite'}
+            ➕ {t('toada.bulkPasteAppendBtn')}
           </button>
           <button
             type="button" onClick={() => handleApply('replace')}
             className="px-3.5 py-1.5 rounded text-xs font-black uppercase bg-cordel-wood hover:bg-amber-900 text-white shadow-xs cursor-pointer"
           >
-            ✓ {isPt ? `Aplicar (${parsedLines.length} cartões)` : `Valider tout le chant (${parsedLines.length} cartes)`}
+            ✓ {t('toada.bulkPasteApplyBtn', { count: parsedLines.length })}
           </button>
         </div>
       </div>

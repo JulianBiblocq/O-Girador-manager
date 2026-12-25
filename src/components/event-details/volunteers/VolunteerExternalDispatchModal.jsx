@@ -19,10 +19,11 @@ export default function VolunteerExternalDispatchModal({
   isOpen = false, applications = [], initialAppId = null, event = {},
   shiftsById = {}, commissions = [], allUsers = [], onClose, tr
 }) {
-  const { language } = useTranslation();
+  const { locale } = useTranslation();
+  const normalizedLocale = String(locale || 'fr').toLowerCase().startsWith('pt') ? 'pt' : 'fr';
   const [selectedAppId, setSelectedAppId] = useState('');
   const [mode, setMode] = useState('memo_jour_j');
-  const [msgLocale, setMsgLocale] = useState(language || 'fr');
+  const [msgLocale, setMsgLocale] = useState(normalizedLocale);
   const [assocSettings, setAssocSettings] = useState({});
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -34,14 +35,14 @@ export default function VolunteerExternalDispatchModal({
   useEffect(() => {
     if (!isOpen) return;
     setSelectedAppId(initialAppId || applications[0]?.id || '');
-    setMsgLocale(language || 'fr');
+    setMsgLocale(normalizedLocale);
     setFeedback('');
     if (event?.groupId) {
       getDoc(doc(db, 'associations', event.groupId))
         .then((snap) => { if (snap.exists()) setAssocSettings({ id: snap.id, groupId: snap.id, ...snap.data() }); })
         .catch(() => {});
     }
-  }, [isOpen, initialAppId, applications, event?.groupId, language]);
+  }, [isOpen, initialAppId, applications, event?.groupId, normalizedLocale]);
 
   const activeApp = useMemo(() => applications.find((a) => a.id === selectedAppId) || applications[0] || null, [applications, selectedAppId]);
   const generated = useMemo(() => {

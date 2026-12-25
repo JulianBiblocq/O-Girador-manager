@@ -43,7 +43,8 @@ export const INTERNAL_APP_ROUTE_PREFIXES = [
   '/treasury', '/tresorerie', '/frais-km', '/diffusion', '/mestre', '/logistique', '/logistics',
   '/mon-vestiaire', '/vestiaire', '/materiel', '/mon-parcours', '/newsletter', '/varal', '/trombinoscope',
   '/adhesions', '/cotisations', '/repertoire', '/pedagogie', '/inventaire',
-  '/orders', '/commandes', '/documents', '/reunions', '/studio'
+  '/orders', '/commandes', '/documents', '/reunions', '/studio',
+  '/membres', '/members'
 ];
 
 /**
@@ -161,6 +162,12 @@ export function resolveInternalDestination(rawInput, { hasAccessTresorerie = tru
     case 'diffusion': {
       const dTab = ['contacts', 'diffusion-contacts'].includes(tabParam) ? 'diffusion-contacts' : 'gigs-pipeline';
       return { poleId: 'diffusion', tabId: dTab, viewName: dTab, searchParams };
+    }
+    case 'membres':
+    case 'members': {
+      const mTab = tabParam === 'trombinoscope' ? 'trombinoscope' : 'export-annu';
+      const mPole = mTab === 'trombinoscope' ? 'mon-espace' : 'secretariat';
+      return { poleId: mPole, tabId: mTab, viewName: mTab, searchParams };
     }
     default:
       return null;

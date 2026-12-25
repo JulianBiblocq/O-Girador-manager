@@ -50,13 +50,13 @@ export default function PublicPhotoLightbox({ photos = [], lightboxIndex = null,
       )}
 
       <div
-        className="max-w-5xl max-h-[85vh] overflow-hidden rounded-xl shadow-2xl relative"
+        className="w-full max-w-5xl max-h-[85vh] flex items-center justify-center overflow-hidden rounded-xl shadow-2xl relative"
         onClick={(e) => e.stopPropagation()}
       >
         <img
           src={currentPhoto.url}
           alt={currentPhoto.caption || t('vitrine.public.galleryLightboxAlt', { index: lightboxIndex + 1 })}
-          className="max-w-full max-h-[85vh] object-contain rounded-xl"
+          className="w-auto max-w-full max-h-[85vh] object-contain rounded-xl"
         />
         <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-black/75 text-white text-xs font-semibold px-3 py-1 rounded-full border border-white/20 max-w-[90%] truncate">
           {currentPhoto.caption ? `${currentPhoto.caption} · ` : ''}{lightboxIndex + 1} / {photos.length}

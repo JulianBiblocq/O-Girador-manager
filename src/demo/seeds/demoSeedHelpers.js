@@ -63,7 +63,7 @@ function buildCordelSvgDataUri(title, subtitle, accentHex) {
   const safeTitle = escapeXmlText(title);
   const safeSubtitle = escapeXmlText(subtitle);
   const svg = [
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">',
     '<rect width="800" height="450" fill="#f4ecd8"/>',
     `<rect x="18" y="18" width="764" height="414" fill="none" stroke="${accentHex}" stroke-width="6" stroke-dasharray="14 8"/>`,
     '<rect x="34" y="34" width="732" height="382" fill="none" stroke="#181716" stroke-width="3"/>',

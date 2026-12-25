@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useTranslation } from './LanguageContext';
 import CordelButton from './CordelButton';
+import { isCaptureMode } from '../utils/captureModeUtils';
 
 /**
  * ReloadPrompt component using virtual:pwa-register to detect SW updates
@@ -39,7 +40,7 @@ export default function ReloadPrompt() {
 
   const [isUpdating, setIsUpdating] = useState(false);
 
-  if (!needRefresh || dismissed) return null;
+  if (!needRefresh || dismissed || isCaptureMode()) return null;
 
   const handleClose = () => {
     setNeedRefresh(false);

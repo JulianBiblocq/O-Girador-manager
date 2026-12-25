@@ -3,6 +3,8 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { DEFAULT_PUBLIC_THEME } from './useAssociationSettings';
 import { canonicalizeGroupId } from '../utils/tenantUtils';
+import { isDemoMode } from '../demo/demoManager';
+import { isCaptureMode } from '../utils/captureModeUtils';
 
 /**
  * Utilitaire d'aide à la construction d'un objet thème public à partir d'un snapshot Firestore
@@ -160,7 +162,7 @@ export function usePublicTheme(groupId, themeOverride = null) {
     const externalFonts = [cleanHeadingFont, cleanBodyFont]
       .filter((font, index, self) => font && font.toLowerCase() !== 'cactus' && self.indexOf(font) === index); // Exclut 'Cactus' (police locale) et supprime les doublons
 
-    if (externalFonts.length > 0) {
+    if (externalFonts.length > 0 && !isDemoMode() && !isCaptureMode()) {
       const fontsParam = externalFonts
         .map(font => `family=${font.replace(/ /g, '+')}:wght@400;500;600;700;800`)
         .join('&');

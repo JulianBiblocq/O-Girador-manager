@@ -1,6 +1,8 @@
 import React from 'react';
 import CordelButton from '../CordelButton';
 import { useTranslation } from '../LanguageContext';
+import { isDemoMode } from '../../demo/demoManager';
+import { isCaptureMode, getDemoVideoPosterDataUri } from '../../utils/captureModeUtils';
 
 /**
  * Bloc de sélection et de prévisualisation de la source vidéo
@@ -56,7 +58,9 @@ export default function BatchAssignVideoSource({
             className="relative group cursor-pointer shrink-0"
           >
             <img
-              src={`https://img.youtube.com/vi/${ytMedia.videoId}/mqdefault.jpg`}
+              src={(isDemoMode() || isCaptureMode())
+                ? getDemoVideoPosterDataUri(videoTitle || ytMedia.videoId)
+                : `https://img.youtube.com/vi/${ytMedia.videoId}/mqdefault.jpg`}
               alt={t('mestre.repertoire.thumbnailAlt')}
               className="w-24 aspect-video object-cover rounded border border-encre-noire/30 group-hover:opacity-85 transition-opacity"
             />

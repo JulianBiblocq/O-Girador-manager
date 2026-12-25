@@ -31,7 +31,7 @@ export default function HeaderSealLogo({
   let useCompositeFallback = false;
 
   if (isDemo) {
-    sealSrc = resolvedInnerLogo || '/brandings/logo-nachuva-girador.svg';
+    sealSrc = resolvedCombined || '/brandings/logo-nachuva-girador.svg';
   } else if (resolvedCombined) {
     sealSrc = resolvedCombined;
   } else if (resolvedInnerLogo) {

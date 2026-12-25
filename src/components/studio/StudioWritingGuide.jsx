@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from '../LanguageContext';
-import { CULTURAL_EQUIVALENCES } from '../../config/studioSocialConfig';
+import { CULTURAL_EQUIVALENCES, resolveLocalizedStudioEquivalence } from '../../config/studioSocialConfig';
 
 export { CULTURAL_EQUIVALENCES };
 
@@ -16,7 +16,7 @@ export default function StudioWritingGuide({
   onInsertTerm,
   equivalences = CULTURAL_EQUIVALENCES
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const effectiveEquivalences = Array.isArray(equivalences) && equivalences.length > 0
     ? equivalences
@@ -59,9 +59,7 @@ export default function StudioWritingGuide({
               </thead>
               <tbody className="divide-y divide-cordel-master-dark/10">
                 {effectiveEquivalences.map((item, idx) => {
-                  const preferred = item.preferred || item.recommande || '';
-                  const avoid = item.avoid || item.aEviter || '';
-                  const context = item.context || item.contexte || '';
+                  const { preferred, avoid, context } = resolveLocalizedStudioEquivalence(item, locale);
 
                   return (
                     <tr key={item.id || idx} className="hover:bg-white/60 transition-colors">
@@ -72,7 +70,7 @@ export default function StudioWritingGuide({
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => onInsertTerm(preferred)}
                             className="font-bold text-[var(--color-cordel-vert,#2d6a4f)] hover:underline cursor-pointer flex items-center gap-0.5"
-                            title={`Insérer "${preferred}" au curseur`}
+                            title={t('studio.communication.insertTermAtCursor', { term: preferred })}
                           >
                             <span>✨</span>
                             <span>{preferred}</span>

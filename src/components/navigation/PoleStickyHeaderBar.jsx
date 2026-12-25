@@ -4,6 +4,7 @@ import OnlineStatusWidget from '../OnlineStatusWidget';
 import NotificationCenter from '../notifications/NotificationCenter';
 import LanguageToggle from '../common/LanguageToggle';
 import { InfoPoleHelpButton } from '../InfoPoleBanner';
+import InteractiveManualButton from '../guide-manual/InteractiveManualButton';
 import { HorizontalRibbonContainer } from './HorizontalTabRibbon';
 
 /**
@@ -116,6 +117,8 @@ export default function PoleStickyHeaderBar({
 
           <LanguageToggle className="min-h-[34px] px-2.5 border-2 border-encre-noire bg-cordel-bg-light hover:bg-white rounded-[6px_9px_7px_8px] shadow-[1.5px_1.5px_0px_0px_#181716]" />
 
+          <InteractiveManualButton currentPole={poleId} currentTab={currentTab} />
+
           <InfoPoleHelpButton key={`help_btn_${poleId}_${currentTab || 'default'}`} currentPole={poleId} currentTab={currentTab} />
         </div>
       </div>
@@ -133,7 +136,8 @@ export default function PoleStickyHeaderBar({
             </div>
           )}
 
-          <div className="lg:hidden flex items-center shrink-0 pl-1.5 border-l border-dashed border-cordel-master-dark/20">
+          <div className="lg:hidden flex items-center gap-1.5 shrink-0 pl-1.5 border-l border-dashed border-cordel-master-dark/20">
+            <InteractiveManualButton currentPole={poleId} currentTab={currentTab} compact={true} />
             <InfoPoleHelpButton key={`help_btn_mob_${poleId}_${currentTab || 'default'}`} currentPole={poleId} currentTab={currentTab} />
           </div>
         </div>

@@ -187,7 +187,8 @@ const testScripts = [
   'scripts/test_zap_day_separators.mjs',
   'scripts/test_lot1a_physical_inventory_contract.mjs',
   'scripts/test_lot2a_diapason_precision_and_badge.mjs',
-  'scripts/test_lot4a_dancador_repertoire_bridge.mjs'
+  'scripts/test_lot4a_dancador_repertoire_bridge.mjs',
+  'tests/test_phase_c_organizador_mostrador_guide_media_parity.mjs'
 ];
 
 console.log("===============================================================");

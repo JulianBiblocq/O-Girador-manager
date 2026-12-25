@@ -2378,23 +2378,23 @@ export const fr = {
       },
       manager: {
         badge: "Gestion d'Association",
-        title: "O Girador — Manager",
+        title: "O Girador — Organizador",
         description: "La suite administrative dédiée aux responsables de Bloco : gérez les membres, les répétitions et les finances sereinement.",
         feat1: "Agenda & Convocations : Gestion des présences aux concerts et répétitions.",
         feat2: "Trésorerie & Cotisations : Remboursements kilométriques et suivi des règlements.",
         feat3: "Varal d'Annonces & Forum : Espace communautaires et trombinoscope du groupe.",
         feat4: "Gestion du Matériel : Parc d'instruments (Alfaias, Caisses, Gonguês) et prêts.",
-        repo: "Dépôt Manager"
+        repo: "Dépôt Organizador"
       },
       vitrine: {
         badge: "Rayonnement Public",
-        title: "O Girador — Vitrine",
+        title: "O Girador — Mostrador",
         description: "Le site web public clé en main pour votre association : faites rayonner votre Bloco et attirez de nouveaux adhérents.",
         feat1: "Identité Cordel Personnalisée : Affichez l'histoire et les couleurs de votre groupe.",
         feat2: "Calendrier des Prestations : Dates de concerts ouvertes au grand public.",
         feat3: "Formulaire de Contact & Adhésion : Inscription directe des nouveaux percussionnistes.",
         feat4: "Galerie Médias & Toadas : Écoute des extraits sonores et vidéos de concerts.",
-        note: "Intégration directe Manager"
+        note: "Intégration directe Organizador"
       }
     },
     tarifs: {
@@ -2407,12 +2407,12 @@ export const fr = {
       monthlyBadge: "Sans engagement",
       synergy: {
         badge: "La Puissance de la Synergie",
-        title: "Pourquoi associer le Manager & la Vitrine Publique ?",
-        description: "Fini la double saisie ! Lorsque vous créez une répétition publique, un concert ou un événement sur l'Agenda du Manager, les informations sont automatiquement publiées et synchronisées sur votre Vitrine Publique.",
+        title: "Pourquoi associer Organizador & Mostrador ?",
+        description: "Fini la double saisie ! Lorsque vous créez une répétition publique, un concert ou un événement sur l'Agenda d'Organizador, les informations sont automatiquement publiées et synchronisées sur Mostrador.",
         feat1Title: "Centralisation Unique",
         feat1Text: "Une seule base de données Firebase pour la gestion interne et la visibilité externe.",
         feat2Title: "Recrutement & Adhésions",
-        feat2Text: "Les formulaires d'adhésion de la Vitrine alimentent directement le Trombinoscope du Manager.",
+        feat2Text: "Les formulaires d'adhésion de Mostrador alimentent directement le Trombinoscope d'Organizador.",
         boxTitle: "Duo Gagnant Bloco",
         boxText: "Inclus dans les offres Bloco & Association et Écosystème Mestre.",
         demoBtn: "Demander une démo Assos"
@@ -7545,6 +7545,7 @@ export const fr = {
     ,
 
     communication: {
+      insertTermAtCursor: "Insérer « {term} » au curseur",
       senderEmailPlaceholder: "contact@mon-asso.fr",
       senderNamePlaceholder: "ex : Mon groupe",
       chargementDeLaConfigurationCommunication: "Chargement de la configuration communication...",
@@ -9431,7 +9432,29 @@ export const fr = {
     pauseBaqueCardTitle: "Pause du Baque (Chant solo)",
     pauseBaqueSolo: "Solo sans percussion",
     pauseBaqueBtn: "Pause Baque",
-    bulkPasteBtn: "Coller par lot"
+    bulkPasteBtn: "Coller par lot",
+    bulkPasteTitle: "Coller / Éditer tout le texte (Multi-lignes)",
+    bulkPasteSubtitle: "1 ligne = 1 carte • *Texte* pour Puxador • [PAUSE 1M] pour Pause Batuque",
+    bulkPasteCardsDetected: "{count} carte(s) détectée(s)",
+    bulkPasteAppendBtn: "Ajouter à la suite",
+    bulkPasteApplyBtn: "Valider tout le chant ({count} cartes)",
+    paperWorkshopBtn: "Atelier Papier",
+    legendV2: {
+      roleBadge: "Rôles / 👥",
+      roleDesc: "*Texte* = Puxador • Normal = Coro • ***Texte*** (👥) = Puxador + Coro simultanés. Cliquez sur le badge d'une ligne pour changer son rôle.",
+      restBadge: "0 / 𝄽",
+      restDesc: "Silence vocal explicite (temps muet ou soupir). La touche 0 insère ou bascule un silence sans jamais supprimer d'ancre.",
+      holdBadge: "_",
+      holdDesc: "Tenue de voyelle / Mélisme legato : prolongation ou changement de hauteur sur la même syllabe sans ré-attaque.",
+      syllableBadge: "- / <u>",
+      syllableDesc: "Coupe syllabique à l'intérieur d'un même mot (MAR- CA- ÇÃO), liée en 1:1 au soulignement <u> dans parolesOriginales (texte fluide sans tirets sur le Varal).",
+      elisionBadge: "'",
+      elisionDesc: "Élision vocalique chantée sur une même subdivision (E'O, d'água), normalisée en apostrophe droite.",
+      tieBadge: "/",
+      tieDesc: "Soudure de durée à cheval sur deux temps (4/4, 1/4/3) et préfixe de mesure liée en début de ligne.",
+      beatsBadge: "1 Rouge • [sig]",
+      beatsDesc: "Chaque 1 rouge ouvre une nouvelle mesure (M1, M2...). Sélectionnez un temps puis choisissez une métrique ([sig:6/8], 12/8...) dans le bandeau."
+    }
   },
   toadaPrint: {
     modalTitleSingle: "Imprimer la fiche Toada",
@@ -13681,7 +13704,7 @@ export const fr = {
     "ariaLabel": "Mode Démonstration",
     "brandLabel": "Démo Maracatu Na Chuva",
     "modeVitrine": "Vitrine Publique (Mostrador)",
-    "modeManager": "Manager Associatif (Organizador)",
+    "modeManager": "Gestion Associative (Organizador)",
     "personaLabel": "Point de vue",
     "personaMestre": "Mestre / Admin",
     "personaMestreTitle": "Mestre da Ria — Accès complet aux 12 pôles",
@@ -13826,5 +13849,34 @@ export const fr = {
   chat: {
     dayToday: "Aujourd'hui",
     dayYesterday: "Hier"
+  },
+  guideManual: {
+    buttonLabel: "Manuel",
+    buttonTooltip: "Ouvrir le manuel interactif Organizador & Mostrador",
+    buttonAria: "Ouvrir le manuel interactif",
+    modalTitle: "Manuel Interactif",
+    modalSubtitle: "Mode Clair • Fiches bilingues & ponts O Girador",
+    tabOrganizador: "Organizador (16)",
+    tabMostrador: "Mostrador (12)",
+    searchPlaceholder: "Rechercher une fiche, un symbole, un pont…",
+    searchClear: "Effacer",
+    searchResultsLabel: "{count} fiche(s) trouvée(s)",
+    searchEmpty: "Aucune fiche ne correspond à votre recherche.",
+    restartToursBtn: "Relancer les visites guidées",
+    goalLabel: "Objectif",
+    contextLabel: "Contexte",
+    stepsLabel: "Étapes",
+    tipLabel: "Astuce",
+    bridgeBadge: "Pont : {id}",
+    levelMember: "Membre",
+    levelMestre: "Mestre / Bureau",
+    levelVisitor: "Visiteur",
+    levelComms: "Communication",
+    mediaPendingTitle: "Média en préparation",
+    mediaPendingHint: "Aperçu visuel Mode Clair ({path}) généré à la prochaine étape.",
+    pillarsHeading: "Les 4 piliers",
+    tracksHeading: "2 parcours pour démarrer",
+    explorePolesHeading: "Accès direct aux pôles",
+    cardsCount: "{count} fiches"
   }
 };

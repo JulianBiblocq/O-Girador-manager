@@ -1,13 +1,13 @@
 import { makeGuide } from './guideHelpers.js';
 
 /**
- * Guides bilingues (FR / PT-BR) du Pôle Vitrine Publique (Mostrador) — Partie 1 :
+ * Guides bilingues (FR / PT-BR) du Pôle Mostrador — Partie 1 :
  * `vitrine`, `vitrine-general`, `vitrine-presentation`, `vitrine-organisateur`.
  */
 export const vitrineGuidesPart1 = {
   vitrine: makeGuide({
     fr: {
-      title: '🌐 Pôle Vitrine Publique (Mostrador)',
+      title: '🌐 Pôle Mostrador',
       description: 'Administration complète du portail public Mostrador : référencement, présentation culturelle, espace pro, galerie, recrutement et thème.',
       steps: [
         'Renseignez l’identité publique, la biographie et le référencement moteur de Mostrador.',
@@ -16,7 +16,7 @@ export const vitrineGuidesPart1 = {
       ]
     },
     pt: {
-      title: '🌐 Polo Vitrine Pública (Mostrador)',
+      title: '🌐 Polo Mostrador',
       description: 'Administração completa do portal público Mostrador: SEO, apresentação cultural, área do contratante, galeria, recrutamento e tema.',
       steps: [
         'Preencha a identidade pública, a biografia e a otimização de busca do Mostrador.',

@@ -1,4 +1,6 @@
 import React from 'react';
+import { isDemoMode } from '../../demo/demoManager';
+import { isCaptureMode, getDemoVideoPosterDataUri } from '../../utils/captureModeUtils';
 
 /**
  * Bandeau d'aperçu des miniatures du ruban « Vidéo à la une » avant sauvegarde.
@@ -41,7 +43,9 @@ export default function FeaturedVideoItemsStrip({
               <div key={item.videoId} className="w-36 shrink-0 bg-cordel-bg-light border-2 border-encre-noire/30 rounded-[6px_8px_6px_7px] p-1.5 flex flex-col gap-1.5">
                 <div className="relative aspect-video w-full rounded overflow-hidden bg-black">
                   <img
-                    src={`https://img.youtube.com/vi/${item.videoId}/mqdefault.jpg`}
+                    src={(isDemoMode() || isCaptureMode())
+                      ? getDemoVideoPosterDataUri(item.title || item.videoId)
+                      : `https://img.youtube.com/vi/${item.videoId}/mqdefault.jpg`}
                     alt={item.title || item.videoId}
                     loading="lazy"
                     className="w-full h-full object-cover"

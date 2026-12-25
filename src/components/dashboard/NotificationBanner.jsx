@@ -4,6 +4,7 @@ import { messaging } from '../../firebase';
 import { activateAndPersistPushToken } from '../../utils/pushNotificationHelper';
 import { useAutoSyncPushToken } from '../../hooks/useAutoSyncPushToken';
 import { useTranslation } from '../LanguageContext';
+import { isCaptureMode } from '../../utils/captureModeUtils';
 
 function detectClientPushEnvironment() {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
@@ -36,7 +37,7 @@ export default function NotificationBanner({ user, profileData }) {
     (errMsg) => { setSyncError(errMsg || 'token_error'); setShowHelpBox(true); }
   );
 
-  if (typeof window === 'undefined' || !uid || !profileData || profileData.pushOptInContract === false || dismissed || syncedInSession) {
+  if (isCaptureMode() || typeof window === 'undefined' || !uid || !profileData || profileData.pushOptInContract === false || dismissed || syncedInSession) {
     return null;
   }
 

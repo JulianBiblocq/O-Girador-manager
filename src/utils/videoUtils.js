@@ -1,3 +1,6 @@
+import { isDemoMode } from '../demo/demoManager.js';
+import { isCaptureMode, getDemoVideoPosterDataUri } from './captureModeUtils.js';
+
 /**
  * Utilitaires pour la gestion et l'extraction des médias vidéo (YouTube, etc.)
  */
@@ -23,6 +26,9 @@ export function getSocialVideoThumbnail(videoUrl) {
   if (!videoUrl) return null;
   const ytId = extractYouTubeId(videoUrl);
   if (ytId) {
+    if (isDemoMode() || isCaptureMode()) {
+      return getDemoVideoPosterDataUri('Vidéo');
+    }
     return `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
   }
   return null;

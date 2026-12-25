@@ -5,6 +5,7 @@
 
 import { DEMO_GROUP_ID, getRelativeIsoDateTime, DEMO_SVG_STAGE } from './demoSeedHelpers.js';
 import { buildDemoEventsPollsAndReunionsSeed } from './demoEventsPollsSeed.js';
+import { buildDemoMostradorPublicEventsSeed } from './demoMostradorPublicEventsSeed.js';
 
 export function buildDemoEventsSeed() {
   const mainEvents = [
@@ -169,5 +170,6 @@ export function buildDemoEventsSeed() {
   ];
 
   const { pollAndReunionEvents, commissions } = buildDemoEventsPollsAndReunionsSeed();
-  return { events: [...mainEvents, ...pollAndReunionEvents], commissions };
+  const extraPublicEvents = buildDemoMostradorPublicEventsSeed();
+  return { events: [...mainEvents, ...extraPublicEvents, ...pollAndReunionEvents], commissions };
 }

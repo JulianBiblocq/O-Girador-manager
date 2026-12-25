@@ -143,6 +143,7 @@ export default defineConfig({
       manifest: false,
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        globIgnores: ['**/guide/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         manifestTransforms: [
           async (entries) => {
@@ -156,7 +157,7 @@ export default defineConfig({
           }
         ],
         navigateFallback: 'app.html',
-        navigateFallbackDenylist: [/^\/__/, /^\/assets\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/, /^\/version\.json$/, /^\/api\/manifest\.webmanifest/, /^\/manifest\.webmanifest/, /^\/manifest\.json$/],
+        navigateFallbackDenylist: [/^\/__/, /^\/assets\//, /^\/guide\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/, /^\/version\.json$/, /^\/api\/manifest\.webmanifest/, /^\/manifest\.webmanifest/, /^\/manifest\.json$/],
         importScripts: ['/firebase-messaging-sw.js', '/share-target-sw.js'],
         cleanupOutdatedCaches: true,
         skipWaiting: true,

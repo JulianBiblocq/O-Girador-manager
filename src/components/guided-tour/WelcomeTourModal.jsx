@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import CordelButton from '../CordelButton';
 import { useTranslation } from '../LanguageContext';
 import { WELCOME_TOUR_OVERVIEW_CARDS, WELCOME_TOUR_STEPS } from '../../config/welcomeTourSteps';
+import { isCaptureMode } from '../../utils/captureModeUtils';
 
 /**
  * Modale de bienvenue et visite guidée pas-à-pas bilingue (FR / PT-BR, Style Cordel)
@@ -41,7 +42,7 @@ export default function WelcomeTourModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, handleFinish]);
 
-  if (!isOpen) return null;
+  if (!isOpen || isCaptureMode()) return null;
 
   const currentStepData = step > 0 ? WELCOME_TOUR_STEPS[step - 1] : null;
   const welcomeTitleText = nomAssociation

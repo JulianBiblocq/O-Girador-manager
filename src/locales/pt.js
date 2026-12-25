@@ -2349,16 +2349,16 @@ export const pt = {
       badge: "O Hub Central — Universo",
       title: "O Ecossistema Digital da",
       titleHighlight: "Percussão Brasileira",
-      subtitle: "Um tríptico de aplicações interconectadas para compor no Sequenciador interativo, administrar seu Bloco com o Manager e brilhar com sua Vitrine pública.",
+      subtitle: "Um tríptico de aplicações interconectadas para compor no Sequenciador interativo, administrar seu Bloco com o Organizador e brilhar com o Mostrador.",
       exploreTriptyque: "Explorar o Tríptico",
       discoverTarifs: "Ver Planos e Preços",
       watchDemos: "Assistir Vídeos Demonstrativos",
       metrics: {
         sequenceur: "🥁 Sequenciador Roda",
         sequenceurSub: "Micro-timing, Tone.js & Toadas",
-        manager: "📋 Manager Bloco",
+        manager: "📋 Organizador Bloco",
         managerSub: "Agenda, Tesouraria & Varal",
-        vitrine: "🌟 Vitrine Pública",
+        vitrine: "🌟 Mostrador Público",
         vitrineSub: "Identidade Cordel & Recrutamento"
       }
     },
@@ -2378,23 +2378,23 @@ export const pt = {
       },
       manager: {
         badge: "Gestão de Associação",
-        title: "O Girador — Manager",
+        title: "O Girador — Organizador",
         description: "A suíte administrativa dedicada aos responsáveis de Bloco: gerencie integrantes, ensaios e finanças com tranquilidade.",
         feat1: "Agenda & Convocatórias: Gestão de presenças em apresentações e ensaios.",
         feat2: "Tesouraria & Mensalidades: Reembolsos de transporte e controle de pagamentos.",
         feat3: "Varal de Recados & Fórum: Espaço comunitário e elenco do grupo.",
         feat4: "Gestão de Instrumentos: Inventário de alfaias, caixas, gonguês e empréstimos.",
-        repo: "Repositório Manager"
+        repo: "Repositório Organizador"
       },
       vitrine: {
         badge: "Divulgação Pública",
-        title: "O Girador — Vitrine",
+        title: "O Girador — Mostrador",
         description: "O site público pronto para sua associação: divulgue seu Bloco e atraia novos integrantes.",
         feat1: "Identidade Cordel Personalizada: Exiba a história e as cores do seu grupo.",
         feat2: "Calendário de Apresentações: Datas de shows abertas ao público geral.",
         feat3: "Formulário de Contato & Inscrição: Cadastro direto de novos batuqueiros.",
         feat4: "Galeria de Fotos & Toadas: Audição de faixas e vídeos das apresentações.",
-        note: "Integração direta com o Manager"
+        note: "Integração direta com o Organizador"
       }
     },
     tarifs: {
@@ -2407,12 +2407,12 @@ export const pt = {
       monthlyBadge: "Sem fidelidade",
       synergy: {
         badge: "O Poder da Sinergia",
-        title: "Por que conectar o Manager e a Vitrine Pública?",
-        description: "Chega de retrabalho! Ao criar um ensaio aberto, apresentação ou evento na Agenda do Manager, as informações são publicadas e sincronizadas automaticamente no seu site público.",
+        title: "Por que conectar o Organizador e o Mostrador?",
+        description: "Chega de retrabalho! Ao criar um ensaio aberto, apresentação ou evento na Agenda do Organizador, as informações são publicadas e sincronizadas automaticamente no Mostrador.",
         feat1Title: "Centralização Única",
         feat1Text: "Um único banco de dados Firebase para gestão interna e visibilidade externa.",
         feat2Title: "Recrutamento & Inscrições",
-        feat2Text: "Os formulários da Vitrine alimentam diretamente o Elenco do Manager.",
+        feat2Text: "Os formulários do Mostrador alimentam diretamente o Elenco do Organizador.",
         boxTitle: "Parceria Ideal para Blocos",
         boxText: "Incluso nos planos Bloco & Associação e Ecossistema Mestre.",
         demoBtn: "Solicitar demonstração"
@@ -7545,6 +7545,7 @@ export const pt = {
   ,
 
     communication: {
+      insertTermAtCursor: "Inserir « {term} » no cursor",
       senderEmailPlaceholder: "contato@minha-associacao.com.br",
       senderNamePlaceholder: "ex.: Meu grupo",
       chargementDeLaConfigurationCommunication: "Carregando a configuração de comunicação...",
@@ -9431,7 +9432,29 @@ export const pt = {
     pauseBaqueCardTitle: "Pausa do Baque (Canto solo)",
     pauseBaqueSolo: "Solo sem percussão",
     pauseBaqueBtn: "Pausa Baque",
-    bulkPasteBtn: "Colar em lote"
+    bulkPasteBtn: "Colar em lote",
+    bulkPasteTitle: "Colar / Editar todo o canto (Multi-linhas)",
+    bulkPasteSubtitle: "1 linha = 1 cartão • *Texto* para Puxador • [PAUSE 1M] para Pausa do Batuque",
+    bulkPasteCardsDetected: "{count} cartão(ões) detectado(s)",
+    bulkPasteAppendBtn: "Adicionar ao final",
+    bulkPasteApplyBtn: "Aplicar ({count} cartões)",
+    paperWorkshopBtn: "Oficina Papel",
+    legendV2: {
+      roleBadge: "Papéis / 👥",
+      roleDesc: "*Texto* = Puxador • Normal = Coro • ***Texto*** (👥) = Puxador + Coro simultâneos. Clique no selo da linha para alternar o papel.",
+      restBadge: "0 / 𝄽",
+      restDesc: "Silêncio vocal explícito (tempo mudo ou pausa). A tecla 0 insere ou alterna o silêncio sem nunca remover uma âncora.",
+      holdBadge: "_",
+      holdDesc: "Sustentação de vogal / Melisma legato: prolongamento ou mudança de altura na mesma sílaba sem reataque.",
+      syllableBadge: "- / <u>",
+      syllableDesc: "Divisão silábica dentro da mesma palavra (MAR- CA- ÇÃO), ligada 1:1 ao sublinhado <u> em parolesOriginales (texto fluido sem hífens no Varal).",
+      elisionBadge: "'",
+      elisionDesc: "Elisão vocálica cantada na mesma subdivisão (E'O, d'água), padronizada com apóstrofo simples.",
+      tieBadge: "/",
+      tieDesc: "Ligadura de duração entre dois tempos (4/4, 1/4/3) e prefixo de compasso ligado no início da linha.",
+      beatsBadge: "1 Vermelho • [sig]",
+      beatsDesc: "Cada 1 vermelho abre um novo compasso (M1, M2...). Selecione um tempo e escolha a métrica ([sig:6/8], 12/8...) na barra superior."
+    }
   },
   toadaPrint: {
     modalTitleSingle: "Imprimir a ficha Toada",
@@ -13826,5 +13849,34 @@ export const pt = {
   chat: {
     dayToday: "Hoje",
     dayYesterday: "Ontem"
+  },
+  guideManual: {
+    buttonLabel: "Manual",
+    buttonTooltip: "Abrir o manual interativo Organizador & Mostrador",
+    buttonAria: "Abrir o manual interativo",
+    modalTitle: "Manual Interativo",
+    modalSubtitle: "Modo Claro • Fichas bilíngues & pontes O Girador",
+    tabOrganizador: "Organizador (16)",
+    tabMostrador: "Mostrador (12)",
+    searchPlaceholder: "Buscar ficha, símbolo ou ponte…",
+    searchClear: "Limpar",
+    searchResultsLabel: "{count} ficha(s) encontrada(s)",
+    searchEmpty: "Nenhuma ficha corresponde à sua busca.",
+    restartToursBtn: "Reiniciar tours guiados",
+    goalLabel: "Objetivo",
+    contextLabel: "Contexto",
+    stepsLabel: "Etapas",
+    tipLabel: "Dica",
+    bridgeBadge: "Ponte: {id}",
+    levelMember: "Integrante",
+    levelMestre: "Mestre / Diretoria",
+    levelVisitor: "Visitante",
+    levelComms: "Comunicação",
+    mediaPendingTitle: "Mídia em preparação",
+    mediaPendingHint: "Prévia visual Modo Claro ({path}) gerada na próxima etapa.",
+    pillarsHeading: "Os 4 pilares",
+    tracksHeading: "2 percursos para começar",
+    explorePolesHeading: "Acesso direto aos polos",
+    cardsCount: "{count} fichas"
   }
 };

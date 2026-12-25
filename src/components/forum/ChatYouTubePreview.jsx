@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from '../LanguageContext';
+import { isDemoMode } from '../../demo/demoManager';
+import { isCaptureMode, getDemoVideoPosterDataUri } from '../../utils/captureModeUtils';
 
 /**
  * Extrait le premier identifiant vidéo YouTube (11 caractères) trouvé dans un texte libre.
@@ -25,7 +27,9 @@ export default function ChatYouTubePreview({ text }) {
 
   if (!videoId) return null;
 
-  const thumbnailUrl = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+  const thumbnailUrl = (isDemoMode() || isCaptureMode())
+    ? getDemoVideoPosterDataUri(t('commsUi.youtubeThumbAlt'))
+    : `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
   const embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`;
 
   return (

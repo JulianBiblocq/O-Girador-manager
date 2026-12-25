@@ -83,7 +83,7 @@ export default function SongCard({
     <>
       <div id={`song-card-${song?.id || 'temp'}`} className={`${densityClass} bg-[#fdfaf2] dark:bg-[#1a1816] border-2 border-encre-noire rounded-lg shadow-[3px_3px_0px_0px_#181716] w-full max-w-3xl mx-auto flex flex-col relative print:shadow-none print:border-none print:max-w-full print:min-h-0 print:h-auto print:mx-0 print:overflow-visible text-left`}>
         {!isPrintVersion && (
-          <div className="absolute top-3 left-3 z-20 print:hidden flex items-center gap-2">
+          <div className="px-4 md:px-6 pt-3 pb-0 print:hidden flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setShowPrintModal(true)} title={t('pedagogy.cards.imprimerCetteFiche')} className="flex items-center justify-center w-8 h-8 rounded-full border-2 border-cordel-master-dark/30 text-cordel-master-dark/60 hover:bg-neutral-100 transition-all hover:text-cordel-wood hover:border-cordel-wood cursor-pointer bg-white">🖨️</button>
             {song?.id && (
               <button type="button" onClick={handleToggleClick} className={`px-2.5 py-1 rounded text-[10px] font-black uppercase tracking-wider transition-all border shadow-xs flex items-center gap-1 cursor-pointer ${effectiveIsRequested ? 'bg-[var(--color-cordel-vert,#2d6a4f)] text-white border-[#1b4332]' : 'bg-[#fdfaf2] text-cordel-master-dark hover:bg-white border-encre-noire/30'}`}>
@@ -96,7 +96,7 @@ export default function SongCard({
 
         <table className="w-full table-fixed border-collapse toada-print-table">
           <thead className="table-header-group">
-            <tr><td className="p-4 md:p-6 pb-0 pt-4 print:p-0"><SongCardHeader song={song} piece={piece} isPrintVersion={isPrintVersion} songbookIndex={songbookIndex} groupId={effectiveGroupId} onNavigateToView={onNavigateToView} renderFlashcard={renderFlashcard} fallbackAudioUrl={fallbackAudioUrl} hideRepertoirePasserelle={hideRepertoirePasserelle} /></td></tr>
+            <tr><td className="p-4 md:p-6 pb-0 pt-2 print:p-0"><SongCardHeader song={song} piece={piece} isPrintVersion={isPrintVersion} songbookIndex={songbookIndex} groupId={effectiveGroupId} onNavigateToView={onNavigateToView} renderFlashcard={renderFlashcard} fallbackAudioUrl={fallbackAudioUrl} hideRepertoirePasserelle={hideRepertoirePasserelle} /></td></tr>
           </thead>
           <tbody>
             {(!isPrintVersion || activeLangCount > 0) && (
