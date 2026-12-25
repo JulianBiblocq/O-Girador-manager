@@ -362,7 +362,7 @@ function AppContent() {
     tracker.init({
       appId: 'manager',
       groupId: profileData?.groupId || 'public',
-      appVersion: '1.2.1'
+      appVersion: import.meta.env.VITE_APP_VERSION || '2.0.0'
     });
   }, [profileData?.groupId]);
 

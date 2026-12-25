@@ -29,7 +29,7 @@ if (typeof window !== 'undefined') {
   // Demande de mise à jour du Service Worker uniquement en cas de montée de version réelle
   // (sans supprimer CacheStorage sous les pieds d'un Worker encore actif)
   try {
-    const CURRENT_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';
+    const CURRENT_VERSION = import.meta.env.VITE_APP_VERSION || '2.0.0';
     const storedVersion = localStorage.getItem('app_build_version');
 
     if (storedVersion && storedVersion !== CURRENT_VERSION) {
